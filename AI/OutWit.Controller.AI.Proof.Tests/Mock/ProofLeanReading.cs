@@ -74,6 +74,18 @@ internal sealed class ProofLeanReading
         return m_bytes[unit];
     }
 
+    /// <summary>Lean's tokens of at most a number of bytes, each with its place and its characters.</summary>
+    /// <param name="longest">The most bytes of a token returned.</param>
+    /// <returns>The tokens, in no particular order.</returns>
+    public IEnumerable<(int Start, int End, string Spelling)> Spelled(int longest)
+    {
+        foreach (var ((start, end), _) in m_tokens)
+        {
+            if (end - start <= longest)
+                yield return (start, end, Encoding.UTF8.GetString(m_utf8, start, end - start));
+        }
+    }
+
     /// <summary>The kind of Lean's token of exactly this stretch; null when Lean has none.</summary>
     /// <param name="start">Its first byte.</param>
     /// <param name="end">The byte after it.</param>

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -16,7 +17,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// run), each read by Lean's reader of tokens with the profile's table (the tool
 /// <c>WitProofTokens.lean</c>). Every comment the lexer reads must be a stretch Lean skips, every
 /// documentation comment, string, character, number, name and command of a hash sign one of
-/// Lean's tokens; every other case is listed. Lean's reading is the same on every platform, so it
+/// Lean's tokens; every other case is listed. And no spelling the layer refuses (a refused word, a
+/// refused attribute, a command of a hash sign of its table) is one of Lean's tokens at a place
+/// where the lexer read something else: the count of such tokens is printed by spelling, and the
+/// test fails on any. Lean's reading is the same on every platform, so it
 /// runs on Linux. The tables of the profile's environment come from the same run
 /// (<see cref="ProofLeanTablesTests"/>).
 /// </summary>
@@ -39,6 +43,12 @@ public sealed class ProofLeanTokensTests
     private static readonly TimeSpan CAP = TimeSpan.FromMinutes(45);
 
     private static readonly Regex OPENED = new(@"^\s*(?:open|namespace)\s+(?!.*\bin\s*$)(.+?)\s*$", RegexOptions.Multiline);
+
+    /// <summary>The words and the attributes the layer refuses by their spelling.</summary>
+    private static readonly FrozenSet<string> REFUSED_WORDS = ProofLangWords.REFUSED.Concat(ProofLangWords.REFUSED_ATTRIBUTES).ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>Every spelling the layer refuses: those words and attributes, and every command of a hash sign of its table.</summary>
+    private static readonly FrozenSet<string> REFUSED = REFUSED_WORDS.Concat(ProofLangHashCommands.ALL).ToFrozenSet(StringComparer.Ordinal);
 
     #endregion
 
@@ -107,10 +117,18 @@ public sealed class ProofLeanTokensTests
         foreach (var group in errors.GroupBy(entry => entry.Message).OrderByDescending(group => group.Count()).Take(GROUPS))
             TestContext.Out.WriteLine($"  {group.Count()}: {group.Key}; first at {group.First().Where}");
 
+        var (spelled, misread) = RefusedSpellings(texts, readings);
+        TestContext.Out.WriteLine($"Lean's tokens spelled as the layer refuses: {spelled.Values.Sum()}, by spelling: {Counts(spelled)}");
+        TestContext.Out.WriteLine($"of them where the lexer read something else: {misread.Count}, by spelling: "
+            + Counts(misread.GroupBy(entry => entry.Spelling, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal)));
+        foreach (var (spelling, where) in misread.Take(GROUPS))
+            TestContext.Out.WriteLine($"  {spelling}: {where}");
+
         Assert.Multiple(() =>
         {
             Assert.That(readings, Has.Count.EqualTo(texts.Count), "Lean read every text");
             Assert.That(hidden.Select(entry => $"{entry.Where}: {entry.Group}"), Is.Empty, "every stretch the lexer takes for text is text for Lean");
+            Assert.That(misread.Select(entry => $"{entry.Spelling}: {entry.Where}"), Is.Empty, "no spelling the layer refuses is Lean's token where the lexer read something else");
         });
     }
 
@@ -196,6 +214,57 @@ public sealed class ProofLeanTokensTests
         Assert.That(result.Ending == ProofProcessEnding.Exited && result.ExitCode == 0, Is.True, "the tool ran to its end: " + result.ErrorTail);
         var readings = File.ReadLines(output).Select((line, index) => new ProofLeanReading(texts[index].Text, JsonDocument.Parse(line).RootElement.Clone())).ToList();
         return (texts.Select(text => (text.Name, text.Text)).ToList(), readings, File.ReadAllText(tables));
+    }
+
+    /// <summary>
+    /// Lean's tokens spelled as the layer refuses, counted by spelling, and those of them at a
+    /// place where the lexer read something else: Lean's stretch is not exactly a token the rules
+    /// read as that spelling (a name of one plain part, with a percent sign behind it where the list
+    /// holds the word so, or a command of a hash sign). A text the lexer stopped in is refused
+    /// whole, so what stands behind its fault is not looked at.
+    /// </summary>
+    private static (Dictionary<string, int> Spelled, List<(string Spelling, string Where)> Misread) RefusedSpellings(List<(string Name, string Text)> texts, List<ProofLeanReading> readings)
+    {
+        var longest = REFUSED.Max(spelling => Encoding.UTF8.GetByteCount(spelling));
+        var spelled = new Dictionary<string, int>(StringComparer.Ordinal);
+        var misread = new List<(string Spelling, string Where)>();
+        for (var index = 0; index < texts.Count; index++)
+        {
+            var reading = readings[index];
+            var read = ProofLangLexer.Read(texts[index].Text);
+            var stop = read.Fault is { } fault ? reading.Byte(fault.Offset) : int.MaxValue;
+            var starts = read.Tokens.ToDictionary(token => reading.Byte(token.Offset));
+            foreach (var (start, end, spelling) in reading.Spelled(longest))
+            {
+                if (start >= stop || !REFUSED.Contains(spelling))
+                    continue;
+
+                spelled[spelling] = spelled.GetValueOrDefault(spelling) + 1;
+                var found = starts.TryGetValue(start, out var token);
+                if (found && IsReadAs(read, reading, token, end, spelling))
+                    continue;
+
+                var lexer = found ? $"{token.Kind} \"{Cut(read.Text.Substring(token.Offset, Math.Min(token.Length, SHOWN)), 30)}\"" : "no token that starts there";
+                misread.Add((spelling, $"{texts[index].Name} byte {start}: the lexer's {lexer}"));
+            }
+        }
+
+        return (spelled, misread);
+    }
+
+    /// <summary>Whether the lexer's token at the start of Lean's is what the rules read as Lean's spelling, to Lean's end.</summary>
+    private static bool IsReadAs(ProofLangText read, ProofLeanReading reading, ProofLangToken token, int end, string spelling)
+    {
+        if (spelling[0] == ProofLangHashCommands.HASH)
+            return token.Kind == ProofLangTokenKind.HashWord && reading.Byte(token.End) == end && read.Span(token).SequenceEqual(spelling);
+
+        return read.IsWord(token) && read.IsIn(token, REFUSED_WORDS, out var length) && reading.Byte(token.Offset + length) == end
+               && read.Text.AsSpan(token.Offset, length).SequenceEqual(spelling);
+    }
+
+    private static string Counts(Dictionary<string, int> counts)
+    {
+        return string.Join(", ", counts.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key} {pair.Value}"));
     }
 
     private static string Cut(string text, int length)
