@@ -8,9 +8,11 @@ namespace OutWit.Controller.AI.Proof.Tests.Lang.Real;
 /// The sources Mathlib is built from, read for the tables of the language layer: Lean's own at
 /// the commit Mathlib's Lean is built from, every package of Mathlib's manifest at its pinned
 /// commit, and Mathlib at its pinned commit. The table of hash commands is held to the hash
-/// atoms those sources declare as syntax, list by list; and the files that start a process or
-/// reach the network are listed and pinned, the evidence for the words refused because they
-/// lead there. Nothing runs: the files are read. The sources are not in the repository: the
+/// atoms those sources declare as syntax, list by list; the table of the namespaces no text may
+/// open is held to the scoped declarations of syntax that use a reader of their own, which are
+/// pinned with their files; and the files that start a process or reach the network are listed
+/// and pinned, the evidence for the words refused because they lead there. Nothing runs: the
+/// files are read. The sources are not in the repository: the
 /// job "texts" of the workflow fetches them, and here a missing folder is a failure on the
 /// build server and a skip elsewhere.
 /// </summary>
@@ -25,6 +27,7 @@ public sealed class ProofLangLibrariesTests
     private const string LEAN = "lean";
     private const string MATHLIB = "mathlib";
     private const string PROCESS_FILE = "libraries-process.tsv";
+    private const string READERS_FILE = "libraries-readers.tsv";
     private const char COLUMN = '\t';
     private const int SHOWN_PLACES = 3;
 
@@ -63,10 +66,13 @@ public sealed class ProofLangLibrariesTests
 
         watch.Stop();
         Print(stats, watch.Elapsed, sources.Count);
+        PrintReaders(stats);
 
         var ofLean = Declared(stats, tree => tree == LEAN);
         var ofLibraries = Declared(stats, tree => tree != MATHLIB).Except(ofLean).ToList();
         var ofMathlib = stats.DeclaredBy.Keys.Except(ofLean).Except(ofLibraries).ToList();
+        var readers = stats.Readers.Declarations();
+        var scoped = readers.Where(declaration => declaration.Scoped).ToList();
 
         Assert.Multiple(() =>
         {
@@ -75,7 +81,9 @@ public sealed class ProofLangLibrariesTests
             Assert.That(ProofLangHashCommands.OF_LEAN, Is.EquivalentTo(ofLean), "the hash commands Lean declares");
             Assert.That(ProofLangHashCommands.OF_LIBRARIES, Is.EquivalentTo(ofLibraries), "the hash commands the libraries declare, and Lean does not");
             Assert.That(ProofLangHashCommands.OF_MATHLIB, Is.EquivalentTo(ofMathlib), "the hash commands Mathlib declares, and neither Lean nor the libraries");
-            Assert.That(Reaching(stats), Is.EqualTo(Pinned().ToList()), "the files that start a process or reach the network");
+            Assert.That(Reaching(stats), Is.EqualTo(Pinned(PROCESS_FILE).ToList()), "the files that start a process or reach the network");
+            Assert.That(scoped.Select(declaration => declaration.Namespace).Distinct(), Is.EquivalentTo(ProofLangScopedReaders.NAMESPACES), "the namespaces whose scoped syntax reads text by rules of its own");
+            Assert.That(scoped.Select(declaration => $"{declaration.Namespace}{COLUMN}{declaration.Place}{COLUMN}{declaration.Uses}"), Is.EqualTo(Pinned(READERS_FILE).ToList()), "the scoped declarations of syntax that use a reader");
             Assert.That(watch.Elapsed, Is.LessThan(TIME));
         });
     }
@@ -126,9 +134,21 @@ public sealed class ProofLangLibrariesTests
             .ToList();
     }
 
-    private static IEnumerable<string> Pinned()
+    private static void PrintReaders(ProofLangLibraryStats stats)
     {
-        var path = ProofLangData.Committed(PROCESS_FILE);
+        var output = TestContext.Out;
+        var declarations = stats.Readers.Declarations();
+        output.WriteLine($"readers (definitions that read characters themselves): {stats.Readers.Readers.Count}; declarations of syntax that use one: {declarations.Count}, {declarations.Count(declaration => declaration.Scoped)} of them scoped");
+        foreach (var (reader, places) in stats.Readers.Readers)
+            output.WriteLine($"READER{COLUMN}{ProofLangRuns.Shown(reader)}{COLUMN}{string.Join(" ", places.Take(SHOWN_PLACES))}");
+
+        foreach (var (name, scoped, place, uses) in declarations)
+            output.WriteLine($"{(scoped ? "SCOPED-READER" : "GLOBAL-READER")}{COLUMN}{ProofLangRuns.Shown(name)}{COLUMN}{place}{COLUMN}{ProofLangRuns.Shown(uses)}");
+    }
+
+    private static IEnumerable<string> Pinned(string file)
+    {
+        var path = ProofLangData.Committed(file);
         return File.Exists(path) ? File.ReadAllLines(path).Where(line => line.Length > 0) : [];
     }
 

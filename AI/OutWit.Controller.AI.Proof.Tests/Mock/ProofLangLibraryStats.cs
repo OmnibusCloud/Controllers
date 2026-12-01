@@ -65,6 +65,7 @@ internal sealed class ProofLangLibraryStats
 
         CountAtoms(tree, place, read);
         CountReaches(place, text);
+        Readers.Add(place, read);
     }
 
     #endregion
@@ -169,6 +170,9 @@ internal sealed class ProofLangLibraryStats
 
     /// <summary>By what a file reaches (a process, the network, a file, the environment), the files and how many lines of each.</summary>
     public SortedDictionary<string, SortedDictionary<string, int>> Reaches { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The census of the syntax that reads text by rules of its own.</summary>
+    public ProofLangReaderStats Readers { get; } = new();
 
     #endregion
 }

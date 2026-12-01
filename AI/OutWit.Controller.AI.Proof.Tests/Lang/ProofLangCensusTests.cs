@@ -53,6 +53,29 @@ public sealed class ProofLangCensusTests
         });
     }
 
+    [Test]
+    public void ADeclarationOfSyntaxThatNamesAReaderIsFoundWithItsNamespaceTest()
+    {
+        var stats = new ProofLangLibraryStats();
+        stats.Add("pkg", "Reader.lean", Bytes("def textFn : ParserFn := takeWhile1Fn (fun c => c != '<') \"text\"\ndef plain : Parser := ident\n"));
+        stats.Add("pkg", "Use.lean", Bytes(
+            "namespace A.B\nscoped syntax textFn : term\nsection\nlocal notation \"<<\" x \">>\" => textFn x\nsyntax plain : term\nend\nend A.B\n"
+            + "namespace C\nsyntax textFn \"!\" : term\nscoped syntax \"x\" rawCh : term\nend C\n"
+            + "@[scoped term_parser] def own := leading_parser rawFn\n"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(stats.Readers.Readers.Keys, Is.EquivalentTo(new[] { "textFn", "own" }), "the definitions that call a primitive that reads characters");
+            Assert.That(stats.Readers.Declarations(), Is.EqualTo(new[]
+            {
+                ("A.B", true, "pkg:Use.lean:2", "textFn"),
+                ("C", false, "pkg:Use.lean:9", "textFn"),
+                ("C", true, "pkg:Use.lean:10", "rawCh"),
+                ("", true, "pkg:Use.lean:12", "own,rawFn")
+            }), "a reader named behind a notation's arrow, and syntax that names none, are no uses");
+        });
+    }
+
     #endregion
 
     #region Source Tests

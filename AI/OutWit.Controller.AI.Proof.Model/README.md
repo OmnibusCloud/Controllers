@@ -329,18 +329,20 @@ is a refusal.
 no `open`, `namespace`, `section`, `variable` or `universe` beside it: the namespaces of an
 item are a field of the item (its entries, below) and go into the assembled text on lines of
 their own. The theorem's name is of plain parts. The shape is decided at the top level of the
-text: the theorem's head ends at the first `:=` behind its name that stands outside every
-bracket (a binder's default value, a field of a structure and a named argument stand inside
-one), and behind that sign come exactly `sorry` or `by sorry`, and the end. So a proof that
-ends with the `sorry` of one of its steps is no challenge, and neither is a statement with a
-`let` or a `have` at its top level, whose sign ends the head early; between brackets a
-statement may hold one. An accepted challenge gives the name, and where that first `:=` stands.
+text, outside every bracket (a binder's default value, a field of a structure and a named
+argument stand inside one): walking the tokens behind the theorem's name, every word of the
+`let` family (`let`, `have`, `let_fun`, `let_delayed`, `let_tmp`, `haveI`, `letI`, and the
+tactics `have'` and `let'`) owns the next `:=`; the head ends at the first `:=` that no such
+word owns, and behind it come exactly `sorry` or `by sorry`, and the end. So a statement may
+hold a `let` at its top level, and a proof that ends with the `sorry` of one of its steps is no
+challenge: its first sign is owned by nothing, and a proof follows it. An accepted challenge
+gives the name, and where the sign that ends its head stands.
 
 **The solution of a `check` item** is a proof body, or exactly one declaration `theorem` or
 `lemma` of the challenge's name, with at most a documentation comment before it: no modifier,
 no attribute, no `... in` before the keyword. Its first token decides which of the two it is.
-A body takes the challenge's own text, up to and including that first `:=`, in place of a
-head. Names are compared part by part; a part between `«` and `»` is the part.
+A body takes the challenge's own text, up to and including the sign that ends its head, in
+place of a head. Names are compared part by part; a part between `«` and `»` is the part.
 
 **A module of a `replay` challenge** holds only: `import` lines first, each of a module the
 caller allows (the profile's own and the challenge's earlier modules, by their full names);
@@ -358,8 +360,9 @@ keyword, at most 255 bytes.
 **An entry of the namespaces an item opens** is what stands behind `open` on one line, in one
 of four forms: names (`Nat Real`); `scoped` and names (`scoped BigOperators`); one namespace
 and names of it in parentheses (`Nat (gcd lcm)`); one namespace, `hiding` and names
-(`Nat hiding add`). Every name is held to what a name is held to. Nothing else is an entry: no
-`renaming`, no `in`, no comment, no second line. An entry has at most 1,024 bytes; its words
+(`Nat hiding add`). Every name is held to what a name is held to, and none may name a
+namespace no text may open (below). Nothing else is an entry: no `renaming`, no `in`, no
+comment, no second line. An entry has at most 1,024 bytes; its words
 are written back with one blank between two of them, and the assembler writes one `open` line
 an entry.
 
@@ -385,6 +388,8 @@ any depth of brackets, also inside a proof:
   debugging server on the machine when Lean runs as a language server; `html%` and `jsx%`: they
   hand what follows to a reader of their own, which this lexer does not read;
 - `import`, but as a command of a challenge's module;
+- a namespace whose scoped syntax reads text by rules of its own, opened by `open`,
+  `open ... in` or `namespace` (below);
 - the attributes `extern` and `implemented_by` (compiled code in place of a definition), `init`
   and `builtin_init` (a definition run when a module is loaded), in any list of attributes
   (`@[...]`, and the list of the command `attribute`);
@@ -416,6 +421,18 @@ against the token table of the profile's real environment.
 - The packages of Mathlib's manifest, and not Lean (36): `#aesop_rules`, `#aesop_stats`, `#browse`, `#checkh`, `#checkh'`, `#collapse`, `#copy`, `#demo`, `#demo1`, `#expr_graph`, `#find_home`, `#foo`, `#go_to`, `#help`, `#html`, `#import_diff`, `#instances`, `#leansearch`, `#lint`, `#list_linters`, `#loogle`, `#min_imports`, `#my_test`, `#norm_imports`, `#pretty_current_imports`, `#redundant_imports`, `#reexport`, `#sample`, `#search`, `#show_decl_needs`, `#show_imports`, `#show_unused`, `#statesearch`, `#test`, `#transitivelyRequiredModules_test`, `#unused_transitive_imports`.
 - Mathlib's, and neither Lean's nor the packages' (49): `#adaptation_note`, `#allow_unused_tactic`, `#check'`, `#check_copyright`, `#check_title`, `#clear_deprecations`, `#click_suggestions`, `#computability`, `#conv`, `#count_heartbeats`, `#count_heartbeats!`, `#create_deprecated_module`, `#defeq_abuse`, `#deprecate`, `#dlmf_tags`, `#ensure_defeq`, `#explode`, `#find`, `#find_deleted_files`, `#find_syntax`, `#find_syntax_add`, `#guard_computable`, `#import_bumps`, `#kerodon_tags`, `#lmfdb_tags`, `#log_keys`, `#long_instances`, `#long_names`, `#norm_num`, `#oeis_tags`, `#parse`, `#pibase_tags`, `#print_fun_prop_theorems`, `#pull`, `#push`, `#push_discr_tree`, `#reset_min_imports`, `#rw??`, `#show_kind`, `#show_new_reserved`, `#simp`, `#stacks_tags`, `#string_diagram`, `#trans_imports`, `#unfold?`, `#whats_new`, `#whnf`, `#whnfR`, `#wikidata_tags`.
 - The controller's own: `#wit_proof_measure`, `#wit_proof_report`.
+
+**The namespaces no text may open.** Opening a namespace switches on the syntax scoped to it.
+In `ProofWidgets.Jsx` that is a markup whose text between two tags is read by a reader of its
+own: `--` there is text, where this lexer reads a comment, so a command behind it on the same
+line would be hidden from every rule here and run by Lean. So no text opens such a namespace,
+and no item names one among its entries: `command_not_allowed`, about the name. A name is
+refused when it is such a namespace, read from the root or not, or its last parts (`Jsx`,
+which an open `ProofWidgets` resolves to it). The table is what a reading of the sources finds:
+the `scoped` or `local` declarations of syntax, in Lean's own sources, the packages of
+Mathlib's manifest and Mathlib at the commits the tests pin, whose syntax names a parser that
+reads characters itself; a test on the build server reads those sources and holds the table to
+them. It finds one: `ProofWidgets.Jsx`.
 
 **Why the depth of brackets does not matter.** After a syntax error Lean skips to the next
 command keyword and goes on executing: a forbidden command behind an unclosed bracket is
@@ -490,12 +507,12 @@ Two machines that read the same text give the same refusal, member for member.
 | `text_too_long` | a text past the size of its kind, a name past 255 bytes, an entry past 1,024; found before anything is read |
 | `character_not_allowed` | a text that is no UTF-8, or holds a character of the list above; an entry that holds a control character; found before anything else is read |
 | `syntax_error` | a comment, a string, a raw string or a `«` left open; an escape Lean does not have; a character literal that is not closed; a number Lean refuses, or a name directly behind the index of a field; a string with a brace; an apostrophe behind a symbol that takes none; a comment directly behind a symbol that is no bracket, comma or semicolon; an `end` that closes nothing or another name; a module that starts with something that is no command; a solution without a token; a name that is not of plain parts; an entry of none of the four forms |
-| `command_not_allowed` | a refused word or command of a hash sign; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow; a keyword as a name |
+| `command_not_allowed` | a refused word or command of a hash sign; a namespace no text may open; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow; a keyword as a name |
 | `attribute_not_allowed` | `extern`, `implemented_by`, `init` or `builtin_init` in a list of attributes; an attribute before a solution's declaration; any attribute in a module |
 | `option_not_allowed` | `set_option` of an option that is not on the list above, or with no name behind it |
 | `declaration_count` | a second declaration in a solution, or a declaration in a proof body |
 | `name_mismatch` | a solution that declares another name than its challenge's, or none |
-| `challenge_invalid` | a challenge that is not exactly one `theorem name ... := sorry` or `:= by sorry` whose head ends at its first `:=` outside brackets; a theorem of a module that is not of that shape |
+| `challenge_invalid` | a challenge that is not exactly one `theorem name ... := sorry` or `:= by sorry` whose head ends at its first `:=` outside brackets that no `let` or `have` owns; a theorem of a module that is not of that shape |
 
 ### The text an item becomes
 
@@ -575,5 +592,8 @@ What it does not know:
 - **The commands of the libraries.** A command keyword outside the table is not cut off from
   the text before it, and a hash command outside the table of hash commands is read as a
   symbol and a name. The refused words are refused by their spelling whatever the tables hold.
+- **What the machine holds.** A syntax can read what is around Lean rather than what the text
+  says: Mathlib's `says` verifies its suggestion when the environment variable `CI` is set. The
+  layer does not refuse it; whatever runs Lean gives it a fixed environment.
 - **What a text means.** Nothing here elaborates. A text that passes can still fail in Lean,
   prove something else, or rest on an axiom: that is for Lean and for the checks behind it.
