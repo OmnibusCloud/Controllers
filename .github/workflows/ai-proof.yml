@@ -174,6 +174,24 @@ jobs:
             exit 1
           fi
 
+      # One measurement, taken back in the next commit: the reader as it was before the review
+      # and as it is now, on this one runner, twice each, over the large export.
+      - name: Before and after on one runner
+        shell: bash
+        env:
+          BEFORE: 0f8f00d23051891342309469161a9aaeedddb7b5
+          FILTER: "FullyQualifiedName~TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest"
+        run: |
+          set -o pipefail
+          export WITAI_PROOF_EXPORTS="$GITHUB_WORKSPACE/$TESTS/@Data/exports"
+          git fetch --depth 1 origin "$BEFORE"
+          git worktree add --detach "$RUNNER_TEMP/before" FETCH_HEAD
+          dotnet build "$RUNNER_TEMP/before/$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+          for round in 1 2; do
+            (cd "$RUNNER_TEMP/before" && dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "$FILTER" --logger "console;verbosity=detailed") | grep -E "^ +[0-9]+ compressed bytes" | sort -u | sed "s/^/before, round $round:/"
+            dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "$FILTER" --logger "console;verbosity=detailed" | grep -E "^ +[0-9]+ compressed bytes|processor:" | sort -u | sed "s/^/after, round $round:/"
+          done
+
   # All of Mathlib, on request: the export is made here (Lean 4.36.0 from its release, Mathlib
   # v4.36.0 from its own cache, the exporter over the whole library), held to its pinned digest,
   # and read by the pre-check with every bound at its ceiling.
@@ -233,3 +251,21 @@ jobs:
             echo "::error::the filter Category=Mathlib ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
             exit 1
           fi
+
+      # One measurement, taken back in the next commit: the reader as it was before the review
+      # and as it is now, on this one runner, twice each, over all of Mathlib.
+      - name: Before and after on one runner
+        shell: bash
+        env:
+          BEFORE: 0f8f00d23051891342309469161a9aaeedddb7b5
+          FILTER: "Category=Mathlib"
+        run: |
+          set -o pipefail
+          export WITAI_PROOF_EXPORTS="$GITHUB_WORKSPACE/$TESTS/@Data/exports"
+          git fetch --depth 1 origin "$BEFORE"
+          git worktree add --detach "$RUNNER_TEMP/before" FETCH_HEAD
+          dotnet build "$RUNNER_TEMP/before/$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+          for round in 1 2; do
+            (cd "$RUNNER_TEMP/before" && dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "$FILTER" --logger "console;verbosity=detailed") | grep -E "^ +[0-9]+ compressed bytes" | sort -u | sed "s/^/before, round $round:/"
+            dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "$FILTER" --logger "console;verbosity=detailed" | grep -E "^ +[0-9]+ compressed bytes|processor:" | sort -u | sed "s/^/after, round $round:/"
+          done
