@@ -478,6 +478,7 @@ Per-controller csproj sets identity and dependencies. Everything else comes from
 | `PackageTags` | no | `tags[]` | Semicolon-separated. Convention: include `witengine;witcloud;controller`. |
 | `ControllerFeatures` | no | `features[]` | Semicolon-separated **stable capability ids**. Adding is fine; removing is a breaking change for downstream consumers that depend on a feature being present. |
 | `ControllerUseCases` | no | `useCases[]` | Free-text. No stability contract. |
+| `ControllerInstallByDefault` | no | `installByDefault` (written only when `false`) | `true`, `false` or left out (= `true`). See [Off by default](#off-by-default-controllerinstallbydefault). |
 | `AssemblyName` | derived | `assemblyName` | Defaults to csproj filename. Used by the loader to find the entry DLL. |
 
 Items:
@@ -489,6 +490,18 @@ Items:
 | `<ControllerDataAsset Include="id"><Uri>...</Uri><Sha256>...</Sha256>...</ControllerDataAsset>` | A `dataAssets[]` entry. Tier-2 controllers only — see [Resources & data assets](#reference-resources--data-assets). |
 | `<None Include="build\OutWit.Controller.<Name>.targets" Pack="true" PackagePath="build\" />` | Required for the consumer-side build/.targets to ship inside the nupkg. |
 | `<ProjectReference Include="..\<Name>.Model\....csproj" />` | Only if you have a Model project. Makes the Model DLL get co-staged into the module dir. |
+
+#### Off by default (`ControllerInstallByDefault`)
+
+A cloud's nodes install every approved controller unless a node declined it. A controller that should run only where somebody asked for it says so in its project file:
+
+```xml
+<PropertyGroup>
+  <ControllerInstallByDefault>false</ControllerInstallByDefault>
+</PropertyGroup>
+```
+
+The build then writes `"installByDefault": false` into `controller.json`, and a server that reads it installs the controller only on the nodes that accepted it and sends its work only to those. The server reads the flag **once**, when it first creates the controller's record; after that the cloud's administrator decides whether the controller is on or off by default, and that setting wins: a later version of the controller does not change it, whatever its manifest says. Left out means `true`: the build writes nothing for `true` or for a project without the property, so the manifest of a controller that is installed by default is the same with and without it, and any value other than `true` or `false` (in any letter case) stops the build. The flag is not part of the content digest, which leaves `controller.json` out. A server that does not know the flag ignores it and installs the controller on every node, as before the flag existed: do not rely on it to keep a controller off machines until the cloud you publish to runs a server that reads it.
 
 What the shared `Build/OutWit.Controller.props` adds automatically ([`Build/OutWit.Controller.props:24-77`](../Build/OutWit.Controller.props)):
 - `<TargetFramework>net10.0</TargetFramework>`, `Nullable=enable`, `ImplicitUsings=enable`, `LangVersion=latest`.
@@ -626,10 +639,11 @@ Emitted at build time by [`Build/OutWit.Controller.Manifest.targets:64-85`](../B
 2. `@Controllers/<Cfg>/<name>.module/controller.json` — copied by `ControllerPostBuild`.
 3. `nupkg!/content/module/controller.json` — packed by `ControllerPackModuleContents`. At consumer build time the consumer-side build/.targets copies this back into the consumer's own `@Controllers/<Cfg>/<name>.module/`.
 
-The full schema with field-by-field constraints lives at [`docs/controller.schema.json`](controller.schema.json). The build-time emitter only enforces six things:
+The full schema with field-by-field constraints lives at [`docs/controller.schema.json`](controller.schema.json). The build-time emitter only enforces seven things:
 - `ControllerName` not empty
 - `Version` not empty
 - `Description` not empty
+- `ControllerInstallByDefault` is `true`, `false` or left out
 - Every `ControllerDataAsset` has a non-empty `Uri`
 - Every `ControllerDataAsset` has a `Sha256` of exactly 64 lower-case hex digits, and not the all-zero hash of a template
 - Every `ControllerDataAsset` has a `Size`: its length in bytes, a whole number above zero
