@@ -50,6 +50,7 @@ internal static class ProofLeanPrelude
     /// <returns>Whether it was built, the compiled module's SHA-256, and what Lean said.</returns>
     /// <exception cref="ArgumentNullException">The setup or the folder is null.</exception>
     /// <exception cref="IOException">The source could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folder may not be written.</exception>
     public static ProofLeanPreludeBuild Build(ProofLeanSetup setup, string folder, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(setup);
@@ -59,7 +60,15 @@ internal static class ProofLeanPrelude
         var source = ProofLangPrelude.MODULE + ".lean";
         var compiled = Path.Combine(folder, ProofLangPrelude.MODULE + ".olean");
         File.WriteAllText(Path.Combine(folder, source), Source(), UTF8);
-        File.Delete(compiled);
+        try
+        {
+            File.Delete(compiled);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A Lean process that still runs maps the module built before: it is not built again under it.
+            return new ProofLeanPreludeBuild { Built = false, Said = "The compiled module in the folder is in use: " + exception.Message };
+        }
 
         var lines = new ProofLeanPreludeLines();
         var process = ProofProcessRunner.Run(new ProofProcessRequest

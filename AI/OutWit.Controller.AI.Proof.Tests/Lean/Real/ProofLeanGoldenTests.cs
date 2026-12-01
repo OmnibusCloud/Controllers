@@ -63,6 +63,7 @@ public sealed class ProofLeanGoldenTests
     #region Fields
 
     private ProofLeanSetup m_setup = null!;
+    private ProofLeanPreludeBuild m_build = null!;
 
     #endregion
 
@@ -73,7 +74,8 @@ public sealed class ProofLeanGoldenTests
     {
         var profile = ProofLeanData.RequireProfile();
         m_setup = ProofLeanData.WithPrelude(profile, out var build);
-        TestContext.Out.WriteLine($"the controller's module: built {build.Built} in {build.Seconds:F1} s, SHA-256 {build.Sha256}");
+        m_build = build;
+        TestContext.Progress.WriteLine($"the controller's module: built {build.Built} in {build.Seconds:F1} s, SHA-256 {build.Sha256}");
         Assert.That(build.Built, Is.True, "the controller's Lean module was not built: " + build.Said);
     }
 
@@ -138,6 +140,7 @@ public sealed class ProofLeanGoldenTests
                 differences.Add($"{id}: {got} ({ProofCheckWords.Of(result.Execution)}, {result.Cause}), expected {expected}; first error: {Shown(result.FirstError)}");
         }
 
+        TestContext.Out.WriteLine($"the controller's module: built in {m_build.Seconds:F1} s, {new FileInfo(m_build.Compiled).Length} bytes, SHA-256 {m_build.Sha256}");
         Print(rows, watch.Elapsed, order.Count);
         TestContext.Out.WriteLine($"refused by the layer: {refused.Count} ({string.Join(", ", refused)})");
         TestContext.Out.WriteLine($"flips: {flips.Count}");

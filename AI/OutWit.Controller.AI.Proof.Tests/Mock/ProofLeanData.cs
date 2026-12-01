@@ -33,6 +33,13 @@ internal static class ProofLeanData
 
     #endregion
 
+    #region Fields
+
+    private static readonly object LOCK = new();
+    private static ProofLeanPreludeBuild? m_build;
+
+    #endregion
+
     #region Functions
 
     /// <summary>
@@ -80,8 +87,9 @@ internal static class ProofLeanData
     }
 
     /// <summary>
-    /// Builds the controller's own module into the work folder, and the setup that has it on
-    /// the search path, after the profile's folders.
+    /// Builds the controller's own module into the work folder, once a run of the tests (the
+    /// compiled module of a build is mapped by every Lean process after it), and the setup that
+    /// has it on the search path, after the profile's folders.
     /// </summary>
     /// <param name="profile">The profile's toolchain and search path.</param>
     /// <param name="build">The build.</param>
@@ -89,7 +97,9 @@ internal static class ProofLeanData
     public static ProofLeanSetup WithPrelude(ProofLeanSetup profile, out ProofLeanPreludeBuild build)
     {
         var folder = Path.Combine(Work(), "prelude");
-        build = ProofLeanPrelude.Build(profile, folder);
+        lock (LOCK)
+            build = m_build ??= ProofLeanPrelude.Build(profile, folder);
+
         return new ProofLeanSetup { Root = profile.Root, SearchPath = [.. profile.SearchPath, folder] };
     }
 
