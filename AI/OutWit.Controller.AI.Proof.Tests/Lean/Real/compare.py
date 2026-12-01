@@ -43,8 +43,8 @@ def main() -> int:
             counted = [item for item in common if a[item].get("heartbeats") is not None and b[item].get("heartbeats") is not None]
             equal = [item for item in counted if a[item]["heartbeats"] == b[item]["heartbeats"]]
             widest = max((abs(a[item]["heartbeats"] - b[item]["heartbeats"]) for item in counted), default=0)
-            same_term = [item for item in common if a[item].get("value_hash") and a[item].get("value_hash") == b[item].get("value_hash")]
             accepted = [item for item in common if word(a[item]) == "accepted" and word(b[item]) == "accepted"]
+            same_term = [item for item in accepted if a[item].get("value_hash") and a[item].get("value_hash") == b[item].get("value_hash")]
             print(f"{first} against {second}: {len(common)} items in common, {len(common) - len(differ)} the same verdict; "
                   f"heartbeats the same on {len(equal)} of {len(counted)} (widest difference {widest}); "
                   f"the same proof term (hash) on {len(same_term)} of {len(accepted)} accepted on both")
