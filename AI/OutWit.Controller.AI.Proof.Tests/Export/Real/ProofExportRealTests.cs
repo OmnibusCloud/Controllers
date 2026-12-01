@@ -122,7 +122,7 @@ public sealed class ProofExportRealTests
         TestContext.Out.WriteLine($"{key}: {verdict.Verdict}{(verdict.IsAccepted ? "" : $" at line {verdict.Line}: {verdict.Reason}")}");
         TestContext.Out.WriteLine($"  {size} compressed bytes, {verdict.Bytes} bytes, {verdict.Lines} lines in {elapsed.TotalSeconds:F1} s: {verdict.Bytes / 1e6 / elapsed.TotalSeconds:F0} MB/s");
         TestContext.Out.WriteLine($"  names {verdict.Names}, levels {verdict.Levels}, expressions {verdict.Expressions}, constants {verdict.Constants}, theorems {verdict.Theorems}");
-        TestContext.Out.WriteLine($"  longest line {verdict.LongestLine}, largest literal {verdict.LargestLiteralDigits} digits, deepest term {verdict.DeepestTerm}, repeated-entry rule ran: {verdict.DuplicatesChecked}");
+        TestContext.Out.WriteLine($"  longest line {verdict.LongestLine}, largest literal {verdict.LargestLiteralDigits} digits, deepest term {verdict.DeepestTerm}, metadata nodes {entries.Metadata}, repeated-entry rule ran: {verdict.DuplicatesChecked}");
         TestContext.Out.WriteLine($"  the table: {entries.Keys} keys in {entries.Slots} slots ({100.0 * entries.Keys / entries.Slots:F1} % full, {(double)entries.Keys / Math.Max(1, verdict.Names + verdict.Levels + verdict.Expressions - 2):F3} keys an entry), {(double)entries.Probes / Math.Max(1, entries.Keys):F2} slots read a key");
         TestContext.Out.WriteLine($"  sha256 {verdict.Sha256}, compressed {verdict.BlobSha256}");
         Assert.That(progress, Is.EqualTo(size), "progress ends at the compressed size");
