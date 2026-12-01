@@ -121,7 +121,7 @@ public sealed class ProofLeanRecoveryTests
             Folder = Path.Combine(ProofLeanData.Work(), "body"),
             Assembly = assembly,
             ImportLines = 2,
-            HardCap = TimeSpan.FromSeconds(120)
+            HardCap = ProofLeanData.HardCap()
         });
 
         TestContext.Out.WriteLine(assembly.Text);
@@ -153,7 +153,7 @@ public sealed class ProofLeanRecoveryTests
             Arguments = ["--json", "-DElab.async=false", "case.lean"],
             Folder = folder,
             Environment = ProofLeanEnvironment.For(m_setup, folder, ""),
-            WallCap = TimeSpan.FromSeconds(180)
+            WallCap = ProofLeanData.HardCap() + ProofLeanItem.GRACE
         }, said);
 
         var witnessed = false;

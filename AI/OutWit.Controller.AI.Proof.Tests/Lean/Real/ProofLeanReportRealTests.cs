@@ -144,7 +144,7 @@ public sealed class ProofLeanReportRealTests
             Folder = Path.Combine(ProofLeanData.Work(), "report", challenge.Value!.Name),
             Assembly = ProofLangAssembler.Assemble(header, solution.Value!),
             ImportLines = 2,
-            HardCap = TimeSpan.FromSeconds(120)
+            HardCap = ProofLeanData.HardCap()
         };
 
         var result = ProofLeanRun.Check(m_setup, item);

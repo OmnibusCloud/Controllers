@@ -456,8 +456,9 @@ jobs:
           [ "${#rows[@]}" -gt 0 ] || { echo "no platform left its rows"; exit 0; }
           python3 -I "$TESTS/Lean/Real/compare.py" "${rows[@]}"
 
-  # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging, so a few
-  # golden items run here, in the same mixed order as everywhere, one at a time.
+  # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
+  # process takes minutes to import it), so a few golden items run here, in the same mixed order as
+  # everywhere, one at a time, under the ceiling of an item's hard cap.
   lean-macos:
     needs: golden
     if: github.event_name == 'workflow_dispatch' && inputs.lean_macos
@@ -469,6 +470,7 @@ jobs:
     env:
       PROOF_LEAN_DEGREE: 1
       PROOF_LEAN_LIMIT: 12
+      PROOF_LEAN_HARD_CAP: 600
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

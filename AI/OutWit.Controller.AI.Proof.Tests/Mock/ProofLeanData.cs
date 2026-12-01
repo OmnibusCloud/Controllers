@@ -31,6 +31,12 @@ internal static class ProofLeanData
     /// <summary>Where the golden run writes a row for each item, for the comparison of the platforms.</summary>
     public const string ROWS_VARIABLE = "PROOF_LEAN_ROWS";
 
+    /// <summary>The hard cap of an item, in seconds; none: <see cref="DEFAULT_HARD_CAP"/>.</summary>
+    public const string HARD_CAP_VARIABLE = "PROOF_LEAN_HARD_CAP";
+
+    /// <summary>The hard cap of an item of the tests: well above the heaviest proof of the golden set on the slowest platform of the build server that holds the profile in memory.</summary>
+    public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromSeconds(120);
+
     #endregion
 
     #region Fields
@@ -77,6 +83,13 @@ internal static class ProofLeanData
     public static int Degree()
     {
         return int.TryParse(Environment.GetEnvironmentVariable(DEGREE_VARIABLE), out var degree) && degree > 0 ? degree : 1;
+    }
+
+    /// <summary>The hard cap of an item: the variable's seconds, else <see cref="DEFAULT_HARD_CAP"/> (a machine that holds the profile only by paging needs more).</summary>
+    /// <returns>The cap.</returns>
+    public static TimeSpan HardCap()
+    {
+        return int.TryParse(Environment.GetEnvironmentVariable(HARD_CAP_VARIABLE), out var seconds) && seconds > 0 ? TimeSpan.FromSeconds(seconds) : DEFAULT_HARD_CAP;
     }
 
     /// <summary>How many golden items run: the variable's number, else all.</summary>

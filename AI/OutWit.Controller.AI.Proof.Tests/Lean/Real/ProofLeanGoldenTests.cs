@@ -40,9 +40,6 @@ public sealed class ProofLeanGoldenTests
     private const string MEMOUT_RULE = "memout";
     private const string BUDGET_RULES = "budget_";
 
-    /// <summary>The hard cap of a golden item: well above the heaviest proof of the set on the slowest platform of the build server.</summary>
-    private static readonly TimeSpan HARD_CAP = TimeSpan.FromSeconds(120);
-
     /// <summary>A flip: an item that ends this close to its budget, as a share of it, may land on either side.</summary>
     private const double FLIP_SHARE = 0.001;
 
@@ -190,7 +187,7 @@ public sealed class ProofLeanGoldenTests
             Folder = folder,
             Assembly = ProofLangAssembler.Assemble(header, solution.Value, entries),
             ImportLines = header.Imports.Count + 1,
-            HardCap = HARD_CAP,
+            HardCap = ProofLeanData.HardCap(),
             MemoryCap = row["rule"] == MEMOUT_RULE ? long.Parse(row["param"]) << 20 : 0
         };
 
