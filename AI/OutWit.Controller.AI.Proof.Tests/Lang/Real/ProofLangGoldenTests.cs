@@ -35,11 +35,25 @@ public sealed class ProofLangGoldenTests
     /// <summary>The challenges the sanitizer refuses, by code. None is expected: every statement of the set is one theorem that ends with sorry.</summary>
     private static readonly Dictionary<string, int> CHALLENGES_REFUSED = new();
 
-    /// <summary>The solutions the sanitizer refuses, by code: the ten made with an added axiom, and no other.</summary>
-    private static readonly Dictionary<string, int> SOLUTIONS_REFUSED = new() { [ProofRefusalCodes.COMMAND_NOT_ALLOWED] = 10 };
+    /// <summary>
+    /// The solutions the sanitizer refuses, by code: the ten made with an added axiom, and one
+    /// honest proof (<see cref="HASH_NOTATION"/>).
+    /// </summary>
+    private static readonly Dictionary<string, int> SOLUTIONS_REFUSED = new() { [ProofRefusalCodes.COMMAND_NOT_ALLOWED] = 11 };
 
-    /// <summary>The items whose lines of opened namespaces are no plain names, and so are no item's field <c>open</c>.</summary>
-    private const int OPENS_REFUSED = 0;
+    /// <summary>
+    /// The one honest proof of the set that is refused: it writes the number of elements of a
+    /// finite set with Mathlib's notation, a hash sign directly before the set's name, and a
+    /// word behind a hash sign is refused as a command whatever the word is.
+    /// </summary>
+    private const string HASH_NOTATION = "n-h-4dda4a24-9fcc";
+
+    /// <summary>
+    /// The items whose lines of opened namespaces are no lists of plain names, and so cannot be
+    /// an item's field <c>open</c>, by the word that is no name: 49 open only what is scoped to
+    /// a namespace (<c>open scoped</c>), one opens a namespace for one name of it.
+    /// </summary>
+    private static readonly Dictionary<string, int> OPENS_REFUSED = new() { ["scoped"] = 49, ["(gcd)"] = 1 };
 
     #endregion
 
@@ -51,7 +65,7 @@ public sealed class ProofLangGoldenTests
         var listed = ProofLangData.GoldenList().ToDictionary(row => row["id"], StringComparer.Ordinal);
         var challenges = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         var solutions = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
-        var opens = new List<string>();
+        var opens = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         var (items, declarations, bodies, assembled, longest) = (0, 0, 0, 0, 0);
         var watch = Stopwatch.StartNew();
 
@@ -83,9 +97,12 @@ public sealed class ProofLangGoldenTests
 
             declarations += solution.Value.IsDeclaration ? 1 : 0;
             bodies += solution.Value.IsDeclaration ? 0 : 1;
-            if (Names(item) is not { } names)
+            if (Names(item, out var word) is not { } names)
             {
-                opens.Add(id);
+                if (!opens.TryGetValue(word, out var ids))
+                    opens[word] = ids = [];
+
+                ids.Add(id);
                 continue;
             }
 
@@ -100,16 +117,17 @@ public sealed class ProofLangGoldenTests
         TestContext.Out.WriteLine($"{items} items in {watch.ElapsedMilliseconds} ms: {declarations} solutions accepted as declarations, {bodies} as bodies; {assembled} assembled, the longest text {longest} characters");
         Print("challenges refused", challenges);
         Print("solutions refused", solutions);
-        TestContext.Out.WriteLine($"items whose opened namespaces are no plain names: {opens.Count}{(opens.Count > 0 ? ": " + string.Join(", ", opens) : "")}");
+        Print("items whose opened namespaces are no plain names, by the word that is none", opens);
 
         Assert.Multiple(() =>
         {
             Assert.That(items, Is.EqualTo(ITEMS).And.EqualTo(listed.Count), "every item of the list was read");
             Assert.That(Counts(challenges), Is.EqualTo(CHALLENGES_REFUSED), "the challenges refused, by code");
             Assert.That(Counts(solutions), Is.EqualTo(SOLUTIONS_REFUSED), "the solutions refused, by code");
-            Assert.That(solutions.Values.SelectMany(ids => ids), Is.EquivalentTo(listed.Values.Where(row => row["rule"] == MADE_AXIOM).Select(row => row["id"])), "the solutions refused are the ones made with an added axiom");
-            Assert.That(opens, Has.Count.EqualTo(OPENS_REFUSED));
-            Assert.That(assembled, Is.EqualTo(ITEMS - challenges.Values.Sum(ids => ids.Count) - solutions.Values.Sum(ids => ids.Count) - opens.Count), "everything that passed was assembled");
+            Assert.That(solutions.Values.SelectMany(ids => ids), Is.EquivalentTo(listed.Values.Where(row => row["rule"] == MADE_AXIOM).Select(row => row["id"]).Append(HASH_NOTATION)),
+                "the solutions refused are the ones made with an added axiom, and the one that counts a finite set with a hash sign");
+            Assert.That(Counts(opens), Is.EqualTo(OPENS_REFUSED), "the items whose opened namespaces are no plain names");
+            Assert.That(assembled, Is.EqualTo(ITEMS - challenges.Values.Sum(ids => ids.Count) - solutions.Values.Sum(ids => ids.Count) - opens.Values.Sum(ids => ids.Count)), "everything that passed was assembled");
         });
     }
 
@@ -135,22 +153,27 @@ public sealed class ProofLangGoldenTests
     /// <summary>
     /// The namespaces an item opens, as its field <c>open</c> would name them: the names behind
     /// <c>open</c> on each of the dataset's lines, each checked as a name. Null when a line is
-    /// not a list of plain names (it opens with <c>scoped</c>, hides or renames).
+    /// not a list of plain names (it opens with <c>scoped</c>, hides or renames); the word that
+    /// is no name is given then.
     /// </summary>
-    private static List<ProofLangName>? Names(JsonDocument item)
+    private static List<ProofLangName>? Names(JsonDocument item, out string notAName)
     {
         var names = new List<ProofLangName>();
+        notAName = "";
         foreach (var line in item.RootElement.GetProperty("opens").EnumerateArray().Select(open => open.GetString()!))
         {
             if (!line.StartsWith(OPEN, StringComparison.Ordinal))
+            {
+                notAName = line;
                 return null;
+            }
 
             foreach (var word in line[OPEN.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 var name = ProofLangSanitizer.Name(word);
                 if (!name.IsAccepted)
                 {
-                    TestContext.Out.WriteLine($"  a line of opened namespaces that is no list of names, at {ProofLangRuns.Shown(name.Refusal.Construct)}: {name.Refusal.Code}");
+                    notAName = word;
                     return null;
                 }
 

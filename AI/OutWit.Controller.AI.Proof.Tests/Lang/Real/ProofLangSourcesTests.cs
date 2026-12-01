@@ -31,17 +31,29 @@ public sealed class ProofLangSourcesTests
     private const char COLUMN = '\t';
 
     /// <summary>The files of the pinned commit, and their bytes.</summary>
-    private const int FILES = 0;
-    private const long BYTES = 0;
+    private const int FILES = 9_324;
+    private const long BYTES = 103_652_878;
 
     /// <summary>All of it is read in a few seconds; this is the bound a slow runner is held to.</summary>
     private static readonly TimeSpan TIME = TimeSpan.FromSeconds(30);
 
-    /// <summary>The characters a text of an item may not hold, as the sources hold them.</summary>
-    private static readonly Dictionary<string, long> CHARACTERS = new();
+    /// <summary>The characters a text of an item may not hold, as the sources hold them: two, in one file of the library's own tests.</summary>
+    private static readonly Dictionary<string, long> CHARACTERS = new() { ["U+206B"] = 1, ["U+206C"] = 1 };
 
-    /// <summary>The stretches the lexer is not sure of, by what they are.</summary>
-    private static readonly Dictionary<string, long> UNSURE = new();
+    /// <summary>
+    /// The stretches the lexer is not sure of, by what they are. The strings with a brace are
+    /// the messages of the library's own programs. The apostrophes stand behind notations that
+    /// hold only where a namespace is opened (the equality and the quantifiers of a first-order
+    /// formula, a product of maps of vectors of types) and behind notations that four files
+    /// make for themselves. No comment stands directly behind a symbol other than a bracket or
+    /// a comma.
+    /// </summary>
+    private static readonly Dictionary<string, long> UNSURE = new()
+    {
+        ["a piece of an interpolated string"] = 2_907,
+        ["a string with a brace that is not read as interpolated"] = 759,
+        ["an apostrophe behind a symbol that takes none"] = 97
+    };
 
     #endregion
 

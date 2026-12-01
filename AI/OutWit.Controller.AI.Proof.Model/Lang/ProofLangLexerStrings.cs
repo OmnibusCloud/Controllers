@@ -125,14 +125,22 @@ internal static class ProofLangLexerStrings
         var line = scan.Line;
         var behindSymbol = scan.Tokens.Count > 0 && scan.Tokens[^1] is { Kind: ProofLangTokenKind.Symbol } symbol && symbol.End == start;
 
-        if (scan.At(start + 1) == APOSTROPHE || (behindSymbol && TakesApostrophe(text.AsSpan(0, start))))
+        if (scan.At(start + 1) == APOSTROPHE)
         {
-            scan.Position = start + (scan.At(start + 1) == APOSTROPHE ? 2 : 1);
+            scan.Position = start + 2;
             scan.Add(ProofLangTokenKind.Symbol, start, line);
             return;
         }
 
         var end = CharacterEnd(scan, start, out var lines, out var quoting);
+        if (behindSymbol && TakesApostrophe(text.AsSpan(0, start)))
+        {
+            // The notation's apostrophe. Were it the start of a character literal of a quote, what follows would be a string to one reading and none to the other.
+            scan.Position = start + 1;
+            scan.Add(ProofLangTokenKind.Symbol, start, line, unsure: end >= 0 && quoting);
+            return;
+        }
+
         if (end < 0)
         {
             // Behind a symbol this may be a notation of a library; Lean itself reads a character literal and fails.

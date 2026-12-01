@@ -424,7 +424,7 @@ Two machines that read the same text give the same refusal, member for member.
 |---|---|
 | `text_too_long` | a text past the size of its kind; found before anything is read |
 | `character_not_allowed` | a text that is no UTF-8, or holds a character of the list above; found before anything else is read |
-| `syntax_error` | a comment, a string, a raw string or a `«` left open; an escape Lean does not have; a character literal that is not closed; a number Lean refuses, or a name directly behind a number; a string with a brace; an apostrophe behind a symbol that takes none; an `end` that closes nothing or another name; a module that starts with something that is no command; a solution without a token |
+| `syntax_error` | a comment, a string, a raw string or a `«` left open; an escape Lean does not have; a character literal that is not closed; a number Lean refuses, or a name directly behind the index of a field; a string with a brace; an apostrophe behind a symbol that takes none; a comment directly behind a symbol that is no bracket, comma or semicolon; an `end` that closes nothing or another name; a module that starts with something that is no command; a solution without a token |
 | `command_not_allowed` | a refused word; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow |
 | `attribute_not_allowed` | `extern` or `implemented_by` in a list of attributes; an attribute before a solution's declaration; any attribute in a module |
 | `option_not_allowed` | `set_option` of an option of the list above |
@@ -478,20 +478,32 @@ gaps; raw strings with any number of hashes; interpolated strings behind `s!`, `
 whose braces open code with strings and comments of its own; character literals, told apart
 from the apostrophe of a name (`h'`) and of a notation (`f ⁻¹' s`, `∑' i, f i`, `a[i]'h`);
 names between `«` and `»`; names with their dots, read whole (`Foo.syntax` is a name,
-`syntax` behind a blank is the keyword); names behind a backtick; numbers; everything else as
-symbols. Lean takes the longest token, so `<--` is an arrow and a minus and `//-` two slashes
-and a minus, and neither opens a comment. The tokens of a text, in order, are the text.
+`syntax` behind a blank is the keyword); names behind a backtick; numbers, by Lean's own
+rules; everything else as symbols. Lean takes the longest token, so `<--` is an arrow and a
+minus and `//-` two slashes and a minus, and neither opens a comment. The tokens of a text,
+in order, are the text.
+
+It was read against all of Mathlib's sources at v4.36.0 (9,324 files, 103.7 MB), without
+Lean: every file is read to its end without a refusal, in about five seconds on a hosted
+build runner, and its tokens are the file. That reading gave the table of command keywords
+its Mathlib part, and the lexer the notations of Mathlib whose apostrophe belongs to a symbol.
+The same reading says what the stricter rules cost an honest text: in all of Mathlib no
+comment stands directly behind a symbol other than a bracket or a comma.
 
 What it does not know:
 
 - **The tokens of the libraries.** Lean's table of tokens is extended by what a file imports,
   so a notation can make Lean read a stretch otherwise than this lexer does. The lexer knows
-  Lean's own tokens that matter for a comment and a quote, and Mathlib's three with an
-  apostrophe. Behind any other symbol an apostrophe that starts no character literal is one
-  the lexer is not sure of, and the text is refused.
+  Lean's own tokens that matter for a comment and a quote, and the notations of Mathlib with
+  an apostrophe that hold in every file. A notation that holds only where its namespace is
+  opened it does not take for granted: an apostrophe behind any other symbol, when it starts
+  no character literal, is one the lexer is not sure of, and so is a comment directly behind a
+  symbol that is no bracket, comma or semicolon. A text with either is refused; a blank
+  before the comment makes it sure.
 - **A syntax that reads characters by its own rules.** A library, and Lean itself, can define
-  a term whose reader does not go through Lean's tokens (a markup inside a term). Such a
-  stretch is read here by the ordinary rules.
+  a syntax whose reader does not go through Lean's tokens (a markup inside a term, a tag
+  behind an attribute). The lexer knows one, the tag behind Mathlib's `stacks` and `kerodon`;
+  any other such stretch is read here by the ordinary rules.
 - **Whether a string is interpolated.** That is decided by the command that holds it; hence
   the refusal of every string with a brace.
 - **The commands of the libraries.** A command keyword outside the table is not cut off from

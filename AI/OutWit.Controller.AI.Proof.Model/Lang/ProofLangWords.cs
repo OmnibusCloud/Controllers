@@ -141,14 +141,20 @@ internal static class ProofLangWords
     public static readonly FrozenSet<string> INTERPOLATING = new[] { "s!", "m!", "f!" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The symbols an apostrophe directly behind them belongs to. Lean's own: the index with a
-    /// proof (<c>a[i]'h</c>), the dependent pair, the product and the sum of propositions.
-    /// Mathlib's, as a reading of all its sources found them: the preimage, the infinite sum and
-    /// product, the shift of a morphism, and the quantifiers of a first-order formula. Behind
+    /// The symbols an apostrophe directly behind them belongs to, in every file. Lean's own: the
+    /// index with a proof (<c>a[i]'h</c>), the dependent pair, the product and the sum of
+    /// propositions. Mathlib's, as a reading of all its sources found them: the preimage, the
+    /// infinite sum and product, the shift of a morphism, the lexicographic sum, the dependent
+    /// composition and the two orders of monomials. A notation that holds only where its
+    /// namespace is opened is not among them: the text alone does not say whether it is. Behind
     /// any other symbol an apostrophe is read as Lean itself reads it, as the start of a
     /// character literal, and when that cannot be, the reading is not sure.
     /// </summary>
-    public static readonly string[] APOSTROPHE_BEHIND = ["]", "\u03a3", "\u00d7", "\u2295", "\u207b\u00b9", "\u2211", "\u220f", "\u27e7", "\u2200", "\u2203"];
+    public static readonly string[] APOSTROPHE_BEHIND =
+    [
+        "]", "\u03a3", "\u00d7", "\u2295",
+        "\u207b\u00b9", "\u2211", "\u220f", "\u27e7", "\u03a3\u2097", "\u2218", "\u227a", "\u227c"
+    ];
 
     /// <summary>
     /// The attribute words behind which Mathlib reads a tag of digits and capital letters with a

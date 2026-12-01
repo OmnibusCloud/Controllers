@@ -43,6 +43,8 @@ internal static class ProofLangCorpusLexer
         yield return Pass("an apostrophe inside a name", TERM + "h' x''");
         yield return Syntax("a character literal of a quote behind a symbol that takes no apostrophe", TERM + "a %'\"' run_cmd x \"", "'\"'");
         yield return Word("a character literal of a quote behind a bracket", TERM + "('\"') run_cmd x");
+        yield return Syntax("a quote behind the apostrophe of a notation, the word behind it", TERM + "a[i]'\"' run_cmd x \"", "'");
+        yield return Syntax("an apostrophe behind a notation of a namespace that may not be opened, a word glued behind it", TERM + "a ='abrun_cmd x", "'");
 
         // Raw strings.
         yield return Pass("a raw string whose hash is missing where it seems to end", TERM + "r#\"a\" run_cmd x \"#");
