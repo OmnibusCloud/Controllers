@@ -125,6 +125,7 @@ public sealed class ProofExportRealTests
         TestContext.Out.WriteLine($"  longest line {verdict.LongestLine}, largest literal {verdict.LargestLiteralDigits} digits, deepest term {verdict.DeepestTerm}, metadata nodes {entries.Metadata}, repeated-entry rule ran: {verdict.DuplicatesChecked}");
         TestContext.Out.WriteLine($"  the table: {entries.Keys} keys in {entries.Slots} slots ({100.0 * entries.Keys / entries.Slots:F1} % full, {(double)entries.Keys / Math.Max(1, verdict.Names + verdict.Levels + verdict.Expressions - 2):F3} keys an entry), {(double)entries.Probes / Math.Max(1, entries.Keys):F2} slots read a key");
         TestContext.Out.WriteLine($"  sha256 {verdict.Sha256}, compressed {verdict.BlobSha256}");
+        TestContext.Out.WriteLine($"  processor: {Processor()}, {Environment.ProcessorCount} cores");
         Assert.That(progress, Is.EqualTo(size), "progress ends at the compressed size");
         return verdict;
     }
@@ -151,6 +152,18 @@ public sealed class ProofExportRealTests
             if (literal)
                 Assert.That(verdict.LargestLiteralDigits, Is.EqualTo(expected.LargestLiteralDigits));
         });
+    }
+
+    /// <summary>The processor of the machine, as Linux names it: the times of two runs compare only on the same one.</summary>
+    private static string Processor()
+    {
+        const string info = "/proc/cpuinfo";
+        const string unnamed = "not named";
+        if (!File.Exists(info))
+            return unnamed;
+
+        var model = File.ReadLines(info).FirstOrDefault(line => line.StartsWith("model name", StringComparison.Ordinal));
+        return model?.Split(':', 2)[^1].Trim() ?? unnamed;
     }
 
     #endregion
