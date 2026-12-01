@@ -8,8 +8,9 @@
     <RunSettingsFilePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'proof.runsettings'))</RunSettingsFilePath>
   </PropertyGroup>
 
-  <!-- The model package, and nothing else: there is no controller project yet. -->
+  <!-- The controller, and its model package with it. -->
   <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Proof\OutWit.Controller.AI.Proof.csproj" />
     <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
   </ItemGroup>
 

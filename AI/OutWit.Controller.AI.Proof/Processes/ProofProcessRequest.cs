@@ -1,0 +1,62 @@
+namespace OutWit.Controller.AI.Proof.Processes;
+
+/// <summary>
+/// One program to run under the controller's caps: what to start, where, with which environment,
+/// and the bounds of its time, its memory and what it may say.
+/// </summary>
+internal sealed class ProofProcessRequest
+{
+    #region Constants
+
+    /// <summary>The longest line of standard output read as a line, in bytes: a longer one is counted, not read.</summary>
+    public const int DEFAULT_LINE_CAP = 4 << 20;
+
+    /// <summary>The most standard output read, in bytes: what follows is drained and counted, not read.</summary>
+    public const long DEFAULT_OUTPUT_CAP = 64L << 20;
+
+    /// <summary>How much of the end of standard error is kept, in characters.</summary>
+    public const int DEFAULT_ERROR_TAIL = 4096;
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>The program, by its full path.</summary>
+    public required string Program { get; init; }
+
+    /// <summary>The arguments, each passed as it is.</summary>
+    public IReadOnlyList<string> Arguments { get; init; } = [];
+
+    /// <summary>The folder the program runs in.</summary>
+    public required string Folder { get; init; }
+
+    /// <summary>
+    /// The whole environment of the program: nothing of the caller's own environment is passed
+    /// on, only these variables.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The wall-clock cap: when it passes, the whole process tree is ended.</summary>
+    public required TimeSpan WallCap { get; init; }
+
+    /// <summary>
+    /// The memory cap of the whole process tree, in bytes; 0: none. On Windows it is the commit
+    /// of the tree, held by its Job Object; on Linux and macOS the resident memory of the
+    /// process group, sampled.
+    /// </summary>
+    public long MemoryCap { get; init; }
+
+    /// <summary>How often the memory of the tree is sampled.</summary>
+    public TimeSpan SampleEvery { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>The longest line of standard output read as a line, in bytes.</summary>
+    public int LineCap { get; init; } = DEFAULT_LINE_CAP;
+
+    /// <summary>The most standard output read, in bytes.</summary>
+    public long OutputCap { get; init; } = DEFAULT_OUTPUT_CAP;
+
+    /// <summary>How much of the end of standard error is kept, in characters.</summary>
+    public int ErrorTail { get; init; } = DEFAULT_ERROR_TAIL;
+
+    #endregion
+}

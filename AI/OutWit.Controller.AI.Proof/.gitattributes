@@ -1,0 +1,3 @@
+# The controller's own Lean module is built on the node from the text the assembly carries, and a
+# compiled module is compared by its bytes: line feeds on every checkout.
+*.lean text eol=lf
