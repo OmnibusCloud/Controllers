@@ -16,6 +16,7 @@ internal sealed class ProofLangSourceStats
     private const int MOST_KEPT_OF_A_KIND = 6;
     private const int SNIPPET_CHARACTERS = 120;
     private const char LINE_FEED = '\n';
+    private const string HASH = "#";
 
     #endregion
 
@@ -136,24 +137,49 @@ internal sealed class ProofLangSourceStats
         var commands = ProofLangSplitter.Split(read);
         var taken = new bool[code.Length];
         Commands += commands.Count;
-        foreach (var command in commands)
+        for (var index = 0; index < commands.Count; index++)
         {
+            var command = commands[index];
             var head = read.CodeToken(command.Head);
             read.IsIn(head, ProofLangWords.COMMANDS, out var length);
             Bump(Heads, read.Text.Substring(head.Offset, head.Kind == ProofLangTokenKind.HashWord ? head.Length : length));
             for (var at = command.Start; at <= command.Head; at++)
                 taken[at] = true;
+
+            CountOptions(read, command, index + 1 < commands.Count ? commands[index + 1].Start : code.Length);
         }
 
         for (var at = 0; at < code.Length; at++)
         {
             var token = read.CodeToken(at);
-            if (taken[at] || !read.IsWord(token) || (token.Offset > 0 && read.Text[token.Offset - 1] != LINE_FEED))
+            if (token.Offset > 0 && read.Text[token.Offset - 1] != LINE_FEED)
+                continue;
+
+            // A hash sign at the start of a line that starts no command of the table: a hash command the table may lack.
+            if (read.IsSymbol(token, HASH) && at + 1 < code.Length && read.CodeToken(at + 1) is { Kind: ProofLangTokenKind.Name } name && name.Offset == token.End)
+                Bump(HashSignsAtLineStart, HASH + read.Span(name).ToString());
+
+            if (taken[at] || !read.IsWord(token))
                 continue;
 
             // A keyword of the tables that starts no command here (an `open ... in` inside a term) is no unknown word.
             if (!read.IsIn(token, ProofLangWords.COMMANDS) && !read.IsIn(token, ProofLangWords.MODIFIERS))
                 Bump(Words, read.Span(token).ToString());
+        }
+    }
+
+    /// <summary>
+    /// Counts the options set by a prefix (<c>set_option ... in</c>) in a command: in the proofs
+    /// of a declaration (before its keyword or inside it), or anywhere else.
+    /// </summary>
+    private void CountOptions(ProofLangText read, ProofLangCommand command, int end)
+    {
+        var head = read.CodeToken(command.Head);
+        var counts = read.IsWord(head) && read.IsIn(head, ProofLangWords.DECLARATIONS) ? OptionsInDeclarations : OptionsElsewhere;
+        for (var at = command.Start; at + 1 < end; at++)
+        {
+            if (at != command.Head && read.IsWord(read.CodeToken(at), ProofLangWords.SET_OPTION) && read.CodeToken(at + 1).Kind == ProofLangTokenKind.Name)
+                Bump(counts, read.Span(read.CodeToken(at + 1)).ToString());
         }
     }
 
@@ -231,8 +257,17 @@ internal sealed class ProofLangSourceStats
     /// <summary>The symbols a character literal stands directly behind.</summary>
     public Dictionary<string, long> CharactersBehindSymbols { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The words behind a hash sign.</summary>
+    /// <summary>The commands of a hash sign, by the entry of the table.</summary>
     public Dictionary<string, long> HashWords { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The hash signs at the start of a line, a name directly behind, that start no command of the table: the sign and the name.</summary>
+    public Dictionary<string, long> HashSignsAtLineStart { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The options set by <c>set_option ... in</c> in a declaration, before its keyword or inside it: what proofs set.</summary>
+    public Dictionary<string, long> OptionsInDeclarations { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The options set by <c>set_option ... in</c> in any other command.</summary>
+    public Dictionary<string, long> OptionsElsewhere { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The commands by their keyword.</summary>
     public Dictionary<string, long> Heads { get; } = new(StringComparer.Ordinal);

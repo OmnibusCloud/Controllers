@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OutWit.Controller.AI.Proof.Model.Lang;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Lang.Real;
@@ -9,7 +10,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Lang.Real;
 /// end without a refusal, its tokens are the file, and what the reading counted is pinned: the
 /// files and the bytes, the commands by their keyword, the words at the start of a line that
 /// the splitter took for no command (where a command keyword its table does not hold would
-/// show), and the stretches the lexer is not sure of. The sources are not in the repository:
+/// show), the hash signs at the start of a line that start no command of the table of hash
+/// commands (none), the options the proofs set with <c>set_option ... in</c> (every option a
+/// text may set among them), and the stretches the lexer is not sure of. The sources are not in the repository:
 /// the job "texts" of the workflow fetches them, and here a missing folder is a failure on the
 /// build server and a skip elsewhere.
 /// </summary>
@@ -26,7 +29,9 @@ public sealed class ProofLangSourcesTests
     private const string PATTERN = "*.lean";
     private const string COMMANDS_FILE = "sources-commands.tsv";
     private const string WORDS_FILE = "sources-words.tsv";
+    private const string OPTIONS_FILE = "sources-options.tsv";
     private const int WORDS_KEPT = 100;
+    private const int OPTIONS_KEPT = 100;
     private const int SHOWN = 25;
     private const char COLUMN = '\t';
 
@@ -70,7 +75,9 @@ public sealed class ProofLangSourcesTests
 
         watch.Stop();
         var words = stats.Words.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal).Take(WORDS_KEPT).ToList();
+        var options = stats.OptionsInDeclarations.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal).Take(OPTIONS_KEPT).ToList();
         Print(stats, watch.Elapsed, words);
+        PrintOptions(stats, options);
 
         Assert.Multiple(() =>
         {
@@ -84,6 +91,11 @@ public sealed class ProofLangSourcesTests
             Assert.That(stats.Unsure, Is.EquivalentTo(UNSURE), "what the lexer is not sure of");
             Assert.That(stats.Heads, Is.EquivalentTo(Pinned(COMMANDS_FILE)), "the commands by their keyword");
             Assert.That(words, Is.EqualTo(Pinned(WORDS_FILE).ToList()), "the words at the start of a line that start no command");
+            Assert.That(stats.HashSignsAtLineStart, Is.Empty, "a hash sign that starts a line starts a command of the table");
+            Assert.That(options, Is.EqualTo(Pinned(OPTIONS_FILE).ToList()), "the options the proofs set with set_option ... in");
+            foreach (var option in ProofLangOptions.ALLOWED)
+                Assert.That(stats.OptionsInDeclarations.GetValueOrDefault(option), Is.Positive, $"{option}, an option a text may set, is set by proofs of Mathlib");
+
             Assert.That(watch.Elapsed, Is.LessThan(TIME));
         });
     }
@@ -121,6 +133,19 @@ public sealed class ProofLangSourcesTests
         output.WriteLine($"words at the start of a line that start no command: {stats.Words.Count} different, {stats.Words.Values.Sum()} in all; the most frequent {words.Count}:");
         foreach (var (word, count) in words)
             output.WriteLine($"WORD{COLUMN}{word}{COLUMN}{count}");
+    }
+
+    private static void PrintOptions(ProofLangSourceStats stats, List<KeyValuePair<string, long>> options)
+    {
+        var output = TestContext.Out;
+        var unused = ProofLangHashCommands.ALL.Where(entry => !stats.HashWords.ContainsKey(entry)).Order(StringComparer.Ordinal).ToList();
+        output.WriteLine($"entries of the table of hash commands no file uses: {unused.Count}: {string.Join(" ", unused)}");
+        Table(output, "HASH-AT-LINE-START", stats.HashSignsAtLineStart, int.MaxValue);
+        output.WriteLine($"options set by set_option ... in, in declarations: {stats.OptionsInDeclarations.Count} different, {stats.OptionsInDeclarations.Values.Sum()} in all; elsewhere: {stats.OptionsElsewhere.Count} different, {stats.OptionsElsewhere.Values.Sum()} in all");
+        foreach (var (option, count) in options)
+            output.WriteLine($"OPTION{COLUMN}{option}{COLUMN}{count}{(ProofLangOptions.ALLOWED.Contains(option) ? $"{COLUMN}allowed" : "")}");
+
+        Table(output, "OPTION-ELSEWHERE", stats.OptionsElsewhere, int.MaxValue);
     }
 
     private static void Table(TextWriter output, string name, Dictionary<string, long> counts, int most)

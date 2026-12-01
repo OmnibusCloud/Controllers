@@ -21,11 +21,36 @@ internal static class ProofLangData
     private const string REAL = "Lang/Real";
     private const string GOLDEN_LIST = "golden/list.tsv";
     private const string MATHLIB_COMMIT = "MATHLIB_COMMIT";
+    private const string MATHLIB_LEAN = "MATHLIB_LEAN_GITHASH";
+    private const string MANIFEST = "mathlib.manifest.json";
+    private const string LIBRARIES = "libraries";
+    private const string LIBRARIES_LIST = "libraries.list";
+    private const string LEAN = "lean";
     private const char COLUMN = '\t';
 
     #endregion
 
     #region Functions
+
+    /// <summary>
+    /// The folders of the sources Mathlib is built from and does not hold: Lean's own at the
+    /// commit the pins name for Mathlib's Lean, then every package of Mathlib's manifest at the
+    /// commit the manifest names. Ignores the calling test when they are not on this machine
+    /// (fails it on the build server).
+    /// </summary>
+    /// <returns>Each source's name and folder, Lean's first.</returns>
+    public static List<(string Name, string Folder)> RequireLibraries()
+    {
+        var list = Require(Path.Combine(Folder(), LIBRARIES_LIST), isFolder: false, "the sources of Mathlib's libraries are");
+        var rows = File.ReadAllLines(list).Where(line => line.Length > 0).Select(line => line.Split(' ')).ToList();
+        using var manifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder(), MANIFEST)));
+        var packages = manifest.RootElement.GetProperty("packages").EnumerateArray()
+            .ToDictionary(package => package.GetProperty("name").GetString()!, package => package.GetProperty("rev").GetString()!, StringComparer.Ordinal);
+
+        Assert.That(rows[0], Is.EqualTo(new[] { LEAN, rows[0][1], ProofExportData.Pins()[MATHLIB_LEAN] }), "Lean's sources first, at the commit the pins name for Mathlib's Lean");
+        Assert.That(rows.Skip(1).ToDictionary(row => row[0], row => row[2], StringComparer.Ordinal), Is.EquivalentTo(packages), "every package of Mathlib's manifest, at its commit");
+        return rows.Select(row => (row[0], Path.Combine(Folder(), LIBRARIES, row[0]))).ToList();
+    }
 
     /// <summary>The golden list as committed: one row an item, by the names of the columns.</summary>
     /// <returns>The rows in the list's order.</returns>
