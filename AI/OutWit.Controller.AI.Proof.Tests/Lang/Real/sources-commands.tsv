@@ -8,7 +8,6 @@ instance	29837
 section	27578
 namespace	15144
 open	13786
-module	9514
 example	6345
 alias	6317
 abbrev	3842
@@ -230,7 +229,6 @@ register_linter_set	3
 #𝕜	2
 declare_syntax_cat	2
 dsimproc_decl	2
-prelude	2
 register_label_attr	2
 #Bool	1
 #Cardinal	1

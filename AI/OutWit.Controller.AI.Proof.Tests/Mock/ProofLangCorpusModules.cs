@@ -39,7 +39,7 @@ internal static class ProofLangCorpusModules
         yield return Module("an import without a module", "import\n" + THEOREM, syntax, 1, "import");
         yield return Module("an import inside a statement cuts the theorem short", "theorem a : (import Mathlib) := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "(");
         yield return Module("a public import", "public import Mathlib", command, 1, "public");
-        yield return Module("the keyword that makes a file a module of the new kind", "module\nimport Mathlib", command, 1, "module");
+        yield return Module("the word that makes a file a module of the new kind: a word of the header, no command", "module\nimport Mathlib", syntax, 1, "module");
 
         yield return Module("a definition with an attribute", "@[simp] def f : Nat := 1", attribute, 1, "@[");
         yield return Module("a theorem with an attribute", "@[simp] " + THEOREM, attribute, 1, "@[");

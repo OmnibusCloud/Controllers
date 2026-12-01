@@ -74,7 +74,7 @@ internal static class ProofLangWords
     /// <summary>The keywords that start a command of Lean itself, declarations aside.</summary>
     private static readonly string[] CORE_COMMANDS =
     [
-        NAMESPACE, SECTION, END, OPEN, "export", "universe", "variable", "include", "omit", "mutual", SET_OPTION, ATTRIBUTE, IMPORT, "module", "prelude", "deriving",
+        NAMESPACE, SECTION, END, OPEN, "export", "universe", "variable", "include", "omit", "mutual", SET_OPTION, ATTRIBUTE, IMPORT, "deriving",
         "syntax", "macro", "macro_rules", "elab", "elab_rules", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "declare_syntax_cat", "binder_predicate",
         "initialize", "builtin_initialize", "run_cmd", "run_elab", "run_meta", "unif_hint", "add_decl_doc", "init_quot", "unlock_limits", "seal", "unseal", "recall",
         "reprove", "recommended_spelling", "register_builtin_option", "register_option", "register_simp_attr", "register_label_attr", "register_grind_attr",
