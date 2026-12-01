@@ -24,9 +24,10 @@ internal sealed class ProofProcessResult
     public double Seconds { get; init; }
 
     /// <summary>
-    /// The peak memory of the tree, in bytes: on Windows the peak commit of its Job Object; on
-    /// Linux and macOS the larger of the sampled resident memory of the process group and the
-    /// kernel's account of the program's own peak resident set.
+    /// The peak memory of the tree, in bytes: on Windows the peak commit of its Job Object (which
+    /// counts a charge the cap refused); on Linux the largest sample of the resident memory of the
+    /// process group; on macOS the larger of that and the kernel's account of the program's own
+    /// peak resident set.
     /// </summary>
     public long PeakMemory { get; init; }
 

@@ -11,7 +11,8 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// first instruction (started by <c>posix_spawn</c> into a new group), so that whatever it starts
 /// is in the group unless it leaves it on purpose, and a kill of the group ends all of it. The
 /// group runs at nice 10. Its memory is the resident memory of the group's processes, sampled:
-/// on Linux from <c>/proc</c>, on macOS from the system's list of the group.
+/// on Linux from <c>/proc</c>, on macOS from the system's list of the group; on macOS the kernel's
+/// account of the program's own peak is taken beside the samples.
 /// <para>
 /// The group's number is the program's own; after the program has ended and been waited for, a
 /// kill of the group reaches what is left of it, unless the system has given the number to a
@@ -273,8 +274,11 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
         else if (signal != 0x7f)
             m_signal = signal;
 
-        // Linux reports the peak resident set in kilobytes, macOS in bytes.
-        m_ownPeak = OperatingSystem.IsMacOS() ? maxResident : maxResident * 1024;
+        // macOS reports the program's own peak resident set, in bytes. Linux does not, for a
+        // program started this way: the child runs in the parent's memory until it runs the
+        // program, and the kernel counts the parent's resident set as the child's peak. There the
+        // samples alone say the peak.
+        m_ownPeak = OperatingSystem.IsMacOS() ? maxResident : 0;
     }
 
     /// <summary>The resident memory of the group's processes, from their lines in <c>/proc</c>.</summary>
