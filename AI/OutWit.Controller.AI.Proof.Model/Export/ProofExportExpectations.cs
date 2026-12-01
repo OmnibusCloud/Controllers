@@ -19,15 +19,18 @@ public sealed class ProofExportExpectations
     /// <summary>
     /// The theorems the export must declare as theorems, each by its full name with a dot between
     /// its parts (<c>Marton.pfr_conjecture</c>). At most <see cref="ProofExportLimits.THEOREMS"/>
-    /// names of at most <see cref="ProofExportLimits.THEOREM_NAME_BYTES"/> bytes each: a list past
-    /// that is refused as a missing theorem, since nothing can be found for it.
+    /// names, of at most <see cref="ProofExportLimits.THEOREM_NAME_BYTES"/> bytes each and of at
+    /// most <see cref="ProofExportLimits.THEOREM_PARTS"/> parts together (a start that several
+    /// names share counted once), each of them well-formed text (no half of a surrogate pair). A
+    /// list past one of these limits is refused as a missing theorem, since nothing can be found
+    /// for it, and the reason names the limit.
     /// </summary>
     public IReadOnlyList<string> Theorems { get; init; } = [];
 
     /// <summary>
     /// The size of the export, decompressed, in bytes; 0: not stated. The table of the
-    /// repeated-entry rule is sized from it before the first entry is read. An export larger than
-    /// stated may fill the table, and then the rule is left out and the verdict says so.
+    /// repeated-entry rule is sized from it, and made when the first entry is read. An export
+    /// larger than stated may fill the table, and then the rule is left out and the verdict says so.
     /// </summary>
     public long Bytes { get; init; }
 
