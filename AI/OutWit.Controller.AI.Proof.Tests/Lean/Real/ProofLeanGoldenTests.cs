@@ -46,6 +46,18 @@ public sealed class ProofLeanGoldenTests
     /// <summary>A flip: an item that ends this close to its budget, as a share of it, may land on either side.</summary>
     private const double FLIP_SHARE = 0.001;
 
+    /// <summary>
+    /// The items the assembled text gives another verdict than the list, with the verdict it
+    /// gives. The list was made with the challenge elaborated under the set's budget and the
+    /// solution under the item's own; the assembler writes one budget before anything of the item,
+    /// so an item made with a budget below what its statement takes to elaborate is a challenge
+    /// that does not elaborate under the job's budget.
+    /// </summary>
+    private static readonly Dictionary<string, string> BY_THE_ASSEMBLY = new(StringComparer.Ordinal)
+    {
+        ["made-budget_low-h-dd609a30-4b81"] = ProofCheckWords.CHALLENGE_ERROR
+    };
+
     #endregion
 
     #region Fields
@@ -108,6 +120,15 @@ public sealed class ProofLeanGoldenTests
             }
 
             var got = Word(result);
+            if (BY_THE_ASSEMBLY.TryGetValue(id, out var assembled))
+            {
+                TestContext.Out.WriteLine($"{id}: {got} (the list: {expected}; the assembled text: {assembled}): {Shown(result.FirstError)}");
+                if (got != assembled)
+                    differences.Add($"{id}: {got}, expected {assembled} by the assembly");
+
+                continue;
+            }
+
             if (got == expected)
                 continue;
 
