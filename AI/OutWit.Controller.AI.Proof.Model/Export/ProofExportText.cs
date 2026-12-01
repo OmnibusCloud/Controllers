@@ -168,7 +168,7 @@ internal static class ProofExportText
     /// U+202F, U+2060 to U+206F, U+FEFF), the replacement character and its neighbours (U+FFF0 to
     /// U+FFFF) and the tag characters (U+E0000 to U+E007F).
     /// </summary>
-    private static bool IsHidden(int scalar)
+    internal static bool IsHidden(int scalar)
     {
         return scalar < 0x20
                || scalar is >= 0x7F and <= 0x9F

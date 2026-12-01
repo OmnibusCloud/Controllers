@@ -29,6 +29,14 @@
       "4: Format: String = \"\"",
       "5: Lean: String = \"\"",
       "6: LeanGithash: String = \"\""
+    ],
+    "ProofRefusalData": [
+      "0: Index: Int32 = 0",
+      "1: Field: String = \"\"",
+      "2: Line: Int32 = 0",
+      "3: Construct: String = \"\"",
+      "4: Code: String = \"\"",
+      "5: Reason: String = \"\""
     ]
   }
 }

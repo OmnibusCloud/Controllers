@@ -3,6 +3,7 @@ using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
+using OutWit.Controller.AI.Proof.Model.Lang;
 
 namespace OutWit.Controller.AI.Proof.Tests.Model;
 
@@ -47,6 +48,16 @@ public sealed class ProofModelDataTests
         LeanGithash = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
     };
 
+    private static readonly ProofRefusalData REFUSAL = new()
+    {
+        Index = 41,
+        Field = "solution",
+        Line = 7,
+        Construct = "run_cmd",
+        Code = ProofRefusalCodes.COMMAND_NOT_ALLOWED,
+        Reason = "a reason"
+    };
+
     #endregion
 
     #region Value Tests
@@ -56,11 +67,15 @@ public sealed class ProofModelDataTests
     {
         var check = MemoryPackSerializer.Deserialize<ProofExportCheckData>(MemoryPackSerializer.Serialize(CHECK))!;
         var meta = MemoryPackSerializer.Deserialize<ProofExportMetaData>(MemoryPackSerializer.Serialize(META))!;
+        var refusal = MemoryPackSerializer.Deserialize<ProofRefusalData>(MemoryPackSerializer.Serialize(REFUSAL))!;
 
         Assert.Multiple(() =>
         {
             Assert.That(check.Is(CHECK), Is.True);
             Assert.That(meta.Is(META), Is.True);
+            Assert.That(refusal.Is(REFUSAL), Is.True);
+            Assert.That(refusal.Construct, Is.EqualTo("run_cmd"));
+            Assert.That(refusal.Index, Is.EqualTo(41));
             Assert.That(check.Lines, Is.EqualTo(8_787_577));
             Assert.That(check.DuplicatesChecked, Is.True);
             Assert.That(meta.LeanGithash, Is.EqualTo(META.LeanGithash));
@@ -73,7 +88,7 @@ public sealed class ProofModelDataTests
     {
         Assert.Multiple(() =>
         {
-            foreach (var model in new ModelBase[] { CHECK, META })
+            foreach (var model in new ModelBase[] { CHECK, META, REFUSAL })
             {
                 var clone = model.Clone();
                 Assert.That(clone, Is.Not.SameAs(model));
@@ -91,6 +106,7 @@ public sealed class ProofModelDataTests
 
             Assert.That(CHECK.Is(META), Is.False);
             Assert.That(META.Is(CHECK), Is.False);
+            Assert.That(REFUSAL.Is(META), Is.False);
         });
     }
 
@@ -118,6 +134,32 @@ public sealed class ProofModelDataTests
 
         Assert.That(text, Does.Contain("accepted").And.Contain("8787577").And.Contain("62656").And.Contain("354"));
         Assert.That(text, Does.Not.Contain("a reason").And.Not.Contain("aaaa").And.Not.Contain("bbbb"));
+    }
+
+    [Test]
+    public void ARefusalSaysWhereItIsAndItsCodeButNothingOfTheTextTest()
+    {
+        var text = REFUSAL.ToString();
+
+        Assert.That(text, Does.Contain("41").And.Contain("solution").And.Contain("7").And.Contain("command_not_allowed"));
+        Assert.That(text, Does.Not.Contain("a reason").And.Not.Contain("run_cmd"), "what a stranger wrote stays out of a log line");
+        Assert.That(new ProofRefusalData().Code, Is.Empty, "an object nothing has filled names no rule");
+    }
+
+    [Test]
+    public void TheCodesOfATextAreTheNineOfTheContractTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofRefusalCodes.All, Is.EquivalentTo(new[]
+            {
+                "text_too_long", "character_not_allowed", "syntax_error", "command_not_allowed", "attribute_not_allowed", "option_not_allowed", "declaration_count",
+                "name_mismatch", "challenge_invalid"
+            }));
+            Assert.That(ProofRefusalCodes.All.Intersect(ProofExportCodes.All), Is.Empty, "no word means one thing for an export and another for a text");
+            Assert.That(ProofRefusalCodes.All, Has.None.EqualTo(ProofExportCodes.ACCEPTED));
+            Assert.That(() => ((ICollection<string>)ProofRefusalCodes.All).Add("another"), Throws.InstanceOf<NotSupportedException>(), "no caller can change the set");
+        });
     }
 
     [Test]
