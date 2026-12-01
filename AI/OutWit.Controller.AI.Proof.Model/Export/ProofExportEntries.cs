@@ -5,6 +5,10 @@ namespace OutWit.Controller.AI.Proof.Model.Export;
 /// Every entry is written into the table as its keys (<see cref="ProofExportKeys"/>), and an
 /// entry whose last key is in the table already repeats an earlier one, exactly.
 /// <para>
+/// The table is made when the first entry asks for it, with the slots decided before: an export
+/// that is refused before it has an entry (at its meta line, say) costs no table.
+/// </para>
+/// <para>
 /// The rule is left out, for the rest of the export, when the export has more entries than the
 /// rule covers or when the table gives up (<see cref="ProofExportTable"/>); the table is let go
 /// then, and <see cref="Checked"/> says so.
@@ -15,8 +19,10 @@ internal sealed class ProofExportEntries
     #region Fields
 
     private readonly long m_maxEntries;
+    private readonly Func<ulong, ulong>? m_hash;
 
     private ProofExportTable? m_table;
+    private bool m_leftOut;
 
     private long m_count;
     private long m_keys;
@@ -33,15 +39,15 @@ internal sealed class ProofExportEntries
     #region Constructors
 
     /// <summary>
-    /// Starts the rule with an empty table.
+    /// Starts the rule. Nothing is allocated yet.
     /// </summary>
-    /// <param name="slots">The table's slots (<see cref="ProofExportTable.SlotsFor"/>).</param>
+    /// <param name="slots">The slots the table will have (<see cref="ProofExportTable.SlotsFor"/>).</param>
     /// <param name="maxEntries">The most entries the rule covers.</param>
     /// <param name="hash">A hash in place of the table's own, for a test; null otherwise.</param>
     public ProofExportEntries(long slots, long maxEntries, Func<ulong, ulong>? hash = null)
     {
         m_maxEntries = maxEntries;
-        m_table = new ProofExportTable(slots, hash);
+        m_hash = hash;
         Slots = slots;
     }
 
@@ -183,6 +189,7 @@ internal sealed class ProofExportEntries
     /// <returns>True when the entry repeats an earlier one.</returns>
     public bool Mdata(ReadOnlySpan<byte> data, ulong expression)
     {
+        Metadata++;
         return Text(ProofExportKeys.MDATA_TEXT, 0, data, out var last, out _)
                && Whole(ProofExportKeys.Key(ProofExportKeys.MDATA, last, expression));
     }
@@ -191,7 +198,7 @@ internal sealed class ProofExportEntries
     /// <param name="name">The constant's name.</param>
     public void ConstStart(ulong name)
     {
-        m_constAlive = m_table != null;
+        m_constAlive = !m_leftOut;
         m_constFirst = true;
         m_constPending = false;
         m_constLink = name;
@@ -236,10 +243,11 @@ internal sealed class ProofExportEntries
     /// <summary>Puts the last key of an entry. True when it was there: the entry repeats an earlier one.</summary>
     private bool Whole(ulong key)
     {
-        if (m_table == null)
+        var table = m_table ?? Table();
+        if (table == null)
             return false;
 
-        if (m_table.TryAdd(key, out _, out var added))
+        if (table.TryAdd(key, out _, out var added))
             return !added;
 
         GiveUp();
@@ -250,10 +258,11 @@ internal sealed class ProofExportEntries
     private bool Part(ulong key, out ulong slot)
     {
         slot = 0;
-        if (m_table == null)
+        var table = m_table ?? Table();
+        if (table == null)
             return false;
 
-        if (m_table.TryAdd(key, out var held, out _))
+        if (table.TryAdd(key, out var held, out _))
         {
             slot = held;
             return true;
@@ -283,7 +292,7 @@ internal sealed class ProofExportEntries
     {
         lastSlot = 0;
         repeated = false;
-        var table = m_table;
+        var table = m_table ?? Table();
         if (table == null)
             return false;
 
@@ -310,8 +319,18 @@ internal sealed class ProofExportEntries
         }
     }
 
+    /// <summary>The table, made when it is first asked for; null once the rule is left out.</summary>
+    private ProofExportTable? Table()
+    {
+        if (m_leftOut)
+            return null;
+
+        return m_table ??= new ProofExportTable(Slots, m_hash);
+    }
+
     private void GiveUp()
     {
+        m_leftOut = true;
         if (m_table == null)
             return;
 
@@ -325,10 +344,13 @@ internal sealed class ProofExportEntries
     #region Properties
 
     /// <summary>Whether the rule has run over every entry so far.</summary>
-    public bool Checked => m_table != null;
+    public bool Checked => !m_leftOut;
 
-    /// <summary>The slots of the table the rule started with.</summary>
+    /// <summary>The slots of the rule's table: decided when the rule starts, allocated when the first entry comes.</summary>
     public long Slots { get; }
+
+    /// <summary>The metadata nodes the export has held so far.</summary>
+    public long Metadata { get; private set; }
 
     /// <summary>The keys the table holds, or held when the rule was left out.</summary>
     public long Keys => m_table?.Keys ?? m_keys;

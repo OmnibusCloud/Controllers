@@ -8,7 +8,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Export;
 /// <summary>
 /// What a run of the pre-check keeps whatever the export: one pass over a stream that cannot
 /// seek, the same verdict however the bytes arrive, a memory that is decided before the first
-/// entry is read, cancellation and progress, and a stream that stays the caller's.
+/// entry is read and taken no sooner, cancellation and progress, and a stream that stays the
+/// caller's.
 /// </summary>
 [TestFixture]
 public sealed class ProofExportRunTests
@@ -17,6 +18,7 @@ public sealed class ProofExportRunTests
 
     private const long KIBIBYTE = 1024;
     private const long MEBIBYTE = 1024 * KIBIBYTE;
+    private const long GIBIBYTE = 1024 * MEBIBYTE;
 
     /// <summary>What a run allocates whatever the export's size: its line buffer (64 KiB, then 1 MiB), its small objects.</summary>
     private const long FIXED_BYTES = 2 * MEBIBYTE;
@@ -162,7 +164,55 @@ public sealed class ProofExportRunTests
         {
             Assert.That(verdict.DuplicatesChecked, Is.True);
             Assert.That(allocated, Is.LessThan(table + lists + FIXED_BYTES));
-            Assert.That(allocated, Is.GreaterThan(table), "the table is allocated whole, before the first entry");
+            Assert.That(allocated, Is.GreaterThan(table), "the table is allocated whole, at the first entry");
+        });
+    }
+
+    [Test]
+    public void AnExportRefusedAtItsFirstLineAllocatesNoTableTest()
+    {
+        // The stated size is the caller's word, and 16 GiB asks for the largest table there is
+        // (1.5 GB). A first line that is no meta line must not cost it: the table is made when
+        // the first entry is read, which is after the meta line was accepted.
+        const string anotherBuild = "0000000000000000000000000000000000000000";
+        var bytes = ProofExportSample.Base().Export.ToBytes();
+        var blob = ProofExportZstdTests.Compress(bytes, 3);
+        var small = new ProofExportExpectations { Lean = ProofExportBuilder.LEAN, LeanGithash = anotherBuild, Bytes = bytes.Length };
+        var stated = new ProofExportExpectations { Lean = ProofExportBuilder.LEAN, LeanGithash = anotherBuild, Bytes = 16 * GIBIBYTE };
+        var table = ProofExportTable.SlotsFor(stated.Bytes, ProofExportLimits.DUPLICATE_ENTRIES) * ProofExportTable.SLOT_BYTES;
+        Assert.That(table, Is.GreaterThan(GIBIBYTE));
+        ProofExportPrecheck.Check(new MemoryStream(bytes), small);
+        ProofExportZstd.Check(new MemoryStream(blob), small);
+        ProofExportZstd.Check(new MemoryStream(bytes), small);
+
+        // One after the other, each held to its bound before the next runs.
+        var plain = Measure(() => ProofExportPrecheck.Check(new MemoryStream(bytes), stated), "plain");
+        var compressed = Measure(() => ProofExportZstd.Check(new MemoryStream(blob), stated), "compressed");
+        var noZstd = Measure(() => ProofExportZstd.Check(new MemoryStream(bytes), stated), "no zstd");
+
+        ProofExportRuns.Refused(plain, ProofExportCodes.META_INVALID, 1);
+        ProofExportRuns.Refused(compressed, ProofExportCodes.META_INVALID, 1);
+        ProofExportRuns.Refused(noZstd, ProofExportCodes.COMPRESSION_INVALID, 0);
+    }
+
+    [Test]
+    public void AnExportOfItsMetaLineAloneAllocatesNoTableTest()
+    {
+        // Accepted, and nothing in it the rule could compare: no entry, no table.
+        var bytes = new ProofExportBuilder().ToBytes();
+        var stated = new ProofExportExpectations { Lean = ProofExportBuilder.LEAN, LeanGithash = ProofExportBuilder.GITHASH, Bytes = 64 * MEBIBYTE };
+        ProofExportPrecheck.Check(new MemoryStream(bytes), stated);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var verdict = ProofExportPrecheck.Check(new MemoryStream(bytes), stated);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        ProofExportRuns.Accepted(verdict);
+        Assert.Multiple(() =>
+        {
+            Assert.That(verdict.Lines, Is.EqualTo(1));
+            Assert.That(verdict.DuplicatesChecked, Is.True, "the rule ran over all there was");
+            Assert.That(allocated, Is.LessThan(FIXED_BYTES));
         });
     }
 
@@ -234,6 +284,18 @@ public sealed class ProofExportRunTests
     #endregion
 
     #region Tools
+
+    /// <summary>Runs a check, and holds what the run allocated to the fixed amount: no table.</summary>
+    private static ProofExportCheckData Measure(Func<ProofExportCheckData> check, string label)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var verdict = check();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        TestContext.Out.WriteLine($"{label}: {verdict.Verdict}, {allocated} bytes allocated");
+        Assert.That(allocated, Is.LessThan(FIXED_BYTES), label);
+        return verdict;
+    }
 
     /// <summary>An export of so many applications (a tree two wide, so no term is deep) and names, with one theorem at its end.</summary>
     private static ProofExportBuilder Large(int expressions, int names = 0)
