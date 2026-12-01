@@ -145,10 +145,15 @@ pass, with both digests and every rule:
 | Export | Size | Lines | Time | Memory |
 |---|---|---|---|---|
 | the shorter RH/GRH formalization (compact) | 5.17 GB, 0.66 GB compressed | 94.9 million | 49 s | 1.44 GB allocated by the run; the process's peak working set 1.57 GB |
+| all of Mathlib at v4.36.0 | 6.33 GB, 1.04 GB compressed | 112.1 million | 48 s | 1.76 GB allocated by the run |
 | PFR | 0.47 GB | 8.8 million | 4.4 s | |
 | Carleson | 0.49 GB | 9.1 million | 5.1 s | |
 
 These exports need 1.05 to 1.10 keys an entry and leave their tables 53 to 64 % full.
+
+The bounds stand far above what these exports hold. In all of Mathlib the largest number
+literal has 1,085 digits, the deepest term is 1,221 and the longest line 2.7 MB; in the RH/GRH
+export 1,366 digits, 1,572 and 5 KB.
 
 ### The repeated-entry rule, and what a hash collision does
 

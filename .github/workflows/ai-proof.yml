@@ -172,7 +172,7 @@ jobs:
   # v4.36.0 from its own cache, the exporter over the whole library), held to its pinned digest,
   # and read by the pre-check with every bound at its ceiling.
   mathlib:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mathlib) || github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && inputs.mathlib
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

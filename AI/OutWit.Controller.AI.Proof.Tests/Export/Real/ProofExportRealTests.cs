@@ -32,8 +32,8 @@ public sealed class ProofExportRealTests
     /// <summary>The lists of a run grow a block of 64 KiB at a time.</summary>
     private const long BLOCK_BYTES = 64 * 1024;
 
-    /// <summary>The large export is read in about a minute on a hosted runner of four cores; this is the bound a slow one is held to.</summary>
-    private static readonly TimeSpan LARGE_TIME = TimeSpan.FromMinutes(4);
+    /// <summary>The large export is read in under a minute on a hosted runner of four cores (49 s when first measured); this is the bound a slow one is held to.</summary>
+    private static readonly TimeSpan LARGE_TIME = TimeSpan.FromMinutes(3);
 
     /// <summary>The most memory the test process holds while it reads the large export: the table (1.25 GB), two bytes an expression (0.19 GB), the decoder, the runtime.</summary>
     private const long LARGE_WORKING_SET = 2 * GIBIBYTE;
