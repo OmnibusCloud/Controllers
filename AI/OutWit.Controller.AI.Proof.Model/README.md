@@ -139,6 +139,17 @@ For the largest export measured (5.17 GB, 94.7 million entries) that is a table 
 0.19 GB beside it; for a completed formalization of half a gigabyte, 0.14 GB and 0.02 GB.
 Nothing grows by doubling.
 
+Measured on a hosted build runner of four cores, each export read from its zstd form in one
+pass, with both digests and every rule:
+
+| Export | Size | Lines | Time | Memory |
+|---|---|---|---|---|
+| the shorter RH/GRH formalization (compact) | 5.17 GB, 0.66 GB compressed | 94.9 million | 49 s | 1.44 GB allocated by the run; the process's peak working set 1.57 GB |
+| PFR | 0.47 GB | 8.8 million | 4.4 s | |
+| Carleson | 0.49 GB | 9.1 million | 5.1 s | |
+
+These exports need 1.05 to 1.10 keys an entry and leave their tables 53 to 64 % full.
+
 ### The repeated-entry rule, and what a hash collision does
 
 A canonical export writes every name, level and expression once. Kernels differ on a file that

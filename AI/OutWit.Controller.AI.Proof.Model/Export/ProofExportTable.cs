@@ -41,8 +41,8 @@ internal sealed class ProofExportTable
     private const int SURE_DENOMINATOR = 4;
 
     // A large export gets a slot for every 34 of its bytes, and BASE_SLOTS beside them. The
-    // exports measured need a key for about every 48 bytes (an entry for every 54, 1.13 keys an
-    // entry), which leaves such a table about seven tenths full.
+    // exports measured need a key for every 49 to 52 bytes (an entry for about every 54, 1.05 to
+    // 1.10 keys an entry), which leaves such a table about two thirds full.
     private const int BYTES_A_SLOT = 34;
 
     // The slots a large export gets beside those of its size, and the whole table of an export
