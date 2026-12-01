@@ -10,7 +10,9 @@ namespace OutWit.Controller.AI.Proof.Model.Export;
 /// these keys in this order and no other, each value a plain string of 1 to 64 printable ASCII
 /// characters. The exporter must be <c>lean4export</c>, the format of the line 3.1, and the Lean
 /// version and git hash the ones the caller expects, when it expects any. Whatever is wrong
-/// with the line is the one refusal <see cref="ProofExportCodes.META_INVALID"/>.
+/// with the line is the one refusal <see cref="ProofExportCodes.META_INVALID"/>, but for a blank
+/// outside a string, which is <see cref="ProofExportCodes.JSON_INVALID"/> on this line as on
+/// every other (<see cref="ProofExportBlanks"/>).
 /// </summary>
 internal static class ProofExportMetaLine
 {
@@ -41,6 +43,12 @@ internal static class ProofExportMetaLine
         if (!Utf8.IsValid(line))
         {
             refusal.Set(ProofExportCodes.JSON_INVALID, "it is not UTF-8");
+        }
+        else if (ProofExportBlanks.Outside(line))
+        {
+            meta.Verdict = ProofExportCodes.JSON_INVALID;
+            meta.Reason = ProofExportBlanks.REASON;
+            return meta;
         }
         else
         {

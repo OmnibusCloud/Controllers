@@ -78,28 +78,6 @@ public sealed class ProofExportAcceptTests
         });
     }
 
-    [Test]
-    public void BlanksBetweenTheTokensOfALineChangeNothingTest()
-    {
-        // JSON allows blanks between tokens, every reader of JSON reads them alike, and an entry
-        // is compared by what it holds: the blanks are no part of it.
-        var export = ProofExportSample.Base().Export;
-        var plain = ProofExportRuns.Check(export, [.. ProofExportSample.THEOREMS]);
-        for (var index = 1; index < export.Lines.Count; index++)
-            export.Lines[index] = export.Lines[index].Replace(":", " : ").Replace(",", " ,\t") + " \r";
-
-        var spaced = ProofExportRuns.Check(export, [.. ProofExportSample.THEOREMS]);
-
-        ProofExportRuns.Accepted(spaced);
-        Assert.Multiple(() =>
-        {
-            Assert.That(spaced.Names, Is.EqualTo(plain.Names));
-            Assert.That(spaced.Expressions, Is.EqualTo(plain.Expressions));
-            Assert.That(spaced.Constants, Is.EqualTo(plain.Constants));
-            Assert.That(spaced.DeepestTerm, Is.EqualTo(plain.DeepestTerm));
-        });
-    }
-
     #endregion
 
     #region Tools

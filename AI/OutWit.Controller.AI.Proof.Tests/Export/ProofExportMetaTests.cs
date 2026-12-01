@@ -46,6 +46,7 @@ public sealed class ProofExportMetaTests
         "[" + ProofExportBuilder.Meta() + "]",
         "",
         "meta",
+        "{\"meta\":\"a first line with a blank inside a string only\"}",
         // A value that cannot be shown and stored as it is.
         ProofExportBuilder.Meta(exporterVersion: ""),
         ProofExportBuilder.Meta(exporterVersion: "3.1.0 beta"),
@@ -59,8 +60,7 @@ public sealed class ProofExportMetaTests
         ProofExportBuilder.Meta(format: "3.1.7"),
         ProofExportBuilder.Meta(format: "3.1.12"),
         ProofExportBuilder.Meta(exporterVersion: "0.0.1-dev+build.5"),
-        ProofExportBuilder.Meta(exporterVersion: new string('1', ProofExportLimits.META_CHARACTERS)),
-        " " + ProofExportBuilder.Meta().Replace(":", " : ") + "\t"
+        ProofExportBuilder.Meta(exporterVersion: new string('1', ProofExportLimits.META_CHARACTERS))
     ];
 
     #endregion

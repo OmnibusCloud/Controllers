@@ -10,8 +10,9 @@ namespace OutWit.Controller.AI.Proof.Model.Export;
 /// kind is read by <see cref="ProofExportTerms"/> or <see cref="ProofExportDeclarations"/>; the
 /// index is bound here, after the whole line was read.
 /// <para>
-/// A line that is no UTF-8, or no JSON, is refused here: the runtime's JSON reader throws on
-/// such a text, and this is the one place that catches it.
+/// A line that is no UTF-8, holds a blank outside its strings (<see cref="ProofExportBlanks"/>),
+/// or is no JSON, is refused here: the runtime's JSON reader throws on a text that is no JSON,
+/// and this is the one place that catches it.
 /// </para>
 /// </summary>
 internal sealed class ProofExportLine
@@ -69,6 +70,9 @@ internal sealed class ProofExportLine
         m_book.BeginLine();
         if (!Utf8.IsValid(line))
             return m_refusal.Set(ProofExportCodes.JSON_INVALID, "the line is not UTF-8");
+
+        if (ProofExportBlanks.Outside(line))
+            return m_refusal.Set(ProofExportCodes.JSON_INVALID, ProofExportBlanks.REASON);
 
         try
         {

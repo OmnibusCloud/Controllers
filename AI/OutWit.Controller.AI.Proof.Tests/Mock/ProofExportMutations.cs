@@ -7,21 +7,24 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// <summary>
 /// What the fuzz does to a well-formed export, line by line: lines dropped, doubled and
 /// swapped, numbers changed, keys turned round, nests and digits and chains made long, entries
-/// written again, the tail written many times. Some of it leaves the export well formed, most of
-/// it does not; which, the pre-check has to say.
+/// written again, the tail written many times, blanks put between tokens and into strings. Some
+/// of it leaves the export well formed, most of it does not; which, the pre-check has to say.
 /// </summary>
 internal static class ProofExportMutations
 {
     #region Constants
 
     /// <summary>How many kinds of change there are.</summary>
-    public const int KINDS = 14;
+    public const int KINDS = 15;
 
     private const int MOST_NEST = 40;
     private const int MOST_DIGITS = 60;
     private const int MOST_CHAIN = 24;
     private const int LONG_LINE = 3_000;
     private const int MOST_ENTRIES = 600;
+    private const int MOST_TEXT = 1_500;
+
+    private static readonly string[] BLANKS = [" ", "\t", "\r"];
 
     private static readonly string[] NUMBERS = ["0", "1", "2", "7", "268435455", "268435456", "4294967296", "18446744073709551615", "18446744073709551616", "-1", "1.5", "1e3"];
 
@@ -95,7 +98,11 @@ internal static class ProofExportMutations
                 break;
 
             case 10:
-                lines[at] += new string(' ', random.Next(2) == 0 ? LONG_LINE : random.Next(64));
+                // A line too long whatever it holds, or a long one within the limit.
+                if (random.Next(2) == 0)
+                    lines[at] += new string(' ', LONG_LINE);
+                else
+                    lines.Add($"{{\"ie\":{Count(lines, "\"ie\":")},\"strVal\":\"{new string('x', random.Next(MOST_TEXT))}\"}}");
                 break;
 
             case 11:
@@ -108,6 +115,10 @@ internal static class ProofExportMutations
                 var next = Count(lines, "\"ie\":");
                 for (var more = random.Next(3) == 0 ? random.Next(MOST_ENTRIES) : random.Next(8); more >= 0; more--)
                     lines.Add($"{{\"bvar\":{1000 + next},\"ie\":{next++}}}");
+                break;
+
+            case 13:
+                lines[at] = Blank(lines[at], random);
                 break;
 
             default:
@@ -150,6 +161,19 @@ internal static class ProofExportMutations
     private static int Count(List<string> lines, string key)
     {
         return lines.Count(line => line.Contains(key, StringComparison.Ordinal));
+    }
+
+    /// <summary>Puts a blank into a line: at its start, at its end, or anywhere, which may be inside a string.</summary>
+    private static string Blank(string line, Random random)
+    {
+        var where = random.Next(4) switch
+        {
+            0 => 0,
+            1 => line.Length,
+            _ => random.Next(line.Length + 1)
+        };
+
+        return line.Insert(where, BLANKS[random.Next(BLANKS.Length)]);
     }
 
     /// <summary>Replaces one number of a line by another.</summary>
