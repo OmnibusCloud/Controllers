@@ -17,6 +17,9 @@ public sealed class ProofLangLimitTests
 
     private const string HEAD = "theorem foo (n : Nat) : n + 0 = n := by simp -- ";
 
+    /// <summary>How much of a text of the largest size is read as a challenge: within a challenge's bound whatever its characters are.</summary>
+    private const int CHALLENGE_CHARACTERS = 8_000;
+
     #endregion
 
     #region Size Tests
@@ -131,11 +134,11 @@ public sealed class ProofLangLimitTests
             var one = Stopwatch.StartNew();
             ProofLangRuns.Hold(ProofLangSanitizer.Solution(challenge, text).Refusal, text);
             ProofLangRuns.Hold(ProofLangSanitizer.Module(text, []).Refusal, text);
-            ProofLangRuns.Hold(ProofLangSanitizer.Challenge(text, new ProofLangLimits()).Refusal, text);
-            TestContext.Out.WriteLine($"{name}: {one.ElapsedMilliseconds} ms for {text.Length} characters, read as a solution, a module and a challenge");
+            ProofLangRuns.Hold(ProofLangSanitizer.Challenge(text[..CHALLENGE_CHARACTERS]).Refusal, text[..CHALLENGE_CHARACTERS]);
+            TestContext.Out.WriteLine($"{name}: {one.ElapsedMilliseconds} ms for {text.Length} characters, read as a solution and as a module, and its start as a challenge");
         }
 
-        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "texts of 64 KiB, each read three times: a quadratic reading of one of them takes far longer");
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "texts of 64 KiB, each read as a solution and as a module: a quadratic reading of one of them takes far longer");
     }
 
     #endregion
