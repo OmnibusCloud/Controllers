@@ -11,9 +11,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// body, assembled under the profile's header), its messages, its report.
 /// <para>
 /// The item's text, line by line: 1 <c>import Mathlib</c>, 2 <c>import WitProof</c>, 3 the
-/// budget, 4 <c>open Nat</c>, 5 the challenge's namespace, 6 its measuring command, 7 the
-/// challenge, 8 the end of its namespace, 9 the solution's measuring command, 10 the challenge's
-/// head, 11 and 12 the proof body, 13 the report command.
+/// item's budget, 4 <c>open Nat</c>, 5 the challenge's namespace, 6 its measuring command under
+/// the profile's budget, 7 the challenge, 8 the end of its namespace, 9 the solution's measuring
+/// command, 10 the challenge's head, 11 and 12 the proof body, 13 the report command. The lines
+/// are the same whatever the item's budget.
 /// </para>
 /// </summary>
 internal static class ProofLeanFixtures
@@ -49,12 +50,13 @@ internal static class ProofLeanFixtures
     #region Functions
 
     /// <summary>The item, assembled as a node assembles it.</summary>
+    /// <param name="budget">The item's budget, in thousands of heartbeats.</param>
     /// <returns>The item, in a folder that is never written.</returns>
-    public static ProofLeanItem Item()
+    public static ProofLeanItem Item(long budget = 200_000)
     {
         var challenge = ProofLangSanitizer.Challenge(CHALLENGE).Value!;
         var solution = ProofLangSanitizer.Solution(challenge, SOLUTION).Value!;
-        var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 };
+        var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = budget };
         var assembly = ProofLangAssembler.Assemble(header, solution, [ProofLangSanitizer.Open("Nat").Value!]);
         return new ProofLeanItem { Folder = Path.Combine(Path.GetTempPath(), "proof-lean-fixture"), Assembly = assembly, ImportLines = 2 };
     }

@@ -33,7 +33,7 @@ public sealed class ProofLangAssemblerTests
                 "open BigOperators Real",
                 "open Nat Finset",
                 "namespace WitProofChallenge",
-                "#wit_proof_measure \"challenge\" in",
+                "set_option maxHeartbeats 200000 in #wit_proof_measure \"challenge\" in",
                 "theorem foo (n : Nat) : n + 0 = n := by sorry",
                 "end WitProofChallenge",
                 "#wit_proof_measure \"solution\" in",
@@ -63,7 +63,7 @@ public sealed class ProofLangAssemblerTests
                 "import WitProof",
                 "set_option maxHeartbeats 200000",
                 "namespace WitProofChallenge",
-                "#wit_proof_measure \"challenge\" in",
+                "set_option maxHeartbeats 200000 in #wit_proof_measure \"challenge\" in",
                 "/-- The sum",
                 "with zero. -/",
                 "theorem A.foo (n : Nat) :",
@@ -89,6 +89,30 @@ public sealed class ProofLangAssemblerTests
             Assert.That(assembly.Solution.Contains(18) && assembly.Solution.Contains(20) && !assembly.Solution.Contains(17) && !assembly.Solution.Contains(21), Is.True);
             Assert.That(assembly.Head.Contains(0), Is.False);
             Assert.That(default(ProofLangSpan).Contains(0), Is.False, "a part a text has not holds no line");
+        });
+    }
+
+    [Test]
+    public void TheChallengeIsHeldToTheProfilesBudgetAndTheSolutionToTheItemsTest()
+    {
+        var solution = ProofLangRuns.Solution("by\n  simp").Value!;
+        var budgets = new long[] { 1, 21, ProofLangHeader.CHALLENGE_MAX_HEARTBEATS, 400_000, 10_000_000 };
+        var assemblies = budgets.Select(budget => ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = budget }, solution)).ToList();
+        var spans = assemblies.Select(assembly => (assembly.Header, assembly.Challenge, assembly.Head, assembly.Solution, assembly.Report)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofLangHeader.CHALLENGE_MAX_HEARTBEATS, Is.EqualTo(200_000), "the profile's budget is Lean's default");
+            Assert.That(spans.Distinct(), Has.Exactly(1).Items, "every part keeps its lines whatever the item's budget");
+            for (var index = 0; index < budgets.Length; index++)
+            {
+                var assembly = assemblies[index];
+                var lines = assembly.Text.Split('\n');
+                Assert.That(lines[2], Is.EqualTo($"set_option maxHeartbeats {budgets[index]}"), "the item's budget stands before anything of the item");
+                Assert.That(lines[assembly.Challenge.First - 2], Is.EqualTo("set_option maxHeartbeats 200000 in #wit_proof_measure \"challenge\" in"), "the challenge's command is under the profile's budget, set around its measuring command");
+                Assert.That(lines[assembly.Challenge.Last + 1], Is.EqualTo("#wit_proof_measure \"solution\" in"), "the solution's command is under the item's budget");
+                Assert.That(assembly.Text.Split("set_option maxHeartbeats ").Length - 1, Is.EqualTo(2), "two budgets and no more");
+            }
         });
     }
 
@@ -132,7 +156,7 @@ public sealed class ProofLangAssemblerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(string.Join('\n', own), Does.Contain($"namespace {ProofLangPrelude.NAMESPACE}\n{ProofLangPrelude.MEASURE} \"{ProofLangPrelude.CHALLENGE}\" in\nend {ProofLangPrelude.NAMESPACE}\n{ProofLangPrelude.MEASURE} \"{ProofLangPrelude.SOLUTION}\" in\n{ProofLangPrelude.REPORT} foo {ProofLangPrelude.NAMESPACE}.foo"));
+            Assert.That(string.Join('\n', own), Does.Contain($"namespace {ProofLangPrelude.NAMESPACE}\nset_option maxHeartbeats {ProofLangHeader.CHALLENGE_MAX_HEARTBEATS} in {ProofLangPrelude.MEASURE} \"{ProofLangPrelude.CHALLENGE}\" in\nend {ProofLangPrelude.NAMESPACE}\n{ProofLangPrelude.MEASURE} \"{ProofLangPrelude.SOLUTION}\" in\n{ProofLangPrelude.REPORT} foo {ProofLangPrelude.NAMESPACE}.foo"));
             Assert.That(assembly.Text, Does.Contain($"import {ProofLangPrelude.MODULE}\n"));
 
             // The commands of the controller are commands behind a hash sign: a solution cannot hold them, nor close the namespace.
