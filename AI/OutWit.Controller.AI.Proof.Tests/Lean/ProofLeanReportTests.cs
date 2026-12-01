@@ -80,6 +80,18 @@ public sealed class ProofLeanReportTests
     }
 
     [Test]
+    public void AMemberOfAnotherNameInPlaceOfOneOfTheFormIsRefusedTest()
+    {
+        var text = ProofLeanFixtures.ReportText(members =>
+        {
+            members["version"] = members["lean"];
+            members.Remove("lean");
+        });
+
+        Assert.That(ProofLeanReport.Parse(text), Is.Null);
+    }
+
+    [Test]
     public void AMemberGivenTwiceIsRefusedTest()
     {
         var text = ProofLeanFixtures.ReportText();

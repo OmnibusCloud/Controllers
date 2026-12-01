@@ -7,11 +7,12 @@
 #
 #   get.sh <folder>
 #
-# Writes <folder>/lean.env with the two variables the tests read, and adds them to the job's
+# Writes <folder>/lean.env with the variables the tests read, and adds them to the job's
 # environment when it runs as a job of the workflow:
 #   PROOF_LEAN_ROOT   the toolchain's root folder
 #   PROOF_LEAN_PATH   the folders of Mathlib's compiled modules and of its packages, in the
 #                     platform's own form and with its separator
+#   PROOF_LEAN_MATHLIB  Mathlib's checkout: its sources at the pinned commit
 # What is there already, for the same pins, is not fetched again.
 set -euo pipefail
 
@@ -82,6 +83,7 @@ done
 {
   echo "PROOF_LEAN_ROOT=$(native "$ROOT")"
   echo "PROOF_LEAN_PATH=$SEARCH"
+  echo "PROOF_LEAN_MATHLIB=$(native "$MATHLIB")"
 } > "$DEST/lean.env"
 cat "$DEST/lean.env"
 if [ -n "${GITHUB_ENV:-}" ]; then

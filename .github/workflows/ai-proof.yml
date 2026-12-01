@@ -387,6 +387,14 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
           df -h / || true
 
+      # Mathlib's compressed build, as Mathlib's cache serves it (0.46 GB, the same bytes on every
+      # platform), kept between runs under the hash of its pins: Mathlib's tool unpacks it again.
+      - name: Mathlib's cache kept from an earlier run
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/lean/mathlib-cache
+          key: proof-lean-mathlib-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
+
       - name: Lean and Mathlib
         run: |
           started=$(date +%s)

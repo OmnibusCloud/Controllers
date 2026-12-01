@@ -3,3 +3,4 @@
 *.py text eol=lf
 *.lean text eol=lf
 *.txt text eol=lf
+*.tsv text eol=lf
