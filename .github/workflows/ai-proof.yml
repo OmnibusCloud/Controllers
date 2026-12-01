@@ -27,6 +27,14 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # hash commands they declare and the files that start a process or reach the network. The log
 # states what each reading counted.
 #
+# The jobs "lean" run Lean itself, on Linux and on Windows: the official Lean release and Mathlib
+# of the check profile (Mathlib's compiled files from Mathlib's own cache), the controller's own
+# Lean module built by the controller's code, and the 646 golden items, each sanitized and
+# assembled by the language layer and run through a fresh Lean process by the controller's code,
+# held to the verdicts of the committed list; beside them, items written for the report's form.
+# The job "lean-platforms" sets the platforms' rows side by side. On macOS the hosted runner holds
+# the profile only by paging, so a job somebody starts by hand runs a few items there.
+#
 # A job that runs tests by a filter fails when the filter ran none, or skipped one.
 
 on:
@@ -34,6 +42,10 @@ on:
     inputs:
       mathlib:
         description: "Also make and read the export of all of Mathlib"
+        type: boolean
+        default: false
+      lean_macos:
+        description: "Also run a few golden items through Lean on macOS"
         type: boolean
         default: false
   pull_request:
@@ -97,26 +109,26 @@ jobs:
         shell: bash
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
-      # Everything but the real exports and the real texts, which have jobs of their own below.
+      # Everything but the real exports, the real texts and Lean, which have jobs of their own below.
       # The log states what the fuzzes reached and how long the measured tests took on this platform.
       - name: Test
         shell: bash
         run: |
           set -o pipefail
-          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category!=Exports&Category!=Mathlib&Category!=Golden&Category!=Sources" --logger "console;verbosity=normal" | tee proof-tests.log
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category!=Exports&Category!=Mathlib&Category!=Golden&Category!=Sources&Category!=Lean" --logger "console;verbosity=normal" | tee proof-tests.log
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' proof-tests.log | tail -1)"
           [ "${passed:-0}" -gt 0 ] || { echo "::error::the filter ran no test"; exit 1; }
 
       # The filter held: above the adapter's limit of selected tests it would run the whole
-      # assembly (proof.runsettings raises the limit), and the tests of the real exports and of
-      # the real texts would show in this job's log.
-      - name: The tests of the real exports and texts did not run here
+      # assembly (proof.runsettings raises the limit), and the tests of the real exports, of the
+      # real texts and of Lean would show in this job's log.
+      - name: The tests of the real exports, texts and Lean did not run here
         if: always()
         shell: bash
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest AnAcceptedItemsReportIsReadMemberForMemberTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -312,3 +324,196 @@ jobs:
             echo "::error::the filter Category=Mathlib ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
             exit 1
           fi
+
+  # The golden items, rebuilt once from the pinned file of the dataset to the hashes of the list,
+  # and handed to the jobs that run Lean on them.
+  golden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch the golden items
+        shell: bash
+        run: bash "$TESTS/Lang/Real/get.sh" "$RUNNER_TEMP/lang" golden
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-items
+          path: ${{ runner.temp }}/lang/golden/items.jsonl
+          retention-days: 3
+          if-no-files-found: error
+
+  # Lean itself. The profile is fetched and made ready by its pins (Lean/Real/get.sh: the release,
+  # Mathlib's commit, Mathlib's own cache), the controller's module is built by the controller's
+  # code, and the tests of the category Lean run the items through the controller's code. The
+  # log states the counts by verdict and by execution, the flips, the time, and what the module's
+  # build gave; the rows of every item are kept for the comparison of the platforms.
+  lean:
+    needs: golden
+    name: lean (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4 }
+          - { os: windows-2022, platform: win-x64, degree: 3 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: golden-items
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      # Lean and Mathlib's build need about 12 GB of disk: what the runner's image holds and this
+      # job does not use makes room.
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # Mathlib's compressed build, as Mathlib's cache serves it (0.46 GB, the same bytes on every
+      # platform), kept between runs under the hash of its pins: Mathlib's tool unpacks it again.
+      - name: Mathlib's cache kept from an earlier run
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/lean/mathlib-cache
+          key: proof-lean-mathlib-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
+
+      - name: Lean and Mathlib
+        run: |
+          started=$(date +%s)
+          bash "$TESTS/Lean/Real/get.sh" "$RUNNER_TEMP/lean"
+          echo "the profile was ready in $(( $(date +%s) - started )) s"
+          {
+            echo "PROOF_LEAN_WORK=$RUNNER_TEMP/lean-work"
+            echo "PROOF_LEAN_DEGREE=${{ matrix.degree }}"
+            echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}.jsonl"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: Test
+        run: |
+          set -o pipefail
+          started=$(date +%s)
+          log="$RUNNER_TEMP/lean.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Lean" --logger "console;verbosity=detailed" | tee "$log"
+          echo "the tests took $(( $(date +%s) - started )) s"
+          total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          if [ "${total:-0}" -eq 0 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=Lean ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: lean-rows-${{ matrix.platform }}
+          path: ${{ runner.temp }}/rows
+          retention-days: 14
+          if-no-files-found: warn
+
+  # The platforms side by side, item by item: what differs is reported, never counted.
+  lean-platforms:
+    needs: lean
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: lean-rows-*
+          path: ${{ runner.temp }}/rows
+          merge-multiple: true
+
+      - name: Compare
+        shell: bash
+        run: |
+          shopt -s nullglob
+          rows=("$RUNNER_TEMP"/rows/*.jsonl)
+          [ "${#rows[@]}" -gt 0 ] || { echo "no platform left its rows"; exit 0; }
+          python3 -I "$TESTS/Lean/Real/compare.py" "${rows[@]}"
+
+  # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
+  # process takes minutes to import it), so a few golden items run here, in the same mixed order as
+  # everywhere, one at a time, under the ceiling of an item's hard cap.
+  lean-macos:
+    needs: golden
+    if: github.event_name == 'workflow_dispatch' && inputs.lean_macos
+    runs-on: macos-15
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROOF_LEAN_DEGREE: 1
+      PROOF_LEAN_LIMIT: 12
+      PROOF_LEAN_HARD_CAP: 600
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: golden-items
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      - name: Restore and sign the AspectInjector helper
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Lean and Mathlib
+        run: |
+          bash "$TESTS/Lean/Real/get.sh" "$RUNNER_TEMP/lean"
+          {
+            echo "PROOF_LEAN_WORK=$RUNNER_TEMP/lean-work"
+            echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/osx-arm64.jsonl"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: Test
+        run: |
+          set -o pipefail
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Lean" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/lean.log"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: lean-rows-osx-arm64
+          path: ${{ runner.temp }}/rows
+          retention-days: 14
+          if-no-files-found: warn

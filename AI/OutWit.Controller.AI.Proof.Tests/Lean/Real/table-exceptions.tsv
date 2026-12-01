@@ -1,0 +1,29 @@
+% The tokens of the profile's environment that start with a hash sign or start a command, and are
+% neither a keyword of a command of the language layer, nor a modifier, nor a command of a hash
+% sign of its table: one a line, a tab, and the reason. A reason that starts with "gap:" names a
+% token the layer's tables lack and should hold; once they hold it, the line goes. Lines that
+% start with a percent sign are comments.
+#[	the array literal of Lean's terms (#[1, 2]): no command. The layer reads a hash sign that starts no entry of its table as a symbol
+#v[	the literal of a vector of Batteries' terms (#v[1, 2]): no command, as #[
+$	the sign of an antiquotation: the kinds behind it are the antiquotations of the parsers of commands, which Lean takes only inside a quotation of syntax; among the commands of a text it starts none
+?	the kinds behind it are the scopes of antiquotations and parts of commands (attributes, documentation, the arguments of a macro), which Lean takes with it only inside a quotation of syntax, as $; read from the kinds the profile states, not from a source
+/--	a documentation comment before a declaration: the lexer reads it whole as a token of its own, and a solution may open with one
+/-!	a documentation comment of a module: the lexer reads it whole as a comment of its own
+@[	the attributes before a declaration: the layer reads every list of attributes (the refused ones anywhere, none before a solution's declaration, none in a module)
+initialize_simps_projections?	the layer's keyword initialize_simps_projections is its prefix: the lexer reads that name and a question mark, and the command starts there all the same
+recall?	the layer's keyword recall is its prefix: the lexer reads that name and a question mark, and the command starts there all the same
+declare_bitwise_int_theorems	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_bitwise_uint_theorems	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_decidable_int_quantifiers	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_decidable_uint_quantifiers	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_eval_bin	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_eval_bin_bitwise	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_eval_bin_bool_pred	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_int_theorems	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_sint_simprocs	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_uint_simprocs	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+declare_uint_theorems	gap: a command of Lean's own library that declares theorems or simplification procedures in bulk; the reading of the sources took it for no command
+deprecate	gap: a command of Mathlib (deprecate to); the reading of the sources took it for no command
+variables	gap: a command of Mathlib (the deprecated spelling of variable); the reading of the sources took it for no command
+whatsnew	gap: a command of Mathlib (whatsnew in, which says what a command adds); the reading of the sources took it for no command
+elab_stx_quot	gap: a command of Lean's own library (it declares the elaborator of a quotation of syntax); the reading of the sources took it for no command

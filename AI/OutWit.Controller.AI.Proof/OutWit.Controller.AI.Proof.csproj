@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Build\OutWit.Controller.props" />
+
+  <PropertyGroup>
+    <ControllerName>Proof</ControllerName>
+    <Version>0.1.0</Version>
+    <Description>Lean 4 proofs checked on the machines of one trust domain. This version holds the Lean side of a check: the controller's own Lean module (the commands that measure an item and report on it), one assembled item elaborated by a fresh Lean process under a wall-clock cap and a memory cap on its whole process tree, and Lean's messages and report read into a verdict and an execution outcome. It has no activity yet.</Description>
+    <PackageTags>lean;lean4;proof;mathlib;check;witengine;witcloud;controller</PackageTags>
+    <ControllerFeatures>proof-check</ControllerFeatures>
+    <ControllerUseCases>Checking Lean 4 proofs against a pinned Mathlib on the machines of one trust domain</ControllerUseCases>
+    <!-- Proof runs the code it is given (a candidate proof is elaborated with the client's rights),
+         so it is installed only on the machines it was accepted for. -->
+    <ControllerInstallByDefault>false</ControllerInstallByDefault>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
+  </ItemGroup>
+
+  <!-- The controller's own Lean module travels inside the assembly as its source: a node builds it
+       with the toolchain it holds (ProofLeanPrelude). The same text on every checkout (.gitattributes). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Lean\WitProof.lean" LogicalName="OutWit.Controller.AI.Proof.Lean.WitProof.lean" />
+  </ItemGroup>
+
+  <Import Project="..\..\Build\OutWit.Controller.targets" />
+
+</Project>

@@ -1,0 +1,6 @@
+# Read by bash, by Python and by Lean on the build server: line feeds on every checkout.
+*.env text eol=lf
+*.py text eol=lf
+*.lean text eol=lf
+*.txt text eol=lf
+*.tsv text eol=lf
