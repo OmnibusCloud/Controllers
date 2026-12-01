@@ -14,8 +14,8 @@ public sealed class ProofLangHashCommandTests
 {
     #region Constants
 
-    /// <summary>The entries of the table: 29 of Lean, 36 of the libraries Mathlib rests on, 48 of Mathlib, 2 of the controller.</summary>
-    private const int ENTRIES = 115;
+    /// <summary>The entries of the table: 29 of Lean, 36 of the libraries Mathlib rests on, 49 of Mathlib, 2 of the controller.</summary>
+    private const int ENTRIES = 116;
 
     private static readonly Regex ENTRY = new("^#[A-Za-z_][A-Za-z0-9_'!?]*$", RegexOptions.CultureInvariant);
 

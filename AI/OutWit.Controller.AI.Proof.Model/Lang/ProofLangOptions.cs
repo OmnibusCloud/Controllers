@@ -8,9 +8,10 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// it needs no reason to be refused.
 /// <para>
 /// Each entry is an option that proofs of Mathlib's own sources set with <c>set_option ... in</c>
-/// (a test on the build server counts them and holds every entry to a count above zero), and
-/// that changes only how the elaborator looks for a proof or what it warns about: never a
-/// limit of the check, never how the text is read, never what the kernel accepts.
+/// (a test on the build server counts them in Mathlib's declarations and holds every entry to a
+/// count above zero), and that changes only how the elaborator looks for a proof or what it
+/// warns about: never a limit of the check, never how the text is read, never what the kernel
+/// accepts.
 /// </para>
 /// </summary>
 internal static class ProofLangOptions
@@ -27,18 +28,17 @@ internal static class ProofLangOptions
     /// that hold by reflexivity only at the default transparency.</item>
     /// <item><c>fun_prop.projDefaultTransparency</c>: the earlier behaviour of <c>fun_prop</c> on
     /// projections.</item>
-    /// <item><c>push_neg.use_distrib</c>, <c>contrapose.negate_iff</c>: the shape two tactics
-    /// give a negated goal.</item>
-    /// <item><c>linter.unusedVariables</c>, <c>linter.unusedTactic</c>, <c>linter.unreachableTactic</c>,
-    /// <c>linter.unusedSimpArgs</c>, <c>linter.deprecated</c>: warnings that are on by default;
-    /// a proof written elsewhere often carries the line that silences one.</item>
+    /// <item><c>push_neg.use_distrib</c>: the shape <c>push_neg</c> gives a negated conjunction.</item>
+    /// <item><c>linter.unusedVariables</c>, <c>linter.unusedTactic</c>, <c>linter.unusedSimpArgs</c>,
+    /// <c>linter.deprecated</c>: warnings that are on by default; a proof written elsewhere often
+    /// carries the line that silences one.</item>
     /// </list>
     /// </summary>
     public static readonly FrozenSet<string> ALLOWED = new[]
     {
         "backward.isDefEq.respectTransparency", "backward.isDefEq.respectTransparency.types", "backward.isDefEq.respectTransparency.instanceSearchTypes",
-        "backward.defeqAttrib.useBackward", "fun_prop.projDefaultTransparency", "push_neg.use_distrib", "contrapose.negate_iff",
-        "linter.unusedVariables", "linter.unusedTactic", "linter.unreachableTactic", "linter.unusedSimpArgs", "linter.deprecated"
+        "backward.defeqAttrib.useBackward", "fun_prop.projDefaultTransparency", "push_neg.use_distrib",
+        "linter.unusedVariables", "linter.unusedTactic", "linter.unusedSimpArgs", "linter.deprecated"
     }.ToFrozenSet(StringComparer.Ordinal);
 
     #endregion

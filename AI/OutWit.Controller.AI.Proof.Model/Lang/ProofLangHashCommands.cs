@@ -50,7 +50,7 @@ internal static class ProofLangHashCommands
     [
         "#adaptation_note", "#allow_unused_tactic", "#check'", "#check_copyright", "#check_title", "#clear_deprecations", "#click_suggestions", "#computability", "#conv",
         "#count_heartbeats", "#count_heartbeats!", "#create_deprecated_module", "#defeq_abuse", "#deprecate", "#dlmf_tags", "#ensure_defeq", "#explode", "#find",
-        "#find_deleted_files", "#find_syntax", "#guard_computable", "#import_bumps", "#kerodon_tags", "#lmfdb_tags", "#log_keys", "#long_instances", "#long_names",
+        "#find_deleted_files", "#find_syntax", "#find_syntax_add", "#guard_computable", "#import_bumps", "#kerodon_tags", "#lmfdb_tags", "#log_keys", "#long_instances", "#long_names",
         "#norm_num", "#oeis_tags", "#parse", "#pibase_tags", "#print_fun_prop_theorems", "#pull", "#push", "#push_discr_tree", "#reset_min_imports", "#rw??", "#show_kind",
         "#show_new_reserved", "#simp", "#stacks_tags", "#string_diagram", "#trans_imports", "#unfold?", "#whats_new", "#whnf", "#whnfR", "#wikidata_tags"
     ];

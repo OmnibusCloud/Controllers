@@ -12,21 +12,22 @@ public sealed class ProofLangOptionTests
 {
     #region Constants
 
-    private const int OPTIONS = 12;
+    private const int OPTIONS = 10;
     private const string HEAD = "theorem foo (n : Nat) : n + 0 = n :=";
     private const string CODE = ProofRefusalCodes.OPTION_NOT_ALLOWED;
 
     /// <summary>
     /// Options that stay out of the list whatever is measured: the limits of the check, what
-    /// changes how a text is read or how the kernel checks, traces and profiles, and a few
-    /// that only print.
+    /// changes how a text is read or how the kernel checks, traces and profiles, a few that
+    /// only print or read the machine's state; and two that no proof of Mathlib sets.
     /// </summary>
     private static readonly string[] KEPT_OUT =
     [
         "maxHeartbeats", "synthInstance.maxHeartbeats", "maxRecDepth", "maxSynthPendingDepth", "synthInstance.maxSize", "exponentiation.threshold", "Elab.async",
         "debug.skipKernelTC", "debug.byAsSorry", "trace.Meta.synthInstance", "trace.profiler", "trace.profiler.serve", "trace.profiler.output", "profiler",
         "profiler.threshold", "doc.verso", "autoImplicit", "relaxedAutoImplicit", "hygiene", "quotPrecheck", "pp.all", "pp.proofs", "diagnostics", "linter.all",
-        "linter.unusedVariables.funArgs", "backward.privateInPublic", "allowUnsafeReducibility", "compiler.extract_closed", "bootstrap.genMatcherCode", "smartUnfolding"
+        "linter.unusedVariables.funArgs", "backward.privateInPublic", "allowUnsafeReducibility", "compiler.extract_closed", "bootstrap.genMatcherCode", "smartUnfolding",
+        "Elab.inServer", "says.verify", "contrapose.negate_iff", "linter.unreachableTactic"
     ];
 
     #endregion
@@ -34,7 +35,7 @@ public sealed class ProofLangOptionTests
     #region List Tests
 
     [Test]
-    public void TheListIsTwelveOptionsEachAPlainNameOfSeveralPartsTest()
+    public void TheListIsTenOptionsEachAPlainNameOfSeveralPartsTest()
     {
         Assert.Multiple(() =>
         {
