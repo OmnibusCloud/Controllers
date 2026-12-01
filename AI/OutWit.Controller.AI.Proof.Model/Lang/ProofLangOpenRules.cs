@@ -17,7 +17,6 @@ internal static class ProofLangOpenRules
     #region Constants
 
     private const char BLANK = ' ';
-    private const char LINE_FEED = '\n';
     private const string PARENTHESIS_OPEN = "(";
     private const string PARENTHESIS_CLOSE = ")";
     private const string SCOPED = "scoped";
@@ -68,13 +67,17 @@ internal static class ProofLangOpenRules
 
     #region Tools
 
-    /// <summary>The first character an entry may not hold: a control character (a line end among them), or one of the characters no text may hold.</summary>
+    /// <summary>
+    /// The first character an entry may not hold: one of the characters no text may hold, every
+    /// control character among them, a line end too (an entry is one line), or half of a
+    /// surrogate pair.
+    /// </summary>
     private static ProofRefusalData? Character(string text)
     {
         for (var index = 0; index < text.Length; index++)
         {
             var scalar = ProofLangCharacters.ScalarAt(text, index, out var width);
-            if (scalar < BLANK || scalar == LINE_FEED || (char.IsSurrogate(text[index]) && width == 1) || ProofExportText.IsHidden(scalar))
+            if ((char.IsSurrogate(text[index]) && width == 1) || ProofExportText.IsHidden(scalar))
                 return Refusal(string.Format(CultureInfo.InvariantCulture, SCALAR, scalar), ProofRefusalCodes.CHARACTER_NOT_ALLOWED, CHARACTER);
 
             index += width - 1;

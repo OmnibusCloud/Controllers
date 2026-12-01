@@ -114,13 +114,13 @@ internal static class ProofLangWords
     /// run code while Lean reads the text, change what later text means, bring in what the text
     /// was not given (a file of the machine: <c>include_str</c>, <c>bv_check</c>), start a
     /// process or open a connection (the external solver of <c>bv_decide</c>, the debugging
-    /// server of <c>idbg</c>), or hand text to a reader of its own (<c>html%</c>).
+    /// server of <c>idbg</c>), or hand text to a reader of its own (<c>html%</c>, <c>jsx%</c>).
     /// </summary>
     public static readonly FrozenSet<string> REFUSED = new[]
     {
         "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "eval%", "elab", "elab_rules", "macro", "macro_rules", "syntax", "notation", "infix", "infixl", "infixr",
         "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", IMPORT, "html%", "include_str", "bv_decide", "bv_decide?", "bv_check",
-        "idbg"
+        "idbg", "jsx%"
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

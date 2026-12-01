@@ -382,8 +382,8 @@ any depth of brackets, also inside a proof:
 - `initialize`, `builtin_initialize`, `axiom`, `unsafe`;
 - `include_str` and `bv_check`: they read a file of the machine; `bv_decide` and `bv_decide?`:
   they start an external SAT solver (and with one setting write a file); `idbg`: it opens a
-  debugging server on the machine when Lean runs as a language server; `html%`: it hands what
-  follows to a reader of its own, which this lexer does not read;
+  debugging server on the machine when Lean runs as a language server; `html%` and `jsx%`: they
+  hand what follows to a reader of their own, which this lexer does not read;
 - `import`, but as a command of a challenge's module;
 - the attributes `extern` and `implemented_by` (compiled code in place of a definition), `init`
   and `builtin_init` (a definition run when a module is loaded), in any list of attributes
@@ -569,7 +569,7 @@ What it does not know:
 - **A syntax that reads characters by its own rules.** A library, and Lean itself, can define
   a syntax whose reader does not go through Lean's tokens (a markup inside a term, a tag
   behind an attribute). The lexer knows one, the tag behind Mathlib's `stacks` and `kerodon`,
-  and refuses `html%`; any other such stretch is read here by the ordinary rules.
+  and refuses `html%` and `jsx%`; any other such stretch is read here by the ordinary rules.
 - **Whether a string is interpolated.** That is decided by the command that holds it; hence
   the refusal of every string with a brace.
 - **The commands of the libraries.** A command keyword outside the table is not cut off from
