@@ -61,12 +61,12 @@ internal static class ProofExportCrafted
             case "cycle":
                 b.Lines.Add($"{{\"app\":{{\"arg\":0,\"fn\":{b.NextExpression + 1}}},\"ie\":{b.NextExpression}}}");
                 b.Lines.Add($"{{\"app\":{{\"arg\":0,\"fn\":{b.NextExpression}}},\"ie\":{b.NextExpression + 1}}}");
-                b.Definition(b.Name("pf1_cycle"), sample.Nat, b.NextExpression);
+                b.Definition(b.Name("sum_cycle"), sample.Nat, b.NextExpression);
                 break;
 
             case "self-reference":
                 b.Lines.Add($"{{\"app\":{{\"arg\":{b.NextExpression},\"fn\":{b.NextExpression}}},\"ie\":{b.NextExpression}}}");
-                b.Definition(b.Name("pf1_self"), sample.Nat, b.NextExpression);
+                b.Definition(b.Name("sum_self"), sample.Nat, b.NextExpression);
                 break;
 
             case "duplicate-decl":
@@ -85,7 +85,7 @@ internal static class ProofExportCrafted
             case "literal-100000":
             case "literal-1000000":
             case "literal-10000000":
-                b.Definition(b.Name("pf1_big"), sample.Nat, b.NatVal(new string('7', int.Parse(label["literal-".Length..]))));
+                b.Definition(b.Name("sum_big"), sample.Nat, b.NatVal(new string('7', int.Parse(label["literal-".Length..]))));
                 break;
 
             case "json-number-1e100000":
@@ -106,12 +106,12 @@ internal static class ProofExportCrafted
                 break;
 
             case "shared-bomb":
-                b.Definition(b.Name("pf1_bomb"), sample.Nat, Bomb(b, sample, again: false));
-                b.Definition(b.Name("pf1_bomb2"), sample.Nat, Bomb(b, sample, again: false));
+                b.Definition(b.Name("sum_bomb"), sample.Nat, Bomb(b, sample, again: false));
+                b.Definition(b.Name("sum_bomb2"), sample.Nat, Bomb(b, sample, again: false));
                 break;
 
             case "shared-bomb-error":
-                b.Definition(b.Name("pf1_bomb"), sample.String, Bomb(b, sample, again: false));
+                b.Definition(b.Name("sum_bomb"), sample.String, Bomb(b, sample, again: false));
                 break;
 
             case "duplicate-entries":
@@ -187,7 +187,7 @@ internal static class ProofExportCrafted
             text.Clear();
         }
 
-        text.Append($"{{\"in\":{name},\"str\":{{\"pre\":0,\"str\":\"pf1_deep\"}}}}\n");
+        text.Append($"{{\"in\":{name},\"str\":{{\"pre\":0,\"str\":\"sum_deep\"}}}}\n");
         text.Append($"{{\"def\":{{\"all\":[{name}],\"hints\":{{\"regular\":1}},\"levelParams\":[],\"name\":{name},\"safety\":\"safe\",\"type\":{sample.Nat},\"value\":{first + depth - 1}}}}}\n");
         yield return Encoding.UTF8.GetBytes(text.ToString());
     }
@@ -202,7 +202,7 @@ internal static class ProofExportCrafted
             level = b.Succ(level);
         }
 
-        b.Definition(b.Name("pf1_level"), b.Sort(level), b.Sort(below));
+        b.Definition(b.Name("sum_level"), b.Sort(level), b.Sort(below));
     }
 
     /// <summary>A term of 2^200 nodes as a tree and four hundred as a graph: two hundred doublings.</summary>
@@ -218,13 +218,13 @@ internal static class ProofExportCrafted
     /// <summary>The same term built twice, the second time as new entries, and a theorem that the two are equal.</summary>
     private static void BombTwice(ProofExportBuilder b, ProofExportSample sample)
     {
-        var first = b.Name("pf1_bomb");
+        var first = b.Name("sum_bomb");
         b.Definition(first, sample.Nat, Bomb(b, sample, again: false));
-        var second = b.Name("pf1_bomb2");
+        var second = b.Name("sum_bomb2");
         b.Definition(second, sample.Nat, Bomb(b, sample, again: true));
         var eq = b.App(b.App(b.App(b.Const(sample.EqName, sample.One), sample.Nat), b.Const(first)), b.Const(second));
         var refl = b.App(b.App(b.Const(sample.ReflName, sample.One), sample.Nat), b.Const(first));
-        b.Theorem(b.Name("pf1_bomb_eq"), eq, refl);
+        b.Theorem(b.Name("sum_bomb_eq"), eq, refl);
     }
 
     /// <summary>A string literal of so many mebibytes on one line, and a definition of it.</summary>
@@ -240,7 +240,7 @@ internal static class ProofExportCrafted
             yield return block;
 
         yield return Encoding.UTF8.GetBytes("\"}\n"
-            + $"{{\"in\":{name},\"str\":{{\"pre\":0,\"str\":\"pf1_long\"}}}}\n"
+            + $"{{\"in\":{name},\"str\":{{\"pre\":0,\"str\":\"sum_long\"}}}}\n"
             + $"{{\"def\":{{\"all\":[{name}],\"hints\":{{\"regular\":1}},\"levelParams\":[],\"name\":{name},\"safety\":\"safe\",\"type\":{sample.String},\"value\":{expression}}}}}\n");
     }
 

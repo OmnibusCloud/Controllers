@@ -17,32 +17,32 @@ public sealed class ProofExportTheoremTests
     {
         var export = ProofExportSample.Base().Export;
 
-        ProofExportRuns.Accepted(ProofExportRuns.Check(export, "pf1_true", "pf1_other", "pf1_slow"));
-        ProofExportRuns.Accepted(ProofExportRuns.Check(export, "pf1_slow"));
-        ProofExportRuns.Accepted(ProofExportRuns.Check(export, "pf1_slow", "pf1_slow"));
+        ProofExportRuns.Accepted(ProofExportRuns.Check(export, "sum_true", "sum_other", "sum_slow"));
+        ProofExportRuns.Accepted(ProofExportRuns.Check(export, "sum_slow"));
+        ProofExportRuns.Accepted(ProofExportRuns.Check(export, "sum_slow", "sum_slow"));
         ProofExportRuns.Accepted(ProofExportRuns.Check(export));
     }
 
-    [TestCase("pf1_absent")]
-    [TestCase("pf1_tru")]
-    [TestCase("pf1_true_")]
-    [TestCase("PF1_TRUE")]
-    [TestCase("pf1_true.more")]
-    [TestCase("more.pf1_true")]
+    [TestCase("sum_absent")]
+    [TestCase("sum_tru")]
+    [TestCase("sum_true_")]
+    [TestCase("SUM_TRUE")]
+    [TestCase("sum_true.more")]
+    [TestCase("more.sum_true")]
     [TestCase("")]
     [TestCase(".")]
-    [TestCase("pf1_true.")]
-    [TestCase(".pf1_true")]
+    [TestCase("sum_true.")]
+    [TestCase(".sum_true")]
     public void ANameTheExportDoesNotDeclareIsMissingTest(string name)
     {
-        var verdict = ProofExportRuns.Check(ProofExportSample.Base().Export, "pf1_true", name);
+        var verdict = ProofExportRuns.Check(ProofExportSample.Base().Export, "sum_true", name);
 
         ProofExportRuns.Refused(verdict, ProofExportCodes.THEOREM_MISSING, 0);
         Assert.That(verdict.Reason, Does.Contain("expected theorem 2").And.Contain($"'{name}'"));
     }
 
-    [TestCase("pf1Rec", Description = "a definition")]
-    [TestCase("pf1Opaque", Description = "an opaque constant")]
+    [TestCase("sumRec", Description = "a definition")]
+    [TestCase("sumOpaque", Description = "an opaque constant")]
     [TestCase("propext", Description = "an axiom")]
     [TestCase("Nat", Description = "an inductive type")]
     [TestCase("Nat.succ", Description = "a constructor")]
@@ -108,7 +108,7 @@ public sealed class ProofExportTheoremTests
         var verdict = ProofExportRuns.Check(sample.Export, [.. ProofExportSample.THEOREMS]);
 
         ProofExportRuns.Refused(verdict, ProofExportCodes.THEOREM_MISSING, 0);
-        Assert.That(verdict.Reason, Does.Contain("expected theorem 1").And.Contain("'pf1_true'"));
+        Assert.That(verdict.Reason, Does.Contain("expected theorem 1").And.Contain("'sum_true'"));
     }
 
     [Test]
@@ -117,7 +117,7 @@ public sealed class ProofExportTheoremTests
         var export = ProofExportSample.Base().Export;
         export.Lines.Add("{\"widget\":1}");
 
-        ProofExportRuns.Refused(ProofExportRuns.Check(export, "pf1_absent"), ProofExportCodes.JSON_INVALID, export.Lines.Count);
+        ProofExportRuns.Refused(ProofExportRuns.Check(export, "sum_absent"), ProofExportCodes.JSON_INVALID, export.Lines.Count);
     }
 
     #endregion
@@ -167,7 +167,7 @@ public sealed class ProofExportTheoremTests
         var many = ProofExportRuns.Check(bytes, ProofExportRuns.Expect(bytes, huge));
         var nothing = ProofExportRuns.Check(bytes, new ProofExportExpectations { Theorems = null!, Bytes = bytes.Length });
         var empty = ProofExportRuns.Check(bytes, new ProofExportExpectations { Theorems = [null!], Bytes = bytes.Length });
-        var broken = ProofExportRuns.Check(bytes, ProofExportRuns.Expect(bytes, "pf1_true\uD83D", "a\u202Eb\nc"));
+        var broken = ProofExportRuns.Check(bytes, ProofExportRuns.Expect(bytes, "sum_true\uD83D", "a\u202Eb\nc"));
 
         ProofExportRuns.Refused(many, ProofExportCodes.THEOREM_MISSING, 0);
         ProofExportRuns.Accepted(nothing);

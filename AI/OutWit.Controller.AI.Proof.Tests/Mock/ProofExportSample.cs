@@ -12,7 +12,7 @@ internal sealed class ProofExportSample
     #region Constants
 
     /// <summary>The theorems the base declares.</summary>
-    public static readonly IReadOnlyList<string> THEOREMS = ["pf1_true", "pf1_other", "pf1_slow"];
+    public static readonly IReadOnlyList<string> THEOREMS = ["sum_true", "sum_other", "sum_slow"];
 
     #endregion
 
@@ -79,23 +79,23 @@ internal sealed class ProofExportSample
         var reflNat = b.App(refl, sample.Nat);
         var sum = b.App(b.App(sample.Add, two), two);
         var trueProof = b.App(reflNat, four);
-        sample.TrueLine = b.Theorem(b.Name("pf1_true"), b.App(b.App(eqNat, sum), four), trueProof);
+        sample.TrueLine = b.Theorem(b.Name("sum_true"), b.App(b.App(eqNat, sum), four), trueProof);
 
         var three = b.NatVal("3");
         var six = b.NatVal("6");
         var otherSum = b.App(b.App(sample.Add, three), three);
-        sample.OtherLine = b.Theorem(b.Name("pf1_other"), b.App(b.App(eqNat, otherSum), six), b.App(reflNat, six));
+        sample.OtherLine = b.Theorem(b.Name("sum_other"), b.App(b.App(eqNat, otherSum), six), b.App(reflNat, six));
 
-        var recursive = b.Name("pf1Rec");
+        var recursive = b.Name("sumRec");
         b.Definition(recursive, natToNat, b.Lam(n, sample.Nat, b.Let(hygienic, sample.Nat, first, b.Proj(nat, 0, second))));
         sample.Literal = b.NatVal("377");
         sample.LiteralLine = b.Lines.Count - 1;
         var none = b.NatVal("0");
         var slow = b.App(b.App(eqNat, b.App(b.Const(recursive), sample.Literal)), none);
-        sample.SlowLine = b.Theorem(b.Name("pf1_slow"), slow, b.App(reflNat, none));
+        sample.SlowLine = b.Theorem(b.Name("sum_slow"), slow, b.App(reflNat, none));
 
-        b.Definition(b.Name("pf1Str"), sample.String, b.StrVal("pf1"), "\"opaque\"");
-        b.Opaque(b.Name("pf1Opaque"), sample.Nat, sample.Zero);
+        b.Definition(b.Name("sumStr"), sample.String, b.StrVal("sum"), "\"opaque\"");
+        b.Opaque(b.Name("sumOpaque"), sample.Nat, sample.Zero);
         return sample;
     }
 
@@ -180,13 +180,13 @@ internal sealed class ProofExportSample
     /// <summary>The place of the literal's line.</summary>
     public int LiteralLine { get; private set; }
 
-    /// <summary>The place of the line of the theorem <c>pf1_true</c>.</summary>
+    /// <summary>The place of the line of the theorem <c>sum_true</c>.</summary>
     public int TrueLine { get; private set; }
 
-    /// <summary>The place of the line of the theorem <c>pf1_other</c>.</summary>
+    /// <summary>The place of the line of the theorem <c>sum_other</c>.</summary>
     public int OtherLine { get; private set; }
 
-    /// <summary>The place of the line of the theorem <c>pf1_slow</c>.</summary>
+    /// <summary>The place of the line of the theorem <c>sum_slow</c>.</summary>
     public int SlowLine { get; private set; }
 
     #endregion
