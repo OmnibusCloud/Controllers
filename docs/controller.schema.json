@@ -72,6 +72,11 @@
       "items": { "type": "string", "minLength": 1 },
       "description": "Human-readable use-case summaries for the controller browser. Sourced from <ControllerUseCases>. No stability contract — purely descriptive."
     },
+    "installByDefault": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether a cloud's nodes install the controller without being asked. true (the default, and the meaning of a manifest without the member): every node installs it unless the node declined it. false: the server installs the controller only on nodes that accepted it. Sourced from <ControllerInstallByDefault>; the build writes the member only when it is false, so the manifest of a controller that is installed by default does not carry it. A server reads it once, when it first creates the controller's record; after that the cloud's administrator decides, and an update of the controller does not change the setting. A server that does not know the member ignores it and installs the controller on every node."
+    },
     "runtimeTargets": {
       "type": "array",
       "items": { "$ref": "#/$defs/runtimeTarget" },

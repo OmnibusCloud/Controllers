@@ -56,6 +56,16 @@
     <Error Condition="'$(ControllerName)' == ''" Text="ControllerName must be defined in the project file." />
     <Error Condition="'$(Version)' == ''" Text="Version must be defined in the project file." />
     <Error Condition="'$(Description)' == ''" Text="Description must be defined in the project file." />
+    <!-- ControllerInstallByDefault: whether a cloud's nodes install the controller without being
+         asked. Empty or 'true' is what every controller is without the property: installed by
+         default, and nothing is written. 'false' writes "installByDefault": false into the
+         manifest: a server installs the controller only on the nodes that accepted it. Any other
+         value stops the build, so that a typo does not ship a controller as installed everywhere.
+         The letters' case does not matter, as for any MSBuild boolean. The value is held by a
+         pattern and not by a comparison: an MSBuild condition takes 'yes', 'on', 'no' and 'off'
+         for booleans too, and a manifest must not depend on that. -->
+    <Error Condition="'$(ControllerInstallByDefault)' != '' AND !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ControllerInstallByDefault)', '^(?i:true|false)\z'))"
+           Text="ControllerInstallByDefault must be 'true' or 'false' (or left out, which means 'true'); it has '$(ControllerInstallByDefault)'." />
 
     <ItemGroup>
       <_ControllerAuthor Include="$(Authors)" Condition="'$(Authors)' != ''" />
@@ -115,6 +125,9 @@
       <_ControllerManifestLines Include="  &quot;tags&quot;: [ $(_ControllerTagsJson) ]," />
       <_ControllerManifestLines Include="  &quot;features&quot;: [ $(_ControllerFeaturesJson) ]," />
       <_ControllerManifestLines Include="  &quot;useCases&quot;: [ $(_ControllerUseCasesJson) ]," />
+      <!-- Written only for a controller that is off by default: a manifest without the line is
+           the manifest of a controller installed by default, as it always was. -->
+      <_ControllerManifestLines Include="  &quot;installByDefault&quot;: false," Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(ControllerInstallByDefault)', '^(?i:false)\z'))" />
       <_ControllerManifestLines Include="  &quot;runtimeTargets&quot;: [ $(_ControllerRuntimeTargetsJson) ]," />
       <_ControllerManifestLines Include="  &quot;dependencies&quot;: { $(_ControllerDependenciesJson) }," />
       <_ControllerManifestLines Include="  &quot;dataAssets&quot;: [ $(_ControllerDataAssetsJson) ]" />
