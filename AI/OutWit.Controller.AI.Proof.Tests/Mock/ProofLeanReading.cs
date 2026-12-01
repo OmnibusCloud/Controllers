@@ -16,6 +16,8 @@ internal sealed class ProofLeanReading
     private readonly Dictionary<(int Start, int End), string> m_tokens = [];
     private readonly List<(int Start, int End)> m_gaps = [];
     private readonly int[] m_bytes;
+    private readonly byte[] m_utf8;
+    private readonly List<(int At, string Message)> m_errors = [];
 
     #endregion
 
@@ -35,7 +37,10 @@ internal sealed class ProofLeanReading
         foreach (var gap in line.GetProperty("gaps").EnumerateArray())
             m_gaps.Add((gap[0].GetInt32(), gap[1].GetInt32()));
 
-        Errors = line.GetProperty("errors").GetArrayLength();
+        foreach (var error in line.GetProperty("errors").EnumerateArray())
+            m_errors.Add((error[0].GetInt32(), error[1].GetString() ?? ""));
+
+        m_utf8 = Encoding.UTF8.GetBytes(text);
 
         // The byte every unit of the text starts at, and the end.
         m_bytes = new int[text.Length + 1];
@@ -87,6 +92,20 @@ internal sealed class ProofLeanReading
         return m_gaps.Any(gap => gap.Start <= start && end <= gap.End);
     }
 
+    /// <summary>The first of Lean's tokens that overlaps a stretch, as its kind and its text; "nothing" when none does.</summary>
+    /// <param name="start">Its first byte.</param>
+    /// <param name="end">The byte after it.</param>
+    /// <returns>The token, for a person to read.</returns>
+    public string Overlapping(int start, int end)
+    {
+        var token = m_tokens.Where(pair => pair.Key.Start < end && start < pair.Key.End).OrderBy(pair => pair.Key.Start).Select(pair => (pair.Key, pair.Value)).FirstOrDefault();
+        if (token.Value == null)
+            return IsSkipped(start, end) ? "a gap" : "nothing";
+
+        var text = Encoding.UTF8.GetString(m_utf8, token.Key.Start, Math.Min(token.Key.End - token.Key.Start, 40)).ReplaceLineEndings(" ");
+        return $"{token.Value} \"{text}\"";
+    }
+
     /// <summary>Lean's tokens that overlap a stretch, for a person to read.</summary>
     /// <param name="start">Its first byte.</param>
     /// <param name="end">The byte after it.</param>
@@ -105,8 +124,8 @@ internal sealed class ProofLeanReading
     /// <summary>The text.</summary>
     public string Text { get; }
 
-    /// <summary>How many errors Lean's reader of tokens met in the text.</summary>
-    public int Errors { get; }
+    /// <summary>The errors Lean's reader of tokens met in the text: where, and what it said.</summary>
+    public IReadOnlyList<(int At, string Message)> Errors => m_errors;
 
     /// <summary>How many tokens Lean read.</summary>
     public int Tokens => m_tokens.Count;

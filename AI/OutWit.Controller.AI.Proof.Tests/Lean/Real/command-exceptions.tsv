@@ -1,4 +1,0 @@
-% The tokens a parser of the category command starts with in the profile's environment that are
-% neither a keyword of a command of the language layer, nor a modifier, nor a command of a hash
-% sign: one a line, a tab, and the reason the layer need not know it. Lines that start with a
-% percent sign are comments.

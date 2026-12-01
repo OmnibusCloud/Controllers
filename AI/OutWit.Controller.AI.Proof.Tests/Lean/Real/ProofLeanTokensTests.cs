@@ -31,6 +31,10 @@ public sealed class ProofLeanTokensTests
     private const string MATHLIB_VARIABLE = "PROOF_LEAN_MATHLIB";
     private const string OPEN = "open ";
     private const int SHOWN = 60;
+    private const int GROUPS = 60;
+
+    /// <summary>The kinds whose difference is only where a token ends: Lean reads the stretch as code either way.</summary>
+    private static readonly HashSet<string> BOUNDARIES = [nameof(ProofLangTokenKind.Name), nameof(ProofLangTokenKind.Number), nameof(ProofLangTokenKind.Tag)];
 
     private static readonly TimeSpan CAP = TimeSpan.FromMinutes(45);
 
@@ -54,14 +58,15 @@ public sealed class ProofLeanTokensTests
 
         var (texts, readings, _) = RUN.Value;
         var compared = new Dictionary<string, int>(StringComparer.Ordinal);
-        var differences = new List<(string Kind, string Line)>();
+        var differences = new List<(string Kind, string Group, string Where, bool Golden)>();
+        var errors = new List<(string Message, string Where)>();
         var faults = 0;
-        var leanErrors = 0;
         for (var index = 0; index < texts.Count; index++)
         {
             var (name, text) = texts[index];
             var reading = readings[index];
-            leanErrors += reading.Errors > 0 ? 1 : 0;
+            var golden = !name.StartsWith("Mathlib/", StringComparison.Ordinal);
+            errors.AddRange(reading.Errors.Select(error => (Cut(error.Message, 70), $"{name} byte {error.At}")));
             var read = ProofLangLexer.Read(text);
             faults += read.Fault != null ? 1 : 0;
             foreach (var token in read.Tokens)
@@ -80,21 +85,33 @@ public sealed class ProofLeanTokensTests
                     "piece" => lean == "piece",
                     _ => lean != null
                 };
-                if (!holds)
-                {
-                    var shown = text.Substring(token.Offset, Math.Min(token.Length, SHOWN)).ReplaceLineEndings(" ");
-                    differences.Add((token.Kind.ToString(), $"{name} line {token.Line}: the lexer's {token.Kind}{(token.Unsure ? " (unsure)" : "")} \"{shown}\"; Lean: {reading.Around(start, end)}"));
-                }
+                if (holds)
+                    continue;
+
+                var shown = Cut(text.Substring(token.Offset, Math.Min(token.Length, SHOWN)), 30);
+                differences.Add((token.Kind.ToString(), $"the lexer's {token.Kind}{(token.Unsure ? " (unsure)" : "")} \"{shown}\" against Lean's {reading.Overlapping(start, end)}",
+                    $"{name} line {token.Line}", golden));
             }
         }
 
-        TestContext.Out.WriteLine($"{texts.Count} texts; Lean's reader met an error in {leanErrors}, the lexer stopped at a fault in {faults}");
+        var hidden = differences.Where(entry => !BOUNDARIES.Contains(entry.Kind)).ToList();
+        TestContext.Out.WriteLine($"{texts.Count} texts; the lexer stopped at a fault in {faults}; Lean's reader of tokens met {errors.Count} errors");
         TestContext.Out.WriteLine("tokens of the lexer compared: " + string.Join(", ", compared.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key} {pair.Value}")));
-        TestContext.Out.WriteLine($"differences: {differences.Count}: " + string.Join(", ", differences.GroupBy(entry => entry.Kind).Select(group => $"{group.Key} {group.Count()}")));
-        foreach (var (_, line) in differences.Take(200))
-            TestContext.Out.WriteLine("  " + line);
+        TestContext.Out.WriteLine($"differences: {differences.Count} ({differences.Count(entry => entry.Golden)} in the golden texts): "
+            + string.Join(", ", differences.GroupBy(entry => entry.Kind).Select(group => $"{group.Key} {group.Count()}")));
+        TestContext.Out.WriteLine($"of them a comment, a string, a character, a piece of a string, a quoted name or a hash command that is not Lean's: {hidden.Count}");
+        foreach (var group in differences.GroupBy(entry => entry.Group).OrderByDescending(group => group.Count()).Take(GROUPS))
+            TestContext.Out.WriteLine($"  {group.Count()}: {group.Key}; first at {group.First().Where}");
 
-        Assert.That(readings, Has.Count.EqualTo(texts.Count), "Lean read every text");
+        TestContext.Out.WriteLine("errors of Lean's reader of tokens, by message:");
+        foreach (var group in errors.GroupBy(entry => entry.Message).OrderByDescending(group => group.Count()).Take(GROUPS))
+            TestContext.Out.WriteLine($"  {group.Count()}: {group.Key}; first at {group.First().Where}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readings, Has.Count.EqualTo(texts.Count), "Lean read every text");
+            Assert.That(hidden.Select(entry => $"{entry.Where}: {entry.Group}"), Is.Empty, "every stretch the lexer takes for text is text for Lean");
+        });
     }
 
     #endregion
@@ -179,6 +196,12 @@ public sealed class ProofLeanTokensTests
         Assert.That(result.Ending == ProofProcessEnding.Exited && result.ExitCode == 0, Is.True, "the tool ran to its end: " + result.ErrorTail);
         var readings = File.ReadLines(output).Select((line, index) => new ProofLeanReading(texts[index].Text, JsonDocument.Parse(line).RootElement.Clone())).ToList();
         return (texts.Select(text => (text.Name, text.Text)).ToList(), readings, File.ReadAllText(tables));
+    }
+
+    private static string Cut(string text, int length)
+    {
+        var line = text.ReplaceLineEndings(" ");
+        return line.Length > length ? line[..length] : line;
     }
 
     /// <summary>The tables of the profile's environment, as the tool wrote them.</summary>

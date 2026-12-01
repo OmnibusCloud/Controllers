@@ -21,9 +21,10 @@ the controller's module on Lean's search path, and reads three variables of its 
   WIT_TOKENS_OUT     the file it writes, one line a text: {"name", "tokens": [[start, end, kind]],
                      "gaps": [[start, end]], "errors": [[at, message]]}, every place a byte of the
                      text's UTF-8; a gap is what Lean skips between two tokens
-  WIT_TOKENS_TABLES  the file it writes the tables to: {"tokens": [...], "commands": [...]}: every
-                     token of the environment's table, and the first tokens of the parsers of
-                     the category `command`
+  WIT_TOKENS_TABLES  the file it writes the tables to: {"tokens": [...], "commands": [...],
+                     "kinds": {...}}: every token of the environment's table, the first tokens of
+                     the parsers of the category `command`, and the kinds of syntax those parsers
+                     make, by their first token
 
 A kind is `atom`, `ident`, `str`, `num`, `char`, `name`, `scientific`, `doc` (a documentation
 comment, opening to closing) or `piece` (a piece of an interpolated string).
@@ -143,18 +144,22 @@ def tableWith (env : Environment) (opens : Array String) : TokenTable :=
   let active := opens.foldl (fun acc entry => (opened entry).foldl (fun inner ns => parserExtension.activateScoped inner ns) acc) env
   getTokenTable active
 
-/-- The first tokens of the parsers of the category `command`. -/
-def commandStarts (env : Environment) : Array String := Id.run do
-  let mut starts : Array String := #[]
+/-- The first tokens of the parsers of the category `command`, each with the kinds of syntax those parsers make. -/
+def commandStarts (env : Environment) : Array (Prod String (Array String)) := Id.run do
+  let mut starts : Array (Prod String (Array String)) := #[]
   if let some category := (parserExtension.getState env).categories.find? `command then
-    for (key, _) in category.tables.leadingTable do
-      starts := starts.push (key.toString (escape := false))
+    for (key, parsers) in category.tables.leadingTable do
+      let kinds := parsers.foldl (fun acc (entry : Prod Parser Nat) => entry.1.info.collectKinds acc) ({} : SyntaxNodeKindSet)
+      starts := starts.push (key.toString (escape := false), kinds.toList.toArray.map (fun pair => pair.1.toString))
   return starts
 
-/-- The tables of the environment: every token, and the first tokens of the parsers of commands. -/
+/-- The tables of the environment: every token, and the first tokens of the parsers of commands with their kinds. -/
 def tables (env : Environment) : Json :=
   let all := (getTokenTable env).findPrefix ""
-  Json.mkObj [("tokens", Json.arr (all.map Json.str)), ("commands", Json.arr ((commandStarts env).map Json.str))]
+  let starts := commandStarts env
+  Json.mkObj [("tokens", Json.arr (all.map Json.str)),
+    ("commands", Json.arr (starts.map (fun entry => Json.str entry.1))),
+    ("kinds", Json.mkObj (starts.toList.map (fun entry => (entry.1, Json.arr (entry.2.map Json.str)))))]
 
 def run : CoreM Unit := do
   let input := (<- IO.getEnv "WIT_TOKENS_IN").getD ""
