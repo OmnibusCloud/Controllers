@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Build\OutWit.Controller.Tests.props" />
+
+  <!-- The settings of every dotnet test of this project (proof.runsettings): the jobs select tests
+       by category, and above the adapter's limit of selected tests the whole assembly would run. -->
+  <PropertyGroup>
+    <RunSettingsFilePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'proof.runsettings'))</RunSettingsFilePath>
+  </PropertyGroup>
+
+  <!-- The model package, and nothing else: there is no controller project yet. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
+  </ItemGroup>
+
+  <!-- The real exports the tests of the category Exports read are never committed: Export/Real/get.sh
+       puts them into @Data/exports (gitignored), held to the pins of Export/Real/pins.env, which the
+       tests read from their output folder. -->
+  <ItemGroup>
+    <None Update="Export\Real\pins.env" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
