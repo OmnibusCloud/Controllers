@@ -32,7 +32,7 @@ internal static class ProofLangModuleRules
     private const string IMPORT_SHAPE = "An `import` names one module, and nothing else follows it.";
     private const string IMPORT_NOT_ALLOWED = "This module is not among the modules the challenge may import: the profile's own and the challenge's earlier modules.";
     private const string NAME_MISSING = "This command needs a name behind its keyword.";
-    private const string THEOREM_END = "A theorem's statement ends at its first `:=` outside brackets, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
+    private const string THEOREM_END = "A theorem's statement ends at its first `:=` outside brackets that no `let` or `have` of the statement owns, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
     private const string END_MISMATCH = "This `end` closes nothing, or another name than the one that is open.";
 
     #endregion

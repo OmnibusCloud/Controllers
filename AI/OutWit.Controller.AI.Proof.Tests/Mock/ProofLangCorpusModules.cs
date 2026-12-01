@@ -65,7 +65,8 @@ internal static class ProofLangCorpusModules
 
         yield return Module("a theorem with a proof", "theorem a : True := trivial", ProofRefusalCodes.CHALLENGE_INVALID, 1, "trivial");
         yield return Module("a theorem whose proof ends with the sorry of a step", "theorem a : True := by have h : True := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "have");
-        yield return Module("a theorem with a let at the top of its statement", "theorem a : let x := 1; x = 1 := sorry\ntheorem b : True := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "1");
+        yield return Module("a theorem with a let at the top of its statement", "theorem a : let x := 1; x = 1 := sorry\ntheorem b : True := sorry", ProofLangCase.ACCEPTED);
+        yield return Module("a theorem with a let at the top of its statement and a proof", "theorem a : let x := 1; x = 1 := by simp", ProofRefusalCodes.CHALLENGE_INVALID, 1, "simp");
         yield return Module("a theorem with a default value of a binder, and a definition with a let", "theorem a (n : Nat := 0) : n = n := sorry\ndef f : Nat := let x := 1; x", ProofLangCase.ACCEPTED);
         yield return Module("the number of elements of a finite set in a statement", "theorem a (s : Finset Nat) : #s = #s := sorry", ProofLangCase.ACCEPTED);
         yield return Module("a theorem with a proof before another theorem", "theorem a : True := trivial\ntheorem b : True := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "trivial");

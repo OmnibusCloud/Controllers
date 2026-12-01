@@ -137,7 +137,7 @@ internal static class ProofLangCorpusItems
         yield return Challenge("sorry behind a tactic", "theorem foo : True := by simp; sorry", code, 1, "simp");
         yield return Challenge("a proof that ends with the sorry of a step", "theorem foo : True := by have h : True := sorry", code, 1, "have");
         yield return Challenge("a proof term that ends with the sorry of a step", "theorem foo : True := have h : True := sorry", code, 1, "have");
-        yield return Challenge("a let at the top of the statement", "theorem foo : let x := 1; x = 1 := by sorry", code, 1, "1");
+        yield return Challenge("a let at the top of the statement owns its sign", "theorem foo : let x := 1; x = 1 := by sorry", ProofLangCase.ACCEPTED);
         yield return Challenge("a let of the statement between brackets", "theorem foo : (let x := 1; x = 1) := by sorry", ProofLangCase.ACCEPTED);
         yield return Challenge("the default value of a binder", "theorem foo (n : Nat := 0) {m : Nat} [inst : Inhabited Nat] : n = n := sorry", ProofLangCase.ACCEPTED);
         yield return Challenge("a structure written out in the statement", "theorem foo : ({ fst := 1, snd := 2 } : Nat \u00d7 Nat).1 = 1 := sorry", ProofLangCase.ACCEPTED);

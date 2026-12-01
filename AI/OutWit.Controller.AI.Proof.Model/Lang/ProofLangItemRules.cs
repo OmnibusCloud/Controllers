@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace OutWit.Controller.AI.Proof.Model.Lang;
 
 /// <summary>
@@ -21,11 +23,19 @@ internal static class ProofLangItemRules
     /// <summary>The brackets that close them.</summary>
     private static readonly string[] CLOSINGS = [")", "]", "}", "\u27e9", "\u2984"];
 
+    /// <summary>
+    /// The words that declare a local name with a value behind <c>:=</c>: Lean's terms
+    /// <c>let</c>, <c>have</c>, <c>let_fun</c>, <c>let_delayed</c>, <c>let_tmp</c>, <c>haveI</c>
+    /// and <c>letI</c> (<c>let rec</c> is a <c>let</c>), and the tactics <c>have'</c> and
+    /// <c>let'</c> of the same shape.
+    /// </summary>
+    private static readonly FrozenSet<string> OWNERS = new[] { "let", "have", "let_fun", "let_delayed", "let_tmp", "haveI", "letI", "have'", "let'" }.ToFrozenSet(StringComparer.Ordinal);
+
     private const string CHALLENGE_EMPTY = "A challenge is one theorem that ends with `:= sorry` or `:= by sorry`. This text holds none.";
     private const string CHALLENGE_START = "A challenge starts with `theorem`, with at most a documentation comment before it: no modifier, no attribute, no `open`, `namespace`, `section`, `variable` or `universe`. An item's namespaces go into its field `open`.";
     private const string CHALLENGE_NAME = "The theorem of a challenge has a name of plain parts, written as it is and not from the root.";
     private const string CHALLENGE_SECOND = "A challenge is exactly one theorem. This starts a second command.";
-    private const string CHALLENGE_END = "A challenge's statement ends at its first `:=` outside brackets, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
+    private const string CHALLENGE_END = "A challenge's statement ends at its first `:=` outside brackets that no `let` or `have` of the statement owns, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
     private const string SOLUTION_EMPTY = "A solution is a proof body or one declaration. This text holds neither.";
     private const string SOLUTION_NAME = "A solution that is a declaration declares the challenge's theorem, under exactly its name.";
     private const string SOLUTION_DECLARATION = "A solution is one declaration, or one proof body. This starts another declaration.";
@@ -121,11 +131,14 @@ internal static class ProofLangItemRules
     }
 
     /// <summary>
-    /// Holds the rest of a theorem behind its name to the shape of a statement: the head ends at
-    /// the first <c>:=</c> that stands outside every bracket (a binder's default value, a field
-    /// of a structure and a named argument stand inside one), and behind that sign come exactly
-    /// <c>sorry</c> or <c>by sorry</c>, and the end. A <c>let</c> or a <c>have</c> at the top of
-    /// a statement therefore ends its head early, and the statement does not pass.
+    /// Holds the rest of a theorem behind its name to the shape of a statement. Walking the
+    /// tokens that stand outside every bracket (a binder's default value, a field of a structure
+    /// and a named argument stand inside one), every word of the <c>let</c> family
+    /// (<see cref="OWNERS"/>) owns the next such <c>:=</c>; the head ends at the first <c>:=</c>
+    /// that no such word owns, and behind it come exactly <c>sorry</c> or <c>by sorry</c>, and the
+    /// end. So a <c>let</c> at the top level of a statement passes, and a proof that ends with the
+    /// <c>sorry</c> of one of its steps does not: its first sign is owned by nothing, and a proof
+    /// follows it.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="after">The first token behind the theorem's name.</param>
@@ -136,9 +149,19 @@ internal static class ProofLangItemRules
     {
         assign = NONE;
         var depth = 0;
+        var owners = 0;
+        var lookup = OWNERS.GetAlternateLookup<ReadOnlySpan<char>>();
         for (var at = after; at < end && assign == NONE; at++)
         {
             var token = text.CodeToken(at);
+            if (token.Kind == ProofLangTokenKind.Name)
+            {
+                if (depth == 0 && text.IsWord(token) && lookup.Contains(text.Span(token)))
+                    owners++;
+
+                continue;
+            }
+
             if (token.Kind != ProofLangTokenKind.Symbol)
                 continue;
 
@@ -146,6 +169,8 @@ internal static class ProofLangItemRules
                 depth++;
             else if (IsIn(text, token, CLOSINGS))
                 depth = Math.Max(0, depth - 1);
+            else if (depth == 0 && text.IsSymbol(token, ASSIGN) && owners > 0)
+                owners--;
             else if (depth == 0 && text.IsSymbol(token, ASSIGN))
                 assign = at;
         }

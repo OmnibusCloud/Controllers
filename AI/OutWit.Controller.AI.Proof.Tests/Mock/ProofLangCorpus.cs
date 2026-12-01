@@ -41,6 +41,7 @@ internal static class ProofLangCorpus
             .Concat(ProofLangCorpusLexer.Cases())
             .Concat(ProofLangCorpusItems.Cases())
             .Concat(ProofLangCorpusModules.Cases())
+            .Concat(ProofLangCorpusScopes.Cases())
             .Concat(Characters());
     }
 
@@ -48,7 +49,7 @@ internal static class ProofLangCorpus
     /// <returns>The corpus without the cases made from the list of the words.</returns>
     public static IEnumerable<ProofLangCase> Written()
     {
-        return ProofLangCorpusHashWords.Honest().Concat(ProofLangCorpusLexer.Cases()).Concat(ProofLangCorpusItems.Cases()).Concat(ProofLangCorpusModules.Cases()).Concat(Characters());
+        return ProofLangCorpusHashWords.Honest().Concat(ProofLangCorpusLexer.Cases()).Concat(ProofLangCorpusItems.Cases()).Concat(ProofLangCorpusModules.Cases()).Concat(ProofLangCorpusScopes.Cases()).Concat(Characters());
     }
 
     #endregion

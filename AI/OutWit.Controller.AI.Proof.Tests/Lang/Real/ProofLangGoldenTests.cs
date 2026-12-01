@@ -36,10 +36,13 @@ public sealed class ProofLangGoldenTests
     private static readonly ProofLangHeader HEADER = new() { Imports = ["Mathlib"], MaxHeartbeats = 400_000 };
 
     /// <summary>
-    /// The challenges the sanitizer refuses, by code: the two statements that hold a <c>let</c>
-    /// at the top of the statement, whose head therefore ends at the <c>let</c>'s sign.
+    /// The challenges the sanitizer refuses, by code: none. Two statements hold a <c>let</c> at
+    /// their top level; the <c>let</c> owns its sign, and the head ends at the sign behind it.
     /// </summary>
-    private static readonly Dictionary<string, int> CHALLENGES_REFUSED = new() { [ProofRefusalCodes.CHALLENGE_INVALID] = 2 };
+    private static readonly Dictionary<string, int> CHALLENGES_REFUSED = new();
+
+    /// <summary>The solutions accepted: every honest one, the 646 items but the ten made with an added axiom.</summary>
+    private const int SOLUTIONS_ACCEPTED = 636;
 
     /// <summary>The solutions the sanitizer refuses, by code: the ten made with an added axiom, and no honest one.</summary>
     private static readonly Dictionary<string, int> SOLUTIONS_REFUSED = new() { [ProofRefusalCodes.COMMAND_NOT_ALLOWED] = 10 };
@@ -130,6 +133,7 @@ public sealed class ProofLangGoldenTests
         {
             Assert.That(items, Is.EqualTo(ITEMS).And.EqualTo(listed.Count), "every item of the list was read");
             Assert.That(Counts(challenges), Is.EquivalentTo(CHALLENGES_REFUSED), "the challenges refused, by code");
+            Assert.That(declarations + bodies, Is.EqualTo(SOLUTIONS_ACCEPTED), "the solutions accepted");
             Assert.That(Counts(solutions), Is.EquivalentTo(SOLUTIONS_REFUSED), "the solutions refused, by code");
             Assert.That(solutions.Values.SelectMany(ids => ids), Is.EquivalentTo(listed.Values.Where(row => row["rule"] == MADE_AXIOM).Select(row => row["id"])),
                 "the solutions refused are the ones made with an added axiom");

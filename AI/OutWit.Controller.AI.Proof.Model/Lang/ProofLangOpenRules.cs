@@ -9,7 +9,8 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// line, in one of four forms. Names (<c>Nat Real</c>); <c>scoped</c> and names
 /// (<c>scoped BigOperators</c>); one namespace and names of it in parentheses
 /// (<c>Nat (gcd lcm)</c>); one namespace, <c>hiding</c> and names (<c>Nat hiding add</c>). Every
-/// name is held to what a name a caller hands in is held to. The words are taken apart at the
+/// name is held to what a name a caller hands in is held to, and none may be a namespace whose
+/// scoped syntax reads text by rules of its own (<see cref="ProofLangScopedReaders"/>). The words are taken apart at the
 /// blanks and the parentheses, and written back with one blank between two of them.
 /// </summary>
 internal static class ProofLangOpenRules
@@ -32,6 +33,8 @@ internal static class ProofLangOpenRules
     private const string PARENTHESES_OPEN = "A parenthesis of an entry is left open, or holds no name.";
     private const string PARENTHESIS_ALONE = "This parenthesis closes none.";
     private const string AFTER_PARENTHESES = "Nothing follows the names in parentheses.";
+    private const string READER = "This namespace holds scoped syntax that reads text by rules of its own, which this check cannot follow. An item may not open it.";
+    private const char DOT = '.';
 
     #endregion
 
@@ -167,6 +170,9 @@ internal static class ProofLangOpenRules
 
             if (ProofLangNameRules.Check(word) is { } name)
                 return name;
+
+            if (ProofLangScopedReaders.IsReader(word.Split(DOT)))
+                return Refusal(word, ProofRefusalCodes.COMMAND_NOT_ALLOWED, READER);
         }
 
         return open >= 0 && !closed ? Refusal(PARENTHESIS_OPEN, ProofRefusalCodes.SYNTAX_ERROR, PARENTHESES_OPEN) : null;

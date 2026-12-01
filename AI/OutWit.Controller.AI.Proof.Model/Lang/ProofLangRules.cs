@@ -22,7 +22,15 @@ internal static class ProofLangRules
     private const string HASH_COMMAND = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none.";
     private const string WORD_REFUSED = "This word runs code while Lean reads the text, changes what later text means, or brings in what the text was not given. It is refused wherever it stands outside a comment and a string.";
     private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition, or runs a definition when a module is loaded. It is refused in every list of attributes.";
-    private const string OPTION_REFUSED = "A text may set only the options of a short list, which change how a proof is looked for or what is warned about. This option is not on it.";
+    private const string READER_NAMESPACE = "This namespace holds scoped syntax that reads text by rules of its own, which this check cannot follow. A text may not open it.";
+
+    /// <summary>The words that stand among the names of an <c>open</c>.</summary>
+    private static readonly string[] OPEN_WORDS = ["scoped", "hiding", "renaming"];
+
+    /// <summary>The symbols that stand among the names of an <c>open</c>: the parentheses of names, the arrow of a renaming, a comma.</summary>
+    private static readonly string[] OPEN_SYMBOLS = ["(", ")", "\u2192", ","];
+
+    private const string OPTION_REFUSED ="A text may set only the options of a short list, which change how a proof is looked for or what is warned about. This option is not on it.";
     private const string STRING_BRACE = "A string holds a brace. Lean reads what follows a brace as code when the string is interpolated, and reads on as code when that code does not parse; the text alone does not say which. Write the string without a brace.";
     private const string COMMENT_GLUED = "A comment stands directly behind a symbol. Lean reads it as a comment only when no notation takes its first character for its own. Put a blank before the comment.";
     private const int COMMENT_SHOWN = 2;
@@ -71,6 +79,10 @@ internal static class ProofLangRules
 
             if (text.IsWord(token, ProofLangWords.SET_OPTION) && Option(text, at) is { } option)
                 return option;
+
+            // The fault stands at a name behind the word: what the lexer is not sure of before it comes first.
+            if ((text.IsWord(token, ProofLangWords.OPEN) || text.IsWord(token, ProofLangWords.NAMESPACE)) && Opened(text, at) is { } opened)
+                return unsure != null && unsure.Value.Offset < opened.Offset ? unsure : opened;
         }
 
         return unsure;
@@ -145,6 +157,57 @@ internal static class ProofLangRules
 
         var lookup = ProofLangOptions.ALLOWED.GetAlternateLookup<ReadOnlySpan<char>>();
         return lookup.Contains(text.Span(name)) ? null : Fault(name, ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED) with { Place = word.Offset };
+    }
+
+    /// <summary>
+    /// The fault of an <c>open</c> or a <c>namespace</c> that opens a namespace whose scoped
+    /// syntax reads text by rules of its own: about the first such name behind the word. The
+    /// names of an <c>open</c> run to its <c>in</c>, to the next command keyword or refused
+    /// word, or to a token that is no name, no parenthesis, no arrow and no comma; a
+    /// <c>namespace</c> has one name.
+    /// </summary>
+    private static ProofLangFault? Opened(ProofLangText text, int at)
+    {
+        var isNamespace = text.IsWord(text.CodeToken(at), ProofLangWords.NAMESPACE);
+        for (var next = at + 1; next < text.Code.Length; next++)
+        {
+            var token = text.CodeToken(next);
+            if (token.Kind != ProofLangTokenKind.Name)
+            {
+                if (!IsIn(text, token, OPEN_SYMBOLS))
+                    return null;
+
+                continue;
+            }
+
+            var word = text.IsWord(token);
+            if (word && (text.IsWord(token, ProofLangWords.IN) || text.IsIn(token, ProofLangWords.COMMANDS) || text.IsIn(token, ProofLangWords.REFUSED)))
+                return null;
+
+            if (word && IsIn(text, token, OPEN_WORDS))
+                continue;
+
+            if (ProofLangScopedReaders.IsReader(text.Parts(token)))
+                return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, READER_NAMESPACE);
+
+            if (isNamespace)
+                return null;
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a token is spelled as one of a few spellings.</summary>
+    private static bool IsIn(ProofLangText text, ProofLangToken token, string[] spellings)
+    {
+        var span = text.Span(token);
+        foreach (var spelling in spellings)
+        {
+            if (span.SequenceEqual(spelling))
+                return true;
+        }
+
+        return false;
     }
 
     #endregion
