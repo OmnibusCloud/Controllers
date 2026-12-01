@@ -77,19 +77,26 @@ A verdict is `accepted`, or the code of the first rule the export broke:
 | `line_too_long` | no line is longer than 16 MiB |
 | `literal_too_long` | no number literal has more than 100,000 digits |
 | `term_too_deep` | no term is deeper than 16,384: the longest chain of expressions, one inside the other |
-| `json_invalid` | every line after the first is one JSON object of a kind the format has, with the format's keys in the exporter's order (the order of their bytes) and no other: an unknown, repeated or escaped key is refused, not guessed. The `data` of a metadata node is the one place where any JSON object is taken as written: its keys are not held to the format. No line, the first included, holds a blank (a space, a tab or a carriage return) outside a string. The line is UTF-8; it nests no deeper than 16; its numbers are natural numbers below 2^64; a number literal is a string of decimal digits without a leading zero; no string holds half of a surrogate pair. The last line ends with a line feed (an export cut short is refused) |
+| `json_invalid` | every line after the first is one JSON object of a kind the format has, with the format's keys in the exporter's order (the order of their bytes) and no other: an unknown, repeated or escaped key is refused, not guessed. No line is a metadata node (`mdata`): the exporter writes one only when it is run with the option for it, and an export is made without that option. No line, the first included, holds a blank (a space, a tab or a carriage return) outside a string. The line is UTF-8; it nests no deeper than 16; its numbers are natural numbers below 2^64; a number literal is a string of decimal digits without a leading zero; no string holds half of a surrogate pair. The last line ends with a line feed (an export cut short is refused) |
 | `theorem_missing` | every expected theorem is declared in the export as a theorem, under exactly that name |
 | `too_large` | the export has at most 16 GiB and 300 million lines, and its compressed form at most 16 GiB, and no more bytes than the caller states for it |
 | `compression_invalid` | the compressed form can be decompressed to its end: it is zstd, it is not damaged, it does not end inside a frame, and no frame of it asks for a window above 128 MiB. Only an export read from its compressed form can be refused with this code |
 
 A blank outside a string is refused: a space, a tab or a carriage return between two tokens of
-a line, before the first or after the last, is `json_invalid`, on the meta line and in the
-`data` of a metadata node as anywhere else. The exporter writes none. A reader of JSON skips
-such a blank, so two files that differ in one would be one export to a kernel and two to
-their digests; here only the form without blanks is an export, and a file whose lines end with
-a carriage return and a line feed is refused at its first line. A blank inside a string is
-text and stays. An entry is compared by what it holds, not by how it is spelled: a name
-written with an escape is the name.
+a line, before the first or after the last, is `json_invalid`, on the meta line as on any
+other. The exporter writes none. A reader of JSON skips such a blank, so two files that differ
+in one would be one export to a kernel and two to their digests; here only the form without
+blanks is an export, and a file whose lines end with a carriage return and a line feed is
+refused at its first line. A blank inside a string is text and stays. An entry is compared by
+what it holds, not by how it is spelled: a name written with an escape is the name.
+
+A metadata node is refused: a line of the kind `mdata` is `json_invalid`, whatever it holds.
+The exporter strips the metadata of an expression unless it is run with the option that
+writes it (`--export-mdata`), so an export made the usual way holds no such line, and none of
+the real exports measured here does. A node would be the one place of an export where any
+JSON object stands, with keys no rule of the format holds; and a statement written with such
+nodes need not compare equal to the same statement written without them. So whoever submits
+an export is told here, by the reason of the refusal: make the export without that option.
 
 A theorem is expected by its full name with a dot between its parts
 (`Marton.pfr_conjecture`), each a text part: a name with a number part, or with a dot inside a
