@@ -134,7 +134,8 @@ public sealed class ProofLangLexerStringTests
             Assert.That(ProofLangRuns.Code("r#\"a {b}\"# c"), Is.EqualTo("RawString(r#\"a {b}\"#) Name(c)"), "a brace in a raw string is text, with certainty");
             Assert.That(ProofLangRuns.Code("r #\"a\""), Is.EqualTo("Name(r) Symbol(#) String(\"a\")"), "an r apart is a name");
             Assert.That(ProofLangRuns.Code("bar\"a\""), Is.EqualTo("Name(bar) String(\"a\")"), "an r inside a name is the name's");
-            Assert.That(ProofLangRuns.Code("r#x"), Is.EqualTo("Name(r) HashWord(#x)"));
+            Assert.That(ProofLangRuns.Code("r#x"), Is.EqualTo("Name(r) Symbol(#) Name(x)"));
+            Assert.That(ProofLangRuns.Code("r#eval"), Is.EqualTo("Name(r) HashWord(#eval)"));
             Assert.That(ProofLangRuns.Read("r#\"a\" b").Fault!.Value.Offset, Is.EqualTo(0), "left open: the hash is missing");
             Assert.That(ProofLangRuns.Read("x r\"a").Fault!.Value.Offset, Is.EqualTo(2));
         });

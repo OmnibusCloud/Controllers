@@ -27,7 +27,7 @@ public sealed class ProofLangSanitizerTests
             Assert.That(plain.Text, Is.EqualTo(ProofLangRuns.CHALLENGE));
             Assert.That(plain.Text[..plain.HeadLength], Is.EqualTo("theorem foo (n : Nat) : n + 0 = n :="));
             Assert.That(term.Name, Is.EqualTo("A.b"), "a plain part between guillemets is the part");
-            Assert.That(term.Text[..term.HeadLength], Is.EqualTo("/-- a := b -/\ntheorem A.\u00abb\u00bb (x : Nat := 1) : x = x :="), "the last sign outside comments, the documentation comment before it included");
+            Assert.That(term.Text[..term.HeadLength], Is.EqualTo("/-- a := b -/\ntheorem A.\u00abb\u00bb (x : Nat := 1) : x = x :="), "the first sign outside every bracket and every comment, the documentation comment before it included");
         });
     }
 
@@ -147,7 +147,7 @@ public sealed class ProofLangSanitizerTests
             $"theorem {name} : {marker} := by simp",
             $"{ProofLangRuns.DECLARATION}\n\"{marker} {name}",
             $"{ProofLangRuns.DECLARATION}\n/- {name} {marker}",
-            $"{ProofLangRuns.DECLARATION}\n#{name} {marker}",
+            $"{ProofLangRuns.DECLARATION}\n#eval{name} {marker}",
             $"{ProofLangRuns.DECLARATION} {marker}\nrun_cmd {name}",
             $"{ProofLangRuns.DECLARATION}\ntheorem {name} : {marker} := trivial"
         };
@@ -163,7 +163,7 @@ public sealed class ProofLangSanitizerTests
             }
 
             Assert.That(ProofLangRuns.Solution(texts[0]).Refusal!.Construct, Is.EqualTo(new string('k', 61) + "..."), "a long token is cut");
-            Assert.That(ProofLangRuns.Solution(ProofLangRuns.DECLARATION + "\n\"a\nb\u00a0c").Refusal!.Construct, Is.EqualTo("\"a b\u00a0c"), "a line end is shown as a blank");
+            Assert.That(ProofLangRuns.Solution(ProofLangRuns.DECLARATION + "\n\"a\nb\u03b1c").Refusal!.Construct, Is.EqualTo("\"a b\u03b1c"), "a line end is shown as a blank");
         });
     }
 
@@ -220,6 +220,7 @@ public sealed class ProofLangSanitizerTests
             Assert.That(() => ProofLangSanitizer.Solution(challenge, (string)null!), Throws.ArgumentNullException);
             Assert.That(() => ProofLangSanitizer.Module("", null!), Throws.ArgumentNullException);
             Assert.That(() => ProofLangSanitizer.Name(null!), Throws.ArgumentNullException);
+            Assert.That(() => ProofLangSanitizer.Open(null!), Throws.ArgumentNullException);
         });
     }
 

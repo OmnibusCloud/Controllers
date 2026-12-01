@@ -157,16 +157,37 @@ public sealed class ProofLangLexerTests
     }
 
     [Test]
-    public void AWordBehindAHashSignIsOneTokenTest()
+    public void ACommandOfAHashSignIsTheLongestEntryOfTheTableTheTextStartsWithTest()
     {
         Assert.Multiple(() =>
         {
             Assert.That(ProofLangRuns.Code("#eval 1"), Is.EqualTo("HashWord(#eval) Number(1)"));
-            Assert.That(ProofLangRuns.Code("x#print_axioms y"), Is.EqualTo("Name(x) HashWord(#print_axioms) Name(y)"));
-            Assert.That(ProofLangRuns.Code("#[1]"), Is.EqualTo("Symbol(#) Symbol([) Number(1) Symbol(])"));
-            Assert.That(ProofLangRuns.Code("#v[1]"), Is.EqualTo("Symbol(#) Name(v) Symbol([) Number(1) Symbol(])"), "the opening of a vector literal is no command");
-            Assert.That(ProofLangRuns.Code("#v [1]"), Is.EqualTo("HashWord(#v) Symbol([) Number(1) Symbol(])"));
-            Assert.That(ProofLangRuns.Code("#vx[1]"), Does.StartWith("HashWord(#vx)"));
+            Assert.That(ProofLangRuns.Code("#evalfoo 1"), Is.EqualTo("HashWord(#eval) Name(foo) Number(1)"), "Lean takes the token and reads a name behind it");
+            Assert.That(ProofLangRuns.Code("x#print_axioms y"), Is.EqualTo("Name(x) HashWord(#print) Name(_axioms) Name(y)"));
+            Assert.That(ProofLangRuns.Code("#check_failure x"), Is.EqualTo("HashWord(#check_failure) Name(x)"), "the longest entry, not the first");
+            Assert.That(ProofLangRuns.Code("#check_fail x"), Is.EqualTo("HashWord(#check) Name(_fail) Name(x)"));
+            Assert.That(ProofLangRuns.Code("#eval! 1"), Is.EqualTo("HashWord(#eval!) Number(1)"));
+            Assert.That(ProofLangRuns.Code("#rw?? x"), Is.EqualTo("HashWord(#rw??) Name(x)"));
+            Assert.That(ProofLangRuns.Code("#wit_proof_report a b"), Is.EqualTo("HashWord(#wit_proof_report) Name(a) Name(b)"), "the controller's own commands are entries");
+        });
+    }
+
+    [Test]
+    public void AHashSignThatStartsNoEntryOfTheTableIsASymbolTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofLangRuns.Code("#s"), Is.EqualTo("Symbol(#) Name(s)"));
+            Assert.That(ProofLangRuns.Code("#t + #s"), Is.EqualTo("Symbol(#) Name(t) Symbol(+) Symbol(#) Name(s)"));
+            Assert.That(ProofLangRuns.Code("#\u03b1"), Is.EqualTo("Symbol(#) Name(\u03b1)"));
+            Assert.That(ProofLangRuns.Code("#(s \u2229 t)"), Is.EqualTo("Symbol(#) Symbol(() Name(s) Symbol(\u2229) Name(t) Symbol())"));
+            Assert.That(ProofLangRuns.Code("#[1, 2]"), Is.EqualTo("Symbol(#) Symbol([) Number(1) Symbol(,) Number(2) Symbol(])"));
+            Assert.That(ProofLangRuns.Code("#v[1]"), Is.EqualTo("Symbol(#) Name(v) Symbol([) Number(1) Symbol(])"));
+            Assert.That(ProofLangRuns.Code("#eva #chec"), Is.EqualTo("Symbol(#) Name(eva) Symbol(#) Name(chec)"), "a word that ends before an entry does");
+            Assert.That(ProofLangRuns.Code("# eval"), Is.EqualTo("Symbol(#) Name(eval)"), "an entry is one token: a blank behind the sign makes two");
+            Assert.That(ProofLangRuns.Code("#\u00abeval\u00bb"), Is.EqualTo("Symbol(#) Name(\u00abeval\u00bb)"));
+            Assert.That(ProofLangRuns.Code("#"), Is.EqualTo("Symbol(#)"));
+            Assert.That(ProofLangRuns.Code("5#8"), Is.EqualTo("Number(5) Symbol(#) Number(8)"));
         });
     }
 

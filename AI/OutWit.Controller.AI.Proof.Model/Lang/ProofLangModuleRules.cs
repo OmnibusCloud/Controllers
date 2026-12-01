@@ -32,7 +32,7 @@ internal static class ProofLangModuleRules
     private const string IMPORT_SHAPE = "An `import` names one module, and nothing else follows it.";
     private const string IMPORT_NOT_ALLOWED = "This module is not among the modules the challenge may import: the profile's own and the challenge's earlier modules.";
     private const string NAME_MISSING = "This command needs a name behind its keyword.";
-    private const string THEOREM_END = "A theorem of a challenge ends with `:= sorry` or `:= by sorry`: a challenge states, it does not prove.";
+    private const string THEOREM_END = "A theorem's statement ends at its first `:=` outside brackets, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
     private const string END_MISMATCH = "This `end` closes nothing, or another name than the one that is open.";
 
     #endregion
@@ -158,8 +158,8 @@ internal static class ProofLangModuleRules
 
         if (isTheorem)
         {
-            if (complete && ProofLangItemRules.Assign(text, command.Head + 1, end) == NONE)
-                return ProofLangRules.Fault(text.CodeToken(end - 1), ProofRefusalCodes.CHALLENGE_INVALID, THEOREM_END);
+            if (complete && ProofLangItemRules.Statement(text, command.Head + 1, end, out _) is var place && place != NONE)
+                return ProofLangRules.Fault(text.CodeToken(place), ProofRefusalCodes.CHALLENGE_INVALID, THEOREM_END);
 
             theorems.Add(ProofLangNameRules.Write(fromRoot ? name!.Skip(1) : scopes.Where(scope => scope.IsNamespace).Select(scope => scope.Header).Concat(name!)));
         }

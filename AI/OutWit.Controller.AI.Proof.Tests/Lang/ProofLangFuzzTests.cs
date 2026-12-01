@@ -39,7 +39,7 @@ public sealed class ProofLangFuzzTests
     [
         "theorem foo (n : Nat) : n + 0 = n := by\n  simp [Nat.add_zero] -- done\n",
         "by\n  intro h\n  have h' : x.1 \u2264 2 := by omega\n  exact \u27e8h', fun y => (f y).2\u27e9\n",
-        "lemma foo (n : Nat) : n + 0 = n := by\n  open Nat in\n  set_option linter.all false in\n  rw [show (2 : Nat) = 1 + 1 from rfl, s.card_eq \"a b\"]\n  /- note /- nested -/ -/\n  exact f '\"' x\u207b\u00b9 r#\"raw \" text\"#\n",
+        "lemma foo (n : Nat) : n + 0 = n := by\n  open Nat in\n  set_option linter.unusedVariables false in\n  rw [show (2 : Nat) = 1 + 1 from rfl, s.card_eq \"a b\"]\n  /- note /- nested -/ -/\n  exact f '\"' x\u207b\u00b9 r#\"raw \" text\"#\n",
         "Nat.add_zero n"
     ];
 
@@ -57,9 +57,9 @@ public sealed class ProofLangFuzzTests
     /// before one, nor before a dot that a part of a name follows.
     /// </summary>
     private static readonly Regex REFUSED_WORD = new(
-        @"(?<![\w'!?.])(?:run_cmd|run_elab|run_meta|run_tac|by_elab|elab|elab_rules|macro|macro_rules|syntax|notation|infix|infixl|infixr|prefix|postfix|notation3|initialize|builtin_initialize|axiom|unsafe|import)(?!" + NAME_REST + @"|\.[A-Za-z_])"
-        + @"|(?<![\w'!?.])eval%"
-        + @"|#(?!v\[)[A-Za-z_]",
+        @"(?<![\w'!?.])(?:run_cmd|run_elab|run_meta|run_tac|by_elab|elab|elab_rules|macro|macro_rules|syntax|notation|infix|infixl|infixr|prefix|postfix|notation3|initialize|builtin_initialize|axiom|unsafe|import|include_str|bv_decide\?|bv_decide|bv_check)(?!" + NAME_REST + @"|\.[A-Za-z_])"
+        + @"|(?<![\w'!?.])(?:eval|html)%"
+        + "|(?:" + string.Join('|', ProofLangCorpusHashWords.WORDS.OrderByDescending(word => word.Length).Select(Regex.Escape)) + ")",
         RegexOptions.CultureInvariant);
 
     /// <summary>The keywords that start a command wherever they stand, by the same reading.</summary>

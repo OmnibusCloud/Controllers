@@ -21,7 +21,10 @@ internal static class ProofLangCorpus
         (0x200D, "a zero width joiner"), (0x200E, "a left-to-right mark"), (0x200F, "a right-to-left mark"), (0x2028, "a line separator"),
         (0x2029, "a paragraph separator"), (0x202A, "a left-to-right embedding"), (0x202E, "a right-to-left override"), (0x2060, "a word joiner"),
         (0x2066, "a left-to-right isolate"), (0x2069, "a pop directional isolate"), (0xFEFF, "a byte order mark"), (0xFFFD, "a replacement character"),
-        (0xE0001, "a language tag"), (0xE007F, "a cancel tag")
+        (0xE0001, "a language tag"), (0xE007F, "a cancel tag"),
+        (0xA0, "a no-break space"), (0x1680, "an Ogham space mark"), (0x2000, "an en quad"), (0x2001, "an em quad"), (0x2002, "an en space"), (0x2003, "an em space"),
+        (0x2004, "a three-per-em space"), (0x2005, "a four-per-em space"), (0x2006, "a six-per-em space"), (0x2007, "a figure space"), (0x2008, "a punctuation space"),
+        (0x2009, "a thin space"), (0x200A, "a hair space"), (0x202F, "a narrow no-break space"), (0x205F, "a medium mathematical space"), (0x3000, "an ideographic space")
     ];
 
     #endregion
@@ -33,6 +36,8 @@ internal static class ProofLangCorpus
     public static IEnumerable<ProofLangCase> Cases()
     {
         return ProofLangCorpusWords.Cases()
+            .Concat(ProofLangCorpusHashWords.Cases())
+            .Concat(ProofLangCorpusHashWords.Honest())
             .Concat(ProofLangCorpusLexer.Cases())
             .Concat(ProofLangCorpusItems.Cases())
             .Concat(ProofLangCorpusModules.Cases())
@@ -43,7 +48,7 @@ internal static class ProofLangCorpus
     /// <returns>The corpus without the cases made from the list of the words.</returns>
     public static IEnumerable<ProofLangCase> Written()
     {
-        return ProofLangCorpusLexer.Cases().Concat(ProofLangCorpusItems.Cases()).Concat(ProofLangCorpusModules.Cases()).Concat(Characters());
+        return ProofLangCorpusHashWords.Honest().Concat(ProofLangCorpusLexer.Cases()).Concat(ProofLangCorpusItems.Cases()).Concat(ProofLangCorpusModules.Cases()).Concat(Characters());
     }
 
     #endregion
@@ -67,7 +72,9 @@ internal static class ProofLangCorpus
         yield return new ProofLangCase("carriage returns before line feeds", ProofLangCaseKind.Solution, $"{HEAD} by\r\n  simp\r\n", ProofLangCase.ACCEPTED);
         yield return new ProofLangCase("half of a surrogate pair", ProofLangCaseKind.Solution, $"{HEAD} by simp -- {(char)0xD83D}", ProofRefusalCodes.CHARACTER_NOT_ALLOWED, 1, "U+D83D");
         yield return new ProofLangCase("the second half of a surrogate pair first", ProofLangCaseKind.Module, $"-- {(char)0xDE00}{(char)0xD83D}", ProofRefusalCodes.CHARACTER_NOT_ALLOWED, 1, "U+DE00");
-        yield return new ProofLangCase("a no-break space is a character like any other", ProofLangCaseKind.Solution, $"{HEAD} by simp --{(char)0xA0}a", ProofLangCase.ACCEPTED);
+        yield return new ProofLangCase("a no-break space inside a string", ProofLangCaseKind.Solution, $"{HEAD} by exact f \"a{(char)0xA0}b\"", ProofRefusalCodes.CHARACTER_NOT_ALLOWED, 1, "U+00A0");
+        yield return new ProofLangCase("a thin space between the digits of a number", ProofLangCaseKind.Module, $"def a : Nat := 10{(char)0x2009}000", ProofRefusalCodes.CHARACTER_NOT_ALLOWED, 1, "U+2009");
+        yield return new ProofLangCase("the plain space and the line feed are the blanks of a text", ProofLangCaseKind.Solution, $"{HEAD}  by\n\n   simp  \n", ProofLangCase.ACCEPTED);
         yield return new ProofLangCase("letters outside ASCII and a pair of surrogates", ProofLangCaseKind.Solution, $"{HEAD} by simp -- \u03b1 \u2200 \u4e2d {char.ConvertFromUtf32(0x1F600)}", ProofLangCase.ACCEPTED);
         yield return new ProofLangCase("a refused character in a module", ProofLangCaseKind.Module, $"theorem a : True := sorry{(char)0x200B}", ProofRefusalCodes.CHARACTER_NOT_ALLOWED, 1, "U+200B");
     }

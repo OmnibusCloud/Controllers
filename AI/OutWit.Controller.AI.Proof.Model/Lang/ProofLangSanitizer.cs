@@ -39,7 +39,7 @@ public static class ProofLangSanitizer
     /// </summary>
     /// <param name="text">The challenge.</param>
     /// <param name="limits">The size a text may have; null: the ceilings.</param>
-    /// <returns>The challenge as accepted, with the theorem's name and where its last <c>:=</c> stands; or the refusal.</returns>
+    /// <returns>The challenge as accepted, with the theorem's name and where its first <c>:=</c> outside brackets stands; or the refusal.</returns>
     /// <exception cref="ArgumentNullException">The text is null.</exception>
     public static ProofLangResult<ProofLangChallenge> Challenge(string text, ProofLangLimits? limits = null)
     {
@@ -162,6 +162,23 @@ public static class ProofLangSanitizer
         ArgumentNullException.ThrowIfNull(name);
 
         return ProofLangNameRules.Check(name) is { } refusal ? new ProofLangResult<ProofLangName>(refusal) : new ProofLangResult<ProofLangName>(new ProofLangName(name));
+    }
+
+    /// <summary>
+    /// Checks one entry of the namespaces an item opens: what stands behind the word
+    /// <c>open</c> on one line. An entry is names (<c>Nat Real</c>), <c>scoped</c> and names, a
+    /// namespace and names of it in parentheses (<c>Nat (gcd lcm)</c>), or a namespace,
+    /// <c>hiding</c> and names; every name is held to what <see cref="Name"/> holds a name to.
+    /// Nothing else is an entry: no renaming, no <c>in</c>, no second line.
+    /// </summary>
+    /// <param name="text">The entry, without the word <c>open</c>.</param>
+    /// <returns>The entry as accepted, or the refusal.</returns>
+    /// <exception cref="ArgumentNullException">The entry is null.</exception>
+    public static ProofLangResult<ProofLangOpen> Open(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return ProofLangOpenRules.Check(text, out var written) is { } refusal ? new ProofLangResult<ProofLangOpen>(refusal) : new ProofLangResult<ProofLangOpen>(new ProofLangOpen(written));
     }
 
     #endregion

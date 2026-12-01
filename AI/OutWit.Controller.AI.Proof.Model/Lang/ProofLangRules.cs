@@ -18,12 +18,11 @@ internal static class ProofLangRules
     private const string ATTRIBUTES_OPEN = "@[";
     private const string BRACKET_OPEN = "[";
     private const string BRACKET_CLOSE = "]";
-    private const char DOT = '.';
 
-    private const string HASH_COMMAND = "A word behind a hash sign is a command that runs while Lean reads the text. A text holds none.";
+    private const string HASH_COMMAND = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none.";
     private const string WORD_REFUSED = "This word runs code while Lean reads the text, changes what later text means, or brings in what the text was not given. It is refused wherever it stands outside a comment and a string.";
-    private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition. It is refused in every list of attributes.";
-    private const string OPTION_REFUSED = "This option lifts a limit of the check or changes how Lean checks. A text may not set it.";
+    private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition, or runs a definition when a module is loaded. It is refused in every list of attributes.";
+    private const string OPTION_REFUSED = "A text may set only the options of a short list, which change how a proof is looked for or what is warned about. This option is not on it.";
     private const string STRING_BRACE = "A string holds a brace. Lean reads what follows a brace as code when the string is interpolated, and reads on as code when that code does not parse; the text alone does not say which. Write the string without a brace.";
     private const string COMMENT_GLUED = "A comment stands directly behind a symbol. Lean reads it as a comment only when no notation takes its first character for its own. Put a blank before the comment.";
     private const int COMMENT_SHOWN = 2;
@@ -70,8 +69,8 @@ internal static class ProofLangRules
             if (text.IsIn(token, ProofLangWords.REFUSED, out var length) && !(imports && text.IsWord(token, ProofLangWords.IMPORT)))
                 return new ProofLangFault(token.Offset, length, token.Line, ProofRefusalCodes.COMMAND_NOT_ALLOWED, WORD_REFUSED);
 
-            if (text.IsWord(token, ProofLangWords.SET_OPTION) && at + 1 < code.Length && IsRefusedOption(text, tokens[code[at + 1]]))
-                return Fault(tokens[code[at + 1]], ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED) with { Place = token.Offset };
+            if (text.IsWord(token, ProofLangWords.SET_OPTION) && Option(text, at) is { } option)
+                return option;
         }
 
         return unsure;
@@ -132,16 +131,20 @@ internal static class ProofLangRules
     }
 
     /// <summary>
-    /// Whether a name is an option a text may not set. Names are compared by their parts: a
-    /// part between guillemets is the part.
+    /// The fault of a <c>set_option</c>, when the option it sets is not on the list a text may
+    /// set: about the option's name, ordered where the word stands; or about the word itself
+    /// when no name follows it. A name is on the list only as the list writes it: a part
+    /// between guillemets, which Lean reads as the same name, is refused, so that one spelling
+    /// of an option is the one that passes.
     /// </summary>
-    private static bool IsRefusedOption(ProofLangText text, ProofLangToken name)
+    private static ProofLangFault? Option(ProofLangText text, int at)
     {
-        if (name.Kind != ProofLangTokenKind.Name)
-            return false;
+        var word = text.CodeToken(at);
+        if (at + 1 >= text.Code.Length || text.CodeToken(at + 1) is not { Kind: ProofLangTokenKind.Name } name)
+            return Fault(word, ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED);
 
-        var parts = text.Parts(name);
-        return parts[0] == ProofLangWords.REFUSED_OPTION_FAMILY || ProofLangWords.REFUSED_OPTIONS.Contains(string.Join(DOT, parts));
+        var lookup = ProofLangOptions.ALLOWED.GetAlternateLookup<ReadOnlySpan<char>>();
+        return lookup.Contains(text.Span(name)) ? null : Fault(name, ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED) with { Place = word.Offset };
     }
 
     #endregion

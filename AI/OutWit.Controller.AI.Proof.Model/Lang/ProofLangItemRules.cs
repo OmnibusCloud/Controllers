@@ -15,11 +15,17 @@ internal static class ProofLangItemRules
     private const char DOT = '.';
     private const int NONE = -1;
 
+    /// <summary>The brackets a binder, a structure, an argument or a tuple opens: round, square, curly, angle, strict implicit, and the list of attributes.</summary>
+    private static readonly string[] OPENINGS = ["(", "[", "{", "\u27e8", "\u2983", "@["];
+
+    /// <summary>The brackets that close them.</summary>
+    private static readonly string[] CLOSINGS = [")", "]", "}", "\u27e9", "\u2984"];
+
     private const string CHALLENGE_EMPTY = "A challenge is one theorem that ends with `:= sorry` or `:= by sorry`. This text holds none.";
     private const string CHALLENGE_START = "A challenge starts with `theorem`, with at most a documentation comment before it: no modifier, no attribute, no `open`, `namespace`, `section`, `variable` or `universe`. An item's namespaces go into its field `open`.";
     private const string CHALLENGE_NAME = "The theorem of a challenge has a name of plain parts, written as it is and not from the root.";
     private const string CHALLENGE_SECOND = "A challenge is exactly one theorem. This starts a second command.";
-    private const string CHALLENGE_END = "A challenge ends with `:= sorry` or `:= by sorry`: it states, it does not prove.";
+    private const string CHALLENGE_END = "A challenge's statement ends at its first `:=` outside brackets, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
     private const string SOLUTION_EMPTY = "A solution is a proof body or one declaration. This text holds neither.";
     private const string SOLUTION_NAME = "A solution that is a declaration declares the challenge's theorem, under exactly its name.";
     private const string SOLUTION_DECLARATION = "A solution is one declaration, or one proof body. This starts another declaration.";
@@ -38,7 +44,7 @@ internal static class ProofLangItemRules
     /// <param name="text">The text as the lexer read it.</param>
     /// <param name="commands">Its commands.</param>
     /// <param name="name">The theorem's name, its parts joined with dots.</param>
-    /// <param name="headLength">How much of the text is the theorem's head, its last <c>:=</c> included.</param>
+    /// <param name="headLength">How much of the text is the theorem's head, its first <c>:=</c> outside brackets included.</param>
     /// <returns>The first place where the text is not of the shape; null when it is.</returns>
     public static ProofLangFault? Challenge(ProofLangText text, List<ProofLangCommand> commands, out string name, out int headLength)
     {
@@ -69,9 +75,9 @@ internal static class ProofLangItemRules
         if (text.Fault != null)
             return null;
 
-        var assign = Assign(text, at + 1, count);
-        if (assign == NONE)
-            return ProofLangRules.Fault(text.CodeToken(count - 1), ProofRefusalCodes.CHALLENGE_INVALID, CHALLENGE_END);
+        var place = Statement(text, at + 2, count, out var assign);
+        if (place != NONE)
+            return ProofLangRules.Fault(text.CodeToken(place), ProofRefusalCodes.CHALLENGE_INVALID, CHALLENGE_END);
 
         headLength = text.CodeToken(assign).End;
         return null;
@@ -115,28 +121,65 @@ internal static class ProofLangItemRules
     }
 
     /// <summary>
-    /// Where the <c>:=</c> stands that <c>sorry</c> or <c>by sorry</c> follows at the end of a stretch of tokens.
+    /// Holds the rest of a theorem behind its name to the shape of a statement: the head ends at
+    /// the first <c>:=</c> that stands outside every bracket (a binder's default value, a field
+    /// of a structure and a named argument stand inside one), and behind that sign come exactly
+    /// <c>sorry</c> or <c>by sorry</c>, and the end. A <c>let</c> or a <c>have</c> at the top of
+    /// a statement therefore ends its head early, and the statement does not pass.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <param name="after">The place the sign must stand behind.</param>
-    /// <param name="end">The place behind the last token of the stretch.</param>
-    /// <returns>The place of the sign among the tokens Lean's parser sees; -1 when the stretch does not end so.</returns>
-    public static int Assign(ProofLangText text, int after, int end)
+    /// <param name="after">The first token behind the theorem's name.</param>
+    /// <param name="end">The place behind the theorem's last token.</param>
+    /// <param name="assign">The place of the sign that ends the head; -1 when there is none.</param>
+    /// <returns>The place of the first token that breaks the shape (the last token when the theorem ends too early); -1 when the theorem is of the shape.</returns>
+    public static int Statement(ProofLangText text, int after, int end, out int assign)
     {
-        var last = end - 1;
-        if (last <= after || !text.IsWord(text.CodeToken(last), ProofLangWords.SORRY))
-            return NONE;
+        assign = NONE;
+        var depth = 0;
+        for (var at = after; at < end && assign == NONE; at++)
+        {
+            var token = text.CodeToken(at);
+            if (token.Kind != ProofLangTokenKind.Symbol)
+                continue;
 
-        var assign = last - 1;
-        if (assign > after && text.IsWord(text.CodeToken(assign), ProofLangWords.BY))
-            assign--;
+            if (IsIn(text, token, OPENINGS))
+                depth++;
+            else if (IsIn(text, token, CLOSINGS))
+                depth = Math.Max(0, depth - 1);
+            else if (depth == 0 && text.IsSymbol(token, ASSIGN))
+                assign = at;
+        }
 
-        return assign > after && text.IsSymbol(text.CodeToken(assign), ASSIGN) ? assign : NONE;
+        if (assign == NONE)
+            return end - 1;
+
+        var next = assign + 1;
+        if (next < end && text.IsWord(text.CodeToken(next), ProofLangWords.BY))
+            next++;
+
+        if (next >= end)
+            return end - 1;
+
+        if (!text.IsWord(text.CodeToken(next), ProofLangWords.SORRY))
+            return next;
+
+        return next + 1 < end ? next + 1 : NONE;
     }
 
     #endregion
 
     #region Tools
+
+    private static bool IsIn(ProofLangText text, ProofLangToken token, string[] symbols)
+    {
+        foreach (var symbol in symbols)
+        {
+            if (text.IsSymbol(token, symbol))
+                return true;
+        }
+
+        return false;
+    }
 
     private static bool IsTheorem(ProofLangText text, ProofLangToken token)
     {

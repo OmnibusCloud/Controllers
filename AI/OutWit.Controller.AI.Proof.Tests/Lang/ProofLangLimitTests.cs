@@ -124,7 +124,11 @@ public sealed class ProofLangLimitTests
             ["scopes closed by name on one line"] = Repeat("end a ", size),
             ["scopes closed by name on the next line"] = Repeat("end\n a ", size),
             ["raw strings that do not end"] = "r" + Repeat("#", size / 2 - 1) + "\"" + Repeat("\"#", size / 4),
-            ["hash words"] = Repeat("#a ", size)
+            ["hash signs before names"] = Repeat("#a ", size),
+            ["commands of a hash sign"] = Repeat("#eval ", size),
+            ["hash signs before the start of the longest command"] = Repeat("#transitivelyRequiredModules_tes ", size),
+            ["options without a name"] = Repeat("set_option ", size),
+            ["signs and brackets of a statement"] = "theorem a : " + Repeat("( := ) := ", size - 12)
         };
 
         var challenge = ProofLangRuns.Challenge().Value!;

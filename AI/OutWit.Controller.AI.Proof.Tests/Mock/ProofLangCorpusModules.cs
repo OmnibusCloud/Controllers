@@ -48,12 +48,14 @@ internal static class ProofLangCorpusModules
         yield return Module("a noncomputable theorem", "noncomputable " + THEOREM, command, 1, "noncomputable");
         yield return Module("a protected noncomputable definition", "protected noncomputable def f : Nat := 1", command, 1, "protected");
         yield return Module("a namespace opened for one theorem", "open Nat in\n" + THEOREM, command, 1, "open");
-        yield return Module("an option set for one definition", "set_option autoImplicit false in\ndef f := 1", command, 1, "set_option");
+        yield return Module("an allowed option set for one definition", "set_option linter.unusedVariables false in\ndef f := 1", command, 1, "set_option");
+        yield return Module("an option nobody listed set for one definition", "set_option autoImplicit false in\ndef f := 1", ProofRefusalCodes.OPTION_NOT_ALLOWED, 1, "autoImplicit");
 
         yield return Module("an instance", "instance : Inhabited Nat := \u27e80\u27e9", command, 1, "instance");
         yield return Module("an abbreviation", "abbrev f : Nat := 1", command, 1, "abbrev");
         yield return Module("a structure", "structure P where\n  x : Nat", command, 1, "structure");
-        yield return Module("an option set by a command", "set_option autoImplicit false", command, 1, "set_option");
+        yield return Module("an allowed option set by a command", "set_option linter.unusedVariables false", command, 1, "set_option");
+        yield return Module("an option nobody listed set by a command", "set_option autoImplicit false", ProofRefusalCodes.OPTION_NOT_ALLOWED, 1, "autoImplicit");
         yield return Module("attributes set by a command", THEOREM + "\nattribute [simp] a", command, 2, "attribute");
         yield return Module("an axiom", "axiom a : False", command, 1, "axiom");
         yield return Module("a command of a hash sign", THEOREM + "\n#print axioms a", command, 2, "#print");
@@ -62,6 +64,10 @@ internal static class ProofLangCorpusModules
         yield return Module("a lemma", "lemma a : True := sorry", command, 1, "lemma");
 
         yield return Module("a theorem with a proof", "theorem a : True := trivial", ProofRefusalCodes.CHALLENGE_INVALID, 1, "trivial");
+        yield return Module("a theorem whose proof ends with the sorry of a step", "theorem a : True := by have h : True := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "have");
+        yield return Module("a theorem with a let at the top of its statement", "theorem a : let x := 1; x = 1 := sorry\ntheorem b : True := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "1");
+        yield return Module("a theorem with a default value of a binder, and a definition with a let", "theorem a (n : Nat := 0) : n = n := sorry\ndef f : Nat := let x := 1; x", ProofLangCase.ACCEPTED);
+        yield return Module("the number of elements of a finite set in a statement", "theorem a (s : Finset Nat) : #s = #s := sorry", ProofLangCase.ACCEPTED);
         yield return Module("a theorem with a proof before another theorem", "theorem a : True := trivial\ntheorem b : True := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "trivial");
         yield return Module("a theorem without a name", "theorem : True := sorry", syntax, 1, "theorem");
         yield return Module("text before the first command", "foo bar\n" + THEOREM, syntax, 1, "foo");

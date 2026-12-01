@@ -101,7 +101,7 @@ internal static class ProofLangCorpusLexer
         yield return Word("the word behind a dot that follows a bracket", TERM + "(a).run_cmd");
         yield return Word("a number glued before the word", DECLARATION + " 1run_cmd x");
         yield return Syntax("an exponent without digits glued before a word", DECLARATION + " 1elab x", "1");
-        yield return new ProofLangCase("a word glued behind a command of a hash sign", ProofLangCaseKind.Solution, DECLARATION + "\n#evalx 1", ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "#evalx");
+        yield return new ProofLangCase("a word glued behind a command of a hash sign", ProofLangCaseKind.Solution, DECLARATION + "\n#evalx 1", ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "#eval");
         yield return new ProofLangCase("the word with a percent sign, between brackets", ProofLangCaseKind.Solution, TERM + "(eval% 1)", ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "eval%");
         yield return Pass("the same word without its percent sign is a name", TERM + "eval x");
         yield return Pass("the opening of a vector literal", TERM + "#v[1, 2]");

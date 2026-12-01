@@ -9,14 +9,14 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <para>
 /// The text, top to bottom: the profile's imports and the controller's own module; the budget
 /// as a <c>set_option maxHeartbeats</c> line, which stands before anything of the item; the
-/// namespaces the profile opens, then the item's; the challenge inside a namespace of the
-/// controller's own, under the measuring command; the solution under the same command (a
-/// declaration as it came, a proof body behind the challenge's head); one command that reports
-/// on both.
+/// namespaces the profile opens, then the item's, one <c>open</c> line an entry; the challenge
+/// inside a namespace of the controller's own, under the measuring command; the solution under
+/// the same command (a declaration as it came, a proof body behind the challenge's head); one
+/// command that reports on both.
 /// </para>
 /// <para>
 /// It takes a solution only as the sanitizer accepted it, with its challenge, and the item's
-/// namespaces only as names the sanitizer accepted: a text that did not pass cannot reach it.
+/// namespaces only as entries the sanitizer accepted: a text that did not pass cannot reach it.
 /// </para>
 /// </summary>
 public static class ProofLangAssembler
@@ -42,12 +42,12 @@ public static class ProofLangAssembler
     /// </summary>
     /// <param name="header">What stands before anything of the item: the profile's imports and namespaces, the budget.</param>
     /// <param name="solution">The item's solution as the sanitizer accepted it; it carries its challenge.</param>
-    /// <param name="open">The namespaces the item opens, each as the sanitizer accepted it; null: none.</param>
+    /// <param name="open">The namespaces the item opens, each entry as the sanitizer accepted it, in order; null: none.</param>
     /// <returns>The text and the lines of its parts.</returns>
     /// <exception cref="ArgumentNullException">The header or the solution is null.</exception>
     /// <exception cref="ArgumentException">A module or a namespace of the header is no name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The budget is below 1.</exception>
-    public static ProofLangAssembly Assemble(ProofLangHeader header, ProofLangSolution solution, IReadOnlyList<ProofLangName>? open = null)
+    public static ProofLangAssembly Assemble(ProofLangHeader header, ProofLangSolution solution, IReadOnlyList<ProofLangOpen>? open = null)
     {
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(solution);
@@ -70,8 +70,8 @@ public static class ProofLangAssembler
         if (header.Open.Count > 0)
             Line(text, ref lines, OPEN + string.Join(SPACE, header.Open));
 
-        if (open is { Count: > 0 })
-            Line(text, ref lines, OPEN + string.Join(SPACE, open.Select(name => name.Value)));
+        foreach (var entry in open ?? [])
+            Line(text, ref lines, OPEN + entry.Text);
 
         var headerLines = new ProofLangSpan(1, lines);
 

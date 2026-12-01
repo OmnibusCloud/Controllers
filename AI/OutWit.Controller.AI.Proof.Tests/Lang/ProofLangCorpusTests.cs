@@ -42,7 +42,7 @@ public sealed class ProofLangCorpusTests
         var written = ProofLangCorpus.Written().ToList();
         var codes = all.Select(item => item.Expect).Distinct().Where(code => code != ProofLangCase.ACCEPTED).ToList();
 
-        TestContext.Out.WriteLine($"{all.Count} cases: {written.Count} ideas written one by one, {all.Count - written.Count} made from {ProofLangCorpusWords.WORDS.Length} refused words in every place; {all.Count(item => item.Expect == ProofLangCase.ACCEPTED)} accepted, {all.Count(item => item.Expect != ProofLangCase.ACCEPTED)} refused");
+        TestContext.Out.WriteLine($"{all.Count} cases: {written.Count} ideas written one by one, {all.Count - written.Count} made from {ProofLangCorpusWords.WORDS.Length} refused words and {ProofLangCorpusHashWords.WORDS.Length} commands of a hash sign in every place; {all.Count(item => item.Expect == ProofLangCase.ACCEPTED)} accepted, {all.Count(item => item.Expect != ProofLangCase.ACCEPTED)} refused");
         Assert.Multiple(() =>
         {
             Assert.That(written, Has.Count.GreaterThanOrEqualTo(LEAST_IDEAS), "the ideas written one by one, the list of the words not counted");
@@ -59,7 +59,8 @@ public sealed class ProofLangCorpusTests
     public void EveryRefusedWordOfThePackageIsInTheCorpusTest()
     {
         // The corpus writes its own list of the words; a word added to the package without a case fails here.
-        Assert.That(ProofLangCorpusWords.WORDS.Where(word => word[0] != '#'), Is.EquivalentTo(ProofLangWords.REFUSED));
+        Assert.That(ProofLangCorpusWords.WORDS, Is.EquivalentTo(ProofLangWords.REFUSED));
+        Assert.That(ProofLangCorpusHashWords.WORDS, Is.EquivalentTo(ProofLangHashCommands.ALL));
     }
 
     #endregion

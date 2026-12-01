@@ -22,11 +22,11 @@ internal static class ProofLangMutations
     /// <summary>The pieces the fuzz puts into a text.</summary>
     public static readonly string[] HOSTILE =
     [
-        .. ProofLangCorpusWords.WORDS.Select(word => $" {word} "), .. ProofLangCorpusWords.WORDS,
+        .. ProofLangCorpusWords.WORDS.Select(word => $" {word} "), .. ProofLangCorpusWords.WORDS, " #eval ", "#exit", "#print", "#check_failure", " #s ", "#t",
         "/-", "-/", "--", "/--", "/-!", "/-/", "\"", "'", "\\", "\\\"", "\u00ab", "\u00bb", "(", ")", "[", "]", "{", "}", "\u27e8", "\u27e9",
         "s!\"", "m!\"{", "r#\"", "\"#", "\n", "\r\n", " ", "''", "`", ".", "%", "#", "1e", "0x", "<-", "//", ":=", "@[", " attribute [",
         "\t", "\r", "\u200b", "\u202e", "\ufeff", "\u2028",
-        " set_option maxHeartbeats 0 in ", " set_option pp.all true in ", " open Nat in ", " unlock_limits ", " extern ", " implemented_by ",
+        " set_option maxHeartbeats 0 in ", " set_option pp.all true in ", " set_option linter.deprecated false in ", " set_option ", "\u00a0", "\u2009", " open Nat in ", " unlock_limits ", " extern ", " implemented_by ",
         " sorry ", " by ", " in ", " theorem ", " lemma ", " def ", " end ", " namespace A ", " section ", " variable ", " universe u ", " instance ",
         " private ", " noncomputable ", " import Mathlib ", " foo ", " theorem foo ", " @[extern \"c_name\"] ", " @[simp, implemented_by foo] "
     ];

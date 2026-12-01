@@ -27,7 +27,7 @@ internal enum ProofLangTokenKind : byte
     /// <summary>A name behind a backtick: a name as a value, never a keyword.</summary>
     NameLiteral,
 
-    /// <summary>A word that starts with a hash sign (<c>#eval</c>): a command by its spelling.</summary>
+    /// <summary>A command of a hash sign (<c>#eval</c>): the longest entry of the table of hash commands that the text starts with at a hash sign.</summary>
     HashWord,
 
     /// <summary>A number.</summary>

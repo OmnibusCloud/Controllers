@@ -27,8 +27,9 @@ public sealed class ProofLangChallenge
     public string Name { get; }
 
     /// <summary>
-    /// How much of the text is the theorem's head: everything up to and including its last
-    /// <c>:=</c>, behind which the challenge has <c>sorry</c> and a proof body is put.
+    /// How much of the text is the theorem's head: everything up to and including its first
+    /// <c>:=</c> outside brackets, behind which the challenge has <c>sorry</c> and a proof body
+    /// is put.
     /// </summary>
     public int HeadLength { get; }
 

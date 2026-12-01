@@ -11,13 +11,9 @@ internal static class ProofLangLexerNames
     #region Constants
 
     private const char DOT = '.';
-    private const char HASH = '#';
     private const char BACKTICK = '`';
     private const char UNDERSCORE = '_';
     private const char LINE_FEED = '\n';
-
-    /// <summary>The one word behind a hash sign that is no command: the opening of a vector literal, when a bracket follows it directly.</summary>
-    private const string VECTOR_LITERAL = "#v[";
 
     private const string NAME_OPEN = "A name between guillemets is left open.";
     private const string NUMBER_INVALID = "A number is not written as Lean writes one.";
@@ -81,25 +77,22 @@ internal static class ProofLangLexerNames
     }
 
     /// <summary>
-    /// Reads a word behind a hash sign (<c>#eval</c>): a command by its spelling, whatever the word is.
+    /// Reads a command of a hash sign (<c>#eval</c>) as Lean's reader of tokens reads one: a
+    /// hash sign starts no name, so Lean takes the longest token of its table that the text
+    /// starts with there, whatever follows it. The token is the longest entry of the table of
+    /// hash commands the text starts with (<c>#evalfoo</c> is <c>#eval</c>, and a name behind
+    /// it); a hash sign that starts no entry is a symbol (<c>#s</c>: the sign, then a name).
     /// </summary>
     /// <param name="scan">The reading; it stands on a hash sign.</param>
-    /// <returns>False when no word follows the sign directly; nothing was read then.</returns>
+    /// <returns>False when the text starts with no entry here; nothing was read then.</returns>
     public static bool TryReadHashWord(ProofLangScan scan)
     {
-        var text = scan.Text;
         var start = scan.Position;
-        if (start + 1 >= text.Length || !ProofLangCharacters.IsNameStart(ProofLangCharacters.ScalarAt(text, start + 1, out _)))
+        var length = ProofLangHashCommands.Match(scan.Text.AsSpan(start));
+        if (length == 0)
             return false;
 
-        if (text.AsSpan(start).StartsWith(VECTOR_LITERAL, StringComparison.Ordinal))
-            return false;
-
-        var index = start + 1;
-        while (index < text.Length && ProofLangCharacters.IsNameRest(ProofLangCharacters.ScalarAt(text, index, out var width)))
-            index += width;
-
-        scan.Position = index;
+        scan.Position = start + length;
         scan.Add(ProofLangTokenKind.HashWord, start, scan.Line);
         return true;
     }

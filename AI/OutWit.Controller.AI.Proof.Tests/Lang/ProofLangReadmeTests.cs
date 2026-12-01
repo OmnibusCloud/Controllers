@@ -28,7 +28,7 @@ public sealed class ProofLangReadmeTests
         var readme = Readme();
         var challenge = ProofLangSanitizer.Challenge(CHALLENGE);
         var solution = ProofLangSanitizer.Solution(challenge.Value!, SOLUTION);
-        var item = ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 }, solution.Value!, [ProofLangSanitizer.Name("Real").Value!]);
+        var item = ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 }, solution.Value!, [ProofLangSanitizer.Open("Real").Value!]);
 
         Assert.Multiple(() =>
         {
@@ -50,10 +50,14 @@ public sealed class ProofLangReadmeTests
             foreach (var code in ProofRefusalCodes.All)
                 Assert.That(readme, Does.Contain($"| `{code}` |"), "a code without its row");
 
-            foreach (var word in ProofLangWords.REFUSED.Concat(ProofLangWords.REFUSED_ATTRIBUTES).Concat(ProofLangWords.REFUSED_OPTIONS))
+            foreach (var word in ProofLangWords.REFUSED.Concat(ProofLangWords.REFUSED_ATTRIBUTES).Concat(ProofLangHashCommands.ALL))
                 Assert.That(readme, Does.Contain($"`{word}`"), "a refused word the README does not name");
 
-            Assert.That(readme, Does.Contain($"`{ProofLangWords.REFUSED_OPTION_FAMILY}.`"));
+            foreach (var option in ProofLangOptions.ALLOWED)
+                Assert.That(readme, Does.Contain($"`{option}`"), "an option a text may set that the README does not name");
+
+            Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangHashCommands.ALL.Count} entries")).And.Contain(FormattableString.Invariant($"{ProofLangOptions.ALLOWED.Count} options")));
+            Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangLimits.OPEN_BYTES:N0} bytes")));
             Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangLimits.CHALLENGE_BYTES:N0} bytes"))
                 .And.Contain(FormattableString.Invariant($"| {ProofLangLimits.SOLUTION_BYTES:N0} |"))
                 .And.Contain(FormattableString.Invariant($"{ProofLangLimits.NAME_BYTES} bytes")));

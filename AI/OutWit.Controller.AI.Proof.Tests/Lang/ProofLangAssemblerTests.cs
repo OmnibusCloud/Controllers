@@ -22,7 +22,7 @@ public sealed class ProofLangAssemblerTests
     [Test]
     public void ADeclarationIsAssembledAsItCameTest()
     {
-        var assembly = ProofLangAssembler.Assemble(HEADER, ProofLangRuns.Solution(ProofLangRuns.DECLARATION).Value!, [ProofLangSanitizer.Name("Nat").Value!, ProofLangSanitizer.Name("Finset").Value!]);
+        var assembly = ProofLangAssembler.Assemble(HEADER, ProofLangRuns.Solution(ProofLangRuns.DECLARATION).Value!, [ProofLangSanitizer.Open("Nat Finset").Value!]);
 
         Assert.Multiple(() =>
         {
@@ -162,7 +162,7 @@ public sealed class ProofLangAssemblerTests
             Assert.That(() => ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], Open = ["Nat in"], MaxHeartbeats = 1 }, solution), Throws.ArgumentException);
             Assert.That(() => ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], Open = ["in"], MaxHeartbeats = 1 }, solution), Throws.ArgumentException);
             Assert.That(ProofLangAssembler.Assemble(new ProofLangHeader { MaxHeartbeats = 1 }, solution).Header, Is.EqualTo(new ProofLangSpan(1, 2)), "no import of the profile: the controller's module and the budget");
-            Assert.That(ProofLangAssembler.Assemble(HEADER, solution, []).Text, Is.EqualTo(ProofLangAssembler.Assemble(HEADER, solution).Text), "no namespace of the item: no line for them");
+            Assert.That(ProofLangAssembler.Assemble(HEADER, solution, []).Text, Is.EqualTo(ProofLangAssembler.Assemble(HEADER, solution).Text), "no entry of the item: no line for them");
         });
     }
 
@@ -170,7 +170,7 @@ public sealed class ProofLangAssemblerTests
     public void OnlyWhatTheSanitizerAcceptedCanBeAssembledTest()
     {
         // The types say it: a solution, a challenge and a name are made by the sanitizer and by nothing else.
-        var made = new[] { typeof(ProofLangSolution), typeof(ProofLangChallenge), typeof(ProofLangName), typeof(ProofLangModule), typeof(ProofLangAssembly), typeof(ProofLangResult<ProofLangSolution>) };
+        var made = new[] { typeof(ProofLangSolution), typeof(ProofLangChallenge), typeof(ProofLangName), typeof(ProofLangOpen), typeof(ProofLangModule), typeof(ProofLangAssembly), typeof(ProofLangResult<ProofLangSolution>) };
 
         Assert.Multiple(() =>
         {
@@ -182,7 +182,7 @@ public sealed class ProofLangAssemblerTests
             }
 
             var parameters = typeof(ProofLangAssembler).GetMethod(nameof(ProofLangAssembler.Assemble))!.GetParameters();
-            Assert.That(parameters.Select(parameter => parameter.ParameterType), Is.EqualTo(new[] { typeof(ProofLangHeader), typeof(ProofLangSolution), typeof(IReadOnlyList<ProofLangName>) }), "no text among what the assembler takes");
+            Assert.That(parameters.Select(parameter => parameter.ParameterType), Is.EqualTo(new[] { typeof(ProofLangHeader), typeof(ProofLangSolution), typeof(IReadOnlyList<ProofLangOpen>) }), "no text among what the assembler takes");
         });
     }
 

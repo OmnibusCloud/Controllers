@@ -5,8 +5,10 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <summary>
 /// The words of Lean the language layer knows by their spelling, each list in one place: the
 /// keywords that start a command, the modifiers that stand before one, the words a text is
-/// refused for, the options and the attributes it may not use, and the few spellings the lexer
-/// needs to read a quote the way Lean does.
+/// refused for, the attributes it may not use, and the few spellings the lexer needs to read a
+/// quote the way Lean does. The commands of a hash sign are a table of their own
+/// (<see cref="ProofLangHashCommands"/>), and so are the options a text may set
+/// (<see cref="ProofLangOptions"/>).
 /// <para>
 /// A command keyword is a table and not a rule: Lean's own commands, and those of Mathlib that
 /// a reading of all of Mathlib's sources found at the start of a line. A library can add a
@@ -109,23 +111,22 @@ internal static class ProofLangWords
 
     /// <summary>
     /// The words a text is refused for wherever they stand outside a comment and a string: they
-    /// run code while Lean reads the text, change what later text means, or bring in what the
-    /// text was not given.
+    /// run code while Lean reads the text, change what later text means, bring in what the text
+    /// was not given (a file of the machine: <c>include_str</c>, <c>bv_check</c>), start a
+    /// process (the external solver of <c>bv_decide</c>), or hand text to a reader of its own
+    /// (<c>html%</c>).
     /// </summary>
     public static readonly FrozenSet<string> REFUSED = new[]
     {
         "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "eval%", "elab", "elab_rules", "macro", "macro_rules", "syntax", "notation", "infix", "infixl", "infixr",
-        "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", IMPORT
+        "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", IMPORT, "html%", "include_str", "bv_decide", "bv_decide?", "bv_check"
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>The attributes a text is refused for, wherever they stand in a list of attributes.</summary>
-    public static readonly FrozenSet<string> REFUSED_ATTRIBUTES = new[] { "extern", "implemented_by" }.ToFrozenSet(StringComparer.Ordinal);
-
-    /// <summary>The options a text may not set, by their full names.</summary>
-    public static readonly FrozenSet<string> REFUSED_OPTIONS = new[] { "maxHeartbeats", "maxRecDepth", "Elab.async" }.ToFrozenSet(StringComparer.Ordinal);
-
-    /// <summary>The first part of the options a text may not set, whatever follows it.</summary>
-    public const string REFUSED_OPTION_FAMILY = "debug";
+    /// <summary>
+    /// The attributes a text is refused for, wherever they stand in a list of attributes: two
+    /// put compiled code in place of a definition, two run a definition when a module is loaded.
+    /// </summary>
+    public static readonly FrozenSet<string> REFUSED_ATTRIBUTES = new[] { "extern", "implemented_by", "init", "builtin_init" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Words of Lean's terms that are no names: a name a caller hands in may be none of them,

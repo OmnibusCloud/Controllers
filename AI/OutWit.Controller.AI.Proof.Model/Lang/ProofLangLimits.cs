@@ -22,6 +22,9 @@ public sealed class ProofLangLimits
     /// <summary>The most bytes of UTF-8 of a name a caller hands in.</summary>
     public const int NAME_BYTES = 255;
 
+    /// <summary>The most bytes of UTF-8 of one entry of the namespaces an item opens.</summary>
+    public const int OPEN_BYTES = 1024;
+
     #endregion
 
     #region Fields

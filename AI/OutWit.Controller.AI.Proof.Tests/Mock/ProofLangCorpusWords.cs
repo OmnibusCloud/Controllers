@@ -17,11 +17,11 @@ internal static class ProofLangCorpusWords
 {
     #region Constants
 
-    /// <summary>Every word a text is refused for by its spelling, and three of the commands behind a hash sign.</summary>
+    /// <summary>Every word a text is refused for by its spelling.</summary>
     public static readonly string[] WORDS =
     [
         "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "eval%", "elab", "elab_rules", "macro", "macro_rules", "syntax", "notation", "infix", "infixl", "infixr",
-        "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", "import", "#eval", "#exit", "#print"
+        "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", "import", "html%", "include_str", "bv_decide", "bv_decide?", "bv_check"
     ];
 
     private const string TACTICS = "theorem foo (n : Nat) : n + 0 = n := by\n  simp\n  ";
@@ -50,8 +50,7 @@ internal static class ProofLangCorpusWords
             yield return Accepted($"{word} in a string", $"{TERM}\"{word} x\"");
             yield return Accepted($"{word} in a raw string", $"{TERM}r#\"{word} \" x\"#");
             yield return Accepted($"{word} as a name between guillemets", $"{TERM}\u00ab{word}\u00bb");
-            if (word[0] != '#')
-                yield return Accepted($"{word} as a part of a longer name", $"{TERM}Foo.{word} x");
+            yield return Accepted($"{word} as a part of a longer name", $"{TERM}Foo.{word} x");
         }
     }
 

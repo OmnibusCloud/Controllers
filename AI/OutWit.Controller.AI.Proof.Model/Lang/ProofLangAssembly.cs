@@ -39,7 +39,7 @@ public sealed class ProofLangAssembly
 
     /// <summary>
     /// The lines of the challenge's head, written a second time before a solution that is a
-    /// proof body: the challenge up to and including its last <c>:=</c>. Empty when the solution
+    /// proof body: the challenge up to and including its first <c>:=</c> outside brackets. Empty when the solution
     /// is a declaration.
     /// </summary>
     public ProofLangSpan Head { get; }
