@@ -1,0 +1,3 @@
+# The pins of the real exports are read by bash on the build server and by the tests on every
+# platform: line feeds on every checkout.
+Export/Real/pins.env text eol=lf

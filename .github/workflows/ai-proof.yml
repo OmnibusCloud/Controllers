@@ -1,0 +1,229 @@
+name: AI Proof
+run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# The Proof controller's model package on the three node platforms: the reader of a Lean export
+# and its structural pre-check. The same code reads an export on the host and on the node, so
+# it is tested where each of them runs: every rule with its refusal and its honest shape, the
+# crafted exports, a fuzz with a fixed seed, the wire layout of the verdict.
+#
+# One job more reads real exports, which are never committed: the compact export of the
+# shorter RH/GRH formalization (5.2 GB) is downloaded from where its verification report
+# publishes it and held to the report's digests; the exports of PFR and of Carleson are
+# published nowhere, so the job makes them, as whoever submits a proof would: the official Lean
+# release, Mathlib's own build from Mathlib's cache, the project at its pinned commit, the
+# toolchain's exporter. All three are kept between runs under the hash of their pins. The log
+# states what each run counted, its time and its memory.
+#
+# The export of all of Mathlib (6.3 GB, and 14 GB of memory to make it) is read only by a job
+# somebody starts by hand.
+#
+# A job that runs tests by a filter fails when the filter ran none, or skipped one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mathlib:
+        description: "Also make and read the export of all of Mathlib"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof*/**'
+      - '.github/workflows/ai-proof.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof*/**'
+      - '.github/workflows/ai-proof.yml'
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The SDK global.json pins, exactly.
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      # AspectInjector (a build-time dependency of OutWit.Common) ships a native
+      # osx-arm64 helper that Apple Silicon kills on launch ("Killed: 9") when
+      # its signature is missing or invalid. An ad-hoc signature after the
+      # restore lets the build through.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        shell: bash
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # Everything but the real exports, which have jobs of their own below. The log states what
+      # the fuzz reached and how long the measured tests took on this platform.
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category!=Exports&Category!=Mathlib" --logger "console;verbosity=normal" | tee proof-tests.log
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' proof-tests.log | tail -1)"
+          [ "${passed:-0}" -gt 0 ] || { echo "::error::the filter ran no test"; exit 1; }
+
+      # The filter held: above the adapter's limit of selected tests it would run the whole
+      # assembly (proof.runsettings raises the limit), and the tests of the real exports would
+      # show in this job's log.
+      - name: The tests of the real exports did not run here
+        if: always()
+        shell: bash
+        run: |
+          log=proof-tests.log
+          [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest; do
+            if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
+          done
+          grep -E "(Passed|Failed)!  - " "$log" || true
+
+  # The real exports: two of about half a gigabyte and one of five, each read from its zstd form
+  # in one pass and held to its pins and its counts; the large one within a bound of time and of
+  # memory, both stated in the log. Here an export that is missing is a failure, not a skip.
+  exports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The exports kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          key: proof-exports-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/get.sh') }}
+
+      # Two Lean releases and two builds of Mathlib need about 20 GB of disk: what the runner's
+      # image holds and this job does not use makes room.
+      - name: Free disk
+        if: steps.kept.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # An export that is there with its pinned digest is not fetched or made again: with the
+      # kept ones this step ends in seconds. Without them: a download of 0.7 GB, and for each of
+      # the two projects a Lean release, Mathlib's cache, a build of a few minutes and an export.
+      - name: Fetch and make the exports
+        shell: bash
+        run: bash "$TESTS/Export/Real/get.sh" "$TESTS/@Data/exports" grh pfr carleson
+
+      # Kept as soon as they are made and held to their pins, whatever the tests say after.
+      - name: Keep the exports
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+      - name: Build
+        shell: bash
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/exports.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Exports" --logger "console;verbosity=detailed" | tee "$log"
+          total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          if [ "${total:-0}" -eq 0 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=Exports ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
+            exit 1
+          fi
+
+  # All of Mathlib, on request: the export is made here (Lean 4.36.0 from its release, Mathlib
+  # v4.36.0 from its own cache, the exporter over the whole library), held to its pinned digest,
+  # and read by the pre-check with every bound at its ceiling.
+  mathlib:
+    if: github.event_name == 'workflow_dispatch' && inputs.mathlib
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The export kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          key: proof-mathlib-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/get.sh') }}
+
+      # The export and what makes it need about 20 GB of disk: what the runner's image holds and
+      # this job does not use makes room.
+      - name: Free disk
+        if: steps.kept.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Make the export
+        shell: bash
+        run: bash "$TESTS/Export/Real/get.sh" "$TESTS/@Data/exports" mathlib
+
+      - name: Keep the export
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+      - name: Build
+        shell: bash
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/mathlib.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Mathlib" --logger "console;verbosity=detailed" | tee "$log"
+          total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          if [ "${total:-0}" -eq 0 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=Mathlib ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
+            exit 1
+          fi

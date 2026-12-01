@@ -288,76 +288,17 @@ internal sealed class ProofExportBuilder
 
     #region Declarations
 
-    /// <summary>An axiom.</summary>
-    /// <param name="name">Its name.</param>
-    /// <param name="type">Its type.</param>
-    /// <param name="levelParams">Its level parameters.</param>
-    /// <returns>The place of its line in <see cref="Lines"/>.</returns>
-    public int Axiom(long name, long type, params long[] levelParams)
+    /// <summary>Writes a declaration line (<see cref="ProofExportBuilderExtensions"/> writes each kind).</summary>
+    /// <param name="line">The line.</param>
+    /// <param name="constants">How many constants it declares.</param>
+    /// <param name="theorems">How many of them are theorems.</param>
+    /// <returns>The place of the line in <see cref="Lines"/>.</returns>
+    public int Declare(string line, int constants, int theorems = 0)
     {
-        return Declaration($"{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[{string.Join(",", levelParams)}],\"name\":{name},\"type\":{type}}}}}", 1);
-    }
-
-    /// <summary>A definition.</summary>
-    /// <param name="name">Its name.</param>
-    /// <param name="type">Its type.</param>
-    /// <param name="value">Its value.</param>
-    /// <param name="hints">Its reducibility hints, as JSON.</param>
-    /// <param name="safety">Its safety word.</param>
-    /// <returns>The place of its line in <see cref="Lines"/>.</returns>
-    public int Definition(long name, long type, long value, string hints = "{\"regular\":1}", string safety = "safe")
-    {
-        return Declaration($"{{\"def\":{{\"all\":[{name}],\"hints\":{hints},\"levelParams\":[],\"name\":{name},\"safety\":\"{safety}\",\"type\":{type},\"value\":{value}}}}}", 1);
-    }
-
-    /// <summary>A theorem.</summary>
-    /// <param name="name">Its name.</param>
-    /// <param name="type">Its type.</param>
-    /// <param name="value">Its value.</param>
-    /// <returns>The place of its line in <see cref="Lines"/>.</returns>
-    public int Theorem(long name, long type, long value)
-    {
-        Theorems++;
-        return Declaration($"{{\"thm\":{{\"all\":[{name}],\"levelParams\":[],\"name\":{name},\"type\":{type},\"value\":{value}}}}}", 1);
-    }
-
-    /// <summary>An opaque constant.</summary>
-    /// <param name="name">Its name.</param>
-    /// <param name="type">Its type.</param>
-    /// <param name="value">Its value.</param>
-    /// <returns>The place of its line in <see cref="Lines"/>.</returns>
-    public int Opaque(long name, long type, long value)
-    {
-        return Declaration($"{{\"opaque\":{{\"all\":[{name}],\"isUnsafe\":false,\"levelParams\":[],\"name\":{name},\"type\":{type},\"value\":{value}}}}}", 1);
-    }
-
-    /// <summary>A constant of the quotient.</summary>
-    /// <param name="kind">Its kind word.</param>
-    /// <param name="name">Its name.</param>
-    /// <param name="type">Its type.</param>
-    /// <param name="levelParams">Its level parameters.</param>
-    /// <returns>The place of its line in <see cref="Lines"/>.</returns>
-    public int Quot(string kind, long name, long type, params long[] levelParams)
-    {
-        return Declaration($"{{\"quot\":{{\"kind\":\"{kind}\",\"levelParams\":[{string.Join(",", levelParams)}],\"name\":{name},\"type\":{type}}}}}", 1);
-    }
-
-    /// <summary>An inductive block of one type with its constructors and one recursor.</summary>
-    /// <param name="type">The type's name.</param>
-    /// <param name="typeOf">The type's type.</param>
-    /// <param name="constructors">The constructors: name and type of each.</param>
-    /// <param name="recursor">The recursor's name.</param>
-    /// <param name="recursorType">The recursor's type.</param>
-    /// <param name="rules">The right-hand side of the recursor's rule for each constructor.</param>
-    /// <returns>The place of its line in <see cref="Lines"/>.</returns>
-    public int Inductive(long type, long typeOf, IReadOnlyList<(long Name, long Type)> constructors, long recursor, long recursorType, IReadOnlyList<long> rules)
-    {
-        var ctors = constructors.Select((ctor, index) =>
-            $"{{\"cidx\":{index},\"induct\":{type},\"isUnsafe\":false,\"levelParams\":[],\"name\":{ctor.Name},\"numFields\":0,\"numParams\":0,\"type\":{ctor.Type}}}");
-        var ruleTexts = constructors.Select((ctor, index) => $"{{\"ctor\":{ctor.Name},\"nfields\":0,\"rhs\":{rules[index]}}}");
-        var rec = $"{{\"all\":[{type}],\"isUnsafe\":false,\"k\":false,\"levelParams\":[],\"name\":{recursor},\"numIndices\":0,\"numMinors\":{constructors.Count},\"numMotives\":1,\"numParams\":0,\"rules\":[{string.Join(",", ruleTexts)}],\"type\":{recursorType}}}";
-        var types = $"{{\"all\":[{type}],\"ctors\":[{string.Join(",", constructors.Select(ctor => ctor.Name))}],\"isRec\":true,\"isReflexive\":false,\"isUnsafe\":false,\"levelParams\":[],\"name\":{type},\"numIndices\":0,\"numNested\":0,\"numParams\":0,\"type\":{typeOf}}}";
-        return Declaration($"{{\"inductive\":{{\"ctors\":[{string.Join(",", ctors)}],\"recs\":[{rec}],\"types\":[{types}]}}}}", constructors.Count + 2);
+        Constants += constants;
+        Theorems += theorems;
+        Lines.Add(line);
+        return Lines.Count - 1;
     }
 
     #endregion
@@ -367,13 +308,6 @@ internal sealed class ProofExportBuilder
     private static string Binder(long name, long type, long body, string mark)
     {
         return $"{{\"binderInfo\":\"{mark}\",\"body\":{body},\"name\":{name},\"type\":{type}}}";
-    }
-
-    private int Declaration(string line, int constants)
-    {
-        Constants += constants;
-        Lines.Add(line);
-        return Lines.Count - 1;
     }
 
     /// <summary>Writes an entry with the next index of its kind, unless the export has it and no repeat is asked for.</summary>
