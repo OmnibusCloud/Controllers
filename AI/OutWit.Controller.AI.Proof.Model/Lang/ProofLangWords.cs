@@ -10,8 +10,10 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// (<see cref="ProofLangHashCommands"/>), and so are the options a text may set
 /// (<see cref="ProofLangOptions"/>).
 /// <para>
-/// A command keyword is a table and not a rule: Lean's own commands, and those of Mathlib that
-/// a reading of all of Mathlib's sources found at the start of a line. A library can add a
+/// A command keyword is a table and not a rule: Lean's own commands, those of Mathlib that a
+/// reading of all of Mathlib's sources found at the start of a line, and those that the token
+/// table of the profile's environment holds as the first token of a command and that reading did
+/// not meet (a test on the build server holds the table to that token table). A library can add a
 /// command this table does not hold; such a command is then not cut off from the text before it.
 /// </para>
 /// </summary>
@@ -87,7 +89,14 @@ internal static class ProofLangWords
         "grind_annotated", "init_grind_norm", "reset_grind_attrs%", "gen_injective_theorems%", "declare_simp_like_tactic", "declare_config_elab",
         "declare_command_config_elab", "declare_term_config_elab", "declare_core_config_elab", "declare_config_elab_legacy", "declare_command_config_elab_legacy",
         "def_eval_config_item", "docs_to_verso", "deprecated_module", "deprecated_syntax", "assert_not_exists", "assert_not_imported", "show_panel_widgets",
-        "with_weak_namespace", "norm_cast_add_elim", "test_extern", "set_library_suggestions", "postprocess_traces", "store_traces_as"
+        "with_weak_namespace", "norm_cast_add_elim", "test_extern", "set_library_suggestions", "postprocess_traces", "store_traces_as",
+
+        // Macros of Lean's own library that declare in bulk: theorems, instances, simplification procedures, evaluators
+        // of the simplifier, the elaborator of a quotation of syntax. The reading of Mathlib's sources does not meet them;
+        // the profile's token table holds them as commands. A command a text may not hold, wherever it stands.
+        "declare_bitwise_int_theorems", "declare_bitwise_uint_theorems", "declare_decidable_int_quantifiers", "declare_decidable_uint_quantifiers",
+        "declare_eval_bin", "declare_eval_bin_bitwise", "declare_eval_bin_bool_pred", "declare_int_theorems", "declare_sint_simprocs", "declare_uint_simprocs",
+        "declare_uint_theorems", "elab_stx_quot"
     ];
 
     /// <summary>The keywords that start a command of Mathlib or of a library Mathlib rests on.</summary>
@@ -97,7 +106,12 @@ internal static class ProofLangWords
         "declare_aesop_rule_sets", "assert_no_sorry", "unset_option", "sudo", "compile_inductive%", "compile_def%", "mk_iff_of_inductive_prop", "extend_docs",
         "register_hint", "variable?", "to_dual_for", "to_dual_name_hint", "to_dual_insert_cast", "to_dual_insert_cast_fun", "insert_to_dual_translation",
         "insert_to_additive_translation", "to_additive_name_hint", "name_poly_vars", "name_power_vars", "lrat_proof", "allow_unused_tactic",
-        "guard_min_heartbeats", "theorem_wanted", "instance_wanted", "def_wanted"
+        "guard_min_heartbeats", "theorem_wanted", "instance_wanted", "def_wanted",
+
+        // Mathlib's deprecated spellings of commands it now has under other names: `deprecate to` (`#deprecate to`),
+        // `variables` (`variable`), `whatsnew in` (`#whats_new in`). Mathlib's sources do not start a line with them; the
+        // profile's token table holds them as commands.
+        "deprecate", "variables", "whatsnew"
     ];
 
     /// <summary>Every keyword that starts a command.</summary>
