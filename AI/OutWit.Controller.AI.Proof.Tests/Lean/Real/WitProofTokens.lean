@@ -51,17 +51,17 @@ def literalKind (kind : SyntaxNodeKind) : Option String :=
 /-- The tokens of a syntax tree, each with its place: what a parser of its own read. -/
 partial def walk (stx : Syntax) (piece : Bool) (out : Array Json) : Array Json :=
   match stx with
-  | Syntax.atom info value =>
+  | Lean.Syntax.atom info value =>
     match info.getPos?, info.getTailPos? with
     | some start, some stop =>
       let kind := if piece && value.startsWith "\"" || piece && value.startsWith "}" then "piece" else "atom"
       out.push (place start.byteIdx stop.byteIdx kind)
     | _, _ => out
-  | Syntax.ident info .. =>
+  | Lean.Syntax.ident info .. =>
     match info.getPos?, info.getTailPos? with
     | some start, some stop => out.push (place start.byteIdx stop.byteIdx "ident")
     | _, _ => out
-  | Syntax.node _ kind args =>
+  | Lean.Syntax.node _ kind args =>
     match literalKind kind, stx.getPos?, stx.getTailPos? with
     | some name, some start, some stop => out.push (place start.byteIdx stop.byteIdx name)
     | _, _, _ => args.foldl (fun acc arg => walk arg piece acc) out
@@ -70,9 +70,9 @@ partial def walk (stx : Syntax) (piece : Bool) (out : Array Json) : Array Json :
 /-- The kind of the token a run of `tokenFn` left on the stack. -/
 def tokenKind (stx : Syntax) : String :=
   match stx with
-  | Syntax.atom _ _ => "atom"
-  | Syntax.ident .. => "ident"
-  | Syntax.node _ kind _ => (literalKind kind).getD "node"
+  | Lean.Syntax.atom _ _ => "atom"
+  | Lean.Syntax.ident .. => "ident"
+  | Lean.Syntax.node _ kind _ => (literalKind kind).getD "node"
   | _ => "missing"
 
 /-- Lean's reading of one text, token by token. -/
@@ -99,7 +99,7 @@ def read (env : Environment) (tokens : TokenTable) (text : String) : Json := Id.
       let stx := s.stxStack.back
       let stop := (stx.getTailPos?.map (fun p => p.byteIdx)).getD s.pos.byteIdx
       match stx with
-      | Syntax.atom _ value =>
+      | Lean.Syntax.atom _ value =>
         if value == "/--" || value == "/-!" then
           -- A documentation comment: its body is read to the matching end, as its parser does.
           let body := (finishCommentBlock true 1).run ictx pmctx tokens ((mkParserState text).setPos s.pos)
