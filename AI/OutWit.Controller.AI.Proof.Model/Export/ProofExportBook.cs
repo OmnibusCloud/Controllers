@@ -15,8 +15,11 @@ internal sealed class ProofExportBook
     private const string LEVEL = "level";
     private const string EXPRESSION = "expression";
 
-    private const ushort DECLARED = 0x8000;
-    private const ushort NODE_MASK = 0x7FFF;
+    // A name's state is 16 bits: the place of the name in the tree of the expected theorems in
+    // the low 15, and above them one bit that says a constant was declared under the name. The
+    // tree never numbers a place above ProofExportTheorems.LAST, which is what the 15 bits hold.
+    private const ushort NODE_MASK = ProofExportTheorems.LAST;
+    private const ushort DECLARED = NODE_MASK + 1;
 
     #endregion
 

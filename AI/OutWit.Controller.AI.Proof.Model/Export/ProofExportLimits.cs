@@ -44,6 +44,12 @@ public sealed class ProofExportLimits
     /// <summary>The longest name of a theorem an export is held to, in bytes of UTF-8.</summary>
     public const int THEOREM_NAME_BYTES = 1_000;
 
+    /// <summary>
+    /// The most parts the names of the theorems an export is held to have together, a start that
+    /// several names share counted once: the places of the tree the names are kept in.
+    /// </summary>
+    public const int THEOREM_PARTS = 32_766;
+
     /// <summary>The longest value of the meta line (a name, a version, a git hash), in characters.</summary>
     public const int META_CHARACTERS = 64;
 

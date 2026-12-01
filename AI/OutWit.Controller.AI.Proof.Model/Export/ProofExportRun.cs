@@ -133,9 +133,8 @@ internal static class ProofExportRun
         if (theorems == null)
             return true;
 
-        if (!theorems.Usable)
-            return refusal.Set(ProofExportCodes.THEOREM_MISSING,
-                $"more than {ProofExportLimits.THEOREMS} theorems are expected, or the name of one has more than {ProofExportLimits.THEOREM_NAME_BYTES} bytes");
+        if (theorems.Unusable != null)
+            return refusal.Set(ProofExportCodes.THEOREM_MISSING, theorems.Unusable);
 
         var missing = theorems.FirstMissing();
         return missing < 0 || refusal.Set(ProofExportCodes.THEOREM_MISSING,
