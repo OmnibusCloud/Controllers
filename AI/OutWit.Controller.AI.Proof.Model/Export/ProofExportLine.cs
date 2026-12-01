@@ -14,6 +14,12 @@ namespace OutWit.Controller.AI.Proof.Model.Export;
 /// or is no JSON, is refused here: the runtime's JSON reader throws on a text that is no JSON,
 /// and this is the one place that catches it.
 /// </para>
+/// <para>
+/// One kind the exporter can write is refused as a kind: the metadata node (<c>mdata</c>). The
+/// exporter strips the metadata of an expression unless it is run with the option that writes
+/// it, and an export is made without that option, so a line of that kind is not the canonical
+/// form, whatever it holds.
+/// </para>
 /// </summary>
 internal sealed class ProofExportLine
 {
@@ -24,6 +30,9 @@ internal sealed class ProofExportLine
     private const int LEVEL = 2;
     private const int EXPRESSION = 3;
     private const int DECLARATION = 4;
+
+    /// <summary>What is wrong with a line that is a metadata node, and what to do about it.</summary>
+    private const string METADATA = "a metadata node (mdata): an export is made without the exporter's option that writes metadata nodes";
 
     #endregion
 
@@ -77,7 +86,7 @@ internal sealed class ProofExportLine
         try
         {
             var cursor = new ProofExportCursor(line, m_maxJsonDepth, m_refusal);
-            return Entry(ref cursor, line);
+            return Entry(ref cursor);
         }
         catch (JsonException)
         {
@@ -85,7 +94,7 @@ internal sealed class ProofExportLine
         }
     }
 
-    private bool Entry(ref ProofExportCursor cursor, ReadOnlySpan<byte> line)
+    private bool Entry(ref ProofExportCursor cursor)
     {
         if (!cursor.Object())
             return false;
@@ -127,7 +136,7 @@ internal sealed class ProofExportLine
             if (kind != NONE)
                 return cursor.Refuse("a second kind in one line, or a key the format does not name");
 
-            if (!Kind(ref cursor, key, line, out kind))
+            if (!Kind(ref cursor, key, out kind))
                 return false;
         }
 
@@ -164,7 +173,7 @@ internal sealed class ProofExportLine
     }
 
     /// <summary>Reads what stands under the key of the line's kind, and says which kind of line it is.</summary>
-    private bool Kind(ref ProofExportCursor cursor, ReadOnlySpan<byte> key, ReadOnlySpan<byte> line, out int kind)
+    private bool Kind(ref ProofExportCursor cursor, ReadOnlySpan<byte> key, out int kind)
     {
         kind = EXPRESSION;
         switch (key.Length > 0 ? key[0] : (byte)0)
@@ -226,7 +235,7 @@ internal sealed class ProofExportLine
 
             case (byte)'m':
                 if (key.SequenceEqual("mdata"u8))
-                    return m_terms.Mdata(ref cursor, line);
+                    return cursor.Refuse(METADATA);
 
                 kind = LEVEL;
                 if (key.SequenceEqual("max"u8))

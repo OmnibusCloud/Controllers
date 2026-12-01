@@ -154,8 +154,7 @@ public sealed class ProofExportLimitTests
             ("the type of a let", (b, e) => b.Let(1, e, b.Sort(0), b.Sort(0))),
             ("the value of a let", (b, e) => b.Let(1, b.Sort(0), e, b.Sort(0))),
             ("the body of a let", (b, e) => b.Let(1, b.Sort(0), b.Sort(0), e)),
-            ("the expression of a projection", (b, e) => b.Proj(1, 0, e)),
-            ("the expression of a metadata node", (b, e) => b.Mdata("{}", e))
+            ("the expression of a projection", (b, e) => b.Proj(1, 0, e))
         };
 
         Assert.Multiple(() =>

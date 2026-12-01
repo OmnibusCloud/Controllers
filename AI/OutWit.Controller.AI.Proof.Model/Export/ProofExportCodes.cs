@@ -34,8 +34,8 @@ public static class ProofExportCodes
 
     /// <summary>
     /// A line is not one JSON object of a kind the format has, with the format's keys in the
-    /// exporter's order and no other; or it nests too deep, holds a number out of range, or
-    /// holds a blank outside a string.
+    /// exporter's order and no other; or it nests too deep, holds a number out of range, holds a
+    /// blank outside a string, or is a metadata node, which an export is made without.
     /// </summary>
     public const string JSON_INVALID = "json_invalid";
 

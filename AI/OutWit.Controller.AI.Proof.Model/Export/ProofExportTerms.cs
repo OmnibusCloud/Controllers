@@ -265,20 +265,6 @@ internal sealed class ProofExportTerms
         return true;
     }
 
-    /// <summary>A metadata node: <c>{"data":{...},"expr":N}</c>. The data is an object taken as the line writes it.</summary>
-    /// <param name="cursor">The line, after the key <c>mdata</c>.</param>
-    /// <param name="line">The line's bytes.</param>
-    /// <returns>False when the entry breaks a rule.</returns>
-    public bool Mdata(ref ProofExportCursor cursor, ReadOnlySpan<byte> line)
-    {
-        if (!(cursor.Object() && cursor.Key("data"u8) && cursor.AnyObject(out var start, out var length)
-              && cursor.Key("expr"u8) && Expression(ref cursor, out var expression) && cursor.End()))
-            return false;
-
-        m_book.Repeats = m_book.Entries.Mdata(line.Slice(start, length), expression);
-        return true;
-    }
-
     #endregion
 
     #region Tools

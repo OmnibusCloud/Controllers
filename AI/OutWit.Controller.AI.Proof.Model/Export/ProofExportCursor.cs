@@ -191,25 +191,6 @@ internal ref struct ProofExportCursor
     }
 
     /// <summary>
-    /// Reads an object whatever it holds, and says where in the line it stands.
-    /// </summary>
-    /// <param name="start">The offset of its first byte in the line.</param>
-    /// <param name="length">Its bytes.</param>
-    /// <returns>False when no object is next.</returns>
-    public bool AnyObject(out int start, out int length)
-    {
-        start = 0;
-        length = 0;
-        if (!Object())
-            return false;
-
-        start = (int)m_reader.TokenStartIndex;
-        m_reader.Skip();
-        length = (int)m_reader.BytesConsumed - start;
-        return true;
-    }
-
-    /// <summary>
     /// Reports a broken rule of the line's shape.
     /// </summary>
     /// <param name="reason">What is wrong.</param>

@@ -274,7 +274,7 @@ internal sealed class ProofExportBuilder
         return Entry(EXPRESSION_KEY, "strVal", Quote(text), again);
     }
 
-    /// <summary>A metadata node.</summary>
+    /// <summary>A metadata node, as the exporter writes one when it is asked to: a line the pre-check refuses.</summary>
     /// <param name="data">Its data: a JSON object as text.</param>
     /// <param name="expression">Its expression.</param>
     /// <param name="again">Whether to write the entry even when the export has it.</param>

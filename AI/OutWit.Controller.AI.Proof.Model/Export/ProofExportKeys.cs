@@ -27,7 +27,7 @@ internal static class ProofExportKeys
     /// <summary>A name with a number part: the name it extends, the number. A last key.</summary>
     public const byte NAME_NUMBER = 2;
 
-    /// <summary>The next bytes of a text: the slot of the key before, the bytes. The last key of what the text belongs to when the text ends in it (but for metadata).</summary>
+    /// <summary>The next bytes of a text: the slot of the key before, the bytes. The last key of what the text belongs to when the text ends in it.</summary>
     public const byte TEXT_NEXT = 3;
 
     /// <summary>The successor of a level: nothing, the level. A last key.</summary>
@@ -87,17 +87,11 @@ internal static class ProofExportKeys
     /// <summary>A string literal: nothing, its first bytes. The last key of the literal when the text ends in it.</summary>
     public const byte STR_TEXT = 28;
 
-    /// <summary>The data of a metadata node: nothing, its first bytes. Inside a chain.</summary>
-    public const byte MDATA_TEXT = 29;
-
-    /// <summary>A metadata node: the slot of its data's last key, its expression. A last key.</summary>
-    public const byte MDATA = 30;
-
     /// <summary>The upper 56 bits of a number that does not fit a symbol, in two halves. Inside a chain.</summary>
-    public const byte BIG_HIGH = 31;
+    public const byte BIG_HIGH = 29;
 
     /// <summary>A number that does not fit a symbol: the slot of its upper bits, its lowest 8 bits. Inside a chain.</summary>
-    public const byte BIG_LOW = 32;
+    public const byte BIG_LOW = 30;
 
     /// <summary>A constant's level mark: the constant has no level.</summary>
     public const int LEVELS_NONE = 0;

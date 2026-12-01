@@ -3,8 +3,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// <summary>
 /// Small exports that are well formed, written by the builder: the base every broken shape is
 /// made from (the natural numbers, an equality, three theorems, one of each kind of declaration),
-/// and others that hold what the base does not (metadata, escapes, names that are no ASCII, a
-/// number that does not fit 32 bits). None is checked by a kernel, and none needs to be: the
+/// and others that hold what the base does not (escapes, names that are no ASCII, a number
+/// that does not fit 32 bits). None is checked by a kernel, and none needs to be: the
 /// pre-check reads how an export is written, not what it proves.
 /// </summary>
 internal sealed class ProofExportSample
@@ -100,8 +100,8 @@ internal sealed class ProofExportSample
     }
 
     /// <summary>
-    /// An export of what the base lacks: a metadata node, strings with escapes and with
-    /// characters that are no ASCII, a name with a number that does not fit 32 bits, a constant
+    /// An export of what the base lacks: strings with escapes and with characters that are no
+    /// ASCII, a name with a number that does not fit 32 bits, a constant
     /// with several levels, every binder mark, a <c>let</c> marked as not dependent.
     /// </summary>
     /// <returns>The export.</returns>
@@ -126,9 +126,8 @@ internal sealed class ProofExportSample
         var strictArrow = b.Forall(alpha, type, bound, "strictImplicit");
         var instance = b.Lam(u, implicitArrow, b.App(constant, far), "instImplicit");
         var let = b.Let(v, type, single, b.App(instance, strictArrow), nondep: true);
-        var tagged = b.Mdata("{\"note\":[1,{\"deep\":\"x\"}]}", let);
         var literal = b.StrVal("line one\nline two \u2200 x, \ud83d\ude00");
-        var projection = b.Proj(alpha, 3, tagged);
+        var projection = b.Proj(alpha, 3, let);
         b.Definition(alpha, type, b.App(projection, literal), "{\"regular\":4294967295}", "partial");
         b.Theorem(b.Name("\u03b1.theorem"), type, b.NatVal("123456789012345678901234567890"));
         return b;

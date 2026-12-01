@@ -7,8 +7,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Export;
 /// <summary>
 /// The rule that a line holds no blank outside its strings: a space, a tab or a carriage return
 /// between the tokens of a line, before the first or after the last, is the refusal
-/// <c>json_invalid</c>, on the meta line and inside the data of a metadata node as anywhere
-/// else; the same bytes inside a string are text and are taken.
+/// <c>json_invalid</c>, on the meta line as on any other; the same bytes inside a string are
+/// text and are taken.
 /// </summary>
 [TestFixture]
 public sealed class ProofExportBlankTests
@@ -48,8 +48,6 @@ public sealed class ProofExportBlankTests
         {
             Assert.That(failures, Is.Empty);
             Assert.That(runs, Is.GreaterThan(2_000));
-            Assert.That(ProofExportSample.Other().Lines.Count(line => line.Contains("\"mdata\":{\"data\":{\"note\":[1,{\"deep\":\"x\"}]}", StringComparison.Ordinal)), Is.EqualTo(1),
-                "the data of a metadata node is among the places");
         });
     }
 
@@ -108,16 +106,15 @@ public sealed class ProofExportBlankTests
     [Test]
     public void TheSameBytesInsideAStringAreTextTest()
     {
-        // In the text of a name, in a string literal, and in a string and a key of a metadata
-        // node's data. A space stands as itself; a tab and a carriage return are control
-        // characters, which JSON writes escaped, and the escape is no blank.
+        // In the text of a name and in a string literal. A space stands as itself; a tab and a
+        // carriage return are control characters, which JSON writes escaped, and the escape is
+        // no blank.
         var export = new ProofExportBuilder();
         var spaced = export.Str(0, " a name with blanks ");
         var controls = export.Str(spaced, "a tab\tand a return\r");
         var sort = export.Sort(0);
         var literal = export.StrVal("  two words,\ta tab,\ra return ");
-        var tagged = export.Mdata("{\"a key\":\" a value \",\"more\":[\"x y\",{\"deep key \":\"\\t\\r \"}]}", literal);
-        export.Definition(controls, sort, tagged);
+        export.Definition(controls, sort, literal);
         export.Theorem(export.Name("the theorem"), sort, literal);
 
         var verdict = ProofExportRuns.Check(export, "the theorem");
@@ -125,7 +122,7 @@ public sealed class ProofExportBlankTests
         ProofExportRuns.Accepted(verdict);
         Assert.Multiple(() =>
         {
-            Assert.That(export.Lines.Count(line => line.Contains(' ')), Is.EqualTo(5), "two names, the literal, the metadata node and the theorem's name hold spaces");
+            Assert.That(export.Lines.Count(line => line.Contains(' ')), Is.EqualTo(4), "two names, the literal and the theorem's name hold spaces");
             Assert.That(export.Lines.Any(line => line.Contains('\t') || line.Contains('\r')), Is.False, "the builder writes a control character escaped, as the exporter does");
             Assert.That(verdict.Names, Is.EqualTo(export.NextName));
             Assert.That(verdict.Expressions, Is.EqualTo(export.NextExpression));

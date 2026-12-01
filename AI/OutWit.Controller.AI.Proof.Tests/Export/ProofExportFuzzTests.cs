@@ -6,8 +6,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Export;
 
 /// <summary>
 /// A mutation fuzz with a fixed seed: well-formed exports with lines dropped, doubled, swapped
-/// and renumbered, keys turned round, nests, digits and chains made long, blanks put in, the
-/// bytes cut and flipped. Whatever comes out is an acceptance or a refusal with a code of the
+/// and renumbered, keys turned round, metadata nodes added, digits and chains made long,
+/// blanks put in, the bytes cut and flipped. Whatever comes out is an acceptance or a refusal with a code of the
 /// contract; nothing is thrown, a run allocates no more than its bound, and the same bytes give
 /// the same verdict however the stream hands them out.
 /// <para>

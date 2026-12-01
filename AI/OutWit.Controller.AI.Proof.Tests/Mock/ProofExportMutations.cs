@@ -6,9 +6,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
 /// <summary>
 /// What the fuzz does to a well-formed export, line by line: lines dropped, doubled and
-/// swapped, numbers changed, keys turned round, nests and digits and chains made long, entries
-/// written again, the tail written many times, blanks put between tokens and into strings. Some
-/// of it leaves the export well formed, most of it does not; which, the pre-check has to say.
+/// swapped, numbers changed, keys turned round, a metadata node added, digits and chains
+/// made long, entries written again, the tail written many times, blanks put between tokens
+/// and into strings. Some of it leaves the export well formed, most of it does not;
+/// which, the pre-check has to say.
 /// </summary>
 internal static class ProofExportMutations
 {
@@ -73,7 +74,9 @@ internal static class ProofExportMutations
                 break;
 
             case 5:
-                var depth = 1 + random.Next(MOST_NEST);
+                // A metadata node, as the exporter writes one when it is asked to, with a nest of
+                // some depth for its data: no export may hold one.
+                var depth = random.Next(MOST_NEST);
                 var open = random.Next(2) == 0 ? "[" : "{\"k\":";
                 var close = open == "[" ? "]" : "}";
                 lines.Add($"{{\"ie\":{Count(lines, "\"ie\":")},\"mdata\":{{\"data\":{{\"k\":{Repeat(open, depth)}0{Repeat(close, depth)}}},\"expr\":0}}}}");

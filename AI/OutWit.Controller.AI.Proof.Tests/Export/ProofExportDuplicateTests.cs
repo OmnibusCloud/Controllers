@@ -46,8 +46,7 @@ public sealed class ProofExportDuplicateTests
         ("a literal of one digit", (b, again) => b.NatVal("7", again)),
         ("a literal of forty digits", (b, again) => b.NatVal(new string('9', 40), again)),
         ("an empty string", (b, again) => b.StrVal("", again)),
-        ("a string", (b, again) => b.StrVal("say \"hi\"\n", again)),
-        ("a metadata node", (b, again) => b.Mdata("{\"k\":[1,2]}", b.Bvar(0), again))
+        ("a string", (b, again) => b.StrVal("say \"hi\"\n", again))
     ];
 
     /// <summary>Entries that differ in one thing only: each line is a set that must be taken whole.</summary>
@@ -66,7 +65,6 @@ public sealed class ProofExportDuplicateTests
         ("constants of two names", b => { b.Const(b.Str(0, "c"), 0); b.Const(b.Str(0, "d"), 0); }),
         ("names that start alike", b => { b.Str(0, "ab"); b.Str(0, "abc"); b.Str(0, "abcd"); b.Str(0, "abcde"); b.Str(0, "abcdef"); b.Str(0, "abcdefg"); b.Str(0, "abc\0"); }),
         ("a name after a longer one that starts with it", b => { b.Str(0, "abcdefghi"); b.Str(0, "abcdef"); b.Str(0, "abc"); b.Str(0, ""); b.StrVal("abcdefghi"); b.StrVal("abcdef"); b.NatVal("123456"); b.NatVal("123"); }),
-        ("metadata after one whose data starts with its own", b => { b.Mdata("{\"k\":12}", b.Bvar(0)); b.Mdata("{\"k\":1}", b.Bvar(0)); }),
         ("one part under two names", b => { var first = b.Str(0, "a"); var second = b.Str(0, "b"); b.Str(first, "part"); b.Str(second, "part"); b.Num(first, 1); b.Num(second, 1); }),
         ("a text part and a number part that read alike", b => { b.Str(0, "7"); b.Num(0, 7); }),
         ("a name, a string and a number literal of the same text", b => { b.Str(0, "12"); b.StrVal("12"); b.NatVal("12"); b.NatVal("120"); b.StrVal("120"); }),
@@ -74,7 +72,6 @@ public sealed class ProofExportDuplicateTests
         ("bound variables around the largest number written as it is", b => { b.Bvar(INLINE_LIMIT - 1); b.Bvar(INLINE_LIMIT); b.Bvar(INLINE_LIMIT + 1); }),
         ("large numbers that differ in their low, middle or high bits", b => { var n = (1UL << 40) + 5; b.Bvar(n); b.Bvar(n + 1); b.Bvar(n + 256); b.Bvar(n + (1UL << 63)); b.Bvar(ulong.MaxValue); }),
         ("projections that differ in the field, the structure or the expression", b => { b.Proj(b.Str(0, "S"), 0, b.Bvar(0)); b.Proj(b.Str(0, "S"), 1, b.Bvar(0)); b.Proj(b.Str(0, "T"), 0, b.Bvar(0)); b.Proj(b.Str(0, "S"), 0, b.Bvar(1)); }),
-        ("metadata that differs in the data or the expression", b => { b.Mdata("{\"k\":1}", b.Bvar(0)); b.Mdata("{\"k\":2}", b.Bvar(0)); b.Mdata("{\"k\":1}", b.Bvar(1)); }),
         ("a sort and a successor of the same level", b => { b.Sort(0); b.Succ(0); b.Bvar(0); })
     ];
 

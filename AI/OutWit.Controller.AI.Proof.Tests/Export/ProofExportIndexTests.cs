@@ -29,7 +29,6 @@ public sealed class ProofExportIndexTests
         "{\"ie\":E,\"letE\":{\"body\":0,\"name\":1,\"nondep\":false,\"type\":0,\"value\":E}}",
         "{\"ie\":E,\"proj\":{\"idx\":0,\"struct\":E,\"typeName\":1}}",
         "{\"ie\":E,\"proj\":{\"idx\":0,\"struct\":0,\"typeName\":N}}",
-        "{\"ie\":E,\"mdata\":{\"data\":{},\"expr\":E}}",
         "{\"const\":{\"name\":N,\"us\":[]},\"ie\":E}",
         "{\"const\":{\"name\":1,\"us\":[0,L]},\"ie\":E}",
         "{\"ie\":E,\"sort\":L}",

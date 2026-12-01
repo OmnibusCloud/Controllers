@@ -76,8 +76,6 @@ public sealed class ProofExportJsonTests
         "{\"const\":{\"name\":1,\"us\":[\"0\"]},\"ie\":E}",
         "{\"ie\":E,\"letE\":{\"body\":0,\"name\":1,\"nondep\":\"false\",\"type\":0,\"value\":0}}",
         "{\"ie\":E,\"letE\":{\"body\":0,\"name\":1,\"nondep\":0,\"type\":0,\"value\":0}}",
-        "{\"ie\":E,\"mdata\":{\"data\":[],\"expr\":0}}",
-        "{\"ie\":E,\"mdata\":{\"data\":\"x\",\"expr\":0}}",
         "{\"ie\":E,\"strVal\":7}",
         "{\"in\":N,\"str\":{\"pre\":0,\"str\":null}}",
         // A number that is no natural number below 2^64.
@@ -160,21 +158,29 @@ public sealed class ProofExportJsonTests
         ProofExportRuns.Refused(ProofExportRuns.Check(bytes), ProofExportCodes.JSON_INVALID, export.Lines.Count);
     }
 
-    [TestCase(13, true)]
-    [TestCase(14, false)]
-    public void ALineNestsNoDeeperThanSixteenTest(int arrays, bool accepted)
+    [Test]
+    public void ALineNestsNoDeeperThanTheLimitTest()
     {
-        // The line's object, the node's object and the data's object are three levels; the arrays nest inside them.
+        // No line of the format needs the sixteen levels the limit allows: the deepest is an
+        // inductive block (the line, the block, its recursors, a recursor, its rules, a rule).
+        // With the limit lowered to the depth of the base's deepest line the export is taken;
+        // one lower, that line is refused.
         var export = ProofExportSample.Base().Export;
-        var data = "{\"k\":" + new string('[', arrays) + new string(']', arrays) + "}";
-        export.Mdata(data, 0);
+        var bytes = export.ToBytes();
+        var depths = export.Lines.Select(Depth).ToList();
+        var deepest = depths.Max();
 
-        var verdict = ProofExportRuns.Check(export);
+        var taken = ProofExportRuns.Check(bytes, limits: new ProofExportLimits { MaxJsonDepth = deepest });
+        var refused = ProofExportRuns.Check(bytes, limits: new ProofExportLimits { MaxJsonDepth = deepest - 1 });
 
-        if (accepted)
-            ProofExportRuns.Accepted(verdict);
-        else
-            ProofExportRuns.Refused(verdict, ProofExportCodes.JSON_INVALID, export.Lines.Count);
+        ProofExportRuns.Accepted(taken);
+        ProofExportRuns.Refused(refused, ProofExportCodes.JSON_INVALID, depths.IndexOf(deepest) + 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(export.Lines[depths.IndexOf(deepest)], Does.StartWith("{\"inductive\":"));
+            Assert.That(deepest, Is.EqualTo(6).And.LessThan(ProofExportLimits.JSON_DEPTH), "the lines of the format stay far below the limit");
+            Assert.That(ProofExportSample.Other().Lines.Max(Depth), Is.LessThanOrEqualTo(deepest));
+        });
     }
 
     [Test]
@@ -229,6 +235,43 @@ public sealed class ProofExportJsonTests
         var bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(export.ToBytes()) + ProofExportIndexTests.Fill("{\"ie\":E,\"strVal\":\"a\nb\"}", export) + "\n");
 
         ProofExportRuns.Refused(ProofExportRuns.Check(bytes), ProofExportCodes.JSON_INVALID, export.Lines.Count + 1);
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>How deep the objects and arrays of a line nest.</summary>
+    private static int Depth(string line)
+    {
+        var depth = 0;
+        var deepest = 0;
+        var inside = false;
+        for (var index = 0; index < line.Length; index++)
+        {
+            var character = line[index];
+            if (inside)
+            {
+                if (character == '\\')
+                    index++;
+                else if (character == '"')
+                    inside = false;
+            }
+            else if (character == '"')
+            {
+                inside = true;
+            }
+            else if (character is '{' or '[')
+            {
+                deepest = Math.Max(deepest, ++depth);
+            }
+            else if (character is '}' or ']')
+            {
+                depth--;
+            }
+        }
+
+        return deepest;
     }
 
     #endregion

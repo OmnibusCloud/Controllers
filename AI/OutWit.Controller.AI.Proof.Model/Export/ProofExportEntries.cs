@@ -75,7 +75,7 @@ internal sealed class ProofExportEntries
     /// <returns>True when the entry repeats an earlier one.</returns>
     public bool NameText(ulong prefix, ReadOnlySpan<byte> text)
     {
-        return Text(ProofExportKeys.NAME_TEXT, prefix, text, out _, out var repeated) && repeated;
+        return Text(ProofExportKeys.NAME_TEXT, prefix, text, out var repeated) && repeated;
     }
 
     /// <summary>A name with a number part.</summary>
@@ -180,18 +180,7 @@ internal sealed class ProofExportEntries
     /// <returns>True when the entry repeats an earlier one.</returns>
     public bool Literal(byte kind, ReadOnlySpan<byte> text)
     {
-        return Text(kind, 0, text, out _, out var repeated) && repeated;
-    }
-
-    /// <summary>A metadata node.</summary>
-    /// <param name="data">The data, as the line writes it.</param>
-    /// <param name="expression">The expression.</param>
-    /// <returns>True when the entry repeats an earlier one.</returns>
-    public bool Mdata(ReadOnlySpan<byte> data, ulong expression)
-    {
-        Metadata++;
-        return Text(ProofExportKeys.MDATA_TEXT, 0, data, out var last, out _)
-               && Whole(ProofExportKeys.Key(ProofExportKeys.MDATA, last, expression));
+        return Text(kind, 0, text, out var repeated) && repeated;
     }
 
     /// <summary>Starts a constant: its levels follow one at a time (<see cref="ConstLevel"/>), then <see cref="ConstEnd"/>.</summary>
@@ -287,10 +276,9 @@ internal sealed class ProofExportEntries
         return true;
     }
 
-    /// <summary>Puts a text as a chain of keys. False when the rule is left out.</summary>
-    private bool Text(byte kind, ulong first, ReadOnlySpan<byte> text, out ulong lastSlot, out bool repeated)
+    /// <summary>Puts a text as a chain of keys, the last of them the last key of its entry. False when the rule is left out.</summary>
+    private bool Text(byte kind, ulong first, ReadOnlySpan<byte> text, out bool repeated)
     {
-        lastSlot = 0;
         repeated = false;
         var table = m_table ?? Table();
         if (table == null)
@@ -308,7 +296,6 @@ internal sealed class ProofExportEntries
 
             if (last)
             {
-                lastSlot = slot;
                 repeated = !added;
                 return true;
             }
@@ -348,9 +335,6 @@ internal sealed class ProofExportEntries
 
     /// <summary>The slots of the rule's table: decided when the rule starts, allocated when the first entry comes.</summary>
     public long Slots { get; }
-
-    /// <summary>The metadata nodes the export has held so far.</summary>
-    public long Metadata { get; private set; }
 
     /// <summary>The keys the table holds, or held when the rule was left out.</summary>
     public long Keys => m_table?.Keys ?? m_keys;
