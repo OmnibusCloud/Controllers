@@ -148,6 +148,35 @@ public sealed class ProofExportZstdTests
     }
 
     [Test]
+    public void AnExportCutInsideALaterFrameIsNotAShorterExportTest()
+    {
+        // Two frames: the first holds whole lines and is, alone, a well-formed export. Cut inside
+        // the second, the decoder has handed out every line of the first before it finds the cut:
+        // what was read is well formed, and still it is not the export.
+        var export = ProofExportSample.Base().Export;
+        var bytes = export.ToBytes();
+        var first = System.Text.Encoding.UTF8.GetBytes(string.Concat(export.Lines.Take(60).Select(line => line + "\n")));
+        var second = bytes[first.Length..];
+        byte[] whole = [.. Compress(first, 3), .. Compress(second, 3)];
+        var cut = whole[..^7];
+        var expectations = ProofExportRuns.Expect(bytes);
+
+        var alone = ProofExportZstd.Check(new MemoryStream(Compress(first, 3)), expectations);
+        var both = ProofExportZstd.Check(new MemoryStream(whole), expectations);
+        var refused = ProofExportZstd.Check(new MemoryStream(cut), expectations);
+
+        ProofExportRuns.Accepted(alone);
+        ProofExportRuns.Accepted(both);
+        ProofExportRuns.Hold(refused);
+        ProofExportRuns.Refused(refused, ProofExportCodes.JSON_INVALID, 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused.Sha256, Is.Empty, "the export was not read to its end");
+            Assert.That(refused.BlobSha256, Is.EqualTo(ProofExportRuns.Sha256(cut)));
+        });
+    }
+
+    [Test]
     public void BytesAfterTheLastFrameAreRefusedTest()
     {
         var bytes = ProofExportSample.Base().Export.ToBytes();
