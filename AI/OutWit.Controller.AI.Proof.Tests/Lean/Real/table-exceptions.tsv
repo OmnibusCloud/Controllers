@@ -5,6 +5,8 @@
 % start with a percent sign are comments.
 #[	the array literal of Lean's terms (#[1, 2]): no command. The layer reads a hash sign that starts no entry of its table as a symbol
 #v[	the literal of a vector of Batteries' terms (#v[1, 2]): no command, as #[
+$	the sign of an antiquotation: the kinds behind it are the antiquotations of the parsers of commands, which Lean takes only inside a quotation of syntax; among the commands of a text it starts none
+?	the kinds behind it are the scopes of antiquotations and parts of commands (attributes, documentation, the arguments of a macro), which Lean takes with it only inside a quotation of syntax, as $; read from the kinds the profile states, not from a source
 /--	a documentation comment before a declaration: the lexer reads it whole as a token of its own, and a solution may open with one
 /-!	a documentation comment of a module: the lexer reads it whole as a comment of its own
 @[	the attributes before a declaration: the layer reads every list of attributes (the refused ones anywhere, none before a solution's declaration, none in a module)
