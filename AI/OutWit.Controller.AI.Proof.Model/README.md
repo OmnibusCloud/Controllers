@@ -157,14 +157,16 @@ For the largest export measured (5.17 GB, 94.7 million entries) that is a table 
 Nothing grows by doubling.
 
 Measured on hosted build runners of four cores, each export read from its zstd form in one
-pass, with both digests and every rule (the times differ with the runner's processor):
+pass, with both digests and every rule. The times differ with the runner's processor: the same
+code read all of Mathlib in 60 s on one (an AMD EPYC 9V45) and in 70 s on another (an AMD EPYC
+7763), and the log of a run names the processor beside its times.
 
 | Export | Size | Lines | Time | Memory |
 |---|---|---|---|---|
-| the shorter RH/GRH formalization (compact) | 5.17 GB, 0.66 GB compressed | 94.9 million | 40 to 60 s over three runs | 1.44 GB allocated by the run; the process's peak working set 1.57 GB |
-| all of Mathlib at v4.36.0 | 6.33 GB, 1.04 GB compressed | 112.1 million | 48 s | 1.76 GB allocated by the run |
-| PFR | 0.47 GB | 8.8 million | 4.0 to 5.0 s | |
-| Carleson | 0.49 GB | 9.1 million | 4.4 to 5.7 s | |
+| the shorter RH/GRH formalization (compact) | 5.17 GB, 0.66 GB compressed | 94.9 million | 38 to 60 s | 1.44 GB allocated by the run; the process's peak working set 1.57 GB |
+| all of Mathlib at v4.36.0 | 6.33 GB, 1.04 GB compressed | 112.1 million | 48 to 70 s | 1.76 GB allocated by the run |
+| PFR | 0.47 GB | 8.8 million | 3.4 to 5.0 s | |
+| Carleson | 0.49 GB | 9.1 million | 4.1 to 5.7 s | |
 
 These exports need 1.05 to 1.10 keys an entry and leave their tables 53 to 64 % full.
 
