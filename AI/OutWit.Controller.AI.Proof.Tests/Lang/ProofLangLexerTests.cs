@@ -77,6 +77,22 @@ public sealed class ProofLangLexerTests
     }
 
     [Test]
+    public void ACommentDirectlyBehindASymbolIsOneTheLexerIsNotSureOfTest()
+    {
+        // Lean looks for a comment where a token ends, and takes the longest token: a notation that ends in a dash would take the opening.
+        Assert.Multiple(() =>
+        {
+            Assert.That(Comments("x +-- c\ny"), Is.EqualTo("LineComment?"));
+            Assert.That(Comments("x \u2218/- c -/ y"), Is.EqualTo("BlockComment?"));
+            Assert.That(Comments("x \u2218/-- c -/ y"), Is.EqualTo("DocComment?"));
+            Assert.That(Comments("x <--- c\ny"), Is.EqualTo("LineComment?"), "behind the arrow as behind any symbol");
+            Assert.That(Comments("x + -- c\ny /- d -/"), Is.EqualTo("LineComment BlockComment"), "behind a blank it is sure");
+            Assert.That(Comments("f (-- c\n x)-- d\n [/- e -/ y],-- g\n \u27e8/- h -/ z\u27e9;-- i"), Is.EqualTo("LineComment LineComment BlockComment LineComment BlockComment LineComment"), "and behind a bracket, a comma, a semicolon");
+            Assert.That(Comments("x-- c\n1-- d\n\"s\"-- e\n'c'/- f -/"), Is.EqualTo("LineComment LineComment LineComment BlockComment"), "and behind a name, a number, a string, a character");
+        });
+    }
+
+    [Test]
     public void AnOpenCommentIsRefusedAtItsOpeningTest()
     {
         var fault = ProofLangRuns.Read("a\nb /- c\nd").Fault;
@@ -168,6 +184,21 @@ public sealed class ProofLangLexerTests
             Assert.That(ProofLangRuns.Code("1. x"), Is.EqualTo("Number(1.) Name(x)"), "a dot without a digit behind it belongs to the number");
             Assert.That(ProofLangRuns.Code("h.2.1 p.1"), Is.EqualTo("Name(h) Symbol(.) Number(2) Symbol(.) Number(1) Name(p) Symbol(.) Number(1)"), "behind a dot digits are the index of a field");
             Assert.That(ProofLangRuns.Code("2\u207b\u00b9"), Is.EqualTo("Number(2) Symbol(\u207b) Symbol(\u00b9)"));
+            Assert.That(ProofLangRuns.Code("2x 0x1Fg 09HR"), Is.EqualTo("Number(2) Name(x) Number(0x1F) Name(g) Number(09) Name(HR)"), "a name directly behind a number is the next token, as to Lean");
+        });
+    }
+
+    [Test]
+    public void TheTagOfACrossReferenceIsNoNumberTest()
+    {
+        // Mathlib reads the tag behind these attribute words with a reader of its own; to Lean's reader of numbers 0BC3 is a binary number without a digit.
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofLangRuns.Code("@[stacks 0BC3 \"(2)\", kerodon 003A]"), Is.EqualTo("Symbol(@[) Name(stacks) Tag(0BC3) String(\"(2)\") Symbol(,) Name(kerodon) Tag(003A) Symbol(])"));
+            Assert.That(ProofLangRuns.Code("stacks /- a -/ 08EA"), Is.EqualTo("Name(stacks) Tag(08EA)"));
+            Assert.That(ProofLangRuns.Read("@[simp 0BC3]").Fault, Is.Not.Null, "behind another word it is the number Lean refuses");
+            Assert.That(ProofLangRuns.Read("@[stacks 0Belab x]").Fault, Is.Not.Null, "a tag is digits and capital letters: no keyword is spelled with them");
+            Assert.That(ProofLangRuns.Code("stacks A1B2"), Is.EqualTo("Name(stacks) Name(A1B2)"), "a tag that starts with a letter is a name");
         });
     }
 
@@ -180,10 +211,9 @@ public sealed class ProofLangLexerTests
     [TestCase("1_", Description = "an underscore without a digit behind it")]
     [TestCase("1.5_", Description = "the same in a fraction")]
     [TestCase("1.foo", Description = "a name directly behind a number's dot")]
-    [TestCase("2x", Description = "a name directly behind a number")]
-    [TestCase("2\u00abx\u00bb", Description = "the same between guillemets")]
-    [TestCase("h.1x", Description = "a name directly behind the index of a field")]
-    [TestCase("0x1Fg", Description = "a letter behind hexadecimal digits")]
+    [TestCase("h.1x", Description = "a name directly behind the index of a field: an index and a name to Lean's parser, a number and a name to its reader of numbers")]
+    [TestCase("h.1e5run_cmd x", Description = "the same, where the two readings give other words")]
+    [TestCase("h.1\u00abx\u00bb", Description = "the same between guillemets")]
     public void WhatLeansReaderOfNumbersRefusesIsRefusedTest(string text)
     {
         var read = ProofLangRuns.Read("a " + text);
@@ -233,6 +263,17 @@ public sealed class ProofLangLexerTests
         var lines = read.Code.Select(at => read.Tokens[at]).ToDictionary(token => read.Span(token)[..1].ToString(), token => token.Line);
 
         Assert.That(lines, Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["d"] = 3, ["\""] = 4, ["g"] = 5, ["\u00ab"] = 6, ["j"] = 7 }));
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>The comments of a text in order, each by its kind, with a question mark behind one the lexer is not sure of.</summary>
+    private static string Comments(string text)
+    {
+        var comments = ProofLangRuns.Read(text).Tokens.Where(token => token.Kind is ProofLangTokenKind.LineComment or ProofLangTokenKind.BlockComment or ProofLangTokenKind.DocComment);
+        return string.Join(' ', comments.Select(token => $"{token.Kind}{(token.Unsure ? "?" : "")}"));
     }
 
     #endregion

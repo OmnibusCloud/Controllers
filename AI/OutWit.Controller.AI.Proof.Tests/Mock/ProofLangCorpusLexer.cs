@@ -37,9 +37,12 @@ internal static class ProofLangCorpusLexer
         yield return Syntax("an escape Lean does not have, the word behind it", TERM + "\"a\\q run_cmd x\"", "\\q");
         yield return Syntax("a string left open over the word", TERM + "\"run_cmd x", "\"run_cmd x");
         yield return Syntax("a character literal that is not closed", TERM + "'ab run_cmd x", "'ab");
-        yield return Syntax("an apostrophe behind a symbol that takes none", TERM + "a \u2297' b", "'");
+        yield return Syntax("an apostrophe behind a symbol that takes none", TERM + "a %' b", "'");
         yield return Pass("the apostrophe of the preimage", TERM + "g \u207b\u00b9' s");
+        yield return Pass("the apostrophes of a dependent pair, a sum and an index with its proof", TERM + "(\u03a3' x, p x) (\u2211' i, g i) a[i]'h");
         yield return Pass("an apostrophe inside a name", TERM + "h' x''");
+        yield return Syntax("a character literal of a quote behind a symbol that takes no apostrophe", TERM + "a %'\"' run_cmd x \"", "'\"'");
+        yield return Word("a character literal of a quote behind a bracket", TERM + "('\"') run_cmd x");
 
         // Raw strings.
         yield return Pass("a raw string whose hash is missing where it seems to end", TERM + "r#\"a\" run_cmd x \"#");
@@ -76,6 +79,12 @@ internal static class ProofLangCorpusLexer
         yield return Pass("a documentation comment of one dash", "/---/ " + DECLARATION);
         yield return Word("an arrow and a minus are no comment", DECLARATION + " <-- run_cmd x");
         yield return Word("two slashes and a minus are no comment", DECLARATION + " //- run_cmd x -/");
+        yield return Syntax("a line comment directly behind a symbol, the word in it", DECLARATION + " +-- run_cmd x", "--");
+        yield return Syntax("a block comment directly behind a symbol, the word in it", DECLARATION + " \u2218/- run_cmd x -/", "/-");
+        yield return Syntax("a line comment directly behind an arrow", DECLARATION + " <--- run_cmd x", "--");
+        yield return Pass("comments directly behind a bracket, a comma and a name, the word in them", TERM + "(-- run_cmd x\n a,/- run_cmd -/ b)-- run_cmd y");
+        yield return Pass("the tag of a cross-reference in a list of attributes", DECLARATION + "\nwhere\n  @[stacks 0BC3 \"run_cmd\"] aux : True := trivial");
+        yield return new ProofLangCase("a tag that only starts like one, the word behind its digits", ProofLangCaseKind.Solution, DECLARATION + "\nwhere\n  @[stacks 0Brun_cmd] aux : True := trivial", ProofRefusalCodes.SYNTAX_ERROR, 3, "0B");
 
         // Names and words.
         yield return Word("a name that ends in a dot, the word on the next line", TERM + "Foo.\nrun_cmd x", 2);
@@ -88,7 +97,7 @@ internal static class ProofLangCorpusLexer
         yield return Word("the word behind two backticks", TERM + "``run_cmd x");
         yield return Pass("the word behind one backtick: a name as a value", TERM + "`run_cmd");
         yield return Word("the word behind a dot that follows a bracket", TERM + "(a).run_cmd");
-        yield return Syntax("a number glued before the word", DECLARATION + " 1run_cmd x", "1r");
+        yield return Word("a number glued before the word", DECLARATION + " 1run_cmd x");
         yield return Syntax("an exponent without digits glued before a word", DECLARATION + " 1elab x", "1");
         yield return new ProofLangCase("a word glued behind a command of a hash sign", ProofLangCaseKind.Solution, DECLARATION + "\n#evalx 1", ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "#evalx");
         yield return new ProofLangCase("the word with a percent sign, between brackets", ProofLangCaseKind.Solution, TERM + "(eval% 1)", ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "eval%");

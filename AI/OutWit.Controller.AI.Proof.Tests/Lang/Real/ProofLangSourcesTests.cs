@@ -85,16 +85,22 @@ public sealed class ProofLangSourcesTests
         var output = TestContext.Out;
         output.WriteLine($"{stats.Files} files, {stats.Bytes} bytes, {stats.Tokens} tokens, {stats.Commands} commands in {elapsed.TotalSeconds:F1} s: {stats.Bytes / 1e6 / Math.Max(0.001, elapsed.TotalSeconds):F0} MB/s");
         output.WriteLine($"refused by the lexer: {stats.Faults} file(s); no UTF-8: {stats.NotUtf8.Count}; tokens that are not the file: {stats.NotPieces.Count}");
-        foreach (var fault in stats.FaultsKept)
-            output.WriteLine($"  FAULT {fault}");
+        foreach (var (reason, faults) in stats.FaultsKept)
+        {
+            foreach (var fault in faults)
+                output.WriteLine($"  FAULT {reason} {fault}");
+        }
 
         output.WriteLine($"files with a character an item's text may not hold: {stats.FilesWithCharacters}");
         Table(output, "CHARACTER", stats.Characters, int.MaxValue);
         Table(output, "KIND", stats.Kinds, int.MaxValue);
         Table(output, "UNSURE", stats.Unsure, int.MaxValue);
         Table(output, "APOSTROPHE-BEHIND", stats.ApostrophesBehind, int.MaxValue);
-        foreach (var unsure in stats.UnsureKept.Take(SHOWN))
-            output.WriteLine($"  APOSTROPHE {unsure}");
+        foreach (var (kind, examples) in stats.UnsureKept)
+        {
+            foreach (var example in examples)
+                output.WriteLine($"  UNSURE {ProofLangRuns.Shown(kind)} {example}");
+        }
 
         Table(output, "COMMENT-BEHIND", stats.CommentsBehindSymbols, SHOWN);
         Table(output, "CHARACTER-BEHIND", stats.CharactersBehindSymbols, SHOWN);

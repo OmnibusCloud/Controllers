@@ -39,6 +39,9 @@ internal static class ProofLangLexer
     /// </summary>
     private static readonly string[] SYMBOLS = [":=", "::", "@[", "<-", "//"];
 
+    /// <summary>The symbols a comment can stand directly behind: they open, close or part, and no notation goes on from them into a dash or a slash.</summary>
+    private const string SEPARATORS = "()[]{},;\u27e8\u27e9";
+
     private const string COMMENT_OPEN = "A comment is left open.";
     private const string BRACE_LEFT_OPEN = "The brace of an interpolated string is left open.";
 
@@ -119,9 +122,25 @@ internal static class ProofLangLexer
     private static void ReadLineComment(ProofLangScan scan)
     {
         var start = scan.Position;
+        var glued = IsGlued(scan);
         var end = scan.Text.IndexOf(LINE_FEED, start);
         scan.Position = end < 0 ? scan.Text.Length : end;
-        scan.Add(ProofLangTokenKind.LineComment, start, scan.Line);
+        scan.Add(ProofLangTokenKind.LineComment, start, scan.Line, glued);
+    }
+
+    /// <summary>
+    /// Whether a comment stands directly behind a symbol that is no bracket, comma or
+    /// semicolon. Lean looks for a comment only where a token ends, and takes the longest token:
+    /// a notation of a library that ends in a dash or a slash would take the first character of
+    /// the opening for its own. Behind such a symbol the lexer is not sure of the comment.
+    /// </summary>
+    private static bool IsGlued(ProofLangScan scan)
+    {
+        var start = scan.Position;
+        return scan.Tokens.Count > 0
+               && scan.Tokens[^1] is { Kind: ProofLangTokenKind.Symbol } symbol
+               && symbol.End == start
+               && !SEPARATORS.Contains(scan.Text[start - 1]);
     }
 
     /// <summary>
@@ -134,6 +153,7 @@ internal static class ProofLangLexer
         var text = scan.Text;
         var start = scan.Position;
         var line = scan.Line;
+        var glued = IsGlued(scan);
         var kind = scan.At(start + 2) switch
         {
             DOC_MARK => ProofLangTokenKind.DocComment,
@@ -155,7 +175,7 @@ internal static class ProofLangLexer
                 if (--depth == 0)
                 {
                     scan.Position = index;
-                    scan.Add(kind, start, line);
+                    scan.Add(kind, start, line, glued);
                     return;
                 }
 

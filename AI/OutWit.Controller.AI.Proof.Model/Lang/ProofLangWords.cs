@@ -92,8 +92,10 @@ internal static class ProofLangWords
     private static readonly string[] LIBRARY_COMMANDS =
     [
         "notation3", "library_note", "suppress_compilation", "unsuppress_compilation", "initialize_simps_projections", "add_aesop_rules", "erase_aesop_rules",
-        "declare_aesop_rule_sets", "assert_no_sorry", "count_heartbeats", "whatsnew", "unset_option", "sudo", "compile_inductive%", "compile_def%",
-        "mk_iff_of_inductive_prop", "extend_docs", "restate_axiom", "register_hint", "assert_exists"
+        "declare_aesop_rule_sets", "assert_no_sorry", "unset_option", "sudo", "compile_inductive%", "compile_def%", "mk_iff_of_inductive_prop", "extend_docs",
+        "register_hint", "variable?", "to_dual_for", "to_dual_name_hint", "to_dual_insert_cast", "to_dual_insert_cast_fun", "insert_to_dual_translation",
+        "insert_to_additive_translation", "to_additive_name_hint", "name_poly_vars", "name_power_vars", "lrat_proof", "allow_unused_tactic",
+        "guard_min_heartbeats", "theorem_wanted", "instance_wanted", "def_wanted"
     ];
 
     /// <summary>Every keyword that starts a command.</summary>
@@ -139,12 +141,20 @@ internal static class ProofLangWords
     public static readonly FrozenSet<string> INTERPOLATING = new[] { "s!", "m!", "f!" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The symbols an apostrophe directly behind them belongs to: Lean's own index with a proof
-    /// (<c>a[i]'h</c>) and Mathlib's preimage, infinite sum and infinite product. Behind any
-    /// other symbol an apostrophe is read as Lean itself reads it, as the start of a character
-    /// literal, and when that cannot be, the reading is not sure.
+    /// The symbols an apostrophe directly behind them belongs to. Lean's own: the index with a
+    /// proof (<c>a[i]'h</c>), the dependent pair, the product and the sum of propositions.
+    /// Mathlib's, as a reading of all its sources found them: the preimage, the infinite sum and
+    /// product, the shift of a morphism, and the quantifiers of a first-order formula. Behind
+    /// any other symbol an apostrophe is read as Lean itself reads it, as the start of a
+    /// character literal, and when that cannot be, the reading is not sure.
     /// </summary>
-    public static readonly string[] APOSTROPHE_BEHIND = ["]", "\u207b\u00b9", "\u2211", "\u220f"];
+    public static readonly string[] APOSTROPHE_BEHIND = ["]", "\u03a3", "\u00d7", "\u2295", "\u207b\u00b9", "\u2211", "\u220f", "\u27e7", "\u2200", "\u2203"];
+
+    /// <summary>
+    /// The attribute words behind which Mathlib reads a tag of digits and capital letters with a
+    /// reader of its own (<c>@[stacks 0BC3]</c>): a tag that starts with a digit is no number.
+    /// </summary>
+    public static readonly FrozenSet<string> TAGGED = new[] { "stacks", "kerodon" }.ToFrozenSet(StringComparer.Ordinal);
 
     #endregion
 }

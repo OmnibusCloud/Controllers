@@ -164,6 +164,8 @@ public sealed class ProofLangLexerStringTests
             Assert.That(ProofLangRuns.Code("f \u207b\u00b9' s"), Is.EqualTo("Name(f) Symbol(\u207b) Symbol(\u00b9) Symbol(') Name(s)"), "the preimage");
             Assert.That(ProofLangRuns.Code("\u2211' i, f i"), Is.EqualTo("Symbol(\u2211) Symbol(') Name(i) Symbol(,) Name(f) Name(i)"));
             Assert.That(ProofLangRuns.Code("a[i]'h'"), Is.EqualTo("Name(a) Symbol([) Name(i) Symbol(]) Symbol(') Name(h')"), "an index with its proof");
+            Assert.That(ProofLangRuns.Code("\u03a3' x, p \u00d7' q \u2295' r"), Is.EqualTo("Symbol(\u03a3) Symbol(') Name(x) Symbol(,) Name(p) Symbol(\u00d7) Symbol(') Name(q) Symbol(\u2295) Symbol(') Name(r)"), "Lean's own pair, product and sum of propositions");
+            Assert.That(ProofLangRuns.Code("f\u27e6n\u27e7' \u2200' \u2203'"), Does.Not.Contain("?"), "Mathlib's shift of a morphism and the quantifiers of a formula");
             Assert.That(ProofLangRuns.Code("f '' s"), Is.EqualTo("Name(f) Symbol('') Name(s)"), "the image: two apostrophes are a symbol");
             Assert.That(ProofLangRuns.Code("f ''a' s"), Is.EqualTo("Name(f) Symbol('') Name(a') Name(s)"), "and no character literal starts at the second");
         });
@@ -178,8 +180,8 @@ public sealed class ProofLangLexerStringTests
             Assert.That(ProofLangRuns.Read("f '").Fault, Is.Not.Null);
             Assert.That(ProofLangRuns.Read("f '\\q'").Fault, Is.Not.Null);
             Assert.That(ProofLangRuns.Read("2'ab").Fault, Is.Not.Null);
-            Assert.That(ProofLangRuns.Code("x \u2297' y"), Is.EqualTo("Name(x) Symbol(\u2297) Symbol(')? Name(y)"), "behind another symbol: a notation of a library, or Lean's error");
-            Assert.That(ProofLangRuns.Code("x \u2297'\"' y"), Is.EqualTo("Name(x) Symbol(\u2297) Character('\"')? Name(y)"), "a quote as a character behind a symbol: a string to a library that has the notation");
+            Assert.That(ProofLangRuns.Code("x %' y"), Is.EqualTo("Name(x) Symbol(%) Symbol(')? Name(y)"), "behind another symbol: a notation of a library, or Lean's error");
+            Assert.That(ProofLangRuns.Code("x %'\"' y"), Is.EqualTo("Name(x) Symbol(%) Character('\"')? Name(y)"), "a quote as a character behind a symbol: a string to a library that has the notation");
             Assert.That(ProofLangRuns.Code("(f '\"')"), Does.Not.Contain("?"), "behind a blank it is sure");
             Assert.That(ProofLangRuns.Code("['\"', '{']"), Does.Not.Contain("?"), "and behind a bracket or a comma");
         });

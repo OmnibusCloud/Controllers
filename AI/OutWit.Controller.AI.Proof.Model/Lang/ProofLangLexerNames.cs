@@ -21,7 +21,7 @@ internal static class ProofLangLexerNames
 
     private const string NAME_OPEN = "A name between guillemets is left open.";
     private const string NUMBER_INVALID = "A number is not written as Lean writes one.";
-    private const string NUMBER_NAME = "A number is directly followed by a name.";
+    private const string NUMBER_NAME = "The index of a field is directly followed by a name.";
 
     #endregion
 
@@ -109,6 +109,11 @@ internal static class ProofLangLexerNames
     /// of a field (<c>h.1.le</c>), digits and nothing else; anywhere else it is a literal: decimal
     /// with an optional fraction and exponent, or binary, octal or hexadecimal behind <c>0b</c>,
     /// <c>0o</c>, <c>0x</c>, with underscores between its digits.
+    /// <para>
+    /// The index of a field is read by Lean's parser, and by its reader of numbers once the
+    /// parser has failed: a name directly behind such an index is one thing to the first and
+    /// another to the second (<c>h.1e5x</c>), so it is refused.
+    /// </para>
     /// </summary>
     /// <param name="scan">The reading; it stands on a digit.</param>
     public static void ReadNumber(ProofLangScan scan)
@@ -118,10 +123,19 @@ internal static class ProofLangLexerNames
         var index = start;
         var valid = true;
 
+        if (TryReadTag(scan))
+            return;
+
         if (start > 0 && text[start - 1] == DOT)
         {
             while (ProofLangCharacters.IsDigit(scan.At(index)))
                 index++;
+
+            if (StartsName(scan, index))
+            {
+                scan.Fail(start, index - start + 1, scan.Line, NUMBER_NAME);
+                return;
+            }
         }
         else if (text[start] == '0' && Radix(scan.At(start + 1)) is { } digit)
         {
@@ -140,12 +154,6 @@ internal static class ProofLangLexerNames
             return;
         }
 
-        if (StartsName(scan, index))
-        {
-            scan.Fail(start, index - start + 1, scan.Line, NUMBER_NAME);
-            return;
-        }
-
         scan.Position = index;
         scan.Add(ProofLangTokenKind.Number, start, scan.Line);
     }
@@ -153,6 +161,31 @@ internal static class ProofLangLexerNames
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// Reads the tag of a cross-reference: behind the attribute words <c>stacks</c> and
+    /// <c>kerodon</c> Mathlib reads a run of digits and capital letters with a reader of its
+    /// own (<c>@[stacks 0BC3]</c>), which Lean's reader of numbers would refuse. Only a run of
+    /// digits and capital letters is read so: no keyword of Lean is spelled with them.
+    /// </summary>
+    private static bool TryReadTag(ProofLangScan scan)
+    {
+        var text = scan.Text;
+        var start = scan.Position;
+        if (scan.LastCode() is not { Kind: ProofLangTokenKind.Name } word || !ProofLangWords.TAGGED.GetAlternateLookup<ReadOnlySpan<char>>().Contains(text.AsSpan(word.Offset, word.Length)))
+            return false;
+
+        var index = start;
+        while (index < text.Length && (ProofLangCharacters.IsDigit(text[index]) || text[index] is >= 'A' and <= 'Z'))
+            index++;
+
+        if (index < text.Length && ProofLangCharacters.IsNameRest(ProofLangCharacters.ScalarAt(text, index, out _)))
+            return false;
+
+        scan.Position = index;
+        scan.Add(ProofLangTokenKind.Tag, start, scan.Line);
+        return true;
+    }
 
     /// <summary>
     /// Finds the end of the name that starts at a place.

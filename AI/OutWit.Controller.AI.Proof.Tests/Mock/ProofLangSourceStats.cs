@@ -13,7 +13,7 @@ internal sealed class ProofLangSourceStats
 {
     #region Constants
 
-    private const int MOST_FAULTS_KEPT = 60;
+    private const int MOST_KEPT_OF_A_KIND = 6;
     private const int SNIPPET_CHARACTERS = 120;
     private const char LINE_FEED = '\n';
 
@@ -39,8 +39,7 @@ internal sealed class ProofLangSourceStats
         if (read.Fault is { } fault)
         {
             Faults++;
-            if (FaultsKept.Count < MOST_FAULTS_KEPT)
-                FaultsKept.Add($"{name}:{fault.Line}: {fault.Reason} [{read.Shown(fault.Offset, fault.Length)}] in: {Snippet(text, fault.Offset)}");
+            Keep(FaultsKept, fault.Reason, $"{name}:{fault.Line}: [{read.Shown(fault.Offset, fault.Length)}] in: {Snippet(text, fault.Offset)}");
         }
         else if (!ArePieces(read))
         {
@@ -117,15 +116,17 @@ internal sealed class ProofLangSourceStats
                 ProofLangTokenKind.String => "a string with a brace that is not read as interpolated",
                 ProofLangTokenKind.StringPiece => "a piece of an interpolated string",
                 ProofLangTokenKind.Character => "a character literal that quotes, behind a symbol",
-                _ => "an apostrophe behind a symbol that takes none"
+                ProofLangTokenKind.Symbol => "an apostrophe behind a symbol that takes none",
+                _ => "a comment directly behind a symbol"
             };
             Bump(Unsure, kind);
+            if (token.Kind is ProofLangTokenKind.String or ProofLangTokenKind.StringPiece)
+                continue;
+
             if (token.Kind == ProofLangTokenKind.Symbol)
-            {
                 Bump(ApostrophesBehind, behindSymbol ?? "?");
-                if (UnsureKept.Count < MOST_FAULTS_KEPT)
-                    UnsureKept.Add($"{name}:{token.Line}: {Snippet(read.Text, token.Offset)}");
-            }
+
+            Keep(UnsureKept, $"{kind}: {behindSymbol}", $"{name}:{token.Line}: {Snippet(read.Text, token.Offset)}");
         }
     }
 
@@ -164,6 +165,15 @@ internal sealed class ProofLangSourceStats
         return ProofLangRuns.Shown(line.Length > SNIPPET_CHARACTERS ? line[..SNIPPET_CHARACTERS] : line);
     }
 
+    private static void Keep(Dictionary<string, List<string>> kept, string kind, string example)
+    {
+        if (!kept.TryGetValue(kind, out var examples))
+            kept[kind] = examples = [];
+
+        if (examples.Count < MOST_KEPT_OF_A_KIND)
+            examples.Add(example);
+    }
+
     private static void Bump(Dictionary<string, long> counts, string key)
     {
         counts[key] = counts.GetValueOrDefault(key) + 1;
@@ -188,8 +198,8 @@ internal sealed class ProofLangSourceStats
     /// <summary>The files the lexer could not read to their end.</summary>
     public int Faults { get; private set; }
 
-    /// <summary>The first of those, each with its place, the reason and its line.</summary>
-    public List<string> FaultsKept { get; } = [];
+    /// <summary>The first of those by reason, each with its place and its line.</summary>
+    public Dictionary<string, List<string>> FaultsKept { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The files that are no UTF-8.</summary>
     public List<string> NotUtf8 { get; } = [];
@@ -212,8 +222,8 @@ internal sealed class ProofLangSourceStats
     /// <summary>The symbols an apostrophe stands directly behind that the lexer's table does not hold.</summary>
     public Dictionary<string, long> ApostrophesBehind { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The first of those apostrophes, each with its place and its line.</summary>
-    public List<string> UnsureKept { get; } = [];
+    /// <summary>The first apostrophes and comments the lexer is not sure of, by the symbol they stand behind, each with its place and its line.</summary>
+    public Dictionary<string, List<string>> UnsureKept { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The symbols a comment stands directly behind, without a blank.</summary>
     public Dictionary<string, long> CommentsBehindSymbols { get; } = new(StringComparer.Ordinal);

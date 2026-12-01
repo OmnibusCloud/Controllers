@@ -25,6 +25,8 @@ internal static class ProofLangRules
     private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition. It is refused in every list of attributes.";
     private const string OPTION_REFUSED = "This option lifts a limit of the check or changes how Lean checks. A text may not set it.";
     private const string STRING_BRACE = "A string holds a brace. Lean reads what follows a brace as code when the string is interpolated, and reads on as code when that code does not parse; the text alone does not say which. Write the string without a brace.";
+    private const string COMMENT_GLUED = "A comment stands directly behind a symbol. Lean reads it as a comment only when no notation takes its first character for its own. Put a blank before the comment.";
+    private const int COMMENT_SHOWN = 2;
     private const string APOSTROPHE_UNSURE = "An apostrophe directly behind a symbol is part of a notation or starts a character literal, by what the file imports. Put a blank before it.";
 
     #endregion
@@ -42,12 +44,13 @@ internal static class ProofLangRules
         var tokens = text.Tokens;
         var code = text.Code;
         var attributes = 0;
+        var unsure = Unsure(text);
 
         for (var at = 0; at < code.Length; at++)
         {
             var token = tokens[code[at]];
-            if (token.Unsure)
-                return Fault(token, ProofRefusalCodes.SYNTAX_ERROR, token.Kind is ProofLangTokenKind.String or ProofLangTokenKind.StringPiece ? STRING_BRACE : APOSTROPHE_UNSURE);
+            if (unsure != null && token.Offset >= unsure.Value.Offset)
+                return unsure;
 
             if (token.Kind == ProofLangTokenKind.HashWord)
                 return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, HASH_COMMAND);
@@ -71,7 +74,7 @@ internal static class ProofLangRules
                 return Fault(tokens[code[at + 1]], ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED) with { Place = token.Offset };
         }
 
-        return null;
+        return unsure;
     }
 
     /// <summary>A fault about one token.</summary>
@@ -87,6 +90,26 @@ internal static class ProofLangRules
     #endregion
 
     #region Tools
+
+    /// <summary>The first stretch the lexer is not sure of: a comment among them, which no rule of words looks at.</summary>
+    private static ProofLangFault? Unsure(ProofLangText text)
+    {
+        foreach (var token in text.Tokens)
+        {
+            if (!token.Unsure)
+                continue;
+
+            var reason = token.Kind switch
+            {
+                ProofLangTokenKind.String or ProofLangTokenKind.StringPiece => STRING_BRACE,
+                ProofLangTokenKind.Symbol or ProofLangTokenKind.Character => APOSTROPHE_UNSURE,
+                _ => COMMENT_GLUED
+            };
+            return new ProofLangFault(token.Offset, token.IsSkipped || token.Kind == ProofLangTokenKind.DocComment ? Math.Min(token.Length, COMMENT_SHOWN) : token.Length, token.Line, ProofRefusalCodes.SYNTAX_ERROR, reason);
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// How deep the reading is in a list of attributes behind a symbol: a list opens at

@@ -54,6 +54,19 @@ internal sealed class ProofLangScan
         Fault ??= new ProofLangFault(offset, Math.Min(length, Text.Length - offset), line, ProofRefusalCodes.SYNTAX_ERROR, reason);
     }
 
+    /// <summary>The last token made that Lean's parser sees: no blank and no comment.</summary>
+    /// <returns>The token; null when there is none yet.</returns>
+    public ProofLangToken? LastCode()
+    {
+        for (var index = m_tokens.Count - 1; index >= 0; index--)
+        {
+            if (!m_tokens[index].IsSkipped)
+                return m_tokens[index];
+        }
+
+        return null;
+    }
+
     /// <summary>The character at a place, or the character of no text when the place is past the end.</summary>
     /// <param name="index">The place.</param>
     /// <returns>The character; a NUL past the end.</returns>

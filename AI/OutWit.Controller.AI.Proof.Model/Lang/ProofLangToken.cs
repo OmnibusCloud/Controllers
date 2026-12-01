@@ -12,7 +12,9 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// Whether Lean may read the stretch otherwise than this token says, by something the text alone
 /// does not tell: a string with a brace, which is text or code by the command that holds it; an
 /// apostrophe behind a symbol, which is part of a notation or the start of a character literal by
-/// what the file imports. A text with such a token is read to its end, and is not accepted.
+/// what the file imports; a comment directly behind a symbol, which a notation that ends in a
+/// dash or a slash would take the opening of. A text with such a token is read to its end, and
+/// is not accepted.
 /// </param>
 internal readonly record struct ProofLangToken(ProofLangTokenKind Kind, int Offset, int Length, int Line, bool Unsure = false)
 {

@@ -33,6 +33,9 @@ internal enum ProofLangTokenKind : byte
     /// <summary>A number.</summary>
     Number,
 
+    /// <summary>The tag of a cross-reference behind its attribute word (<c>stacks 0BC3</c>): digits and capital letters.</summary>
+    Tag,
+
     /// <summary>A string literal that holds no brace.</summary>
     String,
 
