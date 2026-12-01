@@ -31,7 +31,8 @@ public sealed class ProofModelWireLayoutTests
     private static readonly IReadOnlyDictionary<string, int> FIRST_LAYOUT_MEMBERS = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         [nameof(ProofExportCheckData)] = 17,
-        [nameof(ProofExportMetaData)] = 7
+        [nameof(ProofExportMetaData)] = 7,
+        [nameof(ProofRefusalData)] = 6
     };
 
     #endregion

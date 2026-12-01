@@ -165,19 +165,22 @@ internal static class ProofExportText
     /// <summary>
     /// Whether a character is shown as a blank: the controls of ASCII and of Latin-1, the soft
     /// hyphen, the marks that turn or hide text (U+061C, U+180E, U+200B to U+200F, U+2028 to
-    /// U+202F, U+2060 to U+206F, U+FEFF), the replacement character and its neighbours (U+FFF0 to
-    /// U+FFFF) and the tag characters (U+E0000 to U+E007F).
+    /// U+202F, U+2060 to U+206F, U+FEFF), the spaces other than the plain one (U+00A0, U+1680,
+    /// U+2000 to U+200A, U+202F, U+205F, U+3000), the replacement character and its neighbours
+    /// (U+FFF0 to U+FFFF) and the tag characters (U+E0000 to U+E007F).
     /// </summary>
-    private static bool IsHidden(int scalar)
+    internal static bool IsHidden(int scalar)
     {
         return scalar < 0x20
-               || scalar is >= 0x7F and <= 0x9F
+               || scalar is >= 0x7F and <= 0xA0
                || scalar == 0xAD
                || scalar == 0x061C
+               || scalar == 0x1680
                || scalar == 0x180E
-               || scalar is >= 0x200B and <= 0x200F
+               || scalar is >= 0x2000 and <= 0x200F
                || scalar is >= 0x2028 and <= 0x202F
-               || scalar is >= 0x2060 and <= 0x206F
+               || scalar is >= 0x205F and <= 0x206F
+               || scalar == 0x3000
                || scalar == 0xFEFF
                || scalar is >= 0xFFF0 and <= 0xFFFF
                || scalar is >= 0xE0000 and <= 0xE007F;

@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ControllerName>Proof</ControllerName>
     <Version>0.1.0</Version>
-    <Description>The reader of a Lean 4 export and its structural pre-check: a streaming, one-pass check of the NDJSON a Lean exporter writes (format 3.1), plain or compressed with zstd, that refuses everything but the exporter's canonical form before a kernel reads it, counts what it read and gives the SHA-256 of the bytes, with the verdict as a wire type.</Description>
-    <PackageTags>lean;lean4;proof;export;ndjson;pre-check;witengine;witcloud;controller;data-types</PackageTags>
+    <Description>The data side of a controller that checks Lean 4 proofs: the reader of a Lean export with its structural pre-check (a streaming, one-pass check of the NDJSON a Lean exporter writes, plain or compressed with zstd, that refuses everything but the exporter's canonical form before a kernel reads it), and the language layer for Lean texts (a lexer, a command splitter, a sanitizer of the challenges, solutions and modules that reach a machine, and the assembler of the one text an item becomes), with their refusals as wire types.</Description>
+    <PackageTags>lean;lean4;proof;export;ndjson;pre-check;lexer;sanitizer;witengine;witcloud;controller;data-types</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

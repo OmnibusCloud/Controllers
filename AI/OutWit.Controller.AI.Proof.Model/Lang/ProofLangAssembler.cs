@@ -1,0 +1,121 @@
+using System.Globalization;
+using System.Text;
+
+namespace OutWit.Controller.AI.Proof.Model.Lang;
+
+/// <summary>
+/// Makes the one text a <c>check</c> item becomes: the same on the application, on the host and
+/// on a node, so that every machine elaborates the same bytes.
+/// <para>
+/// The text, top to bottom: the profile's imports and the controller's own module; the budget
+/// as a <c>set_option maxHeartbeats</c> line, which stands before anything of the item; the
+/// namespaces the profile opens, then the item's, one <c>open</c> line an entry; the challenge
+/// inside a namespace of the controller's own, under the measuring command; the solution under
+/// the same command (a declaration as it came, a proof body behind the challenge's head); one
+/// command that reports on both.
+/// </para>
+/// <para>
+/// It takes a solution only as the sanitizer accepted it, with its challenge, and the item's
+/// namespaces only as entries the sanitizer accepted: a text that did not pass cannot reach it.
+/// </para>
+/// </summary>
+public static class ProofLangAssembler
+{
+    #region Constants
+
+    private const char LINE_FEED = '\n';
+    private const char SPACE = ' ';
+    private const char DOT = '.';
+    private const string IMPORT = "import ";
+    private const string OPEN = "open ";
+    private const string BUDGET = "set_option maxHeartbeats ";
+    private const string NAMESPACE = "namespace ";
+    private const string END = "end ";
+    private const string MEASURED = " \"{0}\" in";
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>
+    /// Assembles the text of an item.
+    /// </summary>
+    /// <param name="header">What stands before anything of the item: the profile's imports and namespaces, the budget.</param>
+    /// <param name="solution">The item's solution as the sanitizer accepted it; it carries its challenge.</param>
+    /// <param name="open">The namespaces the item opens, each entry as the sanitizer accepted it, in order; null: none.</param>
+    /// <returns>The text and the lines of its parts.</returns>
+    /// <exception cref="ArgumentNullException">The header or the solution is null.</exception>
+    /// <exception cref="ArgumentException">A module or a namespace of the header is no name.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The budget is below 1.</exception>
+    public static ProofLangAssembly Assemble(ProofLangHeader header, ProofLangSolution solution, IReadOnlyList<ProofLangOpen>? open = null)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(solution);
+        ArgumentOutOfRangeException.ThrowIfLessThan(header.MaxHeartbeats, 1);
+        foreach (var name in header.Imports.Concat(header.Open))
+        {
+            if (ProofLangNameRules.Check(name) != null)
+                throw new ArgumentException("The header names a module or a namespace that is no plain Lean name.", nameof(header));
+        }
+
+        var challenge = solution.Challenge;
+        var text = new StringBuilder(challenge.Text.Length * 2 + solution.Text.Length + 512);
+        var lines = 0;
+
+        foreach (var module in header.Imports)
+            Line(text, ref lines, IMPORT + module);
+
+        Line(text, ref lines, IMPORT + ProofLangPrelude.MODULE);
+        Line(text, ref lines, BUDGET + header.MaxHeartbeats.ToString(CultureInfo.InvariantCulture));
+        if (header.Open.Count > 0)
+            Line(text, ref lines, OPEN + string.Join(SPACE, header.Open));
+
+        foreach (var entry in open ?? [])
+            Line(text, ref lines, OPEN + entry.Text);
+
+        var headerLines = new ProofLangSpan(1, lines);
+
+        Line(text, ref lines, NAMESPACE + ProofLangPrelude.NAMESPACE);
+        Line(text, ref lines, ProofLangPrelude.MEASURE + string.Format(CultureInfo.InvariantCulture, MEASURED, ProofLangPrelude.CHALLENGE));
+        var challengeLines = Part(text, ref lines, challenge.Text);
+        Line(text, ref lines, END + ProofLangPrelude.NAMESPACE);
+
+        // A proof body stands on lines of its own behind the challenge's head, so that its lines and columns are its own.
+        Line(text, ref lines, ProofLangPrelude.MEASURE + string.Format(CultureInfo.InvariantCulture, MEASURED, ProofLangPrelude.SOLUTION));
+        var headLines = solution.IsDeclaration ? default : Part(text, ref lines, challenge.Text.AsSpan(0, challenge.HeadLength));
+        var solutionLines = Part(text, ref lines, solution.Text);
+
+        Line(text, ref lines, ProofLangPrelude.REPORT + SPACE + challenge.Name + SPACE + ProofLangPrelude.NAMESPACE + DOT + challenge.Name);
+        return new ProofLangAssembly(text.ToString(), headerLines, challengeLines, headLines, solutionLines, new ProofLangSpan(lines, lines));
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static void Line(StringBuilder text, ref int lines, string line)
+    {
+        text.Append(line).Append(LINE_FEED);
+        lines++;
+    }
+
+    /// <summary>
+    /// Writes a part as it is, and a line feed behind it when it does not end with one.
+    /// </summary>
+    /// <returns>The lines the part takes.</returns>
+    private static ProofLangSpan Part(StringBuilder text, ref int lines, ReadOnlySpan<char> part)
+    {
+        var first = lines + 1;
+        text.Append(part);
+        lines += part.Count(LINE_FEED);
+        if (part.IsEmpty || part[^1] != LINE_FEED)
+        {
+            text.Append(LINE_FEED);
+            lines++;
+        }
+
+        return new ProofLangSpan(first, lines);
+    }
+
+    #endregion
+}
