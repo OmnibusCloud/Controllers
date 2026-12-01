@@ -133,3 +133,13 @@ Without the report (Lean stops a file after 100 errors) the errors alone decide.
 that decided the verdict is kept, cut to 1,024 characters, with its class by its opening words
 (`unknown_identifier`, `type_mismatch`, `unsolved_goals`, `tactic_failed`, `syntax`, `other`);
 the others are counted.
+
+## Tests
+
+The tests of `OutWit.Controller.AI.Proof.Tests` hold the classifier, the report's form, the
+reader of Lean's output and the process runner on Linux, macOS and Windows without Lean. On the
+build server the tests of the category `Lean` run Lean 4.36.0 with Mathlib v4.36.0 on Linux and
+Windows: the 646 items of the golden set through this code, each held to its verdict; items
+written for the report's form; what Lean does with the constructs the language layer refuses;
+the lexer of the language layer against Lean's own reading of texts; and the layer's tables
+against the profile's token table.
