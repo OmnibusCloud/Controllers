@@ -42,32 +42,40 @@ internal static class ProofProcessWin32
 
     #region Functions
 
+    /// <summary>Makes a Job Object.</summary>
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     public static extern nint CreateJobObjectW(nint lpJobAttributes, string? lpName);
 
+    /// <summary>Sets a class of information of a Job Object: its limits, its completion port.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetInformationJobObject(nint hJob, int jobObjectInformationClass, nint lpJobObjectInformation, uint cbJobObjectInformationLength);
 
+    /// <summary>Reads a class of information of a Job Object: its limits and its peaks.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool QueryInformationJobObject(nint hJob, int jobObjectInformationClass, nint lpJobObjectInformation, uint cbJobObjectInformationLength, out uint lpReturnLength);
 
+    /// <summary>Puts a process into a Job Object; what it starts after is in the job too.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool AssignProcessToJobObject(nint hJob, nint hProcess);
 
+    /// <summary>Ends every process of a Job Object.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool TerminateJobObject(nint hJob, uint uExitCode);
 
+    /// <summary>Makes a completion port, which a Job Object tells its messages to.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern nint CreateIoCompletionPort(nint fileHandle, nint existingCompletionPort, nuint completionKey, uint numberOfConcurrentThreads);
 
+    /// <summary>Takes one message of a completion port, waiting at most the given milliseconds.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetQueuedCompletionStatus(nint completionPort, out uint lpNumberOfBytesTransferred, out nuint lpCompletionKey, out nint lpOverlapped, uint dwMilliseconds);
 
+    /// <summary>Closes a handle.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool CloseHandle(nint hObject);
@@ -76,6 +84,7 @@ internal static class ProofProcessWin32
 
     #region Structures
 
+    /// <summary>The basic limits of a Job Object, member for member as Windows declares them.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct JOBOBJECT_BASIC_LIMIT_INFORMATION
     {
@@ -90,6 +99,7 @@ internal static class ProofProcessWin32
         public uint SchedulingClass;
     }
 
+    /// <summary>The counters of input and output of a Job Object, member for member as Windows declares them.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct IO_COUNTERS
     {
@@ -101,6 +111,7 @@ internal static class ProofProcessWin32
         public ulong OtherTransferCount;
     }
 
+    /// <summary>The extended limits of a Job Object, with its peaks of commit, member for member as Windows declares them.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
     {
@@ -112,6 +123,7 @@ internal static class ProofProcessWin32
         public nuint PeakJobMemoryUsed;
     }
 
+    /// <summary>The completion port a Job Object tells its messages to, and the key it tells them with.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct JOBOBJECT_ASSOCIATE_COMPLETION_PORT
     {
