@@ -121,13 +121,14 @@ public sealed class ProofModelDataTests
     }
 
     [Test]
-    public void TheCodesAreTheNineOfTheContractTest()
+    public void TheCodesAreTheTenOfTheContractTest()
     {
         Assert.Multiple(() =>
         {
             Assert.That(ProofExportCodes.All, Is.EquivalentTo(new[]
             {
-                "meta_invalid", "index_invalid", "entry_duplicate", "line_too_long", "literal_too_long", "term_too_deep", "json_invalid", "theorem_missing", "too_large"
+                "meta_invalid", "index_invalid", "entry_duplicate", "line_too_long", "literal_too_long", "term_too_deep", "json_invalid", "theorem_missing", "too_large",
+                "compression_invalid"
             }));
             Assert.That(ProofExportCodes.All, Has.None.EqualTo(ProofExportCodes.ACCEPTED));
             Assert.That(ProofExportCodes.ACCEPTED, Is.EqualTo("accepted"));

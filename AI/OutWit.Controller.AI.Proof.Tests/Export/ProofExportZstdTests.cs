@@ -7,8 +7,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Export;
 
 /// <summary>
 /// The pre-check of an export read from its zstd form: the same verdict as for the plain bytes,
-/// with the digests of both forms; a compressed form that cannot be decompressed is a refusal
-/// and never an exception; and nothing past a ceiling is read.
+/// with the digests of both forms; a compressed form that cannot be decompressed to its end is
+/// the refusal <c>compression_invalid</c> and never an exception; and nothing past a ceiling is
+/// read.
 /// </summary>
 [TestFixture]
 public sealed class ProofExportZstdTests
@@ -107,20 +108,37 @@ public sealed class ProofExportZstdTests
     #region Damage Tests
 
     [Test]
-    public void BytesThatAreNoZstdAreABrokenMetaLineTest()
+    public void BytesThatAreNoZstdAreRefusedAsNoCompressedFormTest()
     {
+        // A well-formed export, not compressed, given to the entry for a compressed one.
         var bytes = ProofExportSample.Base().Export.ToBytes();
 
         var plain = ProofExportZstd.Check(new MemoryStream(bytes), ProofExportRuns.Expect(bytes));
-        var empty = ProofExportZstd.Check(new MemoryStream(), new ProofExportExpectations());
         var look = ProofExportZstd.ReadMeta(new MemoryStream(bytes), ProofExportRuns.Expect(bytes));
 
         ProofExportRuns.Hold(plain);
-        ProofExportRuns.Refused(plain, ProofExportCodes.META_INVALID, 0);
-        Assert.That(plain.BlobSha256, Is.EqualTo(ProofExportRuns.Sha256(bytes)), "the bytes given are still counted and hashed");
+        ProofExportRuns.Refused(plain, ProofExportCodes.COMPRESSION_INVALID, 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(plain.BlobSha256, Is.EqualTo(ProofExportRuns.Sha256(bytes)), "the bytes given are still counted and hashed");
+            Assert.That(plain.Sha256, Is.Empty);
+            Assert.That(look.Verdict, Is.EqualTo(ProofExportCodes.COMPRESSION_INVALID));
+            Assert.That(look.Reason, Is.EqualTo(plain.Reason));
+            Assert.That(look.Exporter, Is.Empty);
+        });
+        ProofExportRuns.HoldReason(look.Reason);
+    }
+
+    [Test]
+    public void NoBytesAtAllAreAnEmptyExportTest()
+    {
+        // Nothing to decompress is nothing damaged: the export is empty, as a plain one of no bytes is.
+        var empty = ProofExportZstd.Check(new MemoryStream(), new ProofExportExpectations());
+        var look = ProofExportZstd.ReadMeta(new MemoryStream(), new ProofExportExpectations());
+
+        ProofExportRuns.Hold(empty);
         ProofExportRuns.Refused(empty, ProofExportCodes.META_INVALID, 0);
         Assert.That(look.Verdict, Is.EqualTo(ProofExportCodes.META_INVALID));
-        ProofExportRuns.HoldReason(look.Reason);
     }
 
     [Test]
@@ -133,16 +151,20 @@ public sealed class ProofExportZstdTests
         var blob = Compress(bytes, 3);
         var expectations = ProofExportRuns.Expect(bytes);
 
+        var lengths = Enumerable.Range(1, 12).Concat(Enumerable.Range(1, 97).Select(step => step * blob.Length / 98)).Distinct().ToList();
+
         Assert.Multiple(() =>
         {
-            for (var length = 0; length < blob.Length; length += Math.Max(1, blob.Length / 97))
+            foreach (var length in lengths)
             {
                 var verdict = ProofExportZstd.Check(new MemoryStream(blob[..length]), expectations);
+                var look = ProofExportZstd.ReadMeta(new MemoryStream(blob[..length]), expectations);
 
                 ProofExportRuns.Hold(verdict);
-                Assert.That(verdict.IsAccepted, Is.False, $"cut at {length} of {blob.Length}");
-                Assert.That(verdict.Verdict, Is.AnyOf(ProofExportCodes.META_INVALID, ProofExportCodes.JSON_INVALID), $"cut at {length}");
+                Assert.That(verdict.Verdict, Is.EqualTo(ProofExportCodes.COMPRESSION_INVALID), $"cut at {length} of {blob.Length}");
+                Assert.That(verdict.Line, Is.Zero);
                 Assert.That(verdict.BlobBytes, Is.EqualTo(length));
+                Assert.That(look.Verdict, Is.EqualTo(ProofExportCodes.COMPRESSION_INVALID), $"the look, cut at {length}");
             }
         });
     }
@@ -164,15 +186,17 @@ public sealed class ProofExportZstdTests
         var alone = ProofExportZstd.Check(new MemoryStream(Compress(first, 3)), expectations);
         var both = ProofExportZstd.Check(new MemoryStream(whole), expectations);
         var refused = ProofExportZstd.Check(new MemoryStream(cut), expectations);
+        var look = ProofExportZstd.ReadMeta(new MemoryStream(cut), expectations);
 
         ProofExportRuns.Accepted(alone);
         ProofExportRuns.Accepted(both);
         ProofExportRuns.Hold(refused);
-        ProofExportRuns.Refused(refused, ProofExportCodes.JSON_INVALID, 0);
+        ProofExportRuns.Refused(refused, ProofExportCodes.COMPRESSION_INVALID, 0);
         Assert.Multiple(() =>
         {
             Assert.That(refused.Sha256, Is.Empty, "the export was not read to its end");
             Assert.That(refused.BlobSha256, Is.EqualTo(ProofExportRuns.Sha256(cut)));
+            Assert.That(look.Verdict, Is.EqualTo(ProofExportCodes.ACCEPTED), "the look is at the first line, and says nothing of what comes after it");
         });
     }
 
@@ -185,7 +209,7 @@ public sealed class ProofExportZstdTests
         var verdict = ProofExportZstd.Check(new MemoryStream(blob), ProofExportRuns.Expect(bytes));
 
         ProofExportRuns.Hold(verdict);
-        ProofExportRuns.Refused(verdict, ProofExportCodes.JSON_INVALID, 0);
+        ProofExportRuns.Refused(verdict, ProofExportCodes.COMPRESSION_INVALID, 0);
         Assert.That(verdict.Sha256, Is.Empty);
     }
 
@@ -206,7 +230,7 @@ public sealed class ProofExportZstdTests
 
         ProofExportRuns.Accepted(taken);
         ProofExportRuns.Hold(refused);
-        ProofExportRuns.Refused(refused, ProofExportCodes.META_INVALID, 0);
+        ProofExportRuns.Refused(refused, ProofExportCodes.COMPRESSION_INVALID, 0);
         Assert.That(refused.Reason, Does.Contain("2^27"));
     }
 
@@ -240,7 +264,12 @@ public sealed class ProofExportZstdTests
         }
 
         TestContext.Out.WriteLine($"{ROUNDS} rounds: {accepted} accepted, {string.Join(", ", codes.Select(code => $"{code.Key} {code.Value}"))}");
-        Assert.That(codes.Values.Sum(), Is.GreaterThan(ROUNDS / 2));
+        Assert.Multiple(() =>
+        {
+            // The one code no plain export can reach is reached here, and it is what damage mostly is.
+            Assert.That(codes.GetValueOrDefault(ProofExportCodes.COMPRESSION_INVALID), Is.GreaterThan(ROUNDS / 2));
+            Assert.That(accepted, Is.LessThan(ROUNDS / 2));
+        });
     }
 
     #endregion
@@ -273,11 +302,11 @@ public sealed class ProofExportZstdTests
     [Test]
     public void ASmallCompressedFormOfAHugeExportIsStoppedAtTheExportsCeilingTest()
     {
-        // A line of twelve mebibytes of blanks compresses to a few kilobytes: the ceiling is on
-        // what comes out of the decoder, and no more than the ceiling comes out.
+        // A string literal of twelve mebibytes of one letter compresses to a few kilobytes: the
+        // ceiling is on what comes out of the decoder, and no more than the ceiling comes out.
         const int ceiling = 1024 * 1024;
         var meta = System.Text.Encoding.UTF8.GetBytes(ProofExportBuilder.Meta() + "\n");
-        byte[] bytes = [.. meta, .. Enumerable.Repeat((byte)' ', 12 * ceiling), .. "{\"bvar\":0,\"ie\":0}\n"u8];
+        byte[] bytes = [.. meta, .. "{\"ie\":0,\"strVal\":\""u8, .. Enumerable.Repeat((byte)'x', 12 * ceiling), .. "\"}\n"u8];
         var blob = Compress(bytes, 3);
         var limits = new ProofExportLimits { MaxBytes = ceiling };
 

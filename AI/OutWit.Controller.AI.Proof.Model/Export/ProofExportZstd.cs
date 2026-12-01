@@ -5,9 +5,9 @@ namespace OutWit.Controller.AI.Proof.Model.Export;
 /// verdict as <see cref="ProofExportPrecheck"/>, decompressing as it reads, with the SHA-256 of
 /// both the compressed bytes and the export computed on the way. Nothing is written anywhere.
 /// <para>
-/// A compressed form that cannot be decompressed is a refusal, not an exception: as a broken
-/// meta line when nothing of the export could be read, as a broken line after that. A frame may
-/// ask for a window of up to 128 MiB, which is the most the decoder then holds.
+/// A compressed form that cannot be decompressed to its end is a refusal, not an exception:
+/// <see cref="ProofExportCodes.COMPRESSION_INVALID"/>. A frame may ask for a window of up to
+/// 128 MiB, which is the most the decoder then holds.
 /// </para>
 /// <para>
 /// Only these entries use the zstd library (ZstdSharp).

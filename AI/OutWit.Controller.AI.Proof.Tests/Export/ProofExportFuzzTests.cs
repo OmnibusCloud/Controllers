@@ -6,10 +6,14 @@ namespace OutWit.Controller.AI.Proof.Tests.Export;
 
 /// <summary>
 /// A mutation fuzz with a fixed seed: well-formed exports with lines dropped, doubled, swapped
-/// and renumbered, keys turned round, nests, digits and chains made long, the bytes cut and
-/// flipped. Whatever comes out is an acceptance or a refusal with a code of the contract;
-/// nothing is thrown, a run allocates no more than its bound, and the same bytes give the same
-/// verdict however the stream hands them out.
+/// and renumbered, keys turned round, nests, digits and chains made long, blanks put in, the
+/// bytes cut and flipped. Whatever comes out is an acceptance or a refusal with a code of the
+/// contract; nothing is thrown, a run allocates no more than its bound, and the same bytes give
+/// the same verdict however the stream hands them out.
+/// <para>
+/// The exports here are not compressed, so the code of a compressed form that cannot be
+/// decompressed is the one code this fuzz cannot reach; the fuzz of damaged zstd bytes holds it.
+/// </para>
 /// </summary>
 [TestFixture]
 public sealed class ProofExportFuzzTests
@@ -22,6 +26,9 @@ public sealed class ProofExportFuzzTests
 
     /// <summary>What a run may allocate beside its table: the first line buffer, the first blocks of its two lists, and what a refusal costs.</summary>
     private const long RUN_BYTES = 448 * 1024;
+
+    /// <summary>The codes an export that is not compressed can be refused with.</summary>
+    private static readonly string[] PLAIN_CODES = [.. ProofExportCodes.All.Where(code => code != ProofExportCodes.COMPRESSION_INVALID)];
 
     /// <summary>Limits low enough for a small export to reach every one of them.</summary>
     private static readonly ProofExportLimits LIMITS = new()
@@ -101,7 +108,8 @@ public sealed class ProofExportFuzzTests
         {
             Assert.That(accepted, Is.GreaterThan(ROUNDS / 10));
             Assert.That(ROUNDS - accepted, Is.GreaterThan(ROUNDS / 2));
-            Assert.That(codes.Keys, Is.EquivalentTo(ProofExportCodes.All), "every code is reached");
+            Assert.That(codes.Keys, Is.EquivalentTo(PLAIN_CODES), "every code a plain export can reach is reached");
+            Assert.That(PLAIN_CODES, Has.Length.EqualTo(ProofExportCodes.All.Count - 1));
             Assert.That(codes.Values, Is.All.GreaterThan(20), "and none by a fluke");
             Assert.That(withoutRule, Is.GreaterThan(20), "exports past the entries the rule covers are among them");
             Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "the fuzz runs everywhere, every time");

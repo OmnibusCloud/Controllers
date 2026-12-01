@@ -34,7 +34,8 @@ public static class ProofExportCodes
 
     /// <summary>
     /// A line is not one JSON object of a kind the format has, with the format's keys in the
-    /// exporter's order and no other; or it nests too deep, or holds a number out of range.
+    /// exporter's order and no other; or it nests too deep, holds a number out of range, or
+    /// holds a blank outside a string.
     /// </summary>
     public const string JSON_INVALID = "json_invalid";
 
@@ -44,9 +45,16 @@ public static class ProofExportCodes
     /// <summary>The export has more bytes or lines than an export may have, or its compressed form more bytes than the caller states.</summary>
     public const string TOO_LARGE = "too_large";
 
+    /// <summary>
+    /// The compressed form cannot be decompressed to its end: it is not zstd, is damaged, ends
+    /// inside a frame, or asks for a window above the limit. Only an export that is read from its
+    /// compressed form can be refused with it.
+    /// </summary>
+    public const string COMPRESSION_INVALID = "compression_invalid";
+
     private static readonly FrozenSet<string> CODES = new[]
     {
-        META_INVALID, INDEX_INVALID, ENTRY_DUPLICATE, LINE_TOO_LONG, LITERAL_TOO_LONG, TERM_TOO_DEEP, JSON_INVALID, THEOREM_MISSING, TOO_LARGE
+        META_INVALID, INDEX_INVALID, ENTRY_DUPLICATE, LINE_TOO_LONG, LITERAL_TOO_LONG, TERM_TOO_DEEP, JSON_INVALID, THEOREM_MISSING, TOO_LARGE, COMPRESSION_INVALID
     }.ToFrozenSet(StringComparer.Ordinal);
 
     #endregion

@@ -108,8 +108,9 @@ internal static class ProofExportRun
     }
 
     /// <summary>
-    /// The rules of the export as a whole, once no line is left: it was read to its end, it is
-    /// not empty, its last line ends with a line feed, it declares the expected theorems.
+    /// The rules of the export as a whole, once no line is left: it was read to its end (within
+    /// its ceilings, and through a compressed form that could be decompressed), it is not empty,
+    /// its last line ends with a line feed, it declares the expected theorems.
     /// </summary>
     private static bool End(ProofExportBytes export, ProofExportBytes? blob, Func<bool>? damaged, ProofExportLines lines, ProofExportTheorems? theorems, long count,
         ProofExportLimits limits, ProofExportRefusal refusal)
@@ -121,7 +122,7 @@ internal static class ProofExportRun
             return refusal.Set(ProofExportCodes.TOO_LARGE, $"the compressed form has more than {blob.Count} bytes");
 
         if (damaged != null && damaged())
-            return refusal.Set(count == 0 ? ProofExportCodes.META_INVALID : ProofExportCodes.JSON_INVALID,
+            return refusal.Set(ProofExportCodes.COMPRESSION_INVALID,
                 $"the compressed form is not zstd, is damaged, ends inside a frame, or needs a window above 2^{ProofExportLimits.ZSTD_WINDOW_LOG} bytes");
 
         if (count == 0)
