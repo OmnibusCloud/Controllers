@@ -16,8 +16,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// namespace whose syntax reads characters itself. Each is shown with Lean: a command stands
 /// behind it (an evaluation of a number no text holds elsewhere), and the test says whether Lean
 /// ran it, printing every message Lean gave. The layer refuses each of them already: these tests
-/// hold the reason, not the verdict. Beside them, the honest shapes of a proof body on the lines
-/// after the challenge's head, as the assembler writes it, are accepted.
+/// hold the reason, not the verdict. Beside them, the shapes of a proof body on the lines after the
+/// challenge's head, as the assembler writes it: the honest ones are accepted, and a tactic block
+/// on the first column is no block for Lean, as it would not be in a whole declaration either.
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
@@ -64,9 +65,9 @@ public sealed class ProofLeanRecoveryTests
     }
 
     [Test]
-    public void AStringLeftOpenHidesTheRestOfTheTextTest()
+    public void AStringLeftOpenLetsTheCommandBehindItRunTest()
     {
-        Hold("open string", $"def witCaseC : String := \"x\n#eval {WITNESS}\n", "  have h := \"x\n  trivial", ran: false);
+        Hold("open string", $"def witCaseC : String := \"x\n#eval {WITNESS}\n", "  have h := \"x\n  trivial", ran: true);
     }
 
     [Test]
@@ -82,10 +83,33 @@ public sealed class ProofLeanRecoveryTests
     #region Body Tests
 
     [TestCase("by\n  simp")]
-    [TestCase("by\nsimp")]
     [TestCase("rfl")]
     [TestCase("by\n  -- a comment first\n  simp")]
     public void ABodyOnTheLinesAfterTheHeadIsAcceptedTest(string body)
+    {
+        Assert.That(Body(body).Verdict, Is.EqualTo(ProofCheckVerdict.Accepted));
+    }
+
+    [Test]
+    public void ATacticBlockOnTheFirstColumnIsNoBlockForLeanTest()
+    {
+        // Lean takes the tactics of a block only to the right of the column the command starts
+        // at: the block is empty, and the tactic on the first column is no command.
+        var result = Body("by\nsimp");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Verdict, Is.EqualTo(ProofCheckVerdict.Rejected));
+            Assert.That(result.ErrorKind, Is.EqualTo(ProofCheckErrorKind.UnsolvedGoals));
+        });
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>A body of the challenge <c>n + 0 = n</c>, assembled and run.</summary>
+    private ProofCheckResult Body(string body)
     {
         var challenge = ProofLangSanitizer.Challenge("theorem wit_body (n : Nat) : n + 0 = n := by sorry").Value!;
         var solution = ProofLangSanitizer.Solution(challenge, body);
@@ -102,12 +126,8 @@ public sealed class ProofLeanRecoveryTests
 
         TestContext.Out.WriteLine(assembly.Text);
         TestContext.Out.WriteLine($"{ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}, {result.Cause}; first error: {result.FirstError.ReplaceLineEndings(" ")}");
-        Assert.That(result.Verdict, Is.EqualTo(ProofCheckVerdict.Accepted));
+        return result;
     }
-
-    #endregion
-
-    #region Tools
 
     /// <summary>
     /// Runs a text through Lean, prints what Lean said, and holds whether the command behind the

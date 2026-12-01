@@ -9,7 +9,8 @@ The texts are read by Lean's reader of tokens (`tokenFn`, the function every par
 calls) with the token table of the environment, from the start of a text to its end, as Lean
 reads it between two tokens (`whitespace`, which skips blanks and comments). The two stretches
 whose characters a parser reads by rules of its own are read as their parsers read them: a
-documentation comment (`/--` or `/-!`, then its body to the matching `-/`) and an interpolated
+documentation comment (its opening token, then its body to the matching end; a comment here
+never spells either, since comments nest) and an interpolated
 string behind `s!`, `m!` or `f!` (its pieces and the code between them). Before a text is read,
 the namespaces it opens are opened, so that their scoped tokens are in the table.
 
