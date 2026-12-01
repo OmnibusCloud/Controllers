@@ -3,9 +3,10 @@
 The model package of the OutWit Proof controller: Lean 4 proofs checked on machines that need
 not trust each other.
 
-This page describes **0.1.0**, which holds one thing: the reader of a Lean export and its
-structural pre-check, with the verdict as a wire type. Nothing else of the controller exists
-yet, and the package is not published.
+This page describes **0.1.0**, which holds two things: the reader of a Lean export with its
+structural pre-check, and the language layer, which reads the Lean texts that reach a machine
+before Lean does (a lexer, a command splitter, a sanitizer, and the assembler of the text an
+item becomes). Nothing else of the controller exists yet, and the package is not published.
 
 ## The pre-check of an export
 
@@ -274,3 +275,226 @@ with one defect:
 | a definition and its theorem redefined | `accepted` (a statement check refuses it) |
 | a theorem's line removed | `theorem_missing` |
 | the export cut before its theorems | `theorem_missing` |
+
+## The language layer
+
+Two kinds of Lean text reach a machine from outside: the solution of a `check` item, written
+by a program or by a stranger, and a challenge, the statement its job's owner trusts. Both are
+code: Lean runs what it elaborates. This layer reads such a text before Lean does. It is
+**not what keeps a machine safe**: no filter of a text makes Lean safe. It is what makes the
+obvious attacks refusals a person can read, keeps the budget of a job the job's, and fixes the
+one text an item becomes, so that every machine elaborates the same bytes. The same code runs
+in an application, on the host and on a node. It never starts Lean.
+
+It is built to be safe on what it is given: nothing a text holds makes it throw; nothing in it
+is recursive; its time is linear in the text; a refusal shows at most one token of the text,
+cut to 64 characters.
+
+| Type | Role |
+|---|---|
+| `ProofLangSanitizer` | `Challenge(text)`, `Solution(challenge, text)`, `Module(text, imports)`, `Name(name)`: each gives the text as accepted, with the facts a caller needs, or one refusal. Each takes a string, or the bytes of one |
+| `ProofLangResult<T>` | what an entry gives: `Value`, or `Refusal` |
+| `ProofLangChallenge`, `ProofLangSolution`, `ProofLangModule`, `ProofLangName` | a text as accepted: only the sanitizer makes them |
+| `ProofLangAssembler` | `Assemble(header, solution, open)`: the one text an item becomes |
+| `ProofLangHeader` | what stands before the item in that text: the profile's imports and namespaces, the budget |
+| `ProofLangAssembly`, `ProofLangSpan` | the text, and the lines of its parts |
+| `ProofLangLimits` | the sizes; the constants are the ceilings, and a limits object can only lower them |
+| `ProofLangPrelude` | the names of the controller's own module, namespace and commands in the assembled text; provisional |
+| `ProofRefusalCodes` | the nine codes of a refusal |
+| `ProofRefusalData` | a refusal: a wire type (MemoryPack, `ModelBase`) |
+
+```csharp
+using OutWit.Controller.AI.Proof.Model.Lang;
+
+var challenge = ProofLangSanitizer.Challenge("theorem two_mul_le (x : ℝ) (h : 0 ≤ x) : x ≤ 2 * x := by sorry");
+var solution = ProofLangSanitizer.Solution(challenge.Value!, "by linarith");
+if (!solution.IsAccepted)
+{
+    Console.WriteLine($"{solution.Refusal.Code} at line {solution.Refusal.Line}: {solution.Refusal.Reason}");
+    return;
+}
+
+var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 };
+var item = ProofLangAssembler.Assemble(header, solution.Value, [ProofLangSanitizer.Name("Real").Value!]);
+```
+
+A text is taken byte for byte: nothing of it is normalized or rewritten, and the assembler
+copies it as it came. A caller's own mistake (a null) is an exception; whatever a text holds
+is a refusal.
+
+### The three kinds of text
+
+**The challenge of a `check` item** is exactly one command: `theorem name ... := sorry` or
+`... := by sorry`, with at most a documentation comment before it. No modifier, no attribute,
+no `open`, `namespace`, `section`, `variable` or `universe` beside it: the namespaces of an
+item are a field of the item, a list of names, and go into the assembled text on a line of
+their own. The theorem's name is of plain parts. An accepted challenge gives the name, and
+where its last `:=` stands.
+
+**The solution of a `check` item** is a proof body, or exactly one declaration `theorem` or
+`lemma` of the challenge's name, with at most a documentation comment before it: no modifier,
+no attribute, no `... in` before the keyword. Its first token decides which of the two it is.
+A body takes the challenge's own text, up to and including its last `:=`, in place of a head.
+Names are compared part by part; a part between `«` and `»` is the part.
+
+**A module of a `replay` challenge** holds only: `import` lines first, each of a module the
+caller allows (the profile's own and the challenge's earlier modules, by their full names);
+then `theorem ... := sorry` (or `:= by sorry`), plain `def` and `noncomputable def`, `open`,
+`namespace`, `section`, `end`, `variable`, `universe`. No attribute stands before or inside a
+command, no other modifier and no `... in` before one. An accepted module gives the modules it
+imports and the full names of the theorems it declares, with the namespaces around them
+(`namespace A` ... `theorem b` is `A.b`; `theorem _root_.c` is `c`), so that a caller can hold
+them to a manifest. An `end` that closes nothing, or another name than the open one, is refused.
+
+**A name** a caller hands in (a namespace an item opens, a theorem a manifest names) is one
+Lean name of plain parts, no keyword, at most 255 bytes.
+
+| Text | At most |
+|---|---|
+| a challenge of a `check` item | 16,384 bytes of UTF-8 |
+| a solution | 65,536 |
+| a module of a `replay` challenge | 65,536 |
+
+### The words a text is refused for
+
+Outside a comment and a string these words are refused wherever they stand, by their
+spelling, at any depth of brackets, also inside a proof:
+
+- every word that starts with a hash sign (`#eval`, `#exit`, `#print`, ...): a text holds no
+  such command;
+- `run_cmd`, `run_elab`, `run_meta`, `run_tac`, `by_elab`, `eval%`: they run code while Lean
+  reads the text;
+- `elab`, `elab_rules`, `macro`, `macro_rules`, `syntax`, `notation`, `notation3`, `infix`,
+  `infixl`, `infixr`, `prefix`, `postfix`: they change what later text means;
+- `initialize`, `builtin_initialize`, `axiom`, `unsafe`;
+- `import`, but as a command of a challenge's module;
+- the attributes `extern` and `implemented_by` in any list of attributes (`@[...]`, and the
+  list of the command `attribute`);
+- `set_option` of `maxHeartbeats`, `maxRecDepth`, `Elab.async` and of every option whose name
+  starts with `debug.`: as a command, as a `... in` before a command, and inside a term or a
+  tactic block.
+
+A word inside a comment, a string without a brace, a raw string, or a name (`«run_cmd»`,
+`Foo.syntax`, `` `elab ``) is text, and passes.
+
+**Why the depth of brackets does not matter.** After a syntax error Lean skips to the next
+command keyword and goes on executing: a forbidden command behind an unclosed bracket is
+still run. So no bracket makes a word harmless here, and a command starts at **every**
+command keyword outside a comment and a string. Two keywords are also prefixes wherever they
+stand, and an honest proof holds them inside tactic blocks: `open ... in` and `set_option ...
+in`. They start no command when an `in` follows before the next command keyword. A solution
+with a second command is refused: `declaration_count` for a second declaration,
+`command_not_allowed` for anything else. The command keywords are a table: Lean's own
+commands, and those of Mathlib that a reading of all of Mathlib's sources found.
+
+The same holds of the lexer: where Lean's own reader of tokens would raise an error, Lean
+goes on from a place inside the token, and what a lexer would have called text may be run. So
+an open comment, string or `«`, an escape Lean does not have, a character literal that is not
+closed and a number Lean refuses are refusals. And a string that holds a brace is refused: in
+an interpolated string (`s!"... {x} ..."`) what follows a brace is code, the text alone does
+not say whether a string is interpolated, and when the code behind a brace does not parse,
+Lean reads on through the rest of the string as code.
+
+### The characters a text may not hold
+
+A text is refused with `character_not_allowed` when it is no UTF-8 (as bytes) or holds half
+of a surrogate pair (as a string), or holds: a control character other than a line feed and a
+carriage return directly before one (so a tab, which Lean refuses too, a carriage return
+alone, a form feed, a NUL); a byte order mark; a line or paragraph separator (U+0085, U+2028,
+U+2029); or a character that turns the direction of text or cannot be seen (U+00AD, U+061C,
+U+180E, U+200B to U+200F, U+202A to U+202F, U+2060 to U+206F, U+FFF0 to U+FFFF, the tags
+U+E0000 to U+E007F). It is the list a refusal blanks in what it shows. A certificate prints a
+challenge for a person to audit: what is read must be what is compiled.
+
+### The refusal
+
+A text is held, in this order, to its size, to its characters, and then to everything else in
+the order of the text: the first place that cannot be read or breaks a rule is the refusal.
+Two machines that read the same text give the same refusal, member for member.
+
+| Member of `ProofRefusalData` | |
+|---|---|
+| `Index`, `Field` | which item or module, and which of its texts: set by whoever holds the item (0 and empty until then) |
+| `Line` | the line of the text (the first is 1); 0 for a refusal about the text as a whole |
+| `Construct` | the one token the refusal is about, as it may be shown; for a character, its code point (`U+200B`) |
+| `Code` | the code of the rule |
+| `Reason` | a sentence a person can act on; it holds nothing of the text |
+
+| Code | Refuses |
+|---|---|
+| `text_too_long` | a text past the size of its kind; found before anything is read |
+| `character_not_allowed` | a text that is no UTF-8, or holds a character of the list above; found before anything else is read |
+| `syntax_error` | a comment, a string, a raw string or a `«` left open; an escape Lean does not have; a character literal that is not closed; a number Lean refuses, or a name directly behind a number; a string with a brace; an apostrophe behind a symbol that takes none; an `end` that closes nothing or another name; a module that starts with something that is no command; a solution without a token |
+| `command_not_allowed` | a refused word; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow |
+| `attribute_not_allowed` | `extern` or `implemented_by` in a list of attributes; an attribute before a solution's declaration; any attribute in a module |
+| `option_not_allowed` | `set_option` of an option of the list above |
+| `declaration_count` | a second declaration in a solution, or a declaration in a proof body |
+| `name_mismatch` | a solution that declares another name than its challenge's, or none |
+| `challenge_invalid` | a challenge that is not exactly one `theorem name ... := sorry` or `:= by sorry`; a theorem of a module that does not end so |
+
+### The text an item becomes
+
+`ProofLangAssembler` writes, top to bottom: the profile's imports and the controller's own
+module; the budget as a `set_option maxHeartbeats` line, which stands before anything of the
+item (an item may not set the option); the namespaces the profile opens, then the item's; the
+challenge, inside a namespace of the controller's own and under a measuring command; the
+solution under the same command (a declaration as it came, a proof body on lines of its own
+behind the challenge's head); one command that reports on both. For the item of the example
+above:
+
+```lean
+import Mathlib
+import WitProof
+set_option maxHeartbeats 200000
+open Real
+namespace WitProofChallenge
+#wit_proof_measure "challenge" in
+theorem two_mul_le (x : ℝ) (h : 0 ≤ x) : x ≤ 2 * x := by sorry
+end WitProofChallenge
+#wit_proof_measure "solution" in
+theorem two_mul_le (x : ℝ) (h : 0 ≤ x) : x ≤ 2 * x :=
+by linarith
+#wit_proof_report two_mul_le WitProofChallenge.two_mul_le
+```
+
+`ProofLangAssembly` gives the text and the lines of its parts, so that whoever reads Lean's
+messages can say which part a message is about: here the header is lines 1 to 4, the
+challenge line 7, the head line 10, the solution line 11, the report line 12. The lines of the
+challenge and of the solution are the item's texts, unchanged; the same header and item give
+the same bytes on every machine. The assembler takes a solution and the item's namespaces only
+as the sanitizer accepted them: a text that did not pass cannot reach it.
+
+The names `WitProof`, `WitProofChallenge`, `#wit_proof_measure` and `#wit_proof_report` are
+provisional (`ProofLangPrelude`): the Lean module that defines the two commands is not written
+yet.
+
+### What the lexer reads, and what it does not know
+
+The lexer reads Lean's lexical layer as far as it decides what is a comment, what is a string
+and where a word begins and ends: line comments; block comments, nested, with the
+documentation forms `/--` and `/-!` (as Lean does, it never takes the character behind an
+opening for part of a closing: `/-/` is an open comment); strings with their escapes and
+gaps; raw strings with any number of hashes; interpolated strings behind `s!`, `m!` and `f!`,
+whose braces open code with strings and comments of its own; character literals, told apart
+from the apostrophe of a name (`h'`) and of a notation (`f ⁻¹' s`, `∑' i, f i`, `a[i]'h`);
+names between `«` and `»`; names with their dots, read whole (`Foo.syntax` is a name,
+`syntax` behind a blank is the keyword); names behind a backtick; numbers; everything else as
+symbols. Lean takes the longest token, so `<--` is an arrow and a minus and `//-` two slashes
+and a minus, and neither opens a comment. The tokens of a text, in order, are the text.
+
+What it does not know:
+
+- **The tokens of the libraries.** Lean's table of tokens is extended by what a file imports,
+  so a notation can make Lean read a stretch otherwise than this lexer does. The lexer knows
+  Lean's own tokens that matter for a comment and a quote, and Mathlib's three with an
+  apostrophe. Behind any other symbol an apostrophe that starts no character literal is one
+  the lexer is not sure of, and the text is refused.
+- **A syntax that reads characters by its own rules.** A library, and Lean itself, can define
+  a term whose reader does not go through Lean's tokens (a markup inside a term). Such a
+  stretch is read here by the ordinary rules.
+- **Whether a string is interpolated.** That is decided by the command that holds it; hence
+  the refusal of every string with a brace.
+- **The commands of the libraries.** A command keyword outside the table is not cut off from
+  the text before it. The refused words are refused by their spelling whatever the table holds.
+- **What a text means.** Nothing here elaborates. A text that passes can still fail in Lean,
+  prove something else, or rest on an axiom: that is for Lean and for the checks behind it.

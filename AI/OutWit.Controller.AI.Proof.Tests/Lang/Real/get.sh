@@ -15,7 +15,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PINS="$HERE/pins.env"
 EXPORT_PINS="$HERE/../../Export/Real/pins.env"
-DEST="${1:?the folder the texts go to}"
+mkdir -p "${1:?the folder the texts go to}"
+DEST="$(cd "$1" && pwd)"
 shift
 WORK="${PROOF_LANG_WORK:-${RUNNER_TEMP:-/tmp}/proof-lang-work}"
 
@@ -73,7 +74,6 @@ sources() {
   echo "sources: $(find "$out" -name '*.lean' | wc -l) files, $(du -sb "$out" | cut -f1) bytes, of $commit"
 }
 
-mkdir -p "$DEST"
 for name in "$@"; do
   case "$name" in
     golden) golden ;;

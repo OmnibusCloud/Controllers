@@ -209,13 +209,15 @@ jobs:
         run: bash "$TESTS/Lang/Real/get.sh" "$TESTS/@Data/lang" sources
 
       # The dataset's pinned file (78 MB), and from it the 646 items, each held to its hashes.
+      # Fetched also when the sources were not: the two do not depend on each other.
       - name: Fetch the golden items
+        if: ${{ !cancelled() }}
         shell: bash
         run: bash "$TESTS/Lang/Real/get.sh" "$TESTS/@Data/lang" golden
 
       # Kept only when both were fetched and held to their pins.
       - name: Keep the texts
-        if: steps.kept.outputs.cache-hit != 'true'
+        if: success() && steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang

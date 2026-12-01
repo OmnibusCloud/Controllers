@@ -64,8 +64,9 @@ internal static class ProofLangData
     /// <returns>The folder, which holds every <c>.lean</c> file of the repository at its path.</returns>
     public static string RequireSources()
     {
+        // The commit is written beside the folder when every file is there: a folder without it is a fetch that did not end.
         var folder = Require(Path.Combine(Folder(), SOURCES), isFolder: true, "Mathlib's sources are");
-        var commit = File.ReadAllText(Path.Combine(Folder(), SOURCES_COMMIT)).Trim();
+        var commit = File.ReadAllText(Require(Path.Combine(Folder(), SOURCES_COMMIT), isFolder: false, "Mathlib's sources are")).Trim();
         Assert.That(commit, Is.EqualTo(ProofExportData.Pins()[MATHLIB_COMMIT]), "the sources are of the commit the pins name for Mathlib");
         return folder;
     }
