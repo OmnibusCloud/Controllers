@@ -5,8 +5,11 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// defines its two commands, the namespace a challenge is elaborated in, the commands, and the
 /// labels they are given.
 /// <para>
-/// PROVISIONAL. The Lean module that defines these commands does not exist yet; whoever writes
-/// it may rename them, and then renames them here. Nothing else in the package spells them.
+/// The Lean module that defines the two commands under these names is the controller's own
+/// <c>WitProof.lean</c>, in the controller's project (<c>OutWit.Controller.AI.Proof</c>, folder
+/// <c>Lean</c>), which a node builds once a toolchain. The commands are entries of the table of
+/// hash commands, so the layer refuses both in every text of an item. Nothing else in the package
+/// spells these names.
 /// </para>
 /// </summary>
 public static class ProofLangPrelude
