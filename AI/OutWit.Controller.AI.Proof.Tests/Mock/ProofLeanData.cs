@@ -1,0 +1,97 @@
+using OutWit.Controller.AI.Proof.Lean;
+
+namespace OutWit.Controller.AI.Proof.Tests.Mock;
+
+/// <summary>
+/// What the tests of the category Lean need and the repository does not hold: the Lean of the
+/// check profile, which <c>Lean/Real/get.sh</c> puts on the build server and names by two
+/// variables (the toolchain's root, the folders of Mathlib's compiled modules), a folder to work
+/// in, and how many items run at once. Without the toolchain a test is ignored on a developer's
+/// machine and fails on the build server.
+/// </summary>
+internal static class ProofLeanData
+{
+    #region Constants
+
+    /// <summary>The toolchain's root folder.</summary>
+    public const string ROOT_VARIABLE = "PROOF_LEAN_ROOT";
+
+    /// <summary>The folders of the profile's compiled modules, with the platform's separator.</summary>
+    public const string PATH_VARIABLE = "PROOF_LEAN_PATH";
+
+    /// <summary>The folder the tests work in: the controller's module is built there, and every item has a folder there.</summary>
+    public const string WORK_VARIABLE = "PROOF_LEAN_WORK";
+
+    /// <summary>How many items run at once.</summary>
+    public const string DEGREE_VARIABLE = "PROOF_LEAN_DEGREE";
+
+    /// <summary>How many of the golden items run (in their mixed order); none: all.</summary>
+    public const string LIMIT_VARIABLE = "PROOF_LEAN_LIMIT";
+
+    /// <summary>Where the golden run writes a row for each item, for the comparison of the platforms.</summary>
+    public const string ROWS_VARIABLE = "PROOF_LEAN_ROWS";
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>
+    /// The profile's Lean as the build server put it there. Ignores the calling test when it is
+    /// not (fails it on the build server).
+    /// </summary>
+    /// <returns>The toolchain and the profile's search path, without the controller's own module.</returns>
+    public static ProofLeanSetup RequireProfile()
+    {
+        var root = Environment.GetEnvironmentVariable(ROOT_VARIABLE);
+        var search = Environment.GetEnvironmentVariable(PATH_VARIABLE);
+        if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(search) || !Directory.Exists(root))
+        {
+            var message = $"The Lean of the profile is not on this machine ({ROOT_VARIABLE}, {PATH_VARIABLE}): Lean/Real/get.sh puts it there on the build server.";
+            if (ProofTestPaths.OnBuildServer)
+                Assert.Fail(message);
+
+            Assert.Ignore(message);
+        }
+
+        return new ProofLeanSetup { Root = root!, SearchPath = search!.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) };
+    }
+
+    /// <summary>The folder the tests work in, made when it is not there.</summary>
+    /// <returns>The folder.</returns>
+    public static string Work()
+    {
+        var folder = Environment.GetEnvironmentVariable(WORK_VARIABLE) is { Length: > 0 } named ? named : Path.Combine(Path.GetTempPath(), "proof-lean-work");
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    /// <summary>How many items run at once: the variable's number, else one.</summary>
+    /// <returns>The degree.</returns>
+    public static int Degree()
+    {
+        return int.TryParse(Environment.GetEnvironmentVariable(DEGREE_VARIABLE), out var degree) && degree > 0 ? degree : 1;
+    }
+
+    /// <summary>How many golden items run: the variable's number, else all.</summary>
+    /// <returns>The limit; 0: all.</returns>
+    public static int Limit()
+    {
+        return int.TryParse(Environment.GetEnvironmentVariable(LIMIT_VARIABLE), out var limit) && limit > 0 ? limit : 0;
+    }
+
+    /// <summary>
+    /// Builds the controller's own module into the work folder, and the setup that has it on
+    /// the search path, after the profile's folders.
+    /// </summary>
+    /// <param name="profile">The profile's toolchain and search path.</param>
+    /// <param name="build">The build.</param>
+    /// <returns>The setup items run with.</returns>
+    public static ProofLeanSetup WithPrelude(ProofLeanSetup profile, out ProofLeanPreludeBuild build)
+    {
+        var folder = Path.Combine(Work(), "prelude");
+        build = ProofLeanPrelude.Build(profile, folder);
+        return new ProofLeanSetup { Root = profile.Root, SearchPath = [.. profile.SearchPath, folder] };
+    }
+
+    #endregion
+}
