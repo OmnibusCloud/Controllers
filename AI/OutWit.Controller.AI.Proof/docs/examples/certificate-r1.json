@@ -1,0 +1,312 @@
+{
+  "schema": "proof-certificate/1",
+  "outcome": "accepted",
+  "execution": "completed",
+  "assurance": "complete",
+  "assurance_reasons": [],
+  "refusal": null,
+  "claim": {
+    "theorems": [
+      {
+        "name": "Marton.pfr_conjecture",
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
+      }
+    ],
+    "challenge": {
+      "source": "submitter",
+      "catalogue": null,
+      "modules": [
+        {
+          "name": "PFRPalomar.Challenge",
+          "sha256": "7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04",
+          "text": "import Mathlib\n\nnamespace Marton\n\ntheorem pfr_conjecture : PFRStatement := sorry\n\nend Marton\n"
+        }
+      ],
+      "options": {},
+      "thread_stack_kb": null,
+      "sha256": "8604ccbb1ebd2e1081896aa9dd58085bcdf700a678fcb14476cf10e828e66714",
+      "export_sha256": "b6a0069ed0db3d500f423270e9306c30f327fdc49e410d7e72822f5c96de4c05",
+      "export_bytes": 77392716
+    },
+    "permitted_axioms": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "allow_native": false
+  },
+  "dimensions": {
+    "statement_integrity": {
+      "result": "matched",
+      "matcher": "lake comparator",
+      "matcher_version": "4.36.0",
+      "independent_matchers": 0
+    },
+    "axiom_integrity": {
+      "result": "standard",
+      "used": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "native": 0
+    },
+    "kernel_verification": {
+      "result": "two_kernels",
+      "scope": "closure",
+      "kernels": [
+        {
+          "name": "lean",
+          "version": "4.36.0",
+          "verification": "compare",
+          "outcome": "accepted",
+          "machines_agreed": 2
+        },
+        {
+          "name": "nanoda",
+          "version": "0.4.17",
+          "verification": "kernel",
+          "outcome": "accepted",
+          "machines_agreed": 2
+        }
+      ]
+    },
+    "execution_integrity": {
+      "result": "two_machines",
+      "binding": "bound",
+      "disputes": 0,
+      "lies": 0
+    },
+    "source_provenance": {
+      "result": "declared",
+      "project": {
+        "name": "PFR",
+        "url": "https://github.com/teorth/pfr",
+        "commit": "54dc86a9c2eb28daf5b9f7593205cdc12345f27c"
+      },
+      "sources_sha256": null
+    }
+  },
+  "inputs": {
+    "form": "export",
+    "manifest_sha256": "e58e4088eafa948c6dc72c95f5ddfdf6b883ba3d2e9e7786895c3727e93cb954",
+    "export": {
+      "blob_sha256": "79c41867c553182ac2723a9488ff43a66e6542e3d29f483f776b7ca7c0f4a503",
+      "blob_bytes": 80948380,
+      "compression": "zstd",
+      "sha256": "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02",
+      "bytes": 472539390,
+      "verified": true,
+      "meta": {
+        "exporter": "lean4export",
+        "exporter_version": "3.1.0",
+        "format": "3.1.0",
+        "lean": "4.36.0",
+        "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+      },
+      "precheck": {
+        "verdict": "accepted",
+        "lines": 8787577,
+        "names": 392061,
+        "levels": 3041,
+        "expressions": 8332248,
+        "constants": 62656,
+        "theorems": 46923,
+        "longest_line": 1810,
+        "largest_literal_digits": 20,
+        "deepest_term": 354,
+        "duplicates_checked": true,
+        "duplicates_skipped_reason": null
+      }
+    },
+    "compiled": null
+  },
+  "versions": {
+    "lean": "4.36.0 (611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9)",
+    "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+    "profile": {
+      "id": "lean-4.36.0-mathlib-fc4f59e5",
+      "manifest_sha256": "64b418d15ba3d0b9fc574a66ce592c0bfc0befcc75c86b182e38e6438f284c18",
+      "machines_agreed": 2,
+      "reproduced_from_source": true
+    },
+    "toolchain": {
+      "lean": "4.36.0",
+      "archives": {
+        "win-x64": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484",
+        "linux-x64": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb",
+        "osx-arm64": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+      }
+    },
+    "controller": "1.0.0",
+    "model": "1.0.0"
+  },
+  "stages": {
+    "fast": {
+      "state": "not_run"
+    },
+    "full": {
+      "state": "run",
+      "outcome": "accepted",
+      "verifications": [
+        {
+          "verification": "compare",
+          "program": "lake comparator",
+          "kernel": "lean",
+          "version": "4.36.0",
+          "outcome": "accepted",
+          "execution": "completed",
+          "ending": {
+            "exit_code": 0,
+            "signal": null,
+            "message": "Your solution is okay!"
+          },
+          "copies_asked": 2,
+          "copies_completed": 2,
+          "machines_agreed": 2,
+          "settled_by": "copies",
+          "seconds": 115.2,
+          "peak_bytes": 1449551462,
+          "caps": {
+            "memory_bytes": 2147483648,
+            "wall_seconds": 725
+          },
+          "sandboxes": {
+            "bwrap": 1,
+            "none": 1
+          }
+        },
+        {
+          "verification": "kernel",
+          "program": "nanoda_bin",
+          "kernel": "nanoda",
+          "version": "0.4.17",
+          "outcome": "accepted",
+          "execution": "completed",
+          "ending": {
+            "exit_code": 0,
+            "signal": null,
+            "message": ""
+          },
+          "copies_asked": 2,
+          "copies_completed": 2,
+          "machines_agreed": 2,
+          "settled_by": "copies",
+          "seconds": 84.613,
+          "peak_bytes": 1073217536,
+          "caps": {
+            "memory_bytes": 1610612736,
+            "wall_seconds": 725
+          },
+          "sandboxes": {
+            "bwrap": 1,
+            "none": 1
+          }
+        }
+      ],
+      "declarations": 62656,
+      "trusted": "The kernels named; comparator\u0027s statement check and plumbing; the challenge\u0027s text and its elaboration in Mathlib\u0027s official build of the revision, pinned by the profile; Lean\u0027s exporter. Not the submitter\u0027s build or files."
+    }
+  },
+  "recheck": {
+    "comparator_config": {
+      "challenge_module": "PFRPalomar.Challenge",
+      "solution_module": "PFRPalomar.Solution",
+      "theorem_names": [
+        "Marton.pfr_conjecture"
+      ],
+      "permitted_axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "enable_nanoda": false
+    },
+    "nanoda_config": {
+      "threads": 4,
+      "extensions": [
+        "Nat",
+        "String"
+      ],
+      "permitted_axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "allow_native": false
+    },
+    "toolchains": [
+      {
+        "lean": "4.36.0",
+        "platform": "win-x64",
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst",
+        "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
+      },
+      {
+        "lean": "4.36.0",
+        "platform": "linux-x64",
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst",
+        "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb"
+      },
+      {
+        "lean": "4.36.0",
+        "platform": "osx-arm64",
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst",
+        "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+      }
+    ],
+    "recipe": [
+      {
+        "program": "lake",
+        "version": "4.36.0",
+        "arguments": [
+          "comparator",
+          "--config",
+          "comparator.json",
+          "--challenge-from-export",
+          "challenge.ndjson",
+          "--solution-from-export",
+          "solution.ndjson"
+        ],
+        "inputs": [
+          "b6a0069ed0db3d500f423270e9306c30f327fdc49e410d7e72822f5c96de4c05",
+          "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
+        ],
+        "resources": {
+          "threads": 1,
+          "memory_bytes": 2147483648,
+          "wall_seconds": 725
+        }
+      },
+      {
+        "program": "nanoda_bin",
+        "version": "0.4.17",
+        "arguments": [
+          "nanoda_config.json"
+        ],
+        "inputs": [
+          "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
+        ],
+        "resources": {
+          "threads": 4,
+          "memory_bytes": 1610612736,
+          "wall_seconds": 725
+        }
+      }
+    ],
+    "commands": [
+      "lake comparator --config comparator.json --challenge-from-export challenge.ndjson --solution-from-export solution.ndjson",
+      "nanoda_bin nanoda_config.json"
+    ],
+    "artifacts": "The digests identify the export and the challenge export; they do not promise that either can still be fetched. Get them from their publisher and check them against these digests.",
+    "warning": "These commands run Lean on files you did not make: they elaborate the challenge\u0027s text and parse a stranger\u0027s export. On Windows and macOS they run with no sandbox (\u0060--inadvisably-no-sandbox\u0060); on Linux Lake\u0027s own sandbox wraps only the kernels, parses outside it, and leaves the host\u0027s sockets under \u0060/run\u0060 reachable. Run them in a virtual machine or a container you can lose.",
+    "measured_seconds": 115.2
+  },
+  "messages": [
+    "The project\u0027s URL, commit and sources are declared by the submitter and were not checked: we never build a project."
+  ]
+}

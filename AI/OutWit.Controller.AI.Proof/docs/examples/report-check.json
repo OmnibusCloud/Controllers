@@ -1,0 +1,156 @@
+{
+  "schema": "proof-report/1",
+  "run": {
+    "mode": "check",
+    "controller": "1.0.0",
+    "model": "1.0.0",
+    "profile": "lean-4.36.0-mathlib-fc4f59e5",
+    "options": {
+      "profile": "lean-4.36.0-mathlib-fc4f59e5",
+      "max_heartbeats": 200000,
+      "hard_cap_s": 60,
+      "permitted_axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "allow_native": false,
+      "confirm": "all",
+      "confirm_rate": 1,
+      "recheck_rate": 0.02
+    },
+    "binding": "bound",
+    "confirm": {
+      "mode": "all",
+      "fully_confirmed": true
+    }
+  },
+  "check": {
+    "items": {
+      "rows": 5,
+      "accepted": 4,
+      "refused": 1,
+      "refused_by_code": {
+        "row_malformed": 0,
+        "row_too_long": 0,
+        "id_invalid": 0,
+        "id_duplicate": 0,
+        "field_missing": 0,
+        "field_invalid": 0,
+        "field_not_allowed": 0,
+        "text_too_long": 0,
+        "character_not_allowed": 0,
+        "syntax_error": 0,
+        "command_not_allowed": 1,
+        "attribute_not_allowed": 0,
+        "option_not_allowed": 0,
+        "declaration_count": 0,
+        "name_mismatch": 0,
+        "challenge_invalid": 0,
+        "too_many_items": 0,
+        "set_too_large": 0
+      }
+    },
+    "truncated": false,
+    "bytes_read": 708,
+    "statuses": {
+      "ok": 4,
+      "refused": 1,
+      "no_result": 0,
+      "disputed": 0
+    },
+    "verdicts": {
+      "accepted": 1,
+      "rejected": 1,
+      "incomplete": 0,
+      "axioms_refused": 1,
+      "statement_mismatch": 0,
+      "challenge_error": 0,
+      "budget": 1,
+      "undetermined": 0,
+      "none": 1
+    },
+    "executions": {
+      "completed": 4,
+      "timeout": 0,
+      "memory_cap": 0,
+      "crashed": 0,
+      "cancelled": 0,
+      "none": 1
+    },
+    "counted": {
+      "verified": 1,
+      "unverified": 0,
+      "none": 4
+    },
+    "confirmations": {
+      "confirmed": 1,
+      "refused": 0,
+      "disputed": 0,
+      "unavailable": 0,
+      "not_asked": 0,
+      "none": 4
+    },
+    "rechecks": {
+      "agree": 1,
+      "disagree": 0,
+      "disputed": 0
+    },
+    "sampled": [
+      2
+    ],
+    "assurance": {
+      "complete": 3,
+      "partial": 2,
+      "disputed": 0
+    },
+    "axiom_sets": [
+      {
+        "axioms": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ],
+        "count": 1
+      }
+    ],
+    "heartbeats": {
+      "budget": 200000,
+      "pool": {
+        "rows": 3,
+        "min": 1204,
+        "median": 48213,
+        "p90": 200000,
+        "max": 200000
+      },
+      "fresh": {
+        "rows": 1,
+        "min": 121044,
+        "median": 121044,
+        "p90": 121044,
+        "max": 121044
+      }
+    },
+    "flips": {
+      "count": 0,
+      "indices": []
+    },
+    "error_kinds": {
+      "unknown_identifier": 0,
+      "type_mismatch": 0,
+      "unsolved_goals": 0,
+      "tactic_failed": 1,
+      "syntax": 0,
+      "other": 0
+    },
+    "expected": {
+      "agree": 0,
+      "disagree": 0,
+      "n/a": 5
+    }
+  },
+  "replay": null,
+  "messages": [
+    "A confirmation judged the returned export against the challenge\u0027s export on machines other than the one that checked the item; it did not elaborate the submitted text again, so it does not show that the export was made from that text."
+  ]
+}

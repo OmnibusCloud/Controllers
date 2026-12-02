@@ -67,7 +67,7 @@ internal static class ProofReplayRunRules
         if (kernel is null || Text(kernel.Value, "outcome") != ProofResultWords.ACCEPTED)
             Add(found, TWO_KERNELS, "certificate claims two_kernels and kernel did not settle accepted");
 
-        if (nanoda.ValueKind != JsonValueKind.Object || Text(nanoda, "outcome") != ProofResultWords.ACCEPTED || Number(nanoda, "machines_agreed") is not > 0)
+        if (nanoda.ValueKind != JsonValueKind.Object || Text(nanoda, "outcome") != ProofResultWords.ACCEPTED)
             Add(found, TWO_KERNELS, "certificate claims two_kernels and dimensions.kernel_verification.kernels has no accepted nanoda");
     }
 

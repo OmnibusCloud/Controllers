@@ -129,6 +129,12 @@ public static class ProofCertificateDocument
         if (demands.Contains(ProofPresenceRules.INPUTS_PRECHECK))
             export.Precheck = null;
 
+        // The pre-check's verdict is the one its copies settled: a code of its own, or accepted (an
+        // export whose identity differs from the manifest's is refused by the caller of the reader,
+        // and the reader's verdict stays its own).
+        if (export.Precheck is not null && state.Precheck is { } precheck)
+            export.Precheck.Verdict = ProofRunRefusals.PRECHECK_CODES.Contains(precheck.Refusal, StringComparer.Ordinal) ? precheck.Refusal : ProofResultWords.ACCEPTED;
+
         if (demands.Contains(ProofPresenceRules.INPUTS_VERIFIED) || export.Verified == false)
             export.Verified = null;
     }
