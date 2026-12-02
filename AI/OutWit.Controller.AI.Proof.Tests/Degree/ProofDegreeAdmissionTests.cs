@@ -23,6 +23,30 @@ public sealed class ProofDegreeAdmissionTests
 
     #endregion
 
+    #region Fields
+
+    private CancellationTokenSource m_end = null!;
+
+    #endregion
+
+    #region SetUp
+
+    [SetUp]
+    public void SetUp()
+    {
+        m_end = new CancellationTokenSource();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        // A request a test left waiting ends with the test.
+        m_end.Cancel();
+        m_end.Dispose();
+    }
+
+    #endregion
+
     #region Admission Tests
 
     [Test]
@@ -38,20 +62,23 @@ public sealed class ProofDegreeAdmissionTests
         void Process()
         {
             using var share = admission.Enter();
-            Assert.That(share.IsAdmitted, Is.True, share.Reason);
+            if (!share.IsAdmitted)
+                return;
+
             var now = Interlocked.Increment(ref holding);
             InterlockedMax(ref most, now);
-            Thread.Sleep(40);
+            Thread.Sleep(200);
             Interlocked.Decrement(ref holding);
             Interlocked.Increment(ref done);
         }
 
-        // Two batches of six processes each, each batch six at once, both at the same time.
-        var batches = Enumerable.Range(0, 2).Select(_ => Task.Run(() => Parallel.For(0, 6, new ParallelOptions { MaxDegreeOfParallelism = 6 }, _ => Process()))).ToArray();
+        // Two batches of six processes each, each process on a thread of its own, all started at once.
+        var threads = Enumerable.Range(0, 12).Select(_ => new Thread(Process) { IsBackground = true }).ToList();
+        threads.ForEach(thread => thread.Start());
 
         Assert.Multiple(() =>
         {
-            Assert.That(Task.WaitAll(batches, WAIT), Is.True, "both batches ended");
+            Assert.That(threads.All(thread => thread.Join(WAIT)), Is.True, "both batches ended");
             Assert.That(done, Is.EqualTo(12));
             Assert.That(most, Is.EqualTo(4), "never more processes at once than the figures hold, and that many");
             Assert.That(admission.Held, Is.Zero);
@@ -63,7 +90,7 @@ public sealed class ProofDegreeAdmissionTests
     {
         var admission = new ProofDegreeFake(Linux(cores: 16, total: 15.6, available: 9.0)).Admission();
         var first = admission.Enter();
-        var second = Task.Run(() => admission.Enter());
+        var second = Ask(admission);
 
         Assert.Multiple(() =>
         {
@@ -76,11 +103,10 @@ public sealed class ProofDegreeAdmissionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(second.Wait(WAIT), Is.True, "the share given back admitted it");
-            Assert.That(second.Result.IsAdmitted, Is.True);
+            Assert.That(Within(second)?.IsAdmitted, Is.True, "the share given back admitted it");
             Assert.That(admission.Held, Is.EqualTo(1));
         });
-        second.Result.Dispose();
+        Within(second)?.Dispose();
     }
 
     [Test]
@@ -96,9 +122,8 @@ public sealed class ProofDegreeAdmissionTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(second.Wait(WAIT), Is.True, "the cancel ended the wait at once, not at the next reading");
-            Assert.That(second.Result.Outcome, Is.EqualTo(ProofDegreeShareOutcome.Cancelled));
-            Assert.That(second.Result.Reason, Does.Contain("GiB of memory are available"));
+            Assert.That(Within(second)?.Outcome, Is.EqualTo(ProofDegreeShareOutcome.Cancelled), "the cancel ended the wait at once, not at the next reading");
+            Assert.That(Within(second)?.Reason, Does.Contain("GiB of memory are available"));
             Assert.That(admission.Held, Is.EqualTo(1), "a cancelled request holds nothing");
         });
     }
@@ -123,18 +148,17 @@ public sealed class ProofDegreeAdmissionTests
     {
         var machine = new ProofDegreeFake(Linux(cores: 4, total: 15.6, available: 7.5));
         var admission = machine.Admission();
-        var share = Task.Run(() => admission.Enter());
+        var share = Ask(admission);
 
         Assert.That(share.Wait(SHORT), Is.False, "a machine whose memory is taken now waits; it is not refused");
         machine.Machine = Linux(cores: 4, total: 15.6, available: 12.0);
 
         Assert.Multiple(() =>
         {
-            Assert.That(share.Wait(WAIT), Is.True, "the figures read again admitted it");
-            Assert.That(share.Result.IsAdmitted, Is.True);
+            Assert.That(Within(share)?.IsAdmitted, Is.True, "the figures read again admitted it");
             Assert.That(machine.Reads, Is.GreaterThan(2), "the figures were read again while it waited");
         });
-        share.Result.Dispose();
+        Within(share)?.Dispose();
     }
 
     [Test]
@@ -149,7 +173,7 @@ public sealed class ProofDegreeAdmissionTests
 
         // Something else takes memory: a third request waits, and the two out keep their budget.
         machine.Machine = Linux(cores: 16, total: 31.3, available: 3.0);
-        var third = Task.Run(() => admission.Enter());
+        var third = Ask(admission);
         Assert.Multiple(() =>
         {
             Assert.That(third.Wait(SHORT), Is.False);
@@ -160,11 +184,10 @@ public sealed class ProofDegreeAdmissionTests
         machine.Machine = Linux(cores: 16, total: 31.3, available: 17.5);
         Assert.Multiple(() =>
         {
-            Assert.That(third.Wait(WAIT), Is.True);
-            Assert.That(third.Result.IsAdmitted, Is.True);
+            Assert.That(Within(third)?.IsAdmitted, Is.True);
             Assert.That(admission.Budget, Is.EqualTo(6));
         });
-        third.Result.Dispose();
+        Within(third)?.Dispose();
     }
 
     [Test]
@@ -177,7 +200,7 @@ public sealed class ProofDegreeAdmissionTests
 
         machine.Machine = Linux(cores: 16, total: 31.3, available: 9.0);
         using var first = admission.Enter();
-        var second = Task.Run(() => admission.Enter());
+        var second = Ask(admission);
 
         Assert.Multiple(() =>
         {
@@ -186,8 +209,8 @@ public sealed class ProofDegreeAdmissionTests
         });
 
         first.Dispose();
-        Assert.That(second.Wait(WAIT), Is.True);
-        second.Result.Dispose();
+        Assert.That(Within(second)?.IsAdmitted, Is.True);
+        Within(second)?.Dispose();
     }
 
     [Test]
@@ -228,23 +251,35 @@ public sealed class ProofDegreeAdmissionTests
         // Right after other Lean work: 3.6 GiB of commit free; a little later the commit is back.
         var machine = new ProofDegreeFake(Windows(cores: 4, total: 16, available: 12.6, limit: 18.9, charge: 15.3, growth: 0));
         var admission = machine.Admission();
-        var share = Task.Run(() => admission.Enter());
+        var share = Ask(admission);
 
         Assert.That(share.Wait(SHORT), Is.False);
         machine.Machine = Windows(cores: 4, total: 16, available: 12.6, limit: 18.9, charge: 3.9, growth: 29);
 
         Assert.Multiple(() =>
         {
-            Assert.That(share.Wait(WAIT), Is.True);
-            Assert.That(share.Result.IsAdmitted, Is.True);
+            Assert.That(Within(share)?.IsAdmitted, Is.True);
             Assert.That(admission.Budget, Is.EqualTo(4));
         });
-        share.Result.Dispose();
+        Within(share)?.Dispose();
     }
 
     #endregion
 
     #region Tools
+
+    /// <summary>A request on a thread of its own, which ends with the test.</summary>
+    private Task<ProofDegreeShare> Ask(ProofDegreeAdmission admission)
+    {
+        var token = m_end.Token;
+        return Task.Run(() => admission.Enter(token));
+    }
+
+    /// <summary>What a request came to within the wait; null when it has not ended (its result is never waited for beyond).</summary>
+    private static ProofDegreeShare? Within(Task<ProofDegreeShare> request)
+    {
+        return request.Wait(WAIT) ? request.Result : null;
+    }
 
     private static void InterlockedMax(ref int target, int value)
     {

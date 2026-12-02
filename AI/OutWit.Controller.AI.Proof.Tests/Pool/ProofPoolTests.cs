@@ -172,6 +172,63 @@ public sealed class ProofPoolTests
 
     #endregion
 
+    #region Admission Tests
+
+    [Test]
+    public void AnItemRunFreshTakesThePlacesShareTest()
+    {
+        // A machine that holds one Lean process: the place's pooled process must end before the fresh one can start.
+        var admission = new ProofDegreeFake(ProofDegreeFake.Linux(cores: 4, total: 15.6, available: 9.0)).Admission();
+        var pooled = ProofPoolFake.Item("wit_pool_share_a", "", m_folder);
+        var own = ProofPoolFake.Item("wit_pool_share_b", "", m_folder);
+        var capped = new ProofLeanItem { Folder = own.Folder, Assembly = own.Assembly, ImportLines = own.ImportLines, HardCap = own.HardCap, MemoryCap = 1L << 30 };
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var fresh = new List<int>();
+
+        var run = ProofPool.Run(m_setup, [pooled, capped], new ProofPoolOptions
+        {
+            Degree = 1,
+            Folder = Path.Combine(m_folder, "pool"),
+            Admission = admission,
+            Fresh = (item, token) =>
+            {
+                using var share = admission.Enter(token);
+                fresh.Add(admission.Held);
+                return share.IsAdmitted
+                    ? new ProofCheckResult { Verdict = ProofCheckVerdict.Accepted, Execution = ProofCheckExecution.Completed }
+                    : new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Cancelled };
+            }
+        }, cancel.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows.Select(row => row.Result.Execution), Is.All.EqualTo(ProofCheckExecution.Completed), "nothing waited for a share it could not get");
+            Assert.That(run.Rows[1].Ending, Is.EqualTo(ProofPoolEnding.OwnMemoryCap));
+            Assert.That(run.Stats.Recycles(ProofPoolRecycle.Fresh), Is.EqualTo(1), "the pooled process ended for the fresh one");
+            Assert.That(fresh, Is.EqualTo(new[] { 1 }), "the fresh process held the one share");
+            Assert.That(admission.Held, Is.Zero, "every share was given back");
+        });
+    }
+
+    [Test]
+    public void APoolOnAMachineThatCanNeverHoldAProcessRunsNothingTest()
+    {
+        var admission = new ProofDegreeFake(ProofDegreeFake.Linux(cores: 4, total: 5, available: 4)).Admission();
+        var items = Enumerable.Range(0, 3).Select(index => ProofPoolFake.Item($"wit_pool_never_{index}", "", m_folder)).ToList();
+
+        var run = ProofPool.Run(m_setup, items, new ProofPoolOptions { Degree = 2, Folder = Path.Combine(m_folder, "pool"), Admission = admission });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows.Select(row => row.Result.Cause), Is.All.EqualTo(ProofCheckCause.NotAdmitted));
+            Assert.That(run.Rows.Select(row => row.Result.Execution), Is.All.EqualTo(ProofCheckExecution.Crashed));
+            Assert.That(run.Stats.Pooled, Is.Zero);
+            Assert.That(admission.Held, Is.Zero);
+        });
+    }
+
+    #endregion
+
     #region Refusal Tests
 
     [Test]
