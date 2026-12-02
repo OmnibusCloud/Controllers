@@ -3,10 +3,13 @@
 The model package of the OutWit Proof controller: Lean 4 proofs checked on machines that need
 not trust each other.
 
-This page describes **0.1.0**, which holds two things: the reader of a Lean export with its
-structural pre-check, and the language layer, which reads the Lean texts that reach a machine
-before Lean does (a lexer, a command splitter, a sanitizer, and the assembler of the text an
-item becomes). Nothing else of the controller exists yet, and the package is not published.
+This page describes **0.1.0**, which holds the reader of a Lean export with its structural
+pre-check; the language layer, which reads the Lean texts that reach a machine before Lean does
+(a lexer, a command splitter, a sanitizer, and the assembler of the text an item becomes); and
+the model of the controller's runs: the wire types of a `check` run and of a `replay`, the closed
+lists of words their documents are written with, the two keys a `check` run groups its work by,
+and the settlement of a certificate and of a `check` row. No activity and no document writer
+exists yet, and the package is not published.
 
 ## The pre-check of an export
 
@@ -138,6 +141,7 @@ bytes under the same expectations and limits give the same object, member for me
 | `LargestLiteralDigits` | the digits of the largest number literal |
 | `DeepestTerm` | the deepest term |
 | `DuplicatesChecked` | whether the repeated-entry rule ran over the whole export |
+| `DuplicatesSkippedReason` | why the rule was left out: `entries_over_limit`, `table_full` or `probe_limit`; null when it ran over the whole export. The reader of this version does not say why, and leaves it null |
 
 The counts describe an accepted export; a refusal carries none (they are 0). A digest is there
 when the bytes it is of were read to their end: always for an accepted export. After a refusal
@@ -505,7 +509,7 @@ Two machines that read the same text give the same refusal, member for member.
 
 | Member of `ProofRefusalData` | |
 |---|---|
-| `Index`, `Field` | which item or module, and which of its texts: set by whoever holds the item (0 and empty until then) |
+| `Row`, `Id`, `Field` | the line of the set the item stands on (from 1, blank lines counted), its id, and which of its texts or which module: set by whoever holds the set or the challenge (0 and empty until then) |
 | `Line` | the line of the text (the first is 1); 0 for a refusal about the text as a whole, and for a name or an entry |
 | `Construct` | the one token the refusal is about, as it may be shown; for a character, its code point (`U+200B`) |
 | `Code` | the code of the rule |
@@ -620,3 +624,118 @@ What it does not know:
   layer does not refuse it; whatever runs Lean gives it a fixed environment.
 - **What a text means.** Nothing here elaborates. A text that passes can still fail in Lean,
   prove something else, or rest on an axiom: that is for Lean and for the checks behind it.
+
+## The model of a run
+
+The types a run is made of, its words, its keys and its settlement. Every type is a
+`ModelBase` (comparison by value through `Is`, a deep `Clone`) and, but for the two results of a
+settlement and a presence demand, a MemoryPack wire type whose members carry explicit orders. A
+test holds every wire type to a committed baseline, member by member (order, name, type,
+default). No type names a machine, a node or a folder: copies and machines are counts.
+
+### The types
+
+| Role | Types |
+|---|---|
+| A `check` item and its package | `ProofItemData` (index, id, challenge, solution, `open` entries, label, tags); `ProofBatchData`: a reference to a blob of a package's items or modules, never the items themselves, with its ticket, the controller version it needs, the digest of its indices, the profile and the options |
+| What a `check` node returns | `ProofResultBatchData`: a reference to a blob of rows and of the accepted declarations' exports, the node's degree, the processes a cap ended and the pooled ones that died, or the node's fault; `ProofResultData`: one row (verdict, execution, path, first error as `ProofErrorData`, axioms, heartbeats, the accepted export's digest) |
+| A `replay`'s inputs | `ProofReplayManifestData` with its parts under `Manifest` (the project as declared, the export or the compiled files, the sources); `ProofChallengeData` with its parts under `Challenge` (the catalogue entry, the modules, the Lean options) |
+| A full-stage package and its copy's result | `ProofVerificationPackageData` (the export's blob and the identity its decompressed bytes must have, the challenge's export, what the pre-check expects, the caps as `ProofCapsData`, the axiom policy); `ProofVerificationResultData` (the node's pre-check, the digests read, the ending as `ProofEndingData`, execution, outcome, the theorems' audited axioms as `ProofTheoremData`, time, peak, caps, sandbox) |
+| The certificate | `ProofCertificateData` with its parts under `Certificate`: the refusal, the claim, the five dimensions, the inputs, the versions, the two stages and their verifications, how a reader checks it alone |
+| A profile | `ProofProfileData` with its parts under `Profile`: the toolchain and its archives, the revision, the cache's files, the asset, the environment |
+| The options | `ProofCheckOptionsData`, `ProofReplayOptionsData`, held to their ranges by `ProofCheckOptionsRules` and `ProofReplayOptionsRules` |
+| Before a run | `ProofCheckPreflightData`, `ProofReplayPreflightData` (made of `ProofCountData`, `ProofRefusalData`, `ProofCapData`); `ProofRuntimeDiagnosticsData` |
+| The settlement | under `Settlement`: the settled state of a certificate's steps and of a row (`ProofCertificateStateData`, `ProofStepData`, `ProofRowStateData` and its answers), and what they come to |
+
+### The options
+
+| `check` (`ProofCheckOptionsData`) | Least | Default | Greatest |
+|---|---|---|---|
+| `Profile` | | the pinned `check` profile | |
+| `MaxHeartbeats` | 1 | 200,000 | 2,000,000 |
+| `HardCapSeconds` | 1 | 60 | 600 |
+| `PermittedAxioms` | none | `propext`, `Classical.choice`, `Quot.sound` | 64 names |
+| `AllowNative` | | false | |
+| `Confirm` | | `all` (or `sample`) | |
+| `ConfirmRate` | 0 | 1 | 1 |
+| `RecheckRate` | 0 | 0.02 | 1 |
+
+| `replay` (`ProofReplayOptionsData`) | Least | Default | Greatest |
+|---|---|---|---|
+| `Stages` | | `full` (or `fast`, `both`) | |
+| `PermittedAxioms` | none | the standard three | 64 names |
+| `AllowNative` | | false | |
+| `MemoryCapMb` | 0 | 0: each verification's cap from the export's size | 24,576 |
+| `WallCapMinutes` | 0 | 0: each verification's wall cap from the export's size | 480 |
+
+A number at 0 and a text that is empty mean "not set"; an empty list of axioms and a share of 0
+are values of their own, so a new instance holds their defaults. `Check` names every option out
+of range in one sentence each; `Readable` gives options in range to read the rest with; and
+`Resolve` writes the options as a run uses them: the defaults filled in, and the permitted axioms
+as a set, sorted by their bytes, each once. A list a stranger's document left null never throws.
+
+### The words
+
+`ProofResultWords` holds the words of what a program came to (the outcome, the execution, a
+row's verdict, path and first error, the verifications, the sandbox, a node's faults, why a node
+runs as many Lean processes as it does); `ProofRunWords` the words the host adds (assurance and
+its reasons, the dimensions, a row's status, confirmation, counting and re-check, settlement and
+binding, the options and states of a run, the alarms, the pipeline's order); `ProofRunRefusals`
+the codes a run refuses with and where a certificate's refusal was found. Every list keeps the
+order of the documents, and a test writes each out word by word.
+
+### The keys
+
+A `check` run groups its items by a key, not by text, because the same challenge can elaborate
+otherwise under other `open` entries:
+
+- the **challenge key**: the SHA-256 of the profile's manifest digest, the assembler's version,
+  the challenge's text, the item's `open` entries in order, and the challenge's budget (the
+  profile's 200,000 heartbeats, never the item's);
+- the **confirmation key**: the SHA-256 of the challenge key, the candidate export's SHA-256, the
+  axiom policy (its names as a set, and whether native axioms are permitted) and the verifier's
+  identity.
+
+Both are taken over one canonical encoding: a version byte, the key's own name, then each field
+with its boundary kept (a text as its length in four bytes and its UTF-8 bytes, a number as eight
+bytes, a flag as one byte, a list as its count and its texts in order). No two inputs that differ
+in a field, a boundary or a list's order share a key, and a challenge key is never a confirmation
+key.
+
+### The settlement
+
+`ProofCertificateSettlement.Settle` is one pure function from a certificate's settled state (the
+form and stages asked for, whether the profile is pinned, the binding, and each step of the
+pipeline as settled from its copies, absent when it never ran) to its outcome, execution,
+assurance and reasons, refusal, alarms, the state and outcome of each stage, and the words of its
+dimensions. What decides the outcome, first to last:
+
+1. a preparation (the profile, the challenge's export, the compiled form's export) that did not
+   complete, refused, or whose dispute stands: nothing after it ran;
+2. the earliest refusal of the input among the fast stage, the caps and the pre-check;
+3. a rejection `compare` settled: it stands without `kernel`, and over a dispute of `kernel`;
+4. a dispute that stands in the fast stage, `compare` or `kernel`;
+5. `kernel`'s rejection of what `compare` accepted (`kernel_rejected`, the alarm `kernels_disagree`);
+6. the stages: the fast stage alone gives its own answer (`fast_only`); the full stage needs
+   `compare`'s acceptance, since a kernel's verdict never stands alone; with both stages, the fast
+   stage's rejection beside an accepted full stage is undetermined (`stages_disagree`), and its
+   failure leaves the full stage's acceptance standing, partial (`fast_incomplete`).
+
+The execution is that of the earliest step that ran and did not complete, in the pipeline's order
+(profile, challenge export, compiled export, fast stage, `compare`, `kernel`); a step that never ran
+has none. The assurance is `disputed` when a dispute decided; otherwise `partial` with its reasons
+(`one_kernel`, `copies_short` when a step the decision rests on settled on one copy, `unbound`,
+`fast_only`, `fast_incomplete`), and `complete` without one.
+
+`ProofRowSettlement.Settle` does the same for a `check` row: a row no node answered has no verdict,
+execution or path (refused: `complete`, the refusal policy ran in full; without a result:
+`partial`); a re-check's two copies settle a non-accepted row; an acceptance they find against the
+first answer, and copies that split, go to the dispute round, whose package carries the
+confirmation of an accepted export; the verdict stays the elaborator's and `counted` is `verified`
+only when the confirmation is `confirmed`; two answers on either side of the budget are a flip,
+reported apart and never a lie.
+
+`ProofPresenceRules` is the one place that says which members a state leaves out: what a step
+computes is null when the step never ran or no copy of it completed, and a row without a path or
+whose process did not complete has no heartbeats. A test holds the settlement to these rules over
+every combination of stage state, copy agreement, binding, refusal and execution failure.

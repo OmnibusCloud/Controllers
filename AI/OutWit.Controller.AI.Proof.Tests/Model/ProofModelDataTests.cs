@@ -34,7 +34,8 @@ public sealed class ProofModelDataTests
         LongestLine = 1_811,
         LargestLiteralDigits = 9,
         DeepestTerm = 354,
-        DuplicatesChecked = true
+        DuplicatesChecked = true,
+        DuplicatesSkippedReason = "table_full"
     };
 
     private static readonly ProofExportMetaData META = new()
@@ -50,7 +51,8 @@ public sealed class ProofModelDataTests
 
     private static readonly ProofRefusalData REFUSAL = new()
     {
-        Index = 41,
+        Row = 41,
+        Id = "numina-04217",
         Field = "solution",
         Line = 7,
         Construct = "run_cmd",
@@ -75,7 +77,8 @@ public sealed class ProofModelDataTests
             Assert.That(meta.Is(META), Is.True);
             Assert.That(refusal.Is(REFUSAL), Is.True);
             Assert.That(refusal.Construct, Is.EqualTo("run_cmd"));
-            Assert.That(refusal.Index, Is.EqualTo(41));
+            Assert.That(refusal.Row, Is.EqualTo(41));
+            Assert.That(refusal.Id, Is.EqualTo("numina-04217"));
             Assert.That(check.Lines, Is.EqualTo(8_787_577));
             Assert.That(check.DuplicatesChecked, Is.True);
             Assert.That(meta.LeanGithash, Is.EqualTo(META.LeanGithash));

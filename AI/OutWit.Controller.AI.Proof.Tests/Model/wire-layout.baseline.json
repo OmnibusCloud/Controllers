@@ -2,6 +2,310 @@
   "comment": "The wire layout of OutWit.Controller.AI.Proof.Model: the Model package version and, for every MemoryPack type, its members in wire order with name, type and the value a new instance holds. Once a version of the package is published, its layouts change only behind a version fence (a new controller and Model version, whose payloads no reader of the old layout is ever handed): MemoryPack throws on a payload of more members than its reader knows, so appending a member is no compatible change on its own, and a member a sender may not have arrives as its type's default (null for a text or a list), never as its initializer. A member that is added, or changes its name, its type, its place or its default, is a wire change for a deployed fleet and for every application built against the package. Update this file in the same commit as the type (ProofModelWireLayoutTests prints the current layout when it differs).",
   "modelVersion": "0.1.0",
   "types": {
+    "ProofBatchData": [
+      "0: Verification: String = \"\"",
+      "1: EntriesBlobId: Guid = Guid.Empty",
+      "2: EntriesSha256: String = \"\"",
+      "3: EntriesBytes: Int64 = 0",
+      "4: EntryCount: Int32 = 0",
+      "5: Ticket: String = \"\"",
+      "6: RequiredControllerVersion: String = \"\"",
+      "7: IndexDigest: String = \"\"",
+      "8: ProfileId: String = \"\"",
+      "9: ProfileManifestSha256: String = \"\"",
+      "10: Options: ProofCheckOptionsData? = null",
+      "11: ProjectBlobId: Guid = Guid.Empty",
+      "12: ProjectSha256: String = \"\"",
+      "13: ProjectBytes: Int64 = 0"
+    ],
+    "ProofCapData": [
+      "0: Verification: String = \"\"",
+      "1: State: String = \"\"",
+      "2: MemoryBytes: Int64? = null",
+      "3: WallSeconds: Int64? = null",
+      "4: Machines: Int32? = null"
+    ],
+    "ProofCapsData": [
+      "0: MemoryBytes: Int64 = 0",
+      "1: WallSeconds: Int64 = 0"
+    ],
+    "ProofCertificateArchiveData": [
+      "0: Lean: String = \"\"",
+      "1: Platform: String = \"\"",
+      "2: Url: String = \"\"",
+      "3: Sha256: String = \"\""
+    ],
+    "ProofCertificateAxiomsData": [
+      "0: Result: String = \"\"",
+      "1: Used: List<String>? = null",
+      "2: Native: Int32? = null"
+    ],
+    "ProofCertificateChallengeData": [
+      "0: Source: String = \"\"",
+      "1: Catalogue: ProofChallengeCatalogueData? = null",
+      "2: Modules: List<ProofChallengeModuleData> = []",
+      "3: Options: List<ProofChallengeOptionData> = []",
+      "4: ThreadStackKb: Int64? = null",
+      "5: Sha256: String = \"\"",
+      "6: ExportSha256: String? = null",
+      "7: ExportBytes: Int64? = null"
+    ],
+    "ProofCertificateClaimData": [
+      "0: Theorems: List<ProofTheoremData> = []",
+      "1: Challenge: ProofCertificateChallengeData = new ProofCertificateChallengeData",
+      "2: PermittedAxioms: List<String> = []",
+      "3: AllowNative: Boolean = false"
+    ],
+    "ProofCertificateComparatorData": [
+      "0: ChallengeModule: String = \"\"",
+      "1: SolutionModule: String = \"\"",
+      "2: TheoremNames: List<String> = []",
+      "3: PermittedAxioms: List<String> = []",
+      "4: EnableNanoda: Boolean = false"
+    ],
+    "ProofCertificateCompiledData": [
+      "0: BlobSha256: String = \"\"",
+      "1: BlobBytes: Int64 = 0",
+      "2: Modules: Int32 = 0"
+    ],
+    "ProofCertificateData": [
+      "0: Outcome: String = \"\"",
+      "1: Execution: String = \"\"",
+      "2: Assurance: String = \"\"",
+      "3: AssuranceReasons: List<String> = []",
+      "4: Refusal: ProofCertificateRefusalData? = null",
+      "5: Claim: ProofCertificateClaimData = new ProofCertificateClaimData",
+      "6: Dimensions: ProofCertificateDimensionsData = new ProofCertificateDimensionsData",
+      "7: Inputs: ProofCertificateInputsData = new ProofCertificateInputsData",
+      "8: Versions: ProofCertificateVersionsData = new ProofCertificateVersionsData",
+      "9: Stages: ProofCertificateStagesData = new ProofCertificateStagesData",
+      "10: Recheck: ProofCertificateRecheckData = new ProofCertificateRecheckData",
+      "11: Messages: List<String> = []"
+    ],
+    "ProofCertificateDimensionsData": [
+      "0: StatementIntegrity: ProofCertificateStatementData = new ProofCertificateStatementData",
+      "1: AxiomIntegrity: ProofCertificateAxiomsData = new ProofCertificateAxiomsData",
+      "2: KernelVerification: ProofCertificateKernelsData = new ProofCertificateKernelsData",
+      "3: ExecutionIntegrity: ProofCertificateExecutionData = new ProofCertificateExecutionData",
+      "4: SourceProvenance: ProofCertificateSourceData = new ProofCertificateSourceData"
+    ],
+    "ProofCertificateExecutionData": [
+      "0: Result: String = \"\"",
+      "1: Binding: String = \"\"",
+      "2: Disputes: Int32 = 0",
+      "3: Lies: Int32 = 0"
+    ],
+    "ProofCertificateExportData": [
+      "0: BlobSha256: String = \"\"",
+      "1: BlobBytes: Int64 = 0",
+      "2: Compression: String = \"\"",
+      "3: Sha256: String = \"\"",
+      "4: Bytes: Int64 = 0",
+      "5: Verified: Boolean? = null",
+      "6: Meta: ProofExportMetaData? = null",
+      "7: Precheck: ProofExportCheckData? = null"
+    ],
+    "ProofCertificateFastData": [
+      "0: State: String = \"\"",
+      "1: Outcome: String? = null",
+      "2: Execution: String? = null",
+      "3: Modules: Int32? = null",
+      "4: Copies: Int32? = null",
+      "5: MachinesAgreed: Int32? = null",
+      "6: SettledBy: String? = null",
+      "7: Seconds: Double? = null",
+      "8: Trusted: String? = null"
+    ],
+    "ProofCertificateFullData": [
+      "0: State: String = \"\"",
+      "1: Outcome: String? = null",
+      "2: Verifications: List<ProofCertificateVerificationData> = []",
+      "3: Declarations: Int64? = null",
+      "4: Trusted: String? = null"
+    ],
+    "ProofCertificateInputsData": [
+      "0: Form: String = \"\"",
+      "1: ManifestSha256: String = \"\"",
+      "2: Export: ProofCertificateExportData? = null",
+      "3: Compiled: ProofCertificateCompiledData? = null"
+    ],
+    "ProofCertificateKernelData": [
+      "0: Name: String = \"\"",
+      "1: Version: String = \"\"",
+      "2: Verification: String = \"\"",
+      "3: Outcome: String = \"\"",
+      "4: MachinesAgreed: Int32 = 0"
+    ],
+    "ProofCertificateKernelsData": [
+      "0: Result: String = \"\"",
+      "1: Scope: String = \"\"",
+      "2: Kernels: List<ProofCertificateKernelData> = []"
+    ],
+    "ProofCertificateNanodaData": [
+      "0: Threads: Int32 = 0",
+      "1: Extensions: List<String> = []",
+      "2: PermittedAxioms: List<String> = []",
+      "3: AllowNative: Boolean = false"
+    ],
+    "ProofCertificateProfileData": [
+      "0: Id: String = \"\"",
+      "1: ManifestSha256: String = \"\"",
+      "2: MachinesAgreed: Int32 = 0",
+      "3: ReproducedFromSource: Boolean = false"
+    ],
+    "ProofCertificateRecheckData": [
+      "0: ComparatorConfig: ProofCertificateComparatorData = new ProofCertificateComparatorData",
+      "1: NanodaConfig: ProofCertificateNanodaData = new ProofCertificateNanodaData",
+      "2: Toolchains: List<ProofCertificateArchiveData> = []",
+      "3: Recipe: List<ProofCertificateRecipeStepData>? = null",
+      "4: Commands: List<String> = []",
+      "5: Artifacts: String = \"\"",
+      "6: Warning: String = \"\"",
+      "7: MeasuredSeconds: Double? = null"
+    ],
+    "ProofCertificateRecipeStepData": [
+      "0: Program: String = \"\"",
+      "1: Version: String = \"\"",
+      "2: Arguments: List<String> = []",
+      "3: Inputs: List<String> = []",
+      "4: Threads: Int32 = 0",
+      "5: MemoryBytes: Int64 = 0",
+      "6: WallSeconds: Int64 = 0"
+    ],
+    "ProofCertificateRefusalData": [
+      "0: Code: String = \"\"",
+      "1: Where: String = \"\"",
+      "2: Message: String = \"\""
+    ],
+    "ProofCertificateSourceData": [
+      "0: Result: String = \"\"",
+      "1: Project: ProofReplayManifestProjectData = new ProofReplayManifestProjectData",
+      "2: SourcesSha256: String? = null"
+    ],
+    "ProofCertificateStagesData": [
+      "0: Fast: ProofCertificateFastData = new ProofCertificateFastData",
+      "1: Full: ProofCertificateFullData = new ProofCertificateFullData"
+    ],
+    "ProofCertificateStateData": [
+      "0: Form: String = \"\"",
+      "1: Stages: String = \"\"",
+      "2: ProfilePinned: Boolean = false",
+      "3: Binding: String = \"\"",
+      "4: Profile: ProofStepData? = null",
+      "5: ChallengeExport: ProofStepData? = null",
+      "6: ExportCompiled: ProofStepData? = null",
+      "7: Fast: ProofStepData? = null",
+      "8: Caps: ProofStepData? = null",
+      "9: Precheck: ProofStepData? = null",
+      "10: Compare: ProofStepData? = null",
+      "11: Kernel: ProofStepData? = null"
+    ],
+    "ProofCertificateStatementData": [
+      "0: Result: String = \"\"",
+      "1: Matcher: String = \"\"",
+      "2: MatcherVersion: String = \"\"",
+      "3: IndependentMatchers: Int32 = 0"
+    ],
+    "ProofCertificateToolchainData": [
+      "0: Lean: String = \"\"",
+      "1: Archives: List<ProofProfileArchiveData> = []"
+    ],
+    "ProofCertificateVerificationData": [
+      "0: Verification: String = \"\"",
+      "1: Program: String = \"\"",
+      "2: Kernel: String = \"\"",
+      "3: Version: String = \"\"",
+      "4: Outcome: String = \"\"",
+      "5: Execution: String = \"\"",
+      "6: Ending: ProofEndingData? = null",
+      "7: CopiesAsked: Int32 = 0",
+      "8: CopiesCompleted: Int32 = 0",
+      "9: MachinesAgreed: Int32 = 0",
+      "10: SettledBy: String = \"\"",
+      "11: Seconds: Double? = null",
+      "12: PeakBytes: Int64? = null",
+      "13: Caps: ProofCapsData? = null",
+      "14: Sandboxes: List<ProofCountData> = []"
+    ],
+    "ProofCertificateVersionsData": [
+      "0: Lean: String = \"\"",
+      "1: Mathlib: String = \"\"",
+      "2: Profile: ProofCertificateProfileData? = null",
+      "3: Toolchain: ProofCertificateToolchainData = new ProofCertificateToolchainData",
+      "4: Controller: String = \"\"",
+      "5: Model: String = \"\""
+    ],
+    "ProofChallengeCatalogueData": [
+      "0: Id: String = \"\"",
+      "1: Revision: String = \"\"",
+      "2: Sha256: String = \"\""
+    ],
+    "ProofChallengeData": [
+      "0: Source: String = \"\"",
+      "1: Catalogue: ProofChallengeCatalogueData? = null",
+      "2: Modules: List<ProofChallengeModuleData> = []",
+      "3: Theorems: List<String> = []",
+      "4: Options: List<ProofChallengeOptionData> = []",
+      "5: ThreadStackKb: Int64? = null",
+      "6: Sha256: String = \"\""
+    ],
+    "ProofChallengeModuleData": [
+      "0: Name: String = \"\"",
+      "1: Text: String = \"\"",
+      "2: Sha256: String = \"\""
+    ],
+    "ProofChallengeOptionData": [
+      "0: Name: String = \"\"",
+      "1: Value: String = \"\""
+    ],
+    "ProofCheckOptionsData": [
+      "0: Profile: String = \"\"",
+      "1: MaxHeartbeats: Int64 = 0",
+      "2: HardCapSeconds: Int32 = 0",
+      "3: PermittedAxioms: List<String> = [3 item(s)]",
+      "4: AllowNative: Boolean = false",
+      "5: Confirm: ProofConfirm = All",
+      "6: ConfirmRate: Double = 1",
+      "7: RecheckRate: Double = 0.02"
+    ],
+    "ProofCheckPreflightData": [
+      "0: Runnable: Boolean = false",
+      "1: Rows: Int32 = 0",
+      "2: Accepted: Int32 = 0",
+      "3: Refused: Int32 = 0",
+      "4: BytesRead: Int64 = 0",
+      "5: BytesReadSha256: String = \"\"",
+      "6: Challenges: Int32 = 0",
+      "7: RefusalCodes: List<ProofCountData> = []",
+      "8: Refusals: List<ProofRefusalData> = []",
+      "9: OptionProblems: List<String> = []",
+      "10: Profile: String = \"\"",
+      "11: MaxHeartbeats: Int64 = 0",
+      "12: HardCapSeconds: Int32 = 0",
+      "13: PermittedAxioms: List<String> = []",
+      "14: AllowNative: Boolean = false",
+      "15: Confirm: ProofConfirm = All",
+      "16: ConfirmRate: Double = 0",
+      "17: RecheckRate: Double = 0",
+      "18: NominalCheckBoundSeconds: Int64 = 0",
+      "19: Packages: Int32 = 0",
+      "20: ItemsPerPackage: Int32 = 0",
+      "21: Messages: List<String> = []"
+    ],
+    "ProofCountData": [
+      "0: Name: String = \"\"",
+      "1: Count: Int32 = 0"
+    ],
+    "ProofEndingData": [
+      "0: ExitCode: Int32? = null",
+      "1: Signal: Int32? = null",
+      "2: Message: String = \"\""
+    ],
+    "ProofErrorData": [
+      "0: Line: Int32 = 0",
+      "1: Column: Int32 = 0",
+      "2: Message: String = \"\""
+    ],
     "ProofExportCheckData": [
       "0: Verdict: String = \"\"",
       "1: Line: Int64 = 0",
@@ -19,7 +323,8 @@
       "13: LongestLine: Int32 = 0",
       "14: LargestLiteralDigits: Int32 = 0",
       "15: DeepestTerm: Int32 = 0",
-      "16: DuplicatesChecked: Boolean = false"
+      "16: DuplicatesChecked: Boolean = false",
+      "17: DuplicatesSkippedReason: String? = null"
     ],
     "ProofExportMetaData": [
       "0: Verdict: String = \"\"",
@@ -30,13 +335,266 @@
       "5: Lean: String = \"\"",
       "6: LeanGithash: String = \"\""
     ],
-    "ProofRefusalData": [
+    "ProofItemData": [
       "0: Index: Int32 = 0",
-      "1: Field: String = \"\"",
-      "2: Line: Int32 = 0",
-      "3: Construct: String = \"\"",
+      "1: Id: String = \"\"",
+      "2: Challenge: String = \"\"",
+      "3: Solution: String = \"\"",
+      "4: Open: List<String> = []",
+      "5: Expected: String = \"none\"",
+      "6: Tags: String = \"\""
+    ],
+    "ProofProfileArchiveData": [
+      "0: Platform: String = \"\"",
+      "1: Url: String = \"\"",
+      "2: Sha256: String = \"\"",
+      "3: Bytes: Int64 = 0"
+    ],
+    "ProofProfileAssetData": [
+      "0: Url: String = \"\"",
+      "1: Sha256: String = \"\"",
+      "2: Bytes: Int64 = 0"
+    ],
+    "ProofProfileCacheData": [
+      "0: Endpoint: String = \"\"",
+      "1: Container: String = \"\"",
+      "2: Files: Int32 = 0",
+      "3: Bytes: Int64 = 0",
+      "4: Ltar: List<ProofProfileLtarData> = []"
+    ],
+    "ProofProfileData": [
+      "0: Id: String = \"\"",
+      "1: Lean: ProofProfileLeanData = new ProofProfileLeanData",
+      "2: Mathlib: ProofProfileMathlibData = new ProofProfileMathlibData",
+      "3: Cache: ProofProfileCacheData = new ProofProfileCacheData",
+      "4: Asset: ProofProfileAssetData? = null",
+      "5: Environment: ProofProfileEnvironmentData = new ProofProfileEnvironmentData",
+      "6: MachinesAgreed: Int32 = 0",
+      "7: ReproducedFromSource: Boolean = false"
+    ],
+    "ProofProfileEnvironmentData": [
+      "0: Files: Int32 = 0",
+      "1: Bytes: Int64 = 0",
+      "2: ManifestSha256: String = \"\"",
+      "3: ByKind: List<ProofProfileKindData> = []"
+    ],
+    "ProofProfileKindData": [
+      "0: Kind: String = \"\"",
+      "1: Sha256: String = \"\""
+    ],
+    "ProofProfileLeanData": [
+      "0: Version: String = \"\"",
+      "1: Githash: String = \"\"",
+      "2: Archives: List<ProofProfileArchiveData> = []"
+    ],
+    "ProofProfileLtarData": [
+      "0: Key: String = \"\"",
+      "1: Sha256: String = \"\"",
+      "2: Bytes: Int64 = 0"
+    ],
+    "ProofProfileMathlibData": [
+      "0: Commit: String = \"\"",
+      "1: Tag: String? = null"
+    ],
+    "ProofRefusalData": [
+      "0: Row: Int32 = 0",
+      "1: Id: String = \"\"",
+      "2: Field: String = \"\"",
+      "3: Line: Int32 = 0",
+      "4: Construct: String = \"\"",
+      "5: Code: String = \"\"",
+      "6: Reason: String = \"\""
+    ],
+    "ProofReplayManifestCompiledData": [
+      "0: BlobSha256: String = \"\"",
+      "1: BlobBytes: Int64 = 0",
+      "2: Archive: String = \"\"",
+      "3: Modules: List<ProofReplayManifestModuleData> = []"
+    ],
+    "ProofReplayManifestData": [
+      "0: Form: String = \"\"",
+      "1: Lean: String = \"\"",
+      "2: LeanGithash: String = \"\"",
+      "3: Mathlib: String = \"\"",
+      "4: Project: ProofReplayManifestProjectData = new ProofReplayManifestProjectData",
+      "5: Theorems: List<String> = []",
+      "6: Export: ProofReplayManifestExportData? = null",
+      "7: Compiled: ProofReplayManifestCompiledData? = null",
+      "8: Sources: ProofReplayManifestSourcesData? = null"
+    ],
+    "ProofReplayManifestExportData": [
+      "0: BlobSha256: String = \"\"",
+      "1: BlobBytes: Int64 = 0",
+      "2: Compression: String = \"\"",
+      "3: Sha256: String = \"\"",
+      "4: Bytes: Int64 = 0",
+      "5: Command: String = \"\""
+    ],
+    "ProofReplayManifestModuleData": [
+      "0: Module: String = \"\"",
+      "1: Olean: String? = null",
+      "2: OleanServer: String? = null",
+      "3: OleanPrivate: String? = null",
+      "4: Ir: String? = null"
+    ],
+    "ProofReplayManifestProjectData": [
+      "0: Name: String = \"\"",
+      "1: Url: String = \"\"",
+      "2: Commit: String = \"\""
+    ],
+    "ProofReplayManifestSourcesData": [
+      "0: Sha256: String = \"\"",
+      "1: Bytes: Int64 = 0"
+    ],
+    "ProofReplayOptionsData": [
+      "0: Stages: ProofStages = Full",
+      "1: PermittedAxioms: List<String> = [3 item(s)]",
+      "2: AllowNative: Boolean = false",
+      "3: MemoryCapMb: Int32 = 0",
+      "4: WallCapMinutes: Int32 = 0"
+    ],
+    "ProofReplayPreflightData": [
+      "0: Runnable: Boolean = false",
+      "1: Form: String = \"\"",
+      "2: Stages: String = \"\"",
+      "3: ManifestProblems: List<String> = []",
+      "4: BlobBytes: Int64 = 0",
+      "5: BlobSha256Matches: Boolean = false",
+      "6: MetaLine: String = \"\"",
+      "7: ChallengeRefusals: List<ProofRefusalData> = []",
+      "8: Theorems: List<String> = []",
+      "9: PermittedAxioms: List<String> = []",
+      "10: AllowNative: Boolean = false",
+      "11: ProfileId: String = \"\"",
+      "12: ProfileState: String = \"\"",
+      "13: Caps: List<ProofCapData> = []",
+      "14: Messages: List<String> = []"
+    ],
+    "ProofResultBatchData": [
+      "0: ResultsBlobId: Guid = Guid.Empty",
+      "1: Sha256: String = \"\"",
+      "2: SizeBytes: Int64 = 0",
+      "3: ResultCount: Int32 = 0",
+      "4: Ticket: String = \"\"",
+      "5: FaultCode: String = \"\"",
+      "6: FaultMessage: String = \"\"",
+      "7: Degree: Int32 = 0",
+      "8: Kills: Int32 = 0",
+      "9: Restarts: Int32 = 0",
+      "10: PeakBytes: Int64? = null"
+    ],
+    "ProofResultData": [
+      "0: Index: Int32 = 0",
+      "1: Id: String = \"\"",
+      "2: Ticket: String = \"\"",
+      "3: Status: String = \"\"",
       "4: Code: String = \"\"",
-      "5: Reason: String = \"\""
+      "5: Verdict: String = \"\"",
+      "6: Execution: String = \"\"",
+      "7: Path: String = \"\"",
+      "8: Error: ProofErrorData? = null",
+      "9: ErrorKind: String = \"\"",
+      "10: Errors: Int32 = 0",
+      "11: Axioms: List<String> = []",
+      "12: Heartbeats: Int64? = null",
+      "13: ExportSha256: String? = null",
+      "14: ExportBytes: Int64? = null",
+      "15: Seconds: Double? = null"
+    ],
+    "ProofRowAnswerData": [
+      "0: Verdict: String = \"\"",
+      "1: Execution: String = \"\"",
+      "2: Path: String = \"\"",
+      "3: Copies: Int32 = 0",
+      "4: Machines: Int32 = 0",
+      "5: Dispute: String = \"\""
+    ],
+    "ProofRowConfirmationData": [
+      "0: Result: String = \"\"",
+      "1: Code: String = \"\"",
+      "2: SettledBy: String = \"\"",
+      "3: Copies: Int32 = 0",
+      "4: Machines: Int32 = 0"
+    ],
+    "ProofRowStateData": [
+      "0: Status: String = \"\"",
+      "1: Code: String = \"\"",
+      "2: First: ProofRowAnswerData? = null",
+      "3: Recheck: ProofRowAnswerData? = null",
+      "4: Dispute: ProofRowAnswerData? = null",
+      "5: Confirmation: ProofRowConfirmationData? = null",
+      "6: Expected: String = \"\"",
+      "7: Binding: String = \"\""
+    ],
+    "ProofRuntimeDiagnosticsData": [
+      "0: ControllerVersion: String = \"\"",
+      "1: Platform: String = \"\"",
+      "2: ToolchainsHeld: List<String> = []",
+      "3: ProfilesHeld: List<String> = []",
+      "4: FreeDiskBytes: Int64 = 0",
+      "5: MemoryBytes: Int64 = 0",
+      "6: AvailableMemoryBytes: Int64 = 0",
+      "7: CommitLimitBytes: Int64 = 0",
+      "8: CommitChargedBytes: Int64 = 0",
+      "9: Sandbox: String = \"\"",
+      "10: SandboxProblem: String = \"\"",
+      "11: CheckDegree: Int32 = 0",
+      "12: DegreeReason: String = \"\""
+    ],
+    "ProofStepData": [
+      "0: Step: String = \"\"",
+      "1: Execution: String = \"\"",
+      "2: Outcome: String = \"\"",
+      "3: Refusal: String = \"\"",
+      "4: SettledBy: String = \"\"",
+      "5: Dispute: String = \"\"",
+      "6: CopiesAsked: Int32 = 0",
+      "7: CopiesCompleted: Int32 = 0",
+      "8: MachinesAgreed: Int32 = 0",
+      "9: Axioms: List<String> = []"
+    ],
+    "ProofTheoremData": [
+      "0: Name: String = \"\"",
+      "1: Axioms: List<String>? = null"
+    ],
+    "ProofVerificationPackageData": [
+      "0: Verification: String = \"\"",
+      "1: Ticket: String = \"\"",
+      "2: RequiredControllerVersion: String = \"\"",
+      "3: ExportBlobId: Guid = Guid.Empty",
+      "4: ExportBlobSha256: String = \"\"",
+      "5: ExportBlobBytes: Int64 = 0",
+      "6: ExportCompression: String = \"\"",
+      "7: ExportSha256: String = \"\"",
+      "8: ExportBytes: Int64 = 0",
+      "9: ChallengeExportBlobId: Guid = Guid.Empty",
+      "10: ChallengeExportSha256: String = \"\"",
+      "11: ChallengeExportBytes: Int64 = 0",
+      "12: Lean: String = \"\"",
+      "13: LeanGithash: String = \"\"",
+      "14: Theorems: List<String> = []",
+      "15: Caps: ProofCapsData = new ProofCapsData",
+      "16: PermittedAxioms: List<String> = []",
+      "17: AllowNative: Boolean = false"
+    ],
+    "ProofVerificationResultData": [
+      "0: Verification: String = \"\"",
+      "1: Ticket: String = \"\"",
+      "2: FaultCode: String = \"\"",
+      "3: FaultMessage: String = \"\"",
+      "4: Precheck: ProofExportCheckData? = null",
+      "5: ExportSha256: String? = null",
+      "6: ChallengeExportSha256: String? = null",
+      "7: Refusal: String = \"\"",
+      "8: Ending: ProofEndingData? = null",
+      "9: Execution: String = \"\"",
+      "10: Outcome: String = \"\"",
+      "11: Theorems: List<ProofTheoremData> = []",
+      "12: Modules: Int32 = 0",
+      "13: Seconds: Double? = null",
+      "14: PeakBytes: Int64? = null",
+      "15: Caps: ProofCapsData? = null",
+      "16: Sandbox: String = \"\""
     ]
   }
 }

@@ -2,6 +2,11 @@ using System.Reflection;
 using System.Text.Json;
 using MemoryPack;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Certificate;
+using OutWit.Controller.AI.Proof.Model.Challenge;
+using OutWit.Controller.AI.Proof.Model.Manifest;
+using OutWit.Controller.AI.Proof.Model.Profile;
+using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Model;
@@ -30,9 +35,76 @@ public sealed class ProofModelWireLayoutTests
     /// </summary>
     private static readonly IReadOnlyDictionary<string, int> FIRST_LAYOUT_MEMBERS = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        [nameof(ProofExportCheckData)] = 17,
+        [nameof(ProofBatchData)] = 14,
+        [nameof(ProofCapData)] = 5,
+        [nameof(ProofCapsData)] = 2,
+        [nameof(ProofCertificateArchiveData)] = 4,
+        [nameof(ProofCertificateAxiomsData)] = 3,
+        [nameof(ProofCertificateChallengeData)] = 8,
+        [nameof(ProofCertificateClaimData)] = 4,
+        [nameof(ProofCertificateComparatorData)] = 5,
+        [nameof(ProofCertificateCompiledData)] = 3,
+        [nameof(ProofCertificateData)] = 12,
+        [nameof(ProofCertificateDimensionsData)] = 5,
+        [nameof(ProofCertificateExecutionData)] = 4,
+        [nameof(ProofCertificateExportData)] = 8,
+        [nameof(ProofCertificateFastData)] = 9,
+        [nameof(ProofCertificateFullData)] = 5,
+        [nameof(ProofCertificateInputsData)] = 4,
+        [nameof(ProofCertificateKernelData)] = 5,
+        [nameof(ProofCertificateKernelsData)] = 3,
+        [nameof(ProofCertificateNanodaData)] = 4,
+        [nameof(ProofCertificateProfileData)] = 4,
+        [nameof(ProofCertificateRecheckData)] = 8,
+        [nameof(ProofCertificateRecipeStepData)] = 7,
+        [nameof(ProofCertificateRefusalData)] = 3,
+        [nameof(ProofCertificateSourceData)] = 3,
+        [nameof(ProofCertificateStagesData)] = 2,
+        [nameof(ProofCertificateStateData)] = 12,
+        [nameof(ProofCertificateStatementData)] = 4,
+        [nameof(ProofCertificateToolchainData)] = 2,
+        [nameof(ProofCertificateVerificationData)] = 15,
+        [nameof(ProofCertificateVersionsData)] = 6,
+        [nameof(ProofChallengeCatalogueData)] = 3,
+        [nameof(ProofChallengeData)] = 7,
+        [nameof(ProofChallengeModuleData)] = 3,
+        [nameof(ProofChallengeOptionData)] = 2,
+        [nameof(ProofCheckOptionsData)] = 8,
+        [nameof(ProofCheckPreflightData)] = 22,
+        [nameof(ProofCountData)] = 2,
+        [nameof(ProofEndingData)] = 3,
+        [nameof(ProofErrorData)] = 3,
+        [nameof(ProofExportCheckData)] = 18,
         [nameof(ProofExportMetaData)] = 7,
-        [nameof(ProofRefusalData)] = 6
+        [nameof(ProofItemData)] = 7,
+        [nameof(ProofProfileArchiveData)] = 4,
+        [nameof(ProofProfileAssetData)] = 3,
+        [nameof(ProofProfileCacheData)] = 5,
+        [nameof(ProofProfileData)] = 8,
+        [nameof(ProofProfileEnvironmentData)] = 4,
+        [nameof(ProofProfileKindData)] = 2,
+        [nameof(ProofProfileLeanData)] = 3,
+        [nameof(ProofProfileLtarData)] = 3,
+        [nameof(ProofProfileMathlibData)] = 2,
+        [nameof(ProofRefusalData)] = 7,
+        [nameof(ProofReplayManifestCompiledData)] = 4,
+        [nameof(ProofReplayManifestData)] = 9,
+        [nameof(ProofReplayManifestExportData)] = 6,
+        [nameof(ProofReplayManifestModuleData)] = 5,
+        [nameof(ProofReplayManifestProjectData)] = 3,
+        [nameof(ProofReplayManifestSourcesData)] = 2,
+        [nameof(ProofReplayOptionsData)] = 5,
+        [nameof(ProofReplayPreflightData)] = 15,
+        [nameof(ProofResultBatchData)] = 11,
+        [nameof(ProofResultData)] = 16,
+        [nameof(ProofRowAnswerData)] = 6,
+        [nameof(ProofRowConfirmationData)] = 5,
+        [nameof(ProofRowStateData)] = 8,
+        [nameof(ProofRuntimeDiagnosticsData)] = 13,
+        [nameof(ProofStepData)] = 10,
+        [nameof(ProofTheoremData)] = 2,
+        [nameof(ProofVerificationPackageData)] = 18,
+        [nameof(ProofVerificationResultData)] = 17
     };
 
     #endregion

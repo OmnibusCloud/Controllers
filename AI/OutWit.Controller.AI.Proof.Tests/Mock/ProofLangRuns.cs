@@ -146,7 +146,7 @@ internal static class ProofLangRuns
         if (refusal.Construct.Length > CONSTRUCT_CHARACTERS || refusal.Construct.Any(char.IsControl))
             Assert.Fail($"a construct that is not one short plain line: {Shown(refusal.Construct)}");
 
-        if (refusal.Line < 0 || refusal.Line > lines || refusal.Index != 0 || refusal.Field.Length != 0)
+        if (refusal.Line < 0 || refusal.Line > lines || refusal.Row != 0 || refusal.Id.Length != 0 || refusal.Field.Length != 0)
             Assert.Fail($"a refusal out of its text: {refusal}, line {refusal.Line} of {lines}");
     }
 
