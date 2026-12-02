@@ -56,6 +56,8 @@ public sealed class ProofPlanChecksTests
     [TestCase(100, 0.07, 50)]
     [TestCase(1000, 0.07, 70)]
     [TestCase(1000, 0.5, 500)]
+    [TestCase(100, 0.55, 55)]
+    [TestCase(100, 0.56, 56)]
     [TestCase(10, 1e-9, 10)]
     public void TheShareIsAtLeastFiftyAndNeverMoreThanTheEligibleTest(int eligible, double rate, int sampled)
     {
@@ -156,6 +158,7 @@ public sealed class ProofPlanChecksTests
         var plan = ProofPlanChecks.Plan(JOB, Options(confirm: ProofConfirm.Sample, confirmRate: 0.25), rows);
         var again = ProofPlanChecks.Plan(JOB, Options(confirm: ProofConfirm.Sample, confirmRate: 0.25), rows);
         var none = ProofPlanChecks.Plan(JOB, Options(confirm: ProofConfirm.Sample, confirmRate: 0), rows);
+        var exact = ProofPlanChecks.Plan(JOB, Options(confirm: ProofConfirm.Sample, confirmRate: 0.07), Rows(rejected: 0, accepted: 100));
         var asked = plan.Confirmations.SelectMany(confirmation => confirmation.Rows).Order().ToList();
 
         Assert.Multiple(() =>
@@ -165,6 +168,7 @@ public sealed class ProofPlanChecksTests
             Assert.That(again.NotAsked, Is.EqualTo(plan.NotAsked), "the same job, the same sample");
             Assert.That(none.Confirmations, Is.Empty);
             Assert.That(none.NotAsked, Is.EqualTo(Accepted(rows)));
+            Assert.That(exact.Confirmations, Has.Count.EqualTo(7), "7 % of 100 is 7, not the 8 of a product in double");
             Assert.That(ProofPlanSample.Select(ProofPlanSample.CONFIRM, JOB, Enumerable.Range(0, 1000), 100),
                 Is.Not.EqualTo(ProofPlanSample.Select(ProofPlanSample.RECHECK, JOB, Enumerable.Range(0, 1000), 100)), "the two samples are drawn apart");
         });
