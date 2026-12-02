@@ -9,7 +9,9 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// counted as foreign and otherwise ignored. It keeps the errors (each text cut to a bound) and
 /// the whole texts of the information messages that stand where the controller's report stands
 /// (the first column of the report's line); warnings and other information are counted only.
-/// Nothing a line holds makes it throw.
+/// Nothing a line holds makes it throw. The messages a pooled process answers with come in
+/// another form, and are mapped into Lean's own words and places before they are taken
+/// (<see cref="Message"/>), so that one reader and one classifier serve both paths.
 /// </summary>
 internal sealed class ProofLeanOutput : Processes.IProofProcessSink
 {
@@ -83,12 +85,60 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
             return;
         }
 
-        var message = Read(line, out var text);
-        if (message == null)
+        if (!Read(line, out var severity, out var place, out var endLine, out var file, out var text))
         {
             Unreadable++;
             return;
         }
+
+        Message(severity, place.Line, place.Column, endLine, file, text);
+    }
+
+    /// <inheritdoc />
+    public void Overlong(long length)
+    {
+        OverlongLines++;
+    }
+
+    /// <summary>
+    /// Takes one message in Lean's own words and places: its severity as <c>lean --json</c> names it
+    /// (<c>information</c>, <c>warning</c>, <c>error</c>), its line in the text (the first is 1)
+    /// and column (the first is 0), the line it ends on (0: none), the file it is about and its
+    /// whole text. A reader of another form of the same messages maps them into these first. A
+    /// severity of another name, or a place before the text, is counted as unreadable.
+    /// </summary>
+    /// <param name="severity">The severity's word.</param>
+    /// <param name="line">The line it starts on.</param>
+    /// <param name="column">The column it starts at.</param>
+    /// <param name="endLine">The line it ends on; 0 when none was given.</param>
+    /// <param name="fileName">The file it is about; empty when none was given.</param>
+    /// <param name="text">What it says, whole.</param>
+    public void Message(string severity, int line, int column, int endLine, string fileName, string text)
+    {
+        ProofLeanSeverity? kind = severity switch
+        {
+            "information" => ProofLeanSeverity.Information,
+            "warning" => ProofLeanSeverity.Warning,
+            "error" => ProofLeanSeverity.Error,
+            _ => null
+        };
+        if (kind == null || line < 1 || column < 0)
+        {
+            Unreadable++;
+            return;
+        }
+
+        var message = new ProofLeanMessage
+        {
+            Order = m_order++,
+            Severity = kind.Value,
+            Line = line,
+            Column = column,
+            EndLine = Math.Max(0, endLine),
+            FileName = Cut(fileName),
+            Text = Cut(text),
+            IsBudget = kind == ProofLeanSeverity.Error && BUDGET.Any(words => text.Contains(words, StringComparison.Ordinal))
+        };
 
         switch (message.Severity)
         {
@@ -113,70 +163,63 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
         }
     }
 
-    /// <inheritdoc />
-    public void Overlong(long length)
+    /// <summary>Counts a message of another form that could not be read as one.</summary>
+    public void Unread()
     {
-        OverlongLines++;
+        Unreadable++;
     }
 
-    #endregion
-
-    #region Tools
-
-    /// <summary>One message of Lean's, or null when the line is not one; its whole text beside it.</summary>
-    private ProofLeanMessage? Read(string line, out string text)
-    {
-        text = "";
-        try
-        {
-            using var document = JsonDocument.Parse(line, OPTIONS);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty(SEVERITY, out var severity) || severity.ValueKind != JsonValueKind.String
-                || !root.TryGetProperty(DATA, out var data) || data.ValueKind != JsonValueKind.String
-                || !Place(root, POSITION, out var line0, out var column0))
-                return null;
-
-            ProofLeanSeverity? kind = severity.GetString() switch
-            {
-                "information" => ProofLeanSeverity.Information,
-                "warning" => ProofLeanSeverity.Warning,
-                "error" => ProofLeanSeverity.Error,
-                _ => null
-            };
-            if (kind == null || line0 < 1 || column0 < 0)
-                return null;
-
-            Place(root, END_POSITION, out var endLine, out _);
-            var whole = data.GetString() ?? "";
-            var file = root.TryGetProperty(FILE_NAME, out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() ?? "" : "";
-            text = whole;
-            return new ProofLeanMessage
-            {
-                Order = m_order++,
-                Severity = kind.Value,
-                Line = line0,
-                Column = column0,
-                EndLine = Math.Max(0, endLine),
-                FileName = Cut(file),
-                Text = Cut(whole),
-                IsBudget = kind == ProofLeanSeverity.Error && BUDGET.Any(words => whole.Contains(words, StringComparison.Ordinal))
-            };
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Reads a place (<c>{"line": n, "column": n}</c>) of a message.</summary>
-    private static bool Place(JsonElement root, string name, out int line, out int column)
+    /// <summary>
+    /// Reads a place of a message: a member that is an object <c>{"line": n, "column": n}</c> of
+    /// two whole numbers, as <c>lean --json</c> and the read-eval-print loop both write it.
+    /// </summary>
+    /// <param name="root">The message.</param>
+    /// <param name="name">The member: <c>pos</c> or <c>endPos</c>.</param>
+    /// <param name="line">The line; 0 when there is no place.</param>
+    /// <param name="column">The column; 0 when there is no place.</param>
+    /// <returns>Whether the member is a place.</returns>
+    public static bool Place(JsonElement root, string name, out int line, out int column)
     {
         line = 0;
         column = 0;
         return root.TryGetProperty(name, out var place) && place.ValueKind == JsonValueKind.Object
             && place.TryGetProperty(LINE, out var lineValue) && lineValue.ValueKind == JsonValueKind.Number && lineValue.TryGetInt32(out line)
             && place.TryGetProperty(COLUMN, out var columnValue) && columnValue.ValueKind == JsonValueKind.Number && columnValue.TryGetInt32(out column);
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>The members of one message of <c>lean --json</c>; false when the line is not one.</summary>
+    private static bool Read(string line, out string severity, out (int Line, int Column) place, out int endLine, out string file, out string text)
+    {
+        severity = "";
+        place = default;
+        endLine = 0;
+        file = "";
+        text = "";
+        try
+        {
+            using var document = JsonDocument.Parse(line, OPTIONS);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty(SEVERITY, out var word) || word.ValueKind != JsonValueKind.String
+                || !root.TryGetProperty(DATA, out var data) || data.ValueKind != JsonValueKind.String
+                || !Place(root, POSITION, out var startLine, out var startColumn))
+                return false;
+
+            Place(root, END_POSITION, out endLine, out _);
+            severity = word.GetString() ?? "";
+            place = (startLine, startColumn);
+            file = root.TryGetProperty(FILE_NAME, out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() ?? "" : "";
+            text = data.GetString() ?? "";
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string Cut(string text)

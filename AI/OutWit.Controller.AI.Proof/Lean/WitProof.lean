@@ -7,17 +7,25 @@ once a toolchain, whatever the profile's library is. ASCII only, on purpose.
   #wit_proof_measure "<part>" in <command>
       elaborates the command, and records the heartbeats it used on the thread that elaborates it
       (the counter Lean's own `maxHeartbeats` budget reads; started with `-DElab.async=false`,
-      that is the command's own thread) and the nanoseconds it took. It says nothing.
+      that is the command's own thread) and the nanoseconds it took, under the nonce of the text
+      being read. It says nothing.
 
   #wit_proof_report <solution> <challenge>
       says, in one information message, what the solution declared against the challenge's
       theorem: the kind of either constant, whether the solution's type and universe parameters
       are the challenge's, the axioms the solution rests on (those that stand for a native
       evaluation named again apart), the hashes of the solution's type and value and of the
-      challenge's type, and what each measured part cost. The message is one JSON object of the
-      form `witproof-report/1` (reportFormat); it repeats the value of the process's environment
-      variable WIT_PROOF_NONCE, which the text an item becomes does not hold. The records of the
-      measured parts are cleared, so that a process may take another text after it.
+      challenge's type, and what each measured part of the text cost. The message is one JSON
+      object of the form `witproof-report/1` (reportFormat); it repeats the nonce of the text,
+      which the text does not hold. The records of the measured parts are cleared, so that a
+      process may take another text after it.
+
+The nonce of the text being read: the value of the process's environment variable
+WIT_PROOF_NONCE (a process that reads one text); when that is not set, what the file named by
+the variable WIT_PROOF_NONCE_FILE holds (a process that reads one text after another, the
+controller's pool: the file is written anew before each text is given). A record is kept under
+the nonce of the text it was measured in, and a report reads only the records of its own nonce:
+what an earlier text measured (one whose report never ran) never reaches the report of another.
 -/
 import Lean
 
@@ -28,11 +36,34 @@ namespace WitProof
 /-- The form of the report: a reader takes no other. -/
 def reportFormat : String := "witproof-report/1"
 
-/-- The variable of the process's environment whose value the report repeats. -/
+/-- The variable of the process's environment that holds the nonce, for a process that reads one text. -/
 def nonceVariable : String := "WIT_PROOF_NONCE"
 
-/-- What each measured part cost, in the order measured: its label, heartbeats, nanoseconds. -/
-initialize measured : IO.Ref (Array (Prod String (Prod Nat Nat))) <- IO.mkRef #[]
+/--
+The variable of the process's environment that names a file holding the nonce, for a process
+that reads one text after another: the file holds the nonce of the text being read. Read only
+when the other variable is not set.
+-/
+def nonceFileVariable : String := "WIT_PROOF_NONCE_FILE"
+
+/--
+What each measured part cost, in the order measured: its label, heartbeats, nanoseconds; with
+the nonce of the text the records were made in.
+-/
+initialize measured : IO.Ref (Prod String (Array (Prod String (Prod Nat Nat)))) <- IO.mkRef ("", #[])
+
+/-- The nonce of the text being read: the first variable's value, else what the file the second names holds, else empty. -/
+def currentNonce : IO String := do
+  let direct := (<- IO.getEnv nonceVariable).getD ""
+  if !direct.isEmpty then
+    return direct
+  let path := (<- IO.getEnv nonceFileVariable).getD ""
+  if path.isEmpty then
+    return ""
+  try
+    IO.FS.readFile (System.FilePath.mk path)
+  catch _ =>
+    return ""
 
 /-- The kind of a constant, as the report names it. -/
 def kindOf (info : Option ConstantInfo) : String :=
@@ -80,7 +111,11 @@ elab "#wit_proof_measure " label:str " in " cmd:command : command => do
   finally
     let h1 <- IO.getNumHeartbeats
     let t1 <- IO.monoNanosNow
-    measured.modify (fun marks => marks.push (label.getString, h1 - h0, t1 - t0))
+    -- Read after the count: what reading the nonce costs is never the command's.
+    let nonce <- currentNonce
+    let mark := (label.getString, h1 - h0, t1 - t0)
+    measured.modify (fun entry =>
+      if entry.1 == nonce then (entry.1, entry.2.push mark) else (nonce, #[mark]))
 
 elab "#wit_proof_report " sol:ident chal:ident : command => do
   let env <- getEnv
@@ -95,9 +130,10 @@ elab "#wit_proof_report " sol:ident chal:ident : command => do
     match s with
     | some _ => collectAxioms solName
     | none => pure #[]
-  let marks <- measured.get
-  measured.set #[]
-  let nonce := (<- IO.getEnv nonceVariable).getD ""
+  let nonce <- currentNonce
+  let entry <- measured.get
+  let marks := if entry.1 == nonce then entry.2 else #[]
+  measured.set ("", #[])
   let fields : List (Prod String Json) := [
     ("format", Json.str reportFormat),
     ("nonce", Json.str nonce),
