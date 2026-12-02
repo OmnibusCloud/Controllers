@@ -11,7 +11,8 @@ namespace OutWit.Controller.AI.Proof.Challenge;
 /// each, and the challenge as it came, at the top level, so that its theorem has the name a
 /// solution's theorem has. Nothing of the controller's own stands in it: it does not import the
 /// controller's module and measures nothing. The same header, entries and challenge give the same
-/// bytes on every machine; its version is <see cref="ProofChallengeKey.ASSEMBLER"/>.
+/// bytes on every machine. Its form is part of the assembler's version in the challenge key
+/// (<see cref="ProofLangAssembler.VERSION"/>): a change of it is a new version there.
 /// </summary>
 internal static class ProofChallengeText
 {

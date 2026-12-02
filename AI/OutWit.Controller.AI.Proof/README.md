@@ -264,13 +264,11 @@ environment, and takes its share of the machine as a checking process does.
 
 ### The challenges
 
-Items are grouped by their challenge's key (`ProofChallengeKey`), not by its text: the SHA-256 of
-a canonical encoding of the profile's manifest digest, the version of the assembly of a
-challenge's text, the challenge's text, the item's `open` entries in order, and the challenge's
-budget (the profile's 200,000 heartbeats). The encoding names itself first, then gives each text
-as its length in bytes (eight bytes, little-endian) and its UTF-8 bytes, the entries as their
-count and each entry so, and the budget as eight bytes: no two sets of fields encode alike. Each
-key's challenge is elaborated once, alone (`ProofChallengeText`: the profile's imports, the
+Items are grouped by their challenge's key, not by its text: the model's `ProofKeys.Challenge`
+(`ProofChallengeExport.Key`) over the profile's manifest digest, the assembler's version
+(`ProofLangAssembler.VERSION`, of which the text a challenge is elaborated alone in is a part),
+the challenge's text, the item's `open` entries in order, and the challenge's budget (the
+profile's 200,000 heartbeats, never the item's). Each key's challenge is elaborated once, alone (`ProofChallengeText`: the profile's imports, the
 profile's budget, the profile's namespaces and the item's entries, the challenge at the top level,
 nothing of the controller's own), by a fresh `lean` that writes its module, and exported as a
 solution's export is (`ProofChallengeExport`). A challenge that gives an error does not elaborate

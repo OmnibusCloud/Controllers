@@ -59,16 +59,16 @@ public sealed class ProofChallengeGoldenTests
         var folder = Path.Combine(ProofLeanData.Work(), "challenges");
         var items = ProofLeanGolden.Items(Path.Combine(folder, "items")).Where(item => item.Challenge != null).ToList();
         var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = ProofLangHeader.CHALLENGE_MAX_HEARTBEATS };
-        var keyed = items.Select(item => (Item: item, Key: ProofChallengeKey.Of(PROFILE, item.Challenge!, item.Open))).ToList();
+        var keyed = items.Select(item => (Item: item, Key: ProofChallengeExport.Key(PROFILE, item.Challenge!, item.Open))).ToList();
         var requests = keyed.Select(entry => new ProofChallengeRequest
         {
             Key = entry.Key,
             Header = header,
             Challenge = entry.Item.Challenge!,
             Open = entry.Item.Open,
-            Folder = Path.Combine(folder, entry.Key.Value[..16])
+            Folder = Path.Combine(folder, entry.Key[..16])
         }).ToList();
-        var byKey = keyed.GroupBy(entry => entry.Key.Value, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Select(entry => entry.Item).ToList(), StringComparer.Ordinal);
+        var byKey = keyed.GroupBy(entry => entry.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Select(entry => entry.Item).ToList(), StringComparer.Ordinal);
 
         var watch = Stopwatch.StartNew();
         var results = ProofChallengeExport.Set(m_setup, requests, ProofLeanData.Degree());

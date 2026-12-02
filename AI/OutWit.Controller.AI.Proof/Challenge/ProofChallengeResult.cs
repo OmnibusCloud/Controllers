@@ -13,8 +13,8 @@ internal sealed class ProofChallengeResult
 {
     #region Properties
 
-    /// <summary>The challenge's key.</summary>
-    public required ProofChallengeKey Key { get; init; }
+    /// <summary>The challenge's key (<see cref="ProofChallengeExport.Key"/>).</summary>
+    public required string Key { get; init; }
 
     /// <summary>
     /// <see cref="ProofCheckVerdict.Accepted"/> when the challenge elaborated without an error

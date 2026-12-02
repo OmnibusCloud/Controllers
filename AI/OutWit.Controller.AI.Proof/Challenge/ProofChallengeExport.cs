@@ -3,13 +3,16 @@ using System.Text;
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
+using OutWit.Controller.AI.Proof.Model.Keys;
+using OutWit.Controller.AI.Proof.Model.Lang;
 using OutWit.Controller.AI.Proof.Processes;
 
 namespace OutWit.Controller.AI.Proof.Challenge;
 
 /// <summary>
-/// The export of a challenge, made once for each challenge key and serving every confirmation of
-/// the items of that key: the challenge elaborated alone (<see cref="ProofChallengeText"/>) by a
+/// The export of a challenge, made once for each challenge key (the model's
+/// <see cref="ProofKeys.Challenge"/>, <see cref="Key"/>) and serving every confirmation of the items
+/// of that key: the challenge elaborated alone (<see cref="ProofChallengeText"/>) by a
 /// fresh <c>lean</c> under the profile's budget, writing its compiled module, and exported by the
 /// toolchain's exporter with the constants a solution's export carries
 /// (<see cref="ProofCheckExports.Targets"/>), then held to the structural pre-check. A challenge
@@ -36,6 +39,25 @@ internal static class ProofChallengeExport
     #endregion
 
     #region Functions
+
+    /// <summary>
+    /// The challenge key of an item (<see cref="ProofKeys.Challenge"/>): the profile's manifest
+    /// digest, the assembler's version (<see cref="ProofLangAssembler.VERSION"/>), the challenge's
+    /// text, the item's <c>open</c> entries in order, and the profile's budget of a challenge
+    /// (<see cref="ProofLangHeader.CHALLENGE_MAX_HEARTBEATS"/>), never the item's.
+    /// </summary>
+    /// <param name="profile">The SHA-256 of the profile's manifest.</param>
+    /// <param name="challenge">The challenge as the sanitizer accepted it.</param>
+    /// <param name="open">The item's <c>open</c> entries as the sanitizer accepted them, in order; null: none.</param>
+    /// <returns>The key: 64 lower-case hexadecimal digits.</returns>
+    /// <exception cref="ArgumentNullException">The profile or the challenge is null.</exception>
+    public static string Key(string profile, ProofLangChallenge challenge, IReadOnlyList<ProofLangOpen>? open = null)
+    {
+        ArgumentNullException.ThrowIfNull(challenge);
+
+        return ProofKeys.Challenge(profile, ProofLangAssembler.VERSION, challenge.Text, (open ?? []).Select(entry => entry.Text).ToList(),
+            ProofLangHeader.CHALLENGE_MAX_HEARTBEATS);
+    }
 
     /// <summary>
     /// Elaborates one challenge alone and exports it.
@@ -90,7 +112,7 @@ internal static class ProofChallengeExport
     /// <param name="degree">How many run at once, at most.</param>
     /// <param name="admission">The admission each process takes its share from; null: the shared one.</param>
     /// <param name="token">Cancels the runs.</param>
-    /// <returns>The result of every key, by the key's value.</returns>
+    /// <returns>The result of every key, by the key.</returns>
     /// <exception cref="ArgumentNullException">The setup or the requests are null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The degree is below 1.</exception>
     public static IReadOnlyDictionary<string, ProofChallengeResult> Set(ProofLeanSetup setup, IEnumerable<ProofChallengeRequest> requests, int degree,
@@ -100,10 +122,10 @@ internal static class ProofChallengeExport
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentOutOfRangeException.ThrowIfLessThan(degree, 1);
 
-        var once = requests.GroupBy(request => request.Key.Value, StringComparer.Ordinal).Select(group => group.First()).ToList();
+        var once = requests.GroupBy(request => request.Key, StringComparer.Ordinal).Select(group => group.First()).ToList();
         var results = new ConcurrentDictionary<string, ProofChallengeResult>(StringComparer.Ordinal);
         Parallel.ForEach(once, new ParallelOptions { MaxDegreeOfParallelism = degree }, request =>
-            results[request.Key.Value] = Run(setup, request, admission, token));
+            results[request.Key] = Run(setup, request, admission, token));
 
         return results;
     }

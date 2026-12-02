@@ -22,8 +22,8 @@ internal sealed class ProofChallengeRequest
 
     #region Properties
 
-    /// <summary>The challenge's key.</summary>
-    public required ProofChallengeKey Key { get; init; }
+    /// <summary>The challenge's key (<see cref="ProofChallengeExport.Key"/>).</summary>
+    public required string Key { get; init; }
 
     /// <summary>The profile's imports and namespaces.</summary>
     public required ProofLangHeader Header { get; init; }
