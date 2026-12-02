@@ -71,7 +71,8 @@ public sealed class ProofChallengeGoldenTests
         var byKey = keyed.GroupBy(entry => entry.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Select(entry => entry.Item).ToList(), StringComparer.Ordinal);
 
         var watch = Stopwatch.StartNew();
-        var results = ProofChallengeExport.Set(m_setup, requests, ProofLeanData.Degree());
+        // One policy (the standard one): one export a challenge key, so the results are read by that key.
+        var results = ProofChallengeExport.Set(m_setup, requests, ProofLeanData.Degree()).Values.ToDictionary(result => result.Key, StringComparer.Ordinal);
         var seconds = watch.Elapsed.TotalSeconds;
 
         var differences = new List<string>();

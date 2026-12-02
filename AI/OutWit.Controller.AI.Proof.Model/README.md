@@ -7,7 +7,7 @@ This page describes **0.1.0**, which holds the reader of a Lean export with its 
 pre-check; the language layer, which reads the Lean texts that reach a machine before Lean does
 (a lexer, a command splitter, a sanitizer, and the assembler of the text an item becomes); and
 the model of the controller's runs: the wire types of a `check` run and of a `replay`, the closed
-lists of words their documents are written with, the two keys a `check` run groups its work by,
+lists of words their documents are written with, the three keys a `check` run groups its work by,
 and the settlement of a certificate and of a `check` row; and the documents a lab reads and
 writes: their writers, a validator that holds one run's documents to each other, the schemas of
 what a lab writes, and the job document types an application that is not .NET sends and reads. No
@@ -694,15 +694,17 @@ otherwise under other `open` entries:
 - the **challenge key**: the SHA-256 of the profile's manifest digest, the assembler's version,
   the challenge's text, the item's `open` entries in order, and the challenge's budget (the
   profile's 200,000 heartbeats, never the item's);
+- the **challenge export key**: the SHA-256 of the challenge key and the axiom policy (its names as
+  a set, and whether native axioms are permitted). The comparator compares every permitted axiom in
+  both exports, so a challenge's export is made, and reused, for one policy;
 - the **confirmation key**: the SHA-256 of the challenge key, the candidate export's SHA-256, the
-  axiom policy (its names as a set, and whether native axioms are permitted) and the verifier's
-  identity.
+  axiom policy (as for the challenge export key) and the verifier's identity.
 
-Both are taken over one canonical encoding: a version byte, the key's own name, then each field
-with its boundary kept (a text as its length in four bytes and its UTF-8 bytes, a number as eight
-bytes, a flag as one byte, a list as its count and its texts in order). No two inputs that differ
-in a field, a boundary or a list's order share a key, and a challenge key is never a confirmation
-key.
+All three are taken over one canonical encoding: a version byte, the key's own name, then each
+field with its boundary kept (a text as its length in four bytes and its UTF-8 bytes, a number as
+eight bytes, a flag as one byte, a list as its count and its texts in order). No two inputs that
+differ in a field, a boundary or a list's order share a key, and no key of one kind is a key of
+another.
 
 ### The settlement
 

@@ -3,21 +3,25 @@ using OutWit.Controller.AI.Proof.Model.Lang;
 namespace OutWit.Controller.AI.Proof.Model.Keys;
 
 /// <summary>
-/// The two keys a <c>check</c> run groups its work by. The same challenge text can elaborate
+/// The keys a <c>check</c> run groups its work by. The same challenge text can elaborate
 /// differently under other <c>open</c> entries, so items are grouped by a key, not by text.
 /// <list type="bullet">
 /// <item>The <b>challenge key</b>: items of one key go to one package, and the challenge is
-/// elaborated and exported once per key. It is the SHA-256 of a canonical encoding of the profile's
-/// manifest digest, the assembler's version, the challenge's text, the item's <c>open</c> entries
-/// in order, and the challenge's budget (the profile's, never the item's).</item>
+/// elaborated once per key. It is the SHA-256 of a canonical encoding of the profile's manifest
+/// digest, the assembler's version, the challenge's text, the item's <c>open</c> entries in order,
+/// and the challenge's budget (the profile's, never the item's).</item>
+/// <item>The <b>challenge export key</b>: a challenge's export is made, and reused, by it. The
+/// comparator compares every permitted axiom in both exports, so a challenge's export carries the
+/// axioms of one policy: the key adds to the challenge key the axiom policy, as the confirmation key
+/// encodes it.</item>
 /// <item>The <b>confirmation key</b>: confirmations are made, and deduplicated, by it. It adds to
 /// the challenge key the candidate export's SHA-256, the axiom policy and the verifier's
 /// identity.</item>
 /// </list>
 /// The encoding keeps every field's boundary and every list's order, and starts with a version
-/// byte (<see cref="ENCODING_VERSION"/>); the two keys are encoded under different names, so a
-/// challenge key is never a confirmation key. Pure functions: the same inputs give the same key on
-/// the application, on the host and on a node.
+/// byte (<see cref="ENCODING_VERSION"/>); each key is encoded under a name of its own, so no key of
+/// one kind is ever a key of another. Pure functions: the same inputs give the same key on the
+/// application, on the host and on a node.
 /// </summary>
 public static class ProofKeys
 {
@@ -28,6 +32,9 @@ public static class ProofKeys
 
     /// <summary>The name the challenge key's encoding is written under.</summary>
     private const string CHALLENGE = "proof.challenge";
+
+    /// <summary>The name the challenge export key's encoding is written under.</summary>
+    private const string CHALLENGE_EXPORT = "proof.challenge_export";
 
     /// <summary>The name the confirmation key's encoding is written under.</summary>
     private const string CONFIRMATION = "proof.confirmation";
@@ -47,6 +54,17 @@ public static class ProofKeys
     public static string Challenge(string profileManifestSha256, int assemblerVersion, string challenge, IReadOnlyList<string> open, long budget)
     {
         return ChallengeEncoding(profileManifestSha256, assemblerVersion, challenge, open, budget).Key();
+    }
+
+    /// <summary>The key a challenge's export is made and reused by: its challenge and an axiom policy.</summary>
+    /// <param name="challengeKey">The challenge key (<see cref="Challenge"/>).</param>
+    /// <param name="permittedAxioms">The axiom policy's names; their order and repeats do not matter (a policy is a set).</param>
+    /// <param name="allowNative">Whether the policy permits native-evaluation axioms.</param>
+    /// <returns>The key: 64 lower-case hexadecimal digits.</returns>
+    /// <exception cref="ArgumentNullException">A text or the list is null, or an entry of it.</exception>
+    public static string ChallengeExport(string challengeKey, IReadOnlyList<string> permittedAxioms, bool allowNative)
+    {
+        return ChallengeExportEncoding(challengeKey, permittedAxioms, allowNative).Key();
     }
 
     /// <summary>The confirmation key of an accepted item's export.</summary>
@@ -81,6 +99,22 @@ public static class ProofKeys
             .Text(challenge)
             .Texts(open)
             .Number(budget);
+    }
+
+    /// <summary>The canonical encoding of a challenge export key, before its SHA-256.</summary>
+    /// <param name="challengeKey">The challenge key.</param>
+    /// <param name="permittedAxioms">The axiom policy's names.</param>
+    /// <param name="allowNative">Whether native-evaluation axioms are permitted.</param>
+    /// <returns>The writer holding the encoding.</returns>
+    internal static ProofKeyWriter ChallengeExportEncoding(string challengeKey, IReadOnlyList<string> permittedAxioms, bool allowNative)
+    {
+        ArgumentNullException.ThrowIfNull(challengeKey);
+        ThrowIfNullEntries(permittedAxioms);
+
+        return new ProofKeyWriter(ENCODING_VERSION, CHALLENGE_EXPORT)
+            .Text(challengeKey)
+            .Texts(ProofAxioms.Canonical(permittedAxioms))
+            .Flag(allowNative);
     }
 
     /// <summary>The canonical encoding of a confirmation key, before its SHA-256.</summary>

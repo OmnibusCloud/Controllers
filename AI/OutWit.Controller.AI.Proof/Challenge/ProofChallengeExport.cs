@@ -11,14 +11,17 @@ namespace OutWit.Controller.AI.Proof.Challenge;
 
 /// <summary>
 /// The export of a challenge, made once for each challenge key (the model's
-/// <see cref="ProofKeys.Challenge"/>, <see cref="Key"/>) and serving every confirmation of the items
-/// of that key: the challenge elaborated alone (<see cref="ProofChallengeText"/>) by a
-/// fresh <c>lean</c> under the profile's budget, writing its compiled module, and exported by the
-/// toolchain's exporter with the constants a solution's export carries
-/// (<see cref="ProofCheckExports.Targets"/>), then held to the structural pre-check. A challenge
-/// that gives an error does not elaborate on the profile: it is a <c>challenge_error</c>, with
-/// Lean's first error normalised, and there is no export. Each process takes its share of the
-/// machine from the admission before it starts.
+/// <see cref="ProofKeys.Challenge"/>, <see cref="Key"/>) and axiom policy, and serving every
+/// confirmation of the items of that key under that policy: the challenge elaborated alone
+/// (<see cref="ProofChallengeText"/>) by a fresh <c>lean</c> under the profile's budget, writing its
+/// compiled module, and exported by the toolchain's exporter with the constants a solution's export
+/// carries (<see cref="ProofCheckExports.Targets"/>: the policy's axioms among them, since the
+/// comparator compares every permitted axiom in both exports), then held to the structural
+/// pre-check. Two policies are two exports of one challenge, each reused by its own key
+/// (<see cref="ProofChallengeRequest.ExportKey"/>). A challenge that gives an error does not
+/// elaborate on the profile: it is a <c>challenge_error</c>, with Lean's first error normalised, and
+/// there is no export. Each process takes its share of the machine from the admission before it
+/// starts.
 /// </summary>
 internal static class ProofChallengeExport
 {
@@ -60,7 +63,7 @@ internal static class ProofChallengeExport
     }
 
     /// <summary>
-    /// Elaborates one challenge alone and exports it.
+    /// Elaborates one challenge alone and exports it with the axioms of its policy.
     /// </summary>
     /// <param name="setup">The toolchain and the profile's search path.</param>
     /// <param name="request">The challenge, its key, its folder, its bounds.</param>
@@ -87,7 +90,7 @@ internal static class ProofChallengeExport
         {
             Folder = request.Folder,
             Module = MODULE,
-            Targets = ProofCheckExports.Targets(request.Challenge.Name, request.PermittedAxioms),
+            Targets = ProofCheckExports.Targets(request.Challenge.Name, request.Policy.Set),
             Theorem = request.Challenge.Name,
             MemoryCap = request.MemoryCap
         }, admission, token);
@@ -95,6 +98,7 @@ internal static class ProofChallengeExport
         return new ProofChallengeResult
         {
             Key = request.Key,
+            ExportKey = request.ExportKey,
             Verdict = elaborated.Verdict,
             Execution = elaborated.Execution,
             Seconds = elaborated.Seconds,
@@ -103,16 +107,16 @@ internal static class ProofChallengeExport
     }
 
     /// <summary>
-    /// Elaborates and exports every challenge of a set once for its key: the requests of one key
-    /// after the first are not run again. As many run at once as the degree says, and no more
-    /// than the admission gives shares for.
+    /// Elaborates and exports every challenge of a set once for its export key: the requests of
+    /// one key and one policy after the first are not run again (<see cref="Once"/>). As many run
+    /// at once as the degree says, and no more than the admission gives shares for.
     /// </summary>
     /// <param name="setup">The toolchain and the profile's search path.</param>
-    /// <param name="requests">The challenges, several of one key among them.</param>
+    /// <param name="requests">The challenges, several of one key and one policy among them.</param>
     /// <param name="degree">How many run at once, at most.</param>
     /// <param name="admission">The admission each process takes its share from; null: the shared one.</param>
     /// <param name="token">Cancels the runs.</param>
-    /// <returns>The result of every key, by the key.</returns>
+    /// <returns>The result of every export key, by the export key (<see cref="ProofChallengeRequest.ExportKey"/>).</returns>
     /// <exception cref="ArgumentNullException">The setup or the requests are null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The degree is below 1.</exception>
     public static IReadOnlyDictionary<string, ProofChallengeResult> Set(ProofLeanSetup setup, IEnumerable<ProofChallengeRequest> requests, int degree,
@@ -122,12 +126,25 @@ internal static class ProofChallengeExport
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentOutOfRangeException.ThrowIfLessThan(degree, 1);
 
-        var once = requests.GroupBy(request => request.Key, StringComparer.Ordinal).Select(group => group.First()).ToList();
         var results = new ConcurrentDictionary<string, ProofChallengeResult>(StringComparer.Ordinal);
-        Parallel.ForEach(once, new ParallelOptions { MaxDegreeOfParallelism = degree }, request =>
-            results[request.Key] = Run(setup, request, admission, token));
+        Parallel.ForEach(Once(requests), new ParallelOptions { MaxDegreeOfParallelism = degree }, request =>
+            results[request.ExportKey] = Run(setup, request, admission, token));
 
         return results;
+    }
+
+    /// <summary>
+    /// The requests a set runs: the first of each export key, in the set's order. One challenge
+    /// under two policies is two exports; under one policy, one.
+    /// </summary>
+    /// <param name="requests">The challenges.</param>
+    /// <returns>The first request of each export key.</returns>
+    /// <exception cref="ArgumentNullException">The requests are null.</exception>
+    public static IReadOnlyList<ProofChallengeRequest> Once(IEnumerable<ProofChallengeRequest> requests)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+
+        return [.. requests.GroupBy(request => request.ExportKey, StringComparer.Ordinal).Select(group => group.First())];
     }
 
     #endregion
@@ -141,7 +158,7 @@ internal static class ProofChallengeExport
         if (!share.IsAdmitted)
         {
             var refused = ProofLeanRun.NotAdmitted(share);
-            return new ProofChallengeResult { Key = request.Key, Verdict = refused.Verdict, Execution = refused.Execution, Cause = refused.Cause };
+            return new ProofChallengeResult { Key = request.Key, ExportKey = request.ExportKey, Verdict = refused.Verdict, Execution = refused.Execution, Cause = refused.Cause };
         }
 
         var output = new ProofLeanOutput(0, ProofCheckRoots.For(setup, request.Folder, request.Folder));
@@ -160,6 +177,7 @@ internal static class ProofChallengeExport
         return new ProofChallengeResult
         {
             Key = request.Key,
+            ExportKey = request.ExportKey,
             Verdict = verdict,
             Execution = execution,
             Cause = cause,
