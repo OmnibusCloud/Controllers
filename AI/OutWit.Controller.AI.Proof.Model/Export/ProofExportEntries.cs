@@ -23,6 +23,7 @@ internal sealed class ProofExportEntries
 
     private ProofExportTable? m_table;
     private bool m_leftOut;
+    private string? m_skippedReason;
 
     private long m_count;
     private long m_keys;
@@ -62,7 +63,7 @@ internal sealed class ProofExportEntries
     {
         m_count++;
         if (m_count > m_maxEntries)
-            GiveUp();
+            GiveUp(ProofRunWords.ENTRIES_OVER_LIMIT);
     }
 
     #endregion
@@ -239,7 +240,7 @@ internal sealed class ProofExportEntries
         if (table.TryAdd(key, out _, out var added))
             return !added;
 
-        GiveUp();
+        GiveUp(table.IsFull ? ProofRunWords.TABLE_FULL : ProofRunWords.PROBE_LIMIT);
         return false;
     }
 
@@ -257,7 +258,7 @@ internal sealed class ProofExportEntries
             return true;
         }
 
-        GiveUp();
+        GiveUp(table.IsFull ? ProofRunWords.TABLE_FULL : ProofRunWords.PROBE_LIMIT);
         return false;
     }
 
@@ -290,7 +291,7 @@ internal sealed class ProofExportEntries
             var chunk = last ? text : text[..ProofExportKeys.TEXT_BYTES];
             if (!table.TryAdd(ProofExportKeys.Key(kind, first, ProofExportKeys.Chunk(chunk, last)), out var slot, out var added))
             {
-                GiveUp();
+                GiveUp(table.IsFull ? ProofRunWords.TABLE_FULL : ProofRunWords.PROBE_LIMIT);
                 return false;
             }
 
@@ -315,8 +316,10 @@ internal sealed class ProofExportEntries
         return m_table ??= new ProofExportTable(Slots, m_hash);
     }
 
-    private void GiveUp()
+    private void GiveUp(string reason)
     {
+        // The first reason stands: once the rule is left out, nothing after asks the table again.
+        m_skippedReason ??= reason;
         m_leftOut = true;
         if (m_table == null)
             return;
@@ -332,6 +335,13 @@ internal sealed class ProofExportEntries
 
     /// <summary>Whether the rule has run over every entry so far.</summary>
     public bool Checked => !m_leftOut;
+
+    /// <summary>
+    /// Why the rule was left out: <see cref="ProofRunWords.ENTRIES_OVER_LIMIT"/> past the entries
+    /// it covers, <see cref="ProofRunWords.TABLE_FULL"/> when the table was three quarters full,
+    /// <see cref="ProofRunWords.PROBE_LIMIT"/> when its looks cost too much; null while it runs.
+    /// </summary>
+    public string? SkippedReason => m_leftOut ? m_skippedReason : null;
 
     /// <summary>The slots of the rule's table: decided when the rule starts, allocated when the first entry comes.</summary>
     public long Slots { get; }

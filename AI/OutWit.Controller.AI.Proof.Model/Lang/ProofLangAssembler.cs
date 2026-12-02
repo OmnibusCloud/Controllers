@@ -31,6 +31,13 @@ public static class ProofLangAssembler
 {
     #region Constants
 
+    /// <summary>
+    /// The version of the assembled text's form: it changes whenever the assembler's output for the
+    /// same inputs changes. A challenge key holds it, so that items assembled otherwise never share
+    /// a challenge's export.
+    /// </summary>
+    public const int VERSION = 1;
+
     private const char LINE_FEED = '\n';
     private const char SPACE = ' ';
     private const char DOT = '.';
