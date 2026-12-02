@@ -53,7 +53,8 @@ public sealed partial class ProofExportCheckData : ModelBase
                && LongestLine.Is(other.LongestLine)
                && LargestLiteralDigits.Is(other.LargestLiteralDigits)
                && DeepestTerm.Is(other.DeepestTerm)
-               && DuplicatesChecked.Is(other.DuplicatesChecked);
+               && DuplicatesChecked.Is(other.DuplicatesChecked)
+               && DuplicatesSkippedReason.Is(other.DuplicatesSkippedReason);
     }
 
     /// <summary>Deep copy.</summary>
@@ -78,7 +79,8 @@ public sealed partial class ProofExportCheckData : ModelBase
             LongestLine = LongestLine,
             LargestLiteralDigits = LargestLiteralDigits,
             DeepestTerm = DeepestTerm,
-            DuplicatesChecked = DuplicatesChecked
+            DuplicatesChecked = DuplicatesChecked,
+            DuplicatesSkippedReason = DuplicatesSkippedReason
         };
     }
 
@@ -184,6 +186,15 @@ public sealed partial class ProofExportCheckData : ModelBase
     [ToString]
     [MemoryPackOrder(16)]
     public bool DuplicatesChecked { get; set; }
+
+    /// <summary>
+    /// Why the repeated-entry rule was left out: <c>entries_over_limit</c>, <c>table_full</c> or
+    /// <c>probe_limit</c> (<see cref="ProofRunWords.DUPLICATES_SKIPPED_REASONS"/>); null when the
+    /// rule ran over the whole export, and while the reader does not say.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(17)]
+    public string? DuplicatesSkippedReason { get; set; }
 
     /// <summary>Whether the export broke no rule.</summary>
     [MemoryPackIgnore]

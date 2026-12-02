@@ -7,8 +7,8 @@ using OutWit.Controller.AI.Proof.Model.Lang;
 namespace OutWit.Controller.AI.Proof.Model;
 
 /// <summary>
-/// Why a Lean text was not taken: the first rule it broke, where, and a sentence a person can
-/// act on. Two machines that read the same text under the same limits give the same refusal,
+/// Why a Lean text was not taken (<c>proof.refusal@1</c>, a part of the preflights): the item it
+/// belongs to, the first rule it broke, where, and a sentence a person can act on. Two machines that read the same text under the same limits give the same refusal,
 /// member for member.
 /// <para>
 /// Of the text a refusal shows one token at most (<see cref="Construct"/>), cut to 64 characters
@@ -33,7 +33,8 @@ public sealed partial class ProofRefusalData : ModelBase
         if (modelBase is not ProofRefusalData other)
             return false;
 
-        return Index.Is(other.Index)
+        return Row.Is(other.Row)
+               && Id.Is(other.Id)
                && Field.Is(other.Field)
                && Line.Is(other.Line)
                && Construct.Is(other.Construct)
@@ -47,7 +48,8 @@ public sealed partial class ProofRefusalData : ModelBase
     {
         return new ProofRefusalData
         {
-            Index = Index,
+            Row = Row,
+            Id = Id,
             Field = Field,
             Line = Line,
             Construct = Construct,
@@ -61,19 +63,28 @@ public sealed partial class ProofRefusalData : ModelBase
     #region Properties
 
     /// <summary>
-    /// Which item of a set, or which module of a challenge, the text belongs to. The check of a
-    /// text does not know it: whoever holds the set or the challenge sets it (0 until then).
+    /// <c>Row</c>: the line of the set the item stands on, from 1, blank lines counted; 0 for a
+    /// text that is no item of a set (a module of a challenge). The check of a text does not know
+    /// it: whoever holds the set sets it (0 until then).
     /// </summary>
     [ToString]
     [MemoryPackOrder(0)]
-    public int Index { get; set; }
+    public int Row { get; set; }
+
+    /// <summary>
+    /// <c>Id</c>: the item's id, as the set gave it; empty for a text that is no item of a set,
+    /// and for a row whose id could not be read. Set by whoever holds the set (empty until then).
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(1)]
+    public string Id { get; set; } = "";
 
     /// <summary>
     /// Which text of the item it is (<c>challenge</c>, <c>solution</c>), or the module's name.
     /// Set by whoever holds the item or the challenge (empty until then).
     /// </summary>
     [ToString]
-    [MemoryPackOrder(1)]
+    [MemoryPackOrder(2)]
     public string Field { get; set; } = "";
 
     /// <summary>
@@ -81,23 +92,23 @@ public sealed partial class ProofRefusalData : ModelBase
     /// about the text as a whole and not about a place in it.
     /// </summary>
     [ToString]
-    [MemoryPackOrder(2)]
+    [MemoryPackOrder(3)]
     public int Line { get; set; }
 
     /// <summary>
     /// The one token the refusal is about, as it may be shown: at most 64 characters, on one
     /// plain line. Empty when the refusal is about no token.
     /// </summary>
-    [MemoryPackOrder(3)]
+    [MemoryPackOrder(4)]
     public string Construct { get; set; } = "";
 
     /// <summary>The code of the rule (one of <see cref="ProofRefusalCodes.All"/>). Empty on an object nothing has filled.</summary>
     [ToString]
-    [MemoryPackOrder(4)]
+    [MemoryPackOrder(5)]
     public string Code { get; set; } = "";
 
     /// <summary>What is wrong, in a sentence a person can act on. Of the text it holds no more than <see cref="Construct"/>.</summary>
-    [MemoryPackOrder(5)]
+    [MemoryPackOrder(6)]
     public string Reason { get; set; } = "";
 
     #endregion
