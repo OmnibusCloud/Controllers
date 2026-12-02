@@ -1,6 +1,6 @@
 """The golden set's rows of the paths and the platforms, side by side.
 
-    compare.py --platforms <platform>... <rows.jsonl>...
+    compare.py --platforms <platform>[,<platform>...] <rows.jsonl>...
 
 The rows of one platform come in three files: <platform>.jsonl (the fresh path, with the export
 of every accepted item), <platform>-pool.jsonl (the pool, with the exports the pool path made) and
@@ -52,7 +52,7 @@ def compare_words(label: str, a: dict, b: dict, differences: list) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--platforms", nargs="+", required=True)
+    parser.add_argument("--platforms", required=True, help="the platforms whose rows must all be there, separated by commas")
     parser.add_argument("rows", nargs="*")
     options = parser.parse_args()
     files = {os.path.splitext(os.path.basename(path))[0]: path for path in options.rows}
@@ -66,7 +66,7 @@ def main() -> int:
             pool[name[:-len("-pool")]] = read(path)
         else:
             fresh[name] = read(path)
-    for platform in options.platforms:
+    for platform in [name for name in options.platforms.split(",") if name]:
         for kind, rows in (("fresh", fresh), ("pool", pool), ("challenges", challenges)):
             if platform not in rows:
                 differences.append(f"{platform}: no rows of the {kind} job")

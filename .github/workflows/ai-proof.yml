@@ -368,6 +368,8 @@ jobs:
   # the time, the pool's rate, imports, recycles and memory, what the exports cost, what the
   # module's build and the loop's build gave; the rows of every item and every challenge key are
   # kept for the comparison of the paths and the platforms, the loop's answers for its fixtures.
+  # On Windows the pool part exports the first 200 of the accepted items on the pool path (all of
+  # them take 36-54 minutes there, and the job would come near its 90); the fresh part exports all.
   lean:
     needs: golden
     name: lean ${{ matrix.part }} (${{ matrix.os }})
@@ -379,7 +381,7 @@ jobs:
           - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: pool, category: LeanPool }
           - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: challenges, category: LeanChallenges }
           - { os: windows-2022, platform: win-x64, degree: 3, part: fresh, category: LeanFresh }
-          - { os: windows-2022, platform: win-x64, degree: 3, part: pool, category: LeanPool }
+          - { os: windows-2022, platform: win-x64, degree: 3, part: pool, category: LeanPool, pool_exports: 200 }
           - { os: windows-2022, platform: win-x64, degree: 3, part: challenges, category: LeanChallenges }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -438,6 +440,7 @@ jobs:
             echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}.jsonl"
             echo "PROOF_LEAN_POOL_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-pool.jsonl"
             echo "PROOF_LEAN_CHALLENGE_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-challenges.jsonl"
+            echo "PROOF_LEAN_POOL_EXPORTS=${{ matrix.pool_exports || 0 }}"
             echo "PROOF_LEAN_REPL_ANSWERS=$RUNNER_TEMP/repl-answers/${{ matrix.platform }}"
           } >> "$GITHUB_ENV"
 
@@ -512,7 +515,7 @@ jobs:
         run: |
           shopt -s nullglob
           rows=("$RUNNER_TEMP"/rows/*.jsonl)
-          python3 -I "$TESTS/Lean/Real/compare.py" --platforms linux-x64 win-x64 "${rows[@]}"
+          python3 -I "$TESTS/Lean/Real/compare.py" --platforms linux-x64,win-x64 "${rows[@]}"
 
   # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
   # process takes minutes to import it), so a few golden items run here, in the same mixed order as
