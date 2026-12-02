@@ -1,4 +1,5 @@
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Collections;
@@ -12,7 +13,12 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// options checked and stated as numbers, the challenge keys, a nominal bound of the candidates' own
 /// budgets (never an estimate of the job's time), and the packages a run would make. Small whatever the
 /// set: the refusals are counted by code and the first <see cref="MAX_REFUSALS"/> are kept in full.
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.checkPreflight@1</c>: an
+/// application that is not .NET reads a <c>check</c> preflight as a document of this type.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.checkPreflight@1")]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence, so that no reader of the old layout is ever handed the

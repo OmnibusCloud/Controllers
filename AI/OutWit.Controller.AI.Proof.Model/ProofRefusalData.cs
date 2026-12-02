@@ -1,4 +1,5 @@
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Values;
@@ -15,7 +16,12 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// and with a blank for whatever would break the line or hide text; the sentence holds no more
 /// of the text than that token.
 /// </para>
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.refusal@1</c>, as a part of the
+/// preflights' documents.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.refusal@1")]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence: MemoryPack throws on a payload of more members than its

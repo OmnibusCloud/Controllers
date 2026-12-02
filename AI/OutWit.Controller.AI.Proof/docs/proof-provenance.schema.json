@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-provenance.schema.json",
+  "title": "Proof provenance",
+  "description": "The provenance of a run (proof-provenance/1), either mode: what it ran with. The controller's and the model package's versions; the profile (a check run: the pinned one with its asset; a replay: the revision's, as the certificate states it, null when it did not settle); the toolchain and its official archives' SHA-256 by platform; the kernels; the options as resolved (numbers, never the word default); the inputs by their SHA-256 and size; the sandbox words the copies used. Nothing is said of the machines that ran it.",
+  "type": "object",
+  "required": ["schema", "controller", "model", "profile", "toolchain", "kernels", "options", "inputs", "sandboxes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-provenance/1" },
+    "controller": { "type": "string" },
+    "model": { "type": "string" },
+    "profile": {
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "check: the pinned profile, its asset and its environment's manifest.",
+          "required": ["id", "lean", "mathlib", "asset_sha256", "asset_bytes", "manifest_sha256", "reproduced_from_source"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string" },
+            "lean": { "type": "string" },
+            "mathlib": { "$ref": "#/$defs/commit" },
+            "asset_sha256": { "$ref": "#/$defs/digest" },
+            "asset_bytes": { "$ref": "#/$defs/count" },
+            "manifest_sha256": { "$ref": "#/$defs/digest" },
+            "reproduced_from_source": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "description": "replay: the revision's profile, made on two machines.",
+          "required": ["id", "manifest_sha256", "machines_agreed"],
+          "additionalProperties": false,
+          "properties": { "id": { "type": "string" }, "manifest_sha256": { "$ref": "#/$defs/digest" }, "machines_agreed": { "$ref": "#/$defs/count" } }
+        },
+        { "type": "null", "description": "replay: the profile did not settle." }
+      ]
+    },
+    "toolchain": {
+      "type": "object",
+      "required": ["lean", "archives"],
+      "additionalProperties": false,
+      "properties": {
+        "lean": { "type": "string" },
+        "archives": {
+          "type": "object",
+          "description": "The official archive's SHA-256 by platform, as GitHub states it.",
+          "additionalProperties": false,
+          "properties": { "win-x64": { "$ref": "#/$defs/digest" }, "linux-x64": { "$ref": "#/$defs/digest" }, "osx-arm64": { "$ref": "#/$defs/digest" } }
+        }
+      }
+    },
+    "kernels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "program"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "enum": ["lean", "nanoda"] },
+          "version": { "type": "string" },
+          "program": { "type": "string", "enum": ["lake comparator", "nanoda_bin", "leanchecker"] }
+        }
+      }
+    },
+    "options": {
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "check: proof.checkOptions@1 as the run resolved it, by the documents' names.",
+          "required": ["profile", "max_heartbeats", "hard_cap_s", "permitted_axioms", "allow_native", "confirm", "confirm_rate", "recheck_rate"],
+          "additionalProperties": false,
+          "properties": {
+            "profile": { "type": "string" },
+            "max_heartbeats": { "type": "integer", "minimum": 1, "maximum": 2000000 },
+            "hard_cap_s": { "type": "integer", "minimum": 1, "maximum": 600 },
+            "permitted_axioms": { "$ref": "#/$defs/axioms" },
+            "allow_native": { "type": "boolean" },
+            "confirm": { "type": "string", "enum": ["all", "sample"] },
+            "confirm_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "recheck_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "description": "replay: proof.replayOptions@1 as the run resolved it, by the documents' names. A cap at 0 is computed from the export's size, per verification; the certificate states each verification's caps.",
+          "required": ["stages", "permitted_axioms", "allow_native", "memory_cap_mb", "wall_cap_min"],
+          "additionalProperties": false,
+          "properties": {
+            "stages": { "type": "string", "enum": ["full", "fast", "both"] },
+            "permitted_axioms": { "$ref": "#/$defs/axioms" },
+            "allow_native": { "type": "boolean" },
+            "memory_cap_mb": { "type": "integer", "minimum": 0, "maximum": 24576 },
+            "wall_cap_min": { "type": "integer", "minimum": 0, "maximum": 480 }
+          }
+        }
+      ]
+    },
+    "inputs": {
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "check: the item set's bytes read (the whole set, or up to the row that crossed a limit), the SHA-256 of those bytes, and its rows.",
+          "required": ["bytes_read", "bytes_read_sha256", "rows"],
+          "additionalProperties": false,
+          "properties": { "bytes_read": { "$ref": "#/$defs/count" }, "bytes_read_sha256": { "$ref": "#/$defs/digest" }, "rows": { "$ref": "#/$defs/count" } }
+        },
+        {
+          "type": "object",
+          "description": "replay: the manifest, the challenge and the project blob.",
+          "required": ["manifest", "challenge", "project"],
+          "additionalProperties": false,
+          "properties": { "manifest": { "$ref": "#/$defs/blob" }, "challenge": { "$ref": "#/$defs/blob" }, "project": { "$ref": "#/$defs/blob" } }
+        }
+      ]
+    },
+    "sandboxes": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["bwrap", "none"] },
+      "uniqueItems": true,
+      "description": "The sandbox words the run's copies used."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "inputs": { "required": ["rows"] } } },
+      "then": { "properties": { "profile": { "type": "object", "required": ["asset_sha256"] }, "options": { "required": ["max_heartbeats"] } } },
+      "else": { "properties": { "profile": { "not": { "type": "object", "required": ["asset_sha256"] } }, "options": { "required": ["stages"] } } }
+    }
+  ],
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "count": { "type": "integer", "minimum": 0 },
+    "axioms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "maxItems": 64 },
+    "blob": {
+      "type": "object",
+      "required": ["sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": { "sha256": { "$ref": "#/$defs/digest" }, "bytes": { "$ref": "#/$defs/count" } }
+    }
+  }
+}

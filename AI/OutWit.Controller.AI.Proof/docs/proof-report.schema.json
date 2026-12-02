@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-report.schema.json",
+  "title": "Proof report",
+  "description": "The report of a run (proof-report/1), either mode: what it ran with in short, and the counts and distributions of what it found. A check run's counts are counted from the very rows its results carry (proof-results/1, one JSON line an item); a replay's state its certificate (proof-certificate/1), with each copy of each verification numbered in the order the results came, never a machine and never its platform. A count by word names every word of its list, a zero included.",
+  "type": "object",
+  "required": ["schema", "run", "check", "replay", "messages"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-report/1" },
+    "run": {
+      "type": "object",
+      "required": ["mode", "controller", "model", "profile", "options", "binding", "confirm"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "type": "string", "enum": ["check", "replay"] },
+        "controller": { "type": "string" },
+        "model": { "type": "string" },
+        "profile": { "type": ["string", "null"], "description": "The profile's id; null when a replay's profile did not settle." },
+        "options": {
+          "anyOf": [{ "$ref": "#/$defs/check_options" }, { "$ref": "#/$defs/replay_options" }],
+          "description": "The options as the run resolved them, by the documents' names and as numbers."
+        },
+        "binding": {
+          "type": "string",
+          "enum": ["bound", "unbound", "mixed", "none"],
+          "description": "Whether the platform told the host which package each result came back for."
+        },
+        "confirm": {
+          "type": ["object", "null"],
+          "description": "check: which accepted rows were confirmed, and whether every accepted row was; null for a replay.",
+          "required": ["mode", "fully_confirmed"],
+          "additionalProperties": false,
+          "properties": { "mode": { "type": "string", "enum": ["all", "sample"] }, "fully_confirmed": { "type": "boolean" } }
+        }
+      }
+    },
+    "check": {
+      "type": ["object", "null"],
+      "description": "The rows of a check run counted; null for a replay.",
+      "required": ["items", "truncated", "bytes_read", "statuses", "verdicts", "executions", "counted", "confirmations", "rechecks", "sampled", "assurance", "axiom_sets", "heartbeats", "flips", "error_kinds", "expected"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "object",
+          "required": ["rows", "accepted", "refused", "refused_by_code"],
+          "additionalProperties": false,
+          "properties": {
+            "rows": { "$ref": "#/$defs/count" },
+            "accepted": { "$ref": "#/$defs/count", "description": "The rows the set took." },
+            "refused": { "$ref": "#/$defs/count" },
+            "refused_by_code": {
+              "type": "object",
+              "required": ["row_malformed", "row_too_long", "id_invalid", "id_duplicate", "field_missing", "field_invalid", "field_not_allowed", "text_too_long", "character_not_allowed", "syntax_error", "command_not_allowed", "attribute_not_allowed", "option_not_allowed", "declaration_count", "name_mismatch", "challenge_invalid", "too_many_items", "set_too_large"],
+              "maxProperties": 18,
+              "additionalProperties": { "$ref": "#/$defs/count" }
+            }
+          }
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "The set was cut at a limit (too_many_items, set_too_large): its last row is the refusal that crossed it."
+        },
+        "bytes_read": { "$ref": "#/$defs/count", "description": "The bytes of the set read: the whole set, or up to the row that crossed a limit." },
+        "statuses": {
+          "type": "object",
+          "required": ["ok", "refused", "no_result", "disputed"],
+          "maxProperties": 4,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "verdicts": {
+          "type": "object",
+          "required": ["accepted", "rejected", "incomplete", "axioms_refused", "statement_mismatch", "challenge_error", "budget", "undetermined", "none"],
+          "maxProperties": 9,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "executions": {
+          "type": "object",
+          "required": ["completed", "timeout", "memory_cap", "crashed", "cancelled", "none"],
+          "maxProperties": 6,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "counted": {
+          "type": "object",
+          "description": "What a metric counts: the verified acceptances apart from the raw accepted of verdicts.",
+          "required": ["verified", "unverified", "none"],
+          "maxProperties": 3,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "confirmations": {
+          "type": "object",
+          "required": ["confirmed", "refused", "disputed", "unavailable", "not_asked", "none"],
+          "maxProperties": 6,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "rechecks": { "type": "object", "required": ["agree", "disagree", "disputed"], "maxProperties": 3, "additionalProperties": { "$ref": "#/$defs/count" } },
+        "sampled": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/count" },
+          "uniqueItems": true,
+          "description": "The indices the re-check's sample chose, in order."
+        },
+        "assurance": {
+          "type": "object",
+          "required": ["complete", "partial", "disputed"],
+          "maxProperties": 3,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "axiom_sets": {
+          "type": "array",
+          "description": "Each set of axioms among the accepted rows with its count, the most used first.",
+          "items": {
+            "type": "object",
+            "required": ["axioms", "count"],
+            "additionalProperties": false,
+            "properties": { "axioms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }, "count": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "heartbeats": {
+          "type": "object",
+          "description": "The heartbeats of the measured rows of each path (comparable only within one path), by the nearest rank, with the budget.",
+          "required": ["budget", "pool", "fresh"],
+          "additionalProperties": false,
+          "properties": { "budget": { "type": "integer", "minimum": 1 }, "pool": { "$ref": "#/$defs/heartbeats" }, "fresh": { "$ref": "#/$defs/heartbeats" } }
+        },
+        "flips": {
+          "type": "object",
+          "description": "Rows whose two answers fell on either side of the budget: settled by the re-check, never counted as disagreements.",
+          "required": ["count", "indices"],
+          "additionalProperties": false,
+          "properties": { "count": { "$ref": "#/$defs/count" }, "indices": { "type": "array", "items": { "$ref": "#/$defs/count" }, "uniqueItems": true } }
+        },
+        "error_kinds": {
+          "type": "object",
+          "required": ["unknown_identifier", "type_mismatch", "unsolved_goals", "tactic_failed", "syntax", "other"],
+          "maxProperties": 6,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "expected": {
+          "type": "object",
+          "description": "The verdicts against the items' labels, for a re-validation run.",
+          "required": ["agree", "disagree", "n/a"],
+          "maxProperties": 3,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        }
+      }
+    },
+    "replay": {
+      "type": ["object", "null"],
+      "description": "A replay's certificate in short; null for a check run.",
+      "required": ["outcome", "execution", "assurance", "stages", "precheck"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": { "type": "string", "enum": ["accepted", "kernel_rejected", "statement_mismatch", "axioms_refused", "undetermined"] },
+        "execution": { "type": "string", "enum": ["completed", "unsupported", "timeout", "memory_cap", "crashed", "cancelled", "unavailable"] },
+        "assurance": { "type": "string", "enum": ["complete", "partial", "disputed"] },
+        "stages": {
+          "type": "object",
+          "required": ["fast", "full"],
+          "additionalProperties": false,
+          "properties": {
+            "fast": {
+              "type": "object",
+              "required": ["state"],
+              "additionalProperties": false,
+              "properties": { "state": { "type": "string", "enum": ["run", "not_run"] }, "copies": { "$ref": "#/$defs/copies" } },
+              "allOf": [
+                { "if": { "properties": { "state": { "const": "run" } } }, "then": { "required": ["copies"] }, "else": { "properties": { "copies": false } } }
+              ]
+            },
+            "full": {
+              "type": "object",
+              "required": ["state"],
+              "additionalProperties": false,
+              "properties": {
+                "state": { "type": "string", "enum": ["run", "not_run"] },
+                "verifications": {
+                  "type": "array",
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": ["verification", "copies"],
+                    "additionalProperties": false,
+                    "properties": { "verification": { "type": "string", "enum": ["compare", "kernel"] }, "copies": { "$ref": "#/$defs/copies" } }
+                  }
+                }
+              },
+              "allOf": [
+                {
+                  "if": { "properties": { "state": { "const": "run" } } },
+                  "then": { "required": ["verifications"] },
+                  "else": { "properties": { "verifications": false } }
+                }
+              ]
+            }
+          }
+        },
+        "precheck": {
+          "$ref": "#/$defs/precheck",
+          "description": "The pre-check's verdict and counts, as the certificate's inputs.export.precheck; null when it did not settle."
+        }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "Those of the certificate's sentences that apply; in a check run always the one on what a confirmation judges, and the one on an unbound run when the binding is not bound."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "run": { "properties": { "mode": { "const": "check" } } } } },
+      "then": { "properties": { "check": { "type": "object" }, "replay": { "type": "null" }, "run": { "properties": { "confirm": { "type": "object" } } } } }
+    },
+    {
+      "if": { "properties": { "run": { "properties": { "mode": { "const": "replay" } } } } },
+      "then": { "properties": { "check": { "type": "null" }, "replay": { "type": "object" }, "run": { "properties": { "confirm": { "type": "null" } } } } }
+    }
+  ],
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "check_options": {
+      "type": "object",
+      "required": ["profile", "max_heartbeats", "hard_cap_s", "permitted_axioms", "allow_native", "confirm", "confirm_rate", "recheck_rate"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": { "type": "string" },
+        "max_heartbeats": { "type": "integer", "minimum": 1, "maximum": 2000000 },
+        "hard_cap_s": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "permitted_axioms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "maxItems": 64 },
+        "allow_native": { "type": "boolean" },
+        "confirm": { "type": "string", "enum": ["all", "sample"] },
+        "confirm_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "recheck_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "replay_options": {
+      "type": "object",
+      "required": ["stages", "permitted_axioms", "allow_native", "memory_cap_mb", "wall_cap_min"],
+      "additionalProperties": false,
+      "properties": {
+        "stages": { "type": "string", "enum": ["full", "fast", "both"] },
+        "permitted_axioms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "maxItems": 64 },
+        "allow_native": { "type": "boolean" },
+        "memory_cap_mb": { "type": "integer", "minimum": 0, "maximum": 24576 },
+        "wall_cap_min": { "type": "integer", "minimum": 0, "maximum": 480 }
+      }
+    },
+    "precheck": {
+      "type": ["object", "null"],
+      "description": "The structural pre-check's verdict and counts, as the nodes' copies of compare and kernel agreed on them; null when it did not settle.",
+      "required": ["verdict", "lines", "names", "levels", "expressions", "constants", "theorems", "longest_line", "largest_literal_digits", "deepest_term", "duplicates_checked", "duplicates_skipped_reason"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["accepted", "meta_invalid", "index_invalid", "entry_duplicate", "line_too_long", "literal_too_long", "term_too_deep", "json_invalid", "theorem_missing", "too_large", "compression_invalid"]
+        },
+        "lines": { "$ref": "#/$defs/count" },
+        "names": { "$ref": "#/$defs/count" },
+        "levels": { "$ref": "#/$defs/count" },
+        "expressions": { "$ref": "#/$defs/count" },
+        "constants": { "$ref": "#/$defs/count", "description": "Declarations, constructors and recursors counted apart." },
+        "theorems": { "$ref": "#/$defs/count" },
+        "longest_line": { "$ref": "#/$defs/count", "description": "In bytes, without the line feed." },
+        "largest_literal_digits": { "$ref": "#/$defs/count" },
+        "deepest_term": { "$ref": "#/$defs/count" },
+        "duplicates_checked": {
+          "type": "boolean",
+          "description": "Whether the repeated-entry rule ran over the whole export. An export read without it is still accepted; every other rule still holds."
+        },
+        "duplicates_skipped_reason": { "type": ["string", "null"], "enum": ["entries_over_limit", "table_full", "probe_limit", null] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "duplicates_checked": { "const": true } } },
+          "then": { "properties": { "duplicates_skipped_reason": { "type": "null" } } },
+          "else": { "properties": { "duplicates_skipped_reason": { "type": "string" } } }
+        }
+      ]
+    },
+    "heartbeats": {
+      "type": "object",
+      "required": ["rows", "min", "median", "p90", "max"],
+      "additionalProperties": false,
+      "properties": {
+        "rows": { "type": "integer", "minimum": 0 },
+        "min": { "type": ["integer", "null"], "minimum": 0 },
+        "median": { "type": ["integer", "null"], "minimum": 0 },
+        "p90": { "type": ["integer", "null"], "minimum": 0 },
+        "max": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "copies": {
+      "type": "array",
+      "description": "Every copy of the verification, numbered from 1 in the order the results came: never a machine, never its platform.",
+      "items": {
+        "type": "object",
+        "required": ["copy", "outcome", "execution", "seconds", "peak_bytes", "sandbox"],
+        "additionalProperties": false,
+        "properties": {
+          "copy": { "type": "integer", "minimum": 1 },
+          "outcome": { "type": "string", "enum": ["accepted", "kernel_rejected", "statement_mismatch", "axioms_refused", "undetermined"] },
+          "execution": { "type": "string", "enum": ["completed", "unsupported", "timeout", "memory_cap", "crashed", "cancelled", "unavailable"] },
+          "seconds": { "type": ["number", "null"], "minimum": 0 },
+          "peak_bytes": { "type": ["integer", "null"], "minimum": 0, "description": "As its platform measures it: not comparable across runs." },
+          "sandbox": { "type": "string", "enum": ["bwrap", "none"] }
+        }
+      }
+    }
+  }
+}

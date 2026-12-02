@@ -1,0 +1,555 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-certificate.schema.json",
+  "title": "Proof certificate",
+  "description": "The certificate of a replay (proof-certificate/1): one document a lab can publish. It carries three outcomes kept apart (the mathematical outcome, how the run ended, how completely the policy was met), five dimensions, the claim, the inputs by their digests, the versions, the two stages with every verification, and how a reader checks it alone. A run that ends early still writes a valid certificate: a member a step computes is null when that step never ran or none of its copies completed, never a placeholder. It names no machine and no platform of a copy: machines are counts.",
+  "type": "object",
+  "required": ["schema", "outcome", "execution", "assurance", "assurance_reasons", "refusal", "claim", "dimensions", "inputs", "versions", "stages", "recheck", "messages"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-certificate/1" },
+    "outcome": {
+      "$ref": "#/$defs/outcome",
+      "description": "The mathematical outcome: accepted, kernel_rejected, statement_mismatch, axioms_refused, or undetermined (the run did not complete, the input was refused before any kernel, a dispute stands, or the stages disagree)."
+    },
+    "execution": {
+      "$ref": "#/$defs/execution",
+      "description": "completed when every required step completed; otherwise the execution of the earliest required step that did not, in the pipeline's order (profile, challenge_export, export_compiled, fast, the pre-check, compare, kernel)."
+    },
+    "assurance": {
+      "type": "string",
+      "enum": ["complete", "partial", "disputed"],
+      "description": "complete: every required verification settled by two bound copies of one fan-out, or by a resolved dispute. partial: a settled answer short of the policy, its reasons listed. disputed: a required verification's copies disagreed and three more machines did not settle it."
+    },
+    "assurance_reasons": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["one_kernel", "copies_short", "unbound", "fast_only", "fast_incomplete"] },
+      "uniqueItems": true,
+      "description": "Why the assurance is partial, in this list's order; empty otherwise."
+    },
+    "refusal": {
+      "type": ["object", "null"],
+      "description": "The input refused before any kernel, and where it was found; null otherwise. With a refusal the outcome is undetermined, never a rejection.",
+      "required": ["code", "where", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": ["meta_invalid", "index_invalid", "entry_duplicate", "line_too_long", "literal_too_long", "term_too_deep", "json_invalid", "theorem_missing", "too_large", "compression_invalid", "export_size_mismatch", "export_digest_mismatch", "cap_over_ceiling", "profile_unavailable", "challenge_error", "challenge_mismatch", "load_error"]
+        },
+        "where": { "type": "string", "enum": ["precheck", "caps", "profile", "challenge", "files"] },
+        "message": { "type": "string", "maxLength": 1024 }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "required": ["theorems", "challenge", "permitted_axioms", "allow_native"],
+      "additionalProperties": false,
+      "properties": {
+        "theorems": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "description": "Per main theorem its name and the axioms it uses, sorted, as the settled copies of compare audited them; null when compare did not complete.",
+          "items": {
+            "type": "object",
+            "required": ["name", "axioms"],
+            "additionalProperties": false,
+            "properties": { "name": { "type": "string", "minLength": 1 }, "axioms": { "$ref": "#/$defs/names_or_null" } }
+          }
+        },
+        "challenge": {
+          "type": "object",
+          "description": "The trusted statement, verbatim: who the job says wrote it, the catalogue entry it was taken from, its modules with their names, its Lean options and thread stack, the SHA-256 of the challenge document, and its export (two machines agreed on its bytes; null when the challenge's export did not complete).",
+          "required": ["source", "catalogue", "modules", "options", "thread_stack_kb", "sha256", "export_sha256", "export_bytes"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "type": "string", "enum": ["job_owner", "submitter", "catalogue"] },
+            "catalogue": {
+              "type": ["object", "null"],
+              "required": ["id", "revision", "sha256"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string", "minLength": 1 }, "revision": { "$ref": "#/$defs/commit" }, "sha256": { "$ref": "#/$defs/digest" } }
+            },
+            "modules": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": ["name", "sha256", "text"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "sha256": { "$ref": "#/$defs/digest" },
+                  "text": { "type": "string", "maxLength": 65536 }
+                }
+              }
+            },
+            "options": { "$ref": "#/$defs/challenge_options" },
+            "thread_stack_kb": { "type": ["integer", "null"], "minimum": 1, "maximum": 1048576 },
+            "sha256": { "$ref": "#/$defs/digest" },
+            "export_sha256": { "$ref": "#/$defs/digest_or_null" },
+            "export_bytes": { "type": ["integer", "null"], "minimum": 0 }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "source": { "const": "catalogue" } } },
+              "then": { "properties": { "catalogue": { "type": "object" } } },
+              "else": { "properties": { "catalogue": { "type": "null" } } }
+            }
+          ]
+        },
+        "permitted_axioms": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "maxItems": 64,
+          "description": "The job's axiom policy as the comparator got it; empty: no axiom at all."
+        },
+        "allow_native": { "type": "boolean", "description": "Whether native-evaluation axioms were permitted (sorryAx never is)." }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "required": ["statement_integrity", "axiom_integrity", "kernel_verification", "execution_integrity", "source_provenance"],
+      "additionalProperties": false,
+      "properties": {
+        "statement_integrity": {
+          "type": "object",
+          "required": ["result", "matcher", "matcher_version", "independent_matchers"],
+          "additionalProperties": false,
+          "properties": {
+            "result": { "type": "string", "enum": ["matched", "mismatch", "not_checked"] },
+            "matcher": { "const": "lake comparator" },
+            "matcher_version": { "type": "string" },
+            "independent_matchers": { "type": "integer", "minimum": 0, "description": "0 in this version: no second statement comparison ran." }
+          }
+        },
+        "axiom_integrity": {
+          "type": "object",
+          "required": ["result", "used", "native"],
+          "additionalProperties": false,
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": ["standard", "extended", "refused", "not_checked"],
+              "description": "standard: only propext, Classical.choice, Quot.sound. extended: axioms beyond them, each permitted and named. refused. not_checked."
+            },
+            "used": { "$ref": "#/$defs/names_or_null", "description": "The union of the theorems' axioms; null when compare did not complete." },
+            "native": { "type": ["integer", "null"], "minimum": 0, "description": "Native-evaluation axioms among them; null when compare did not complete." }
+          }
+        },
+        "kernel_verification": {
+          "type": "object",
+          "required": ["result", "scope", "kernels"],
+          "additionalProperties": false,
+          "properties": {
+            "result": { "type": "string", "enum": ["two_kernels", "one_kernel", "rejected", "not_checked"] },
+            "scope": {
+              "type": "string",
+              "enum": ["closure", "project"],
+              "description": "closure: the whole closure from the axioms (the full stage). project: the project's own modules on top of Mathlib's official build (the fast stage)."
+            },
+            "kernels": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "version", "verification", "outcome", "machines_agreed"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string", "enum": ["lean", "nanoda"] },
+                  "version": { "type": "string" },
+                  "verification": { "type": "string", "enum": ["fast", "compare", "kernel"] },
+                  "outcome": { "$ref": "#/$defs/outcome" },
+                  "machines_agreed": { "$ref": "#/$defs/count" }
+                }
+              }
+            }
+          }
+        },
+        "execution_integrity": {
+          "type": "object",
+          "required": ["result", "binding", "disputes", "lies"],
+          "additionalProperties": false,
+          "properties": {
+            "result": { "type": "string", "enum": ["two_machines", "one_machine", "disputed", "none"] },
+            "binding": { "type": "string", "enum": ["bound", "unbound", "mixed", "none"] },
+            "disputes": { "$ref": "#/$defs/count" },
+            "lies": { "$ref": "#/$defs/count", "description": "Completed copies against the settled answer." }
+          }
+        },
+        "source_provenance": {
+          "type": "object",
+          "required": ["result", "project", "sources_sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": ["declared"],
+              "description": "The project's name, URL, commit and sources as the submitter declared them; never checked, since the controller never builds a project."
+            },
+            "project": {
+              "type": "object",
+              "required": ["name", "url", "commit"],
+              "additionalProperties": false,
+              "properties": { "name": { "type": "string" }, "url": { "type": "string" }, "commit": { "type": "string" } }
+            },
+            "sources_sha256": { "$ref": "#/$defs/digest_or_null" }
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "required": ["form", "manifest_sha256", "export", "compiled"],
+      "additionalProperties": false,
+      "properties": {
+        "form": { "type": "string", "enum": ["export", "compiled"] },
+        "manifest_sha256": { "$ref": "#/$defs/digest" },
+        "export": {
+          "type": ["object", "null"],
+          "description": "The export the full stage read: the blob as uploaded, the identity after decompression the manifest declares (always there), whether the nodes found that identity (true, or null when they did not compare or found a mismatch, which is the refusal export_size_mismatch or export_digest_mismatch), the meta line as read, and the pre-check. For the compiled form, the export machines made from the files; null when it did not complete.",
+          "required": ["blob_sha256", "blob_bytes", "compression", "sha256", "bytes", "verified", "meta", "precheck"],
+          "additionalProperties": false,
+          "properties": {
+            "blob_sha256": { "$ref": "#/$defs/digest" },
+            "blob_bytes": { "$ref": "#/$defs/count" },
+            "compression": { "type": "string", "enum": ["zstd", "none"] },
+            "sha256": { "$ref": "#/$defs/digest" },
+            "bytes": { "$ref": "#/$defs/count" },
+            "verified": { "enum": [true, null] },
+            "meta": {
+              "type": ["object", "null"],
+              "required": ["exporter", "exporter_version", "format", "lean", "lean_githash"],
+              "additionalProperties": false,
+              "properties": {
+                "exporter": { "type": "string" },
+                "exporter_version": { "type": "string" },
+                "format": { "type": "string" },
+                "lean": { "type": "string" },
+                "lean_githash": { "type": "string" }
+              }
+            },
+            "precheck": { "$ref": "#/$defs/precheck" }
+          }
+        },
+        "compiled": {
+          "type": ["object", "null"],
+          "required": ["blob_sha256", "blob_bytes", "modules"],
+          "additionalProperties": false,
+          "properties": { "blob_sha256": { "$ref": "#/$defs/digest" }, "blob_bytes": { "$ref": "#/$defs/count" }, "modules": { "$ref": "#/$defs/count" } }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "form": { "const": "export" } } },
+          "then": { "properties": { "export": { "type": "object" }, "compiled": { "type": "null" } } },
+          "else": { "properties": { "compiled": { "type": "object" } } }
+        }
+      ]
+    },
+    "versions": {
+      "type": "object",
+      "required": ["lean", "mathlib", "profile", "toolchain", "controller", "model"],
+      "additionalProperties": false,
+      "properties": {
+        "lean": { "type": "string", "description": "The Lean version and git hash the export declares." },
+        "mathlib": { "$ref": "#/$defs/commit" },
+        "profile": {
+          "type": ["object", "null"],
+          "description": "The challenge's trusted environment; null when the profile did not settle.",
+          "required": ["id", "manifest_sha256", "machines_agreed", "reproduced_from_source"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string" },
+            "manifest_sha256": { "$ref": "#/$defs/digest" },
+            "machines_agreed": { "$ref": "#/$defs/count" },
+            "reproduced_from_source": { "type": "boolean" }
+          }
+        },
+        "toolchain": {
+          "type": "object",
+          "required": ["lean", "archives"],
+          "additionalProperties": false,
+          "properties": {
+            "lean": { "type": "string" },
+            "archives": {
+              "type": "object",
+              "description": "The official archive's SHA-256 by platform, as GitHub states it.",
+              "additionalProperties": false,
+              "properties": { "win-x64": { "$ref": "#/$defs/digest" }, "linux-x64": { "$ref": "#/$defs/digest" }, "osx-arm64": { "$ref": "#/$defs/digest" } }
+            }
+          }
+        },
+        "controller": { "type": "string" },
+        "model": { "type": "string" }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "required": ["fast", "full"],
+      "additionalProperties": false,
+      "properties": {
+        "fast": { "oneOf": [{ "$ref": "#/$defs/not_run" }, { "$ref": "#/$defs/fast" }] },
+        "full": { "oneOf": [{ "$ref": "#/$defs/not_run" }, { "$ref": "#/$defs/full" }] }
+      }
+    },
+    "recheck": {
+      "type": "object",
+      "description": "How a reader checks the certificate alone: the configurations the verifications ran with, the toolchains, the machine-readable steps and the commands derived from them (none for a fast-only certificate or one whose compare did not complete), and what the fleet's slowest copy of compare took.",
+      "required": ["comparator_config", "nanoda_config", "toolchains", "recipe", "commands", "artifacts", "warning", "measured_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "comparator_config": {
+          "type": "object",
+          "required": ["challenge_module", "solution_module", "theorem_names", "permitted_axioms", "enable_nanoda"],
+          "additionalProperties": false,
+          "properties": {
+            "challenge_module": { "type": "string" },
+            "solution_module": { "type": "string" },
+            "theorem_names": { "$ref": "#/$defs/names" },
+            "permitted_axioms": { "$ref": "#/$defs/names" },
+            "enable_nanoda": { "const": false }
+          }
+        },
+        "nanoda_config": {
+          "type": "object",
+          "required": ["threads", "extensions", "permitted_axioms", "allow_native"],
+          "additionalProperties": false,
+          "properties": {
+            "threads": { "type": "integer", "minimum": 1 },
+            "extensions": { "$ref": "#/$defs/names" },
+            "permitted_axioms": { "$ref": "#/$defs/names" },
+            "allow_native": { "type": "boolean" }
+          }
+        },
+        "toolchains": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["lean", "platform", "url", "sha256"],
+            "additionalProperties": false,
+            "properties": {
+              "lean": { "type": "string" },
+              "platform": { "type": "string", "enum": ["win-x64", "linux-x64", "osx-arm64"] },
+              "url": { "type": "string" },
+              "sha256": { "$ref": "#/$defs/digest" }
+            }
+          }
+        },
+        "recipe": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["program", "version", "arguments", "inputs", "resources"],
+            "additionalProperties": false,
+            "properties": {
+              "program": { "type": "string", "minLength": 1 },
+              "version": { "type": "string" },
+              "arguments": { "type": "array", "items": { "type": "string" }, "description": "One argument an entry: never one shell line." },
+              "inputs": { "type": "array", "items": { "$ref": "#/$defs/digest" }, "description": "The SHA-256 of each input the step reads." },
+              "resources": {
+                "type": "object",
+                "description": "The step's resource settings, apart from its mathematical parameters.",
+                "required": ["threads", "memory_bytes", "wall_seconds"],
+                "additionalProperties": false,
+                "properties": {
+                  "threads": { "$ref": "#/$defs/count" },
+                  "memory_bytes": { "$ref": "#/$defs/count" },
+                  "wall_seconds": { "$ref": "#/$defs/count" }
+                }
+              }
+            }
+          }
+        },
+        "commands": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The recipe's steps as lines of a shell, every argument that is not plain quoted."
+        },
+        "artifacts": {
+          "const": "The digests identify the export and the challenge export; they do not promise that either can still be fetched. Get them from their publisher and check them against these digests."
+        },
+        "warning": {
+          "const": "These commands run Lean on files you did not make: they elaborate the challenge's text and parse a stranger's export. On Windows and macOS they run with no sandbox (`--inadvisably-no-sandbox`); on Linux Lake's own sandbox wraps only the kernels, parses outside it, and leaves the host's sockets under `/run` reachable. Run them in a virtual machine or a container you can lose."
+        },
+        "measured_seconds": {
+          "$ref": "#/$defs/seconds",
+          "description": "compare's seconds: what the comparator step took on the fleet's slowest copy, a measurement and not an estimate of the reader's time."
+        }
+      },
+      "allOf": [{ "if": { "properties": { "recipe": { "type": "null" } } }, "then": { "properties": { "commands": { "maxItems": 0 } } } }]
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "What the reader must know, each sentence when it applies: always that the source is declared.",
+      "items": {
+        "anyOf": [
+          {
+            "enum": ["The project's URL, commit and sources are declared by the submitter and were not checked: we never build a project.", "A verification rests on one machine.", "The platform did not say which package each result came back for: no answer counts as a second machine.", "Only the compiled form's fast stage ran: no kernel replayed the closure from the axioms.", "The proof uses native-evaluation axioms: it trusts Lean's compiler for those steps, which no kernel checked.", "Two kernels disagree on an export that passed the pre-check: a kernel bug, or an input the pre-check should refuse.", "The full stage accepted the closure; the requested fast stage did not complete.", "The fast stage rejected what the full stage accepted: the outcome is undetermined, and both stages are kept as they settled.", "The fast stage accepted what the full stage rejected: the full stage's rejection is the outcome, and both stages are kept as they settled."]
+          },
+          { "type": "string", "pattern": "^Only Lean's kernel accepted the closure: the second kernel did not complete \\([a-z_]+\\)\\.$" }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "refusal": { "type": "object" } } }, "then": { "properties": { "outcome": { "const": "undetermined" } } } },
+    { "if": { "properties": { "assurance": { "const": "complete" } } }, "then": { "properties": { "assurance_reasons": { "maxItems": 0 } } } },
+    { "if": { "properties": { "assurance": { "const": "partial" } } }, "then": { "properties": { "assurance_reasons": { "minItems": 1 } } } },
+    {
+      "if": { "properties": { "assurance": { "const": "disputed" } } },
+      "then": { "properties": { "outcome": { "const": "undetermined" }, "assurance_reasons": { "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "digest_or_null": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "count": { "type": "integer", "minimum": 0 },
+    "seconds": { "type": ["number", "null"], "minimum": 0, "description": "Seconds, at most three decimals; null when nobody measured them." },
+    "names": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "names_or_null": { "type": ["array", "null"], "items": { "type": "string" }, "uniqueItems": true },
+    "outcome": { "type": "string", "enum": ["accepted", "kernel_rejected", "statement_mismatch", "axioms_refused", "undetermined"] },
+    "execution": { "type": "string", "enum": ["completed", "unsupported", "timeout", "memory_cap", "crashed", "cancelled", "unavailable"] },
+    "settled_by": { "type": "string", "enum": ["one_copy", "copies", "dispute", ""], "description": "How the answer was settled; empty when nothing settled." },
+    "challenge_options": {
+      "type": "object",
+      "description": "The Lean options the challenge is elaborated with, from an allow-list.",
+      "additionalProperties": false,
+      "properties": {
+        "autoImplicit": { "type": "boolean" },
+        "relaxedAutoImplicit": { "type": "boolean" },
+        "maxHeartbeats": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "maxSynthPendingDepth": { "type": "integer", "minimum": 0 },
+        "maxRecDepth": { "type": "integer", "minimum": 0 },
+        "synthInstance.maxHeartbeats": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "precheck": {
+      "type": ["object", "null"],
+      "description": "The structural pre-check's verdict and counts, as the nodes' copies of compare and kernel agreed on them; null when it did not settle.",
+      "required": ["verdict", "lines", "names", "levels", "expressions", "constants", "theorems", "longest_line", "largest_literal_digits", "deepest_term", "duplicates_checked", "duplicates_skipped_reason"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["accepted", "meta_invalid", "index_invalid", "entry_duplicate", "line_too_long", "literal_too_long", "term_too_deep", "json_invalid", "theorem_missing", "too_large", "compression_invalid"]
+        },
+        "lines": { "$ref": "#/$defs/count" },
+        "names": { "$ref": "#/$defs/count" },
+        "levels": { "$ref": "#/$defs/count" },
+        "expressions": { "$ref": "#/$defs/count" },
+        "constants": { "$ref": "#/$defs/count", "description": "Declarations, constructors and recursors counted apart." },
+        "theorems": { "$ref": "#/$defs/count" },
+        "longest_line": { "$ref": "#/$defs/count", "description": "In bytes, without the line feed." },
+        "largest_literal_digits": { "$ref": "#/$defs/count" },
+        "deepest_term": { "$ref": "#/$defs/count" },
+        "duplicates_checked": {
+          "type": "boolean",
+          "description": "Whether the repeated-entry rule ran over the whole export. An export read without it is still accepted; every other rule still holds."
+        },
+        "duplicates_skipped_reason": { "type": ["string", "null"], "enum": ["entries_over_limit", "table_full", "probe_limit", null] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "duplicates_checked": { "const": true } } },
+          "then": { "properties": { "duplicates_skipped_reason": { "type": "null" } } },
+          "else": { "properties": { "duplicates_skipped_reason": { "type": "string" } } }
+        }
+      ]
+    },
+    "not_run": { "type": "object", "required": ["state"], "additionalProperties": false, "properties": { "state": { "const": "not_run" } } },
+    "fast": {
+      "type": "object",
+      "description": "The compiled form's fast stage: its modules replayed by Lean's kernel on top of Mathlib's official build.",
+      "required": ["state", "outcome", "execution", "modules", "copies", "machines_agreed", "settled_by", "seconds", "trusted"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "const": "run" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "execution": { "$ref": "#/$defs/execution" },
+        "modules": { "$ref": "#/$defs/count" },
+        "copies": { "$ref": "#/$defs/count" },
+        "machines_agreed": { "$ref": "#/$defs/count" },
+        "settled_by": { "$ref": "#/$defs/settled_by" },
+        "seconds": { "$ref": "#/$defs/seconds" },
+        "trusted": {
+          "type": "string",
+          "pattern": "^Mathlib's official build of .*, pinned by profile .*; the structure of the submitted files; Lean's kernel\\.$"
+        }
+      }
+    },
+    "full": {
+      "type": "object",
+      "description": "The full stage: the whole closure replayed from the axioms, compare first, then kernel.",
+      "required": ["state", "outcome", "verifications", "declarations", "trusted"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "const": "run" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "verifications": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/verification" } },
+        "declarations": { "type": ["integer", "null"], "minimum": 0, "description": "The constants of the pre-check; null when it did not accept the export." },
+        "trusted": {
+          "const": "The kernels named; comparator's statement check and plumbing; the challenge's text and its elaboration in Mathlib's official build of the revision, pinned by the profile; Lean's exporter. Not the submitter's build or files."
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["verification", "program", "kernel", "version", "outcome", "execution", "ending", "copies_asked", "copies_completed", "machines_agreed", "settled_by", "seconds", "peak_bytes", "caps", "sandboxes"],
+      "additionalProperties": false,
+      "properties": {
+        "verification": { "type": "string", "enum": ["compare", "kernel"] },
+        "program": { "type": "string", "enum": ["lake comparator", "nanoda_bin"] },
+        "kernel": { "type": "string", "enum": ["lean", "nanoda"] },
+        "version": { "type": "string" },
+        "outcome": { "$ref": "#/$defs/outcome", "description": "Settled from the copies; an outcome only for an execution that completed." },
+        "execution": { "$ref": "#/$defs/execution" },
+        "ending": {
+          "type": ["object", "null"],
+          "description": "The settled copies' ending; null when no copy ended by itself.",
+          "required": ["exit_code", "signal", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "exit_code": { "type": ["integer", "null"] },
+            "signal": { "type": ["integer", "null"] },
+            "message": { "type": "string", "maxLength": 1024, "description": "The last message, normalised as a row's error message is." }
+          }
+        },
+        "copies_asked": { "$ref": "#/$defs/count" },
+        "copies_completed": { "$ref": "#/$defs/count" },
+        "machines_agreed": { "$ref": "#/$defs/count", "description": "Bound copies of one fan-out that gave the settled answer: a number, never which." },
+        "settled_by": { "$ref": "#/$defs/settled_by" },
+        "seconds": { "$ref": "#/$defs/seconds", "description": "The slowest completed copy, whole tree; null when no copy completed." },
+        "peak_bytes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "The largest peak of the whole process tree of any copy, as its platform measures it; not comparable across runs."
+        },
+        "caps": {
+          "type": ["object", "null"],
+          "required": ["memory_bytes", "wall_seconds"],
+          "additionalProperties": false,
+          "properties": { "memory_bytes": { "$ref": "#/$defs/count" }, "wall_seconds": { "$ref": "#/$defs/count" } }
+        },
+        "sandboxes": {
+          "type": "object",
+          "description": "The copies by sandbox word.",
+          "required": ["bwrap", "none"],
+          "additionalProperties": false,
+          "properties": { "bwrap": { "$ref": "#/$defs/count" }, "none": { "$ref": "#/$defs/count" } }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "execution": { "enum": ["unsupported", "timeout", "memory_cap", "crashed", "cancelled", "unavailable"] } } },
+          "then": { "properties": { "outcome": { "const": "undetermined" } } }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-results.schema.json",
+  "title": "Proof results row",
+  "description": "One line of the results of a check run (proof-results/1): a row of the item set, in the set's order, refused items included. A set cut at a limit ends with the refused row that crossed it, and no row follows it. A row says how its item was settled; it names no machine and no platform: how many copies and machines answered, never which. The report (proof-report/1) names this format.",
+  "type": "object",
+  "required": ["index", "id", "status", "code", "message", "field", "line", "verdict", "execution", "error", "error_kind", "errors", "axioms", "heartbeats", "path", "export_sha256", "confirmation", "counted", "recheck", "copies", "settled_by", "assurance", "expected", "expected_agreement", "tags"],
+  "additionalProperties": false,
+  "properties": {
+    "index": { "type": "integer", "minimum": 0, "description": "The item's place in the set from 0: refused items are counted, blank lines are not." },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{0,64}$", "description": "The item's id; empty for a refused line whose id could not be read." },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "refused", "no_result", "disputed"],
+      "description": "ok: a settled answer. refused: the set's reader or the sanitizer refused the item, and no node saw it. no_result: no node answered, after the repair round either. disputed: the copies of a re-check disagreed and three more machines did not settle it."
+    },
+    "code": {
+      "type": "string",
+      "description": "refused: the sanitizer's or the set reader's code. no_result: what the nodes said last. disputed: the outcome of the dispute that stands. ok: empty."
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1024,
+      "description": "refused: a fixed sentence, which holds no more of the item's text than one token; otherwise empty."
+    },
+    "field": {
+      "type": "string",
+      "enum": ["challenge", "solution", ""],
+      "description": "refused: the text the sanitizer refused; empty for the row itself, and for any row that is not refused."
+    },
+    "line": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "refused: the line of that text the refusal is about; 0 for the text as a whole, the row itself, and any row that is not refused."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["accepted", "rejected", "incomplete", "axioms_refused", "statement_mismatch", "challenge_error", "budget", "undetermined", "none"],
+      "description": "The settled verdict, the elaborator's: accepted; rejected (Lean reported an error, the elaborator's or the kernel's); incomplete (sorryAx); axioms_refused; statement_mismatch (the declaration's type is not the challenge's); challenge_error (the challenge does not elaborate on the profile); budget (maxHeartbeats reached); undetermined (the execution did not complete); none for a row that is not ok."
+    },
+    "execution": {
+      "type": "string",
+      "enum": ["completed", "timeout", "memory_cap", "crashed", "cancelled", "none"],
+      "description": "How the settled copy's process ended; none when no Lean process answered for the row."
+    },
+    "error": {
+      "type": ["object", "null"],
+      "description": "The first error Lean reported about the solution; null when it reported none, and for a row that is not ok.",
+      "required": ["line", "column", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "line": { "type": "integer", "minimum": 1, "description": "The line in the solution's text, from 1." },
+        "column": { "type": "integer", "minimum": 0, "description": "The column in that line, from 0." },
+        "message": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Lean's message, normalised: a known folder of the machine is a token (<item>, <profile>, <toolchain>, <home>), any other absolute path is cut to its last part, and the text is cut to 1,024 characters."
+        }
+      }
+    },
+    "error_kind": {
+      "type": "string",
+      "enum": ["unknown_identifier", "type_mismatch", "unsolved_goals", "tactic_failed", "syntax", "other", ""],
+      "description": "The first error's class; empty without one."
+    },
+    "errors": { "type": "integer", "minimum": 0, "description": "Lean's error messages about the item (Lean stops a file after 100)." },
+    "axioms": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "The axioms the declaration uses, sorted; empty for a row that is not ok."
+    },
+    "heartbeats": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "The declaration's heartbeats, comparable only between rows of one path; null when nobody measured them."
+    },
+    "path": {
+      "type": "string",
+      "enum": ["pool", "fresh", "none"],
+      "description": "The process that gave the settled answer: a pooled Lean process or a fresh one; none when no Lean process ran for the row."
+    },
+    "export_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "accepted: the SHA-256 of the declaration's export the confirmations judged (the same bytes on every platform); null otherwise."
+    },
+    "confirmation": {
+      "type": "object",
+      "description": "What machines other than the one that checked the item said of its returned export. confirmed means the returned export was judged against the challenge's export and accepted, not that it was made from the submitted text (scope artifact).",
+      "required": ["result", "scope", "code", "copies", "machines", "settled_by"],
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "type": "string",
+          "enum": ["confirmed", "refused", "disputed", "unavailable", "not_asked", "none"],
+          "description": "not_asked: confirm sample left the row out. none: a row that is not accepted."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["artifact", "source"],
+          "description": "What a confirmation judges: artifact, the returned export (the only word this version writes)."
+        },
+        "code": { "type": "string", "enum": ["statement_mismatch", "axioms_refused", "kernel_rejected", ""], "description": "refused: why; empty otherwise." },
+        "copies": { "type": "integer", "minimum": 0, "description": "The copies asked." },
+        "machines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The machines whose confirmations agreed: at least one of them is a machine other than the checker, not necessarily two."
+        },
+        "settled_by": {
+          "type": "string",
+          "enum": ["one_copy", "copies", "dispute", ""],
+          "description": "How the confirmation was settled; empty when nothing settled."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "result": { "const": "refused" } } },
+          "then": { "properties": { "code": { "enum": ["statement_mismatch", "axioms_refused", "kernel_rejected"] } } },
+          "else": { "properties": { "code": { "const": "" } } }
+        }
+      ]
+    },
+    "counted": {
+      "type": "string",
+      "enum": ["verified", "unverified", "none"],
+      "description": "What a metric counts: verified only for an accepted row whose confirmation is confirmed; unverified for an accepted row whose confirmation is anything else; none for a row that is not accepted. A refused confirmation is never a verified acceptance."
+    },
+    "recheck": {
+      "type": ["object", "null"],
+      "description": "The row's re-check, when the sample chose a settled non-accepted row: two copies elaborated it again. A re-check that settles accepted against the first verdict went to the dispute round, whose package also confirmed the accepted export. null when the row was not re-checked.",
+      "required": ["result", "verdict", "copies", "machines"],
+      "additionalProperties": false,
+      "properties": {
+        "result": { "type": "string", "enum": ["agree", "disagree", "disputed"] },
+        "verdict": {
+          "type": "string",
+          "enum": ["accepted", "rejected", "incomplete", "axioms_refused", "statement_mismatch", "challenge_error", "budget", "undetermined", "none"],
+          "description": "The re-check's settled verdict; none for a dispute that stands."
+        },
+        "copies": { "type": "integer", "minimum": 0 },
+        "machines": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "copies": { "type": "integer", "minimum": 0, "description": "The answers the verdict rests on: 1 unless re-checked." },
+    "settled_by": {
+      "type": "string",
+      "enum": ["one_copy", "copies", "dispute", ""],
+      "description": "How the verdict was settled; empty for a row no node answered."
+    },
+    "assurance": {
+      "type": "string",
+      "enum": ["complete", "partial", "disputed"],
+      "description": "complete: an accepted item confirmed by two bound copies, a non-accepted item whose re-check two machines agreed on, or a refused row (the refusal policy ran in full, not that a proof was verified). partial: a verdict on one machine's word. disputed."
+    },
+    "expected": {
+      "type": "string",
+      "enum": ["accepted", "not_accepted", "none"],
+      "description": "The item's label, for a re-validation run; none without one."
+    },
+    "expected_agreement": {
+      "type": "string",
+      "enum": ["agree", "disagree", "n/a"],
+      "description": "agree or disagree only for a settled mathematical verdict (accepted, rejected, incomplete, axioms_refused, statement_mismatch) against a label; a missing answer is n/a, never a disagreement."
+    },
+    "tags": { "type": "string", "maxLength": 256, "description": "The item's tags, passed through." }
+  },
+  "allOf": [
+    { "if": { "properties": { "status": { "const": "ok" } } }, "then": { "properties": { "code": { "const": "" } } } },
+    {
+      "if": { "properties": { "status": { "const": "refused" } } },
+      "then": {
+        "properties": {
+          "code": {
+            "enum": ["row_malformed", "row_too_long", "id_invalid", "id_duplicate", "field_missing", "field_invalid", "field_not_allowed", "text_too_long", "character_not_allowed", "syntax_error", "command_not_allowed", "attribute_not_allowed", "option_not_allowed", "declaration_count", "name_mismatch", "challenge_invalid", "too_many_items", "set_too_large"]
+          },
+          "message": { "minLength": 1 },
+          "settled_by": { "const": "" },
+          "assurance": { "const": "complete" },
+          "recheck": { "type": "null" }
+        }
+      },
+      "else": { "properties": { "message": { "const": "" }, "field": { "const": "" }, "line": { "const": 0 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "no_result" } } },
+      "then": {
+        "properties": {
+          "code": {
+            "enum": ["version_mismatch", "package_invalid", "ticket_invalid", "package_too_large", "package_hash_mismatch", "package_unreadable", "package_mismatch", "memory_insufficient", "disk_insufficient", "toolchain_unavailable", "profile_unavailable", "download_failed", "upload_failed", "node_refused", "cancelled", "host_fault", "unknown_ticket", "duplicate", "unreadable", "content", "surplus", "other_package", "no_answer"]
+          },
+          "settled_by": { "const": "" },
+          "assurance": { "const": "partial" },
+          "recheck": { "type": "null" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "disputed" } } },
+      "then": {
+        "properties": {
+          "code": { "enum": ["no_majority", "too_few_copies", "surplus_copies"] },
+          "settled_by": { "const": "dispute" },
+          "assurance": { "const": "disputed" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["refused", "no_result", "disputed"] } } },
+      "then": {
+        "properties": {
+          "verdict": { "const": "none" },
+          "execution": { "const": "none" },
+          "path": { "const": "none" },
+          "error": { "type": "null" },
+          "error_kind": { "const": "" },
+          "errors": { "const": 0 },
+          "axioms": { "maxItems": 0 },
+          "expected_agreement": { "const": "n/a" }
+        }
+      }
+    },
+    { "if": { "properties": { "path": { "const": "none" } } }, "then": { "properties": { "heartbeats": { "type": "null" } } } },
+    {
+      "if": { "properties": { "execution": { "enum": ["timeout", "memory_cap", "crashed", "cancelled", "none"] } } },
+      "then": { "properties": { "heartbeats": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "accepted" } } },
+      "then": {
+        "properties": {
+          "export_sha256": { "type": "string" },
+          "confirmation": { "properties": { "result": { "enum": ["confirmed", "refused", "disputed", "unavailable", "not_asked"] } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "export_sha256": { "type": "null" },
+          "confirmation": { "properties": { "result": { "const": "none" } } },
+          "counted": { "const": "none" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "accepted" }, "confirmation": { "properties": { "result": { "const": "confirmed" } } } } },
+      "then": { "properties": { "counted": { "const": "verified" } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": { "const": "accepted" },
+          "confirmation": { "properties": { "result": { "enum": ["refused", "disputed", "unavailable", "not_asked"] } } }
+        }
+      },
+      "then": { "properties": { "counted": { "const": "unverified" } } }
+    }
+  ]
+}

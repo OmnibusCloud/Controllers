@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-integrity.schema.json",
+  "title": "Proof integrity",
+  "description": "The integrity document of a run (proof-integrity/1), either mode: the copies asked and agreed, the disputes and how three more machines settled them, the lies (completed copies against the settled answer), the copies that did not complete (never lies), the repairs, the results refused, the nodes' faults, the binding, the fan-outs and the alarms a person must look at. Counts and records by index or by verification, never a machine. A count by word names every word of its list, a zero included.",
+  "type": "object",
+  "required": ["schema", "summary", "replay", "fan_outs", "disputes", "alarms"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-integrity/1" },
+    "summary": {
+      "type": "object",
+      "required": ["copies_made", "compared", "agreements", "disagreements", "one_copy", "disputes", "disputes_resolved", "disputed", "dispute_causes", "dispute_outcomes", "lies", "execution_failures", "repairs", "repairs_by_reason", "no_result", "no_result_by_reason", "rejected_results", "rejected", "node_faults", "node_faults_by_code", "binding", "results_bound", "results_unbound"],
+      "additionalProperties": false,
+      "properties": {
+        "copies_made": { "$ref": "#/$defs/count", "description": "Answers taken, every round together." },
+        "compared": { "$ref": "#/$defs/count", "description": "Answers first ruled on two copies or more." },
+        "agreements": { "$ref": "#/$defs/count" },
+        "disagreements": { "$ref": "#/$defs/count" },
+        "one_copy": { "$ref": "#/$defs/count", "description": "Answers resting on one machine." },
+        "disputes": { "$ref": "#/$defs/count", "description": "Answers that went to three more machines." },
+        "disputes_resolved": { "$ref": "#/$defs/count" },
+        "disputed": { "$ref": "#/$defs/count", "description": "Disputes that stand." },
+        "dispute_causes": {
+          "type": "object",
+          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus"],
+          "maxProperties": 5,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "dispute_outcomes": {
+          "type": "object",
+          "required": ["resolved", "no_majority", "too_few_copies", "surplus_copies"],
+          "maxProperties": 4,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "lies": { "$ref": "#/$defs/count", "description": "Completed copies against the settled answer: counted as such, not as a proof of malice." },
+        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows a lie was found in." },
+        "verifications_with_lies": { "$ref": "#/$defs/count", "description": "replay: the verifications a lie was found in." },
+        "execution_failures": {
+          "type": "object",
+          "description": "Copies that did not complete, by how they ended: never lies.",
+          "required": ["unsupported", "timeout", "memory_cap", "crashed", "cancelled", "unavailable"],
+          "maxProperties": 6,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "repairs": { "$ref": "#/$defs/count", "description": "Packages short of their copies, sent out once more." },
+        "repairs_by_reason": { "$ref": "#/$defs/no_result_codes" },
+        "no_result": { "$ref": "#/$defs/count", "description": "check: rows with status no_result; 0 for a replay." },
+        "no_result_by_reason": { "$ref": "#/$defs/no_result_codes" },
+        "rejected_results": { "$ref": "#/$defs/count" },
+        "rejected": {
+          "type": "object",
+          "description": "The results the host refused, by why: a refused result fails that copy, not the run.",
+          "required": ["unknown_ticket", "duplicate", "unreadable", "content", "surplus", "other_package"],
+          "maxProperties": 6,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "node_faults": { "$ref": "#/$defs/count" },
+        "node_faults_by_code": {
+          "type": "object",
+          "required": ["version_mismatch", "package_invalid", "ticket_invalid", "package_too_large", "package_hash_mismatch", "package_unreadable", "package_mismatch", "memory_insufficient", "disk_insufficient", "toolchain_unavailable", "profile_unavailable", "download_failed", "upload_failed"],
+          "maxProperties": 13,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "binding": { "type": "string", "enum": ["bound", "unbound", "mixed", "none"] },
+        "results_bound": { "$ref": "#/$defs/count" },
+        "results_unbound": { "$ref": "#/$defs/count" }
+      },
+      "oneOf": [
+        { "required": ["items_with_lies"], "not": { "required": ["verifications_with_lies"] } },
+        { "required": ["verifications_with_lies"], "not": { "required": ["items_with_lies"] } }
+      ]
+    },
+    "replay": {
+      "type": ["object", "null"],
+      "description": "replay: the agreement of the pre-check, the profile's manifests and the challenge's export, whether the kernels disagree, and each verification's copies; null for a check run.",
+      "required": ["precheck_disagreements", "profile", "challenge_export", "kernels_disagree", "verifications"],
+      "additionalProperties": false,
+      "properties": {
+        "precheck_disagreements": { "$ref": "#/$defs/count", "description": "Copies whose pre-check verdict or counts differ from the settled ones." },
+        "profile": {
+          "type": "object",
+          "required": ["manifests_compared", "manifests_agreed"],
+          "additionalProperties": false,
+          "properties": { "manifests_compared": { "$ref": "#/$defs/count" }, "manifests_agreed": { "$ref": "#/$defs/count" } }
+        },
+        "challenge_export": {
+          "type": "object",
+          "required": ["copies", "agreed"],
+          "additionalProperties": false,
+          "properties": { "copies": { "$ref": "#/$defs/count" }, "agreed": { "$ref": "#/$defs/count" } }
+        },
+        "kernels_disagree": { "type": "boolean" },
+        "verifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["verification", "copies_asked", "copies_completed", "machines_agreed", "settled_by"],
+            "additionalProperties": false,
+            "properties": {
+              "verification": { "type": "string", "enum": ["profile", "challenge_export", "export_compiled", "fast", "compare", "kernel"] },
+              "copies_asked": { "$ref": "#/$defs/count" },
+              "copies_completed": { "$ref": "#/$defs/count" },
+              "machines_agreed": { "$ref": "#/$defs/count" },
+              "settled_by": { "type": "string", "enum": ["one_copy", "copies", "dispute", ""] }
+            }
+          }
+        }
+      }
+    },
+    "fan_outs": {
+      "type": "array",
+      "description": "Every fan-out, in the order it ran.",
+      "items": {
+        "type": "object",
+        "required": ["round", "packages", "copies", "selected", "complete", "unanswered"],
+        "additionalProperties": false,
+        "properties": {
+          "round": { "type": "string", "enum": ["main", "repair", "dispute"] },
+          "packages": { "$ref": "#/$defs/count" },
+          "copies": { "$ref": "#/$defs/count", "description": "The answers a package was asked for." },
+          "selected": { "$ref": "#/$defs/count", "description": "The packages asked for that many answers." },
+          "complete": { "$ref": "#/$defs/count", "description": "The packages that came back with that many taken answers." },
+          "unanswered": { "$ref": "#/$defs/count", "description": "The packages no taken answer came back for." }
+        }
+      }
+    },
+    "disputes": {
+      "type": "array",
+      "description": "Every dispute: by the row's index in a check run, by the verification in a replay.",
+      "items": {
+        "type": "object",
+        "required": ["cause", "outcome", "copies"],
+        "additionalProperties": false,
+        "properties": {
+          "index": { "$ref": "#/$defs/count" },
+          "verification": {
+            "type": "string",
+            "enum": ["check", "confirm", "recheck", "challenge_export", "profile", "export_compiled", "fast", "compare", "kernel"]
+          },
+          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus"] },
+          "outcome": { "type": "string", "enum": ["resolved", "no_majority", "too_few_copies", "surplus_copies"] },
+          "copies": { "$ref": "#/$defs/count" }
+        },
+        "oneOf": [{ "required": ["index"], "not": { "required": ["verification"] } }, { "required": ["verification"], "not": { "required": ["index"] } }]
+      }
+    },
+    "alarms": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "What a person must look at, in this list's order: lies; a dispute that stands; two kernels that disagree; stages that disagree; a profile's or a challenge export's copies that disagree; a cap or a crash on an export that passed the pre-check; a required verification on fewer than two machines; a binding that is not bound; a check row accepted with its confirmation refused; a report that does not count what it was written from.",
+      "items": {
+        "type": "string",
+        "enum": ["lies", "disputed", "kernels_disagree", "stages_disagree", "profile_disagree", "challenge_export_disagree", "cap_on_passed_export", "machines_below_two", "not_bound", "accepted_confirmation_refused", "counts_mismatch"]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "replay": { "type": "object" } } },
+      "then": { "properties": { "summary": { "required": ["verifications_with_lies"] } } },
+      "else": { "properties": { "summary": { "required": ["items_with_lies"] } } }
+    }
+  ],
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "no_result_codes": {
+      "type": "object",
+      "required": ["version_mismatch", "package_invalid", "ticket_invalid", "package_too_large", "package_hash_mismatch", "package_unreadable", "package_mismatch", "memory_insufficient", "disk_insufficient", "toolchain_unavailable", "profile_unavailable", "download_failed", "upload_failed", "node_refused", "cancelled", "host_fault", "unknown_ticket", "duplicate", "unreadable", "content", "surplus", "other_package", "no_answer"],
+      "maxProperties": 23,
+      "additionalProperties": { "$ref": "#/$defs/count" }
+    }
+  }
+}

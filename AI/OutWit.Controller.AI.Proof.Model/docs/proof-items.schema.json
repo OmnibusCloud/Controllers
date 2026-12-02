@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof.Model/docs/proof-items.schema.json",
+  "title": "Proof check item",
+  "description": "One line of a check item set: a blob of JSON lines, one item a line, blank lines skipped and not counted. A set holds at most 1,000,000 items and a line at most 16 MiB; the item after the last one a set may hold, or the line that passes its size, is written as a refused row, and the rest is not read. The texts are bounded in bytes of UTF-8 (a challenge 16 KiB, a solution 64 KiB), which maxLength states as characters only as far as a schema can. Items are grouped by their challenge key: the profile's manifest, the assembler's version, the challenge's text, the item's open entries in order and the challenge's budget, so the same text under other open entries is another key.",
+  "type": "object",
+  "required": ["id", "challenge", "solution"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "The item's name, unique in its set." },
+    "challenge": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16384,
+      "description": "The trusted statement: exactly one theorem ... := sorry (or := by sorry), with at most a documentation comment before it; no modifier, attribute, open, namespace, section, variable or universe beside it."
+    },
+    "solution": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536,
+      "description": "The candidate: a proof body, or a full declaration of the challenge's name."
+    },
+    "open": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "Namespaces opened for this item after the profile's own, one open line an entry: names (\"Nat Real\"), scoped and names (\"scoped BigOperators\"), a namespace and names in parentheses (\"Nat (gcd lcm)\"), or a namespace, hiding and names; every name a plain Lean name.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 1024 }
+    },
+    "expected": { "type": "string", "enum": ["accepted", "not_accepted"], "description": "The dataset's label, for a re-validation run." },
+    "tags": { "type": "string", "maxLength": 256, "description": "Passed through to the item's row." }
+  }
+}

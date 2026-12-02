@@ -1,0 +1,70 @@
+{
+  "schema": "proof-profile/1",
+  "id": "lean-4.36.0-mathlib-fc4f59e5",
+  "lean": {
+    "version": "4.36.0",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "archives": {
+      "win-x64": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst",
+        "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484",
+        "bytes": 412602115
+      },
+      "linux-x64": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst",
+        "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb",
+        "bytes": 344212076
+      },
+      "osx-arm64": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst",
+        "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d",
+        "bytes": 301947408
+      }
+    }
+  },
+  "mathlib": {
+    "commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+    "tag": "v4.36.0"
+  },
+  "cache": {
+    "endpoint": "https://cache.mathlib.org",
+    "container": "mathlib4",
+    "files": 3,
+    "bytes": 1574000,
+    "ltar": [
+      {
+        "key": "13377230713216412393",
+        "sha256": "c337dce9e3b004483a351dc8482aba69796506459c29b9bea364eba996bc2857",
+        "bytes": 1049000
+      },
+      {
+        "key": "2271624935741298153",
+        "sha256": "f014c83b96f5837a1f170b04e21d758507d163d22a2a75b003ecc1b2b210b319",
+        "bytes": 361000
+      },
+      {
+        "key": "8840017741256011220",
+        "sha256": "764f92423f65ce9ef2ce29a418cd390dad0127152862208607d4dd07b4461fae",
+        "bytes": 164000
+      }
+    ]
+  },
+  "asset": {
+    "url": "https://github.com/OmnibusCloud/Controllers/releases/download/proof-mathlib-v4.36.0-fc4f59e5/proof-mathlib-v4.36.0-fc4f59e5.tar.zst",
+    "sha256": "ab0dcb0d57b2baa22187b7bf68f9f1ad448fa58a3bcc9a0b90f2c938a31464c7",
+    "bytes": 460999207
+  },
+  "environment": {
+    "files": 36252,
+    "bytes": 6211430808,
+    "manifest_sha256": "64b418d15ba3d0b9fc574a66ce592c0bfc0befcc75c86b182e38e6438f284c18",
+    "by_kind": {
+      "olean": "c2ed7d44c964f49bcb77f11f68f3c08fa43632f806f1f6a36960c19591eb6abc",
+      "olean_server": "75c7c1866c33318b132f8649e9477d751bc83c8142151112912c60303ae2a7f5",
+      "olean_private": "0ebb54fa546c5b1fecc3bb873e7553a2b838d15c68a1fa230d8a8a1c45644811",
+      "ir": "08c85bd37cdd0ffce8c39ecd7c7f0ff94e6f45af2aa986673b0c9f1a8a2fffea"
+    }
+  },
+  "machines_agreed": 2,
+  "reproduced_from_source": true
+}

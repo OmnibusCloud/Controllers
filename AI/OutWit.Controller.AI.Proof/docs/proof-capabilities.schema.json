@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-capabilities.schema.json",
+  "title": "Proof capabilities",
+  "description": "What a form needs without a run (proof-capabilities/1): where the controller runs, the profiles, the kernels, the defaults and ceilings of both options, the limits of every input, the rule of the caps, every closed list of words the documents are written with, what a node must report, the platforms, and the pool as totals when the server can say.",
+  "type": "object",
+  "required": ["schema", "controller", "model", "trusted_machines", "profiles", "kernels", "defaults", "ceilings", "limits", "caps", "words", "node", "benchmark_unit", "platforms", "pool"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-capabilities/1" },
+    "controller": { "type": "string" },
+    "model": { "type": "string" },
+    "trusted_machines": {
+      "const": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code."
+    },
+    "profiles": {
+      "type": "object",
+      "required": ["check", "replay"],
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "type": "object",
+          "description": "The pinned check profile and its release asset.",
+          "required": ["id", "lean", "mathlib", "asset_sha256", "asset_bytes"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string" },
+            "lean": { "type": "string" },
+            "mathlib": { "$ref": "#/$defs/commit" },
+            "asset_sha256": { "$ref": "#/$defs/digest" },
+            "asset_bytes": { "$ref": "#/$defs/count" }
+          }
+        },
+        "replay": {
+          "type": "object",
+          "description": "A replay's profile is made on demand, on two machines, for the revision its manifest names.",
+          "required": ["lean_min", "made_on_demand"],
+          "additionalProperties": false,
+          "properties": { "lean_min": { "type": "string" }, "made_on_demand": { "const": true } }
+        }
+      }
+    },
+    "kernels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "verification", "threads"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "enum": ["lean", "nanoda"] },
+          "version": { "type": "string" },
+          "verification": { "type": "string", "enum": ["compare", "kernel"] },
+          "threads": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "description": "The options a run takes when it is given none, as numbers.",
+      "required": ["check", "replay"],
+      "additionalProperties": false,
+      "properties": { "check": { "$ref": "#/$defs/check_options" }, "replay": { "$ref": "#/$defs/replay_options" } }
+    },
+    "ceilings": {
+      "type": "object",
+      "description": "The greatest value of each option; permitted_axioms counts the names.",
+      "required": ["check", "replay"],
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "type": "object",
+          "required": ["max_heartbeats", "hard_cap_s", "permitted_axioms", "confirm_rate", "recheck_rate"],
+          "additionalProperties": false,
+          "properties": {
+            "max_heartbeats": { "$ref": "#/$defs/count" },
+            "hard_cap_s": { "$ref": "#/$defs/count" },
+            "permitted_axioms": { "$ref": "#/$defs/count" },
+            "confirm_rate": { "type": "number" },
+            "recheck_rate": { "type": "number" }
+          }
+        },
+        "replay": {
+          "type": "object",
+          "required": ["permitted_axioms", "memory_cap_mb", "wall_cap_min"],
+          "additionalProperties": false,
+          "properties": {
+            "permitted_axioms": { "$ref": "#/$defs/count" },
+            "memory_cap_mb": { "$ref": "#/$defs/count" },
+            "wall_cap_min": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": ["items", "export", "precheck", "compiled", "challenge"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "object",
+          "description": "A check item set: its rows, a line's bytes, an item's id, texts (bytes of UTF-8), opened namespaces and tags.",
+          "required": ["rows", "line_bytes", "id_characters", "challenge_bytes", "solution_bytes", "open_entries", "open_bytes", "tags_characters"],
+          "additionalProperties": false,
+          "properties": {
+            "rows": { "$ref": "#/$defs/count" },
+            "line_bytes": { "$ref": "#/$defs/count" },
+            "id_characters": { "$ref": "#/$defs/count" },
+            "challenge_bytes": { "$ref": "#/$defs/count" },
+            "solution_bytes": { "$ref": "#/$defs/count" },
+            "open_entries": { "$ref": "#/$defs/count" },
+            "open_bytes": { "$ref": "#/$defs/count" },
+            "tags_characters": { "$ref": "#/$defs/count" }
+          }
+        },
+        "export": {
+          "type": "object",
+          "description": "A replay's export: the NDJSON after decompression.",
+          "required": ["bytes", "lines"],
+          "additionalProperties": false,
+          "properties": { "bytes": { "$ref": "#/$defs/count" }, "lines": { "$ref": "#/$defs/count" } }
+        },
+        "precheck": {
+          "type": "object",
+          "description": "The structural pre-check's bounds: a line, a number literal, a term's depth, JSON's nesting, and the entries the repeated-entry rule covers.",
+          "required": ["line_bytes", "literal_digits", "term_depth", "json_depth", "duplicate_entries"],
+          "additionalProperties": false,
+          "properties": {
+            "line_bytes": { "$ref": "#/$defs/count" },
+            "literal_digits": { "$ref": "#/$defs/count" },
+            "term_depth": { "$ref": "#/$defs/count" },
+            "json_depth": { "$ref": "#/$defs/count" },
+            "duplicate_entries": { "$ref": "#/$defs/count" }
+          }
+        },
+        "compiled": {
+          "type": "object",
+          "required": ["modules", "bytes"],
+          "additionalProperties": false,
+          "properties": { "modules": { "$ref": "#/$defs/count" }, "bytes": { "$ref": "#/$defs/count" } }
+        },
+        "challenge": {
+          "type": "object",
+          "description": "A replay's challenge: its modules and their bytes, its theorems and their names' bytes, the heartbeats and the thread stack its options may ask for, and the Lean options it may set.",
+          "required": ["modules", "module_bytes", "theorems", "theorem_name_bytes", "max_heartbeats", "thread_stack_kb", "options"],
+          "additionalProperties": false,
+          "properties": {
+            "modules": { "$ref": "#/$defs/count" },
+            "module_bytes": { "$ref": "#/$defs/count" },
+            "theorems": { "$ref": "#/$defs/count" },
+            "theorem_name_bytes": { "$ref": "#/$defs/count" },
+            "max_heartbeats": { "$ref": "#/$defs/count" },
+            "thread_stack_kb": { "$ref": "#/$defs/count" },
+            "options": { "$ref": "#/$defs/words" }
+          }
+        }
+      }
+    },
+    "caps": {
+      "type": "object",
+      "description": "How a replay's caps are computed when its options leave them at 0: per verification the larger of a floor and a share of memory a gigabyte (10^9 bytes) of export, a wall time of a base and a part a gigabyte, and the commit a Windows node keeps free of the machine's. The ceilings are the replay options' ceilings.",
+      "required": ["compare", "kernel", "wall_base_s", "wall_per_gb_s", "windows_free_commit_floor_bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "compare": { "$ref": "#/$defs/memory_rule" },
+        "kernel": { "$ref": "#/$defs/memory_rule" },
+        "wall_base_s": { "$ref": "#/$defs/count" },
+        "wall_per_gb_s": { "$ref": "#/$defs/count" },
+        "windows_free_commit_floor_bytes": { "$ref": "#/$defs/count" }
+      }
+    },
+    "words": {
+      "type": "object",
+      "description": "Every closed list of words the documents are written with, in the order the documents give them.",
+      "required": ["outcomes", "executions", "assurances", "assurance_reasons", "statement_integrity", "axiom_integrity", "kernel_verification", "kernel_scopes", "execution_integrity", "source_provenance", "challenge_sources", "statuses", "verdicts", "row_executions", "paths", "confirmations", "confirmation_codes", "confirmation_scopes", "counted", "rechecks", "expected", "expected_agreements", "settled_by", "error_kinds", "export_refused", "sanitizer_codes", "certificate_refusals", "refusal_places", "bindings", "dispute_causes", "dispute_outcomes", "results_refused", "node_faults", "no_result_codes", "rounds", "verifications", "pipeline", "sandboxes", "stage_states", "stages", "forms", "confirm", "compressions", "profile_states", "cap_states", "duplicates_skipped_reasons", "alarms", "degree_reasons"],
+      "maxProperties": 48,
+      "additionalProperties": { "$ref": "#/$defs/words" }
+    },
+    "node": {
+      "type": "object",
+      "required": ["activities", "priority"],
+      "additionalProperties": false,
+      "properties": {
+        "activities": {
+          "type": "array",
+          "description": "Per activity the least memory a node must report to take it.",
+          "items": {
+            "type": "object",
+            "required": ["activity", "memory_bytes"],
+            "additionalProperties": false,
+            "properties": { "activity": { "type": "string" }, "memory_bytes": { "$ref": "#/$defs/count" } }
+          }
+        },
+        "priority": { "const": "below_normal" }
+      }
+    },
+    "benchmark_unit": { "const": "proof-bench@v1" },
+    "platforms": { "type": "array", "items": { "type": "string", "enum": ["win-x64", "linux-x64", "osx-arm64"] }, "uniqueItems": true },
+    "pool": {
+      "type": ["object", "null"],
+      "description": "The pool in totals, when the server can say; null otherwise. Never a node.",
+      "required": ["nodes", "with_profile", "with_cap_free"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": { "$ref": "#/$defs/count" },
+        "with_profile": { "type": "object", "description": "The nodes by the profile they hold.", "additionalProperties": { "$ref": "#/$defs/count" } },
+        "with_cap_free": {
+          "type": "object",
+          "description": "The nodes by the class of cap they have free.",
+          "required": ["kit", "large"],
+          "maxProperties": 2,
+          "additionalProperties": { "$ref": "#/$defs/count" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "count": { "type": "integer", "minimum": 0 },
+    "words": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "minItems": 1 },
+    "memory_rule": {
+      "type": "object",
+      "required": ["floor_bytes", "bytes_per_gb"],
+      "additionalProperties": false,
+      "properties": { "floor_bytes": { "$ref": "#/$defs/count" }, "bytes_per_gb": { "$ref": "#/$defs/count" } }
+    },
+    "check_options": {
+      "type": "object",
+      "required": ["profile", "max_heartbeats", "hard_cap_s", "permitted_axioms", "allow_native", "confirm", "confirm_rate", "recheck_rate"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": { "type": "string" },
+        "max_heartbeats": { "type": "integer", "minimum": 1, "maximum": 2000000 },
+        "hard_cap_s": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "permitted_axioms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "maxItems": 64 },
+        "allow_native": { "type": "boolean" },
+        "confirm": { "type": "string", "enum": ["all", "sample"] },
+        "confirm_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "recheck_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "replay_options": {
+      "type": "object",
+      "required": ["stages", "permitted_axioms", "allow_native", "memory_cap_mb", "wall_cap_min"],
+      "additionalProperties": false,
+      "properties": {
+        "stages": { "type": "string", "enum": ["full", "fast", "both"] },
+        "permitted_axioms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "maxItems": 64 },
+        "allow_native": { "type": "boolean" },
+        "memory_cap_mb": { "type": "integer", "minimum": 0, "maximum": 24576 },
+        "wall_cap_min": { "type": "integer", "minimum": 0, "maximum": 480 }
+      }
+    }
+  }
+}

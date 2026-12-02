@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Collections;
@@ -12,7 +14,17 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// (<see cref="ProofCheckOptionsRules"/> holds the defaults and the ceilings). Three members hold a
 /// value of their own at 0 or empty, so a new instance holds their default there: the permitted axioms
 /// (an empty list permits none), the share confirmed and the share checked again.
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.checkOptions@1</c>: an application
+/// that is not .NET sends the options of a <c>check</c> run as a document of this type, each member by
+/// its name in camel case, a member left out at its default. A member the options do not have (the
+/// documents' name of an option, a misspelt name) is refused there, never passed over: passed over, it
+/// would leave its option at the default without a word, and the run would run under other options than
+/// its lab asked for.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.checkOptions@1")]
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence, so that no reader of the old layout is ever handed the

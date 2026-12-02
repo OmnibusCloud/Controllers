@@ -1,0 +1,5 @@
+{"id":"numina-04217","challenge":"theorem numina_04217 (x : \u211d) (h : 2 * x + 3 = 7) : x = 2 := by sorry","solution":"by linarith","open":["Real"]}
+{"id":"evil-eval","challenge":"theorem evil (n : \u2115) : n = n := by sorry","solution":"#eval 1"}
+{"id":"minif2f-amc12a-2002-p6","challenge":"theorem amc12a_2002_p6 (n : \u2115) (h\u2080 : 0 < n) : \u2203 m, m > n \u2227 \u2203 p, m * p \u2264 m + p := by sorry","solution":"by\n  linarith","tags":"minif2f/test"}
+{"id":"numina-11208","challenge":"theorem numina_11208 : (2 : \u2115) ^ 4096 % 7 = 2 := by sorry","solution":"by decide"}
+{"id":"native-gcd","challenge":"theorem native_gcd : Nat.gcd 1071 462 = 21 := by sorry","solution":"by native_decide"}

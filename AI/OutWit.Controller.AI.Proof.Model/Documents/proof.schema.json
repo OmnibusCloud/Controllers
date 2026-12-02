@@ -1,0 +1,669 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:omnibuscloud:documents:proof",
+  "title": "OmnibusCloud job document vocabulary: proof",
+  "description": "Published document types of one controller component. Each $defs entry keyed by a type id (<component>.<name>@<major>) is the value shape carried by a job request parameter of kind \"document\" and by the value document of a job variable; each entry keyed by a plain name is an enum referenced by those shapes. Wire convention: camelCase properties, enum member names as strings, null properties omitted.",
+  "x-oc-vocabulary": {
+    "schemaVersion": 1,
+    "component": "proof",
+    "types": [
+      "proof.cap@1",
+      "proof.checkOptions@1",
+      "proof.checkPreflight@1",
+      "proof.count@1",
+      "proof.diagnostics@1",
+      "proof.refusal@1",
+      "proof.replayOptions@1",
+      "proof.replayPreflight@1"
+    ],
+    "source": {
+      "assembly": "OutWit.Controller.AI.Proof.Model",
+      "version": "0.1.0"
+    },
+    "generator": "OutWit.Cloud.Documents.Generator 1.0.0"
+  },
+  "$defs": {
+    "proof.cap@1": {
+      "type": "object",
+      "title": "ProofCap",
+      "description": "The caps of one verification as a replay preflight states them (proof.cap@1): whether the figures are known, and only then the memory, the wall time and how many machines of the pool have that cap free. A cap that depends on an export that does not exist yet is pending_artifacts: the host computes it from the verified artifacts' sizes before dispatch, and past the ceiling it is the refusal cap_over_ceiling. Published into the platform's job document vocabulary as proof.cap@1, as a part of the replay preflight's document.",
+      "x-oc-type-id": "proof.cap@1",
+      "x-oc-binding-name": "ProofCap",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCapData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "verification": {
+          "description": "The verification the cap is of: compare, kernel, fast, challenge_export, export_compiled, profile.",
+          "x-oc-clr-name": "Verification",
+          "type": "string"
+        },
+        "state": {
+          "description": "resolved or pending_artifacts.",
+          "x-oc-clr-name": "State",
+          "type": "string"
+        },
+        "memoryBytes": {
+          "description": "The memory cap in bytes; null unless resolved.",
+          "x-oc-clr-name": "MemoryBytes",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "wallSeconds": {
+          "description": "The wall cap in seconds; null unless resolved.",
+          "x-oc-clr-name": "WallSeconds",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "machines": {
+          "description": "The pool's machines with that cap free, when the server can say; null otherwise, and unless resolved.",
+          "x-oc-clr-name": "Machines",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "proof.checkOptions@1": {
+      "type": "object",
+      "title": "ProofCheckOptions",
+      "description": "The options of a check run (proof.checkOptions@1), for ProofRun and ProofPreflight. A number that is 0, and a text that is empty, means \"not set: the default\" (ProofCheckOptionsRules holds the defaults and the ceilings). Three members hold a value of their own at 0 or empty, so a new instance holds their default there: the permitted axioms (an empty list permits none), the share confirmed and the share checked again. Published into the platform's job document vocabulary as proof.checkOptions@1: an application that is not .NET sends the options of a check run as a document of this type, each member by its name in camel case, a member left out at its default. A member the options do not have (the documents' name of an option, a misspelt name) is refused there, never passed over: passed over, it would leave its option at the default without a word, and the run would run under other options than its lab asked for.",
+      "x-oc-type-id": "proof.checkOptions@1",
+      "x-oc-binding-name": "ProofCheckOptions",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCheckOptionsData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "profile": {
+          "description": "profile: the check profile's id; empty: the controller's.",
+          "x-oc-clr-name": "Profile",
+          "type": "string"
+        },
+        "maxHeartbeats": {
+          "description": "max_heartbeats: Lean's budget of an item, the verdict's measure, 1 to 2,000,000; 0: the default.",
+          "x-oc-clr-name": "MaxHeartbeats",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "hardCapSeconds": {
+          "description": "hard_cap_s: the wall cap of an item, a safety net and never the measure, 1 to 600; 0: the default.",
+          "x-oc-clr-name": "HardCapSeconds",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "permittedAxioms": {
+          "description": "permitted_axioms: the axioms an accepted proof may use, at most 64 names; an empty list permits none. sorryAx is refused whatever the list names, and a native-evaluation axiom is permitted only by AllowNative. A new instance holds the standard three.",
+          "x-oc-clr-name": "PermittedAxioms",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowNative": {
+          "description": "allow_native: accept native-evaluation axioms; the documents then say the proof trusts the compiler.",
+          "x-oc-clr-name": "AllowNative",
+          "type": "boolean"
+        },
+        "confirm": {
+          "description": "confirm: confirm every accepted item on two machines, or a share.",
+          "x-oc-clr-name": "Confirm",
+          "$ref": "#/$defs/ProofConfirm"
+        },
+        "confirmRate": {
+          "description": "confirm_rate: with sample, the share of accepted items confirmed, 0 to 1. A new instance holds the default, 1.",
+          "x-oc-clr-name": "ConfirmRate",
+          "type": "number",
+          "format": "double"
+        },
+        "recheckRate": {
+          "description": "recheck_rate: the share of settled non-accepted items checked again on two machines, 0 to 1; 0 samples nothing, and any other rate at least 50 a job (all, when fewer are eligible). A new instance holds the default, 0.02.",
+          "x-oc-clr-name": "RecheckRate",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "proof.checkPreflight@1": {
+      "type": "object",
+      "title": "ProofCheckPreflight",
+      "description": "What an item set and a check run's options come to before anything is sent to a node (proof.checkPreflight@1, script ProofPreflight): the set read as a run reads it, the options checked and stated as numbers, the challenge keys, a nominal bound of the candidates' own budgets (never an estimate of the job's time), and the packages a run would make. Small whatever the set: the refusals are counted by code and the first MAX_REFUSALS are kept in full. Published into the platform's job document vocabulary as proof.checkPreflight@1: an application that is not .NET reads a check preflight as a document of this type.",
+      "x-oc-type-id": "proof.checkPreflight@1",
+      "x-oc-binding-name": "ProofCheckPreflight",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCheckPreflightData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "runnable": {
+          "description": "Whether a run would start: the options in range, the profile the controller's, an item in the set.",
+          "x-oc-clr-name": "Runnable",
+          "type": "boolean"
+        },
+        "rows": {
+          "description": "The rows of the set, taken and refused.",
+          "x-oc-clr-name": "Rows",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "accepted": {
+          "description": "The rows taken.",
+          "x-oc-clr-name": "Accepted",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "refused": {
+          "description": "The rows refused.",
+          "x-oc-clr-name": "Refused",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "bytesRead": {
+          "description": "The bytes of the set read: the whole set, or up to the row that crossed a limit.",
+          "x-oc-clr-name": "BytesRead",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "bytesReadSha256": {
+          "description": "The SHA-256 of those bytes.",
+          "x-oc-clr-name": "BytesReadSha256",
+          "type": "string"
+        },
+        "challenges": {
+          "description": "Distinct challenge keys, each elaborated and exported once.",
+          "x-oc-clr-name": "Challenges",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "refusalCodes": {
+          "description": "Refused items by code.",
+          "x-oc-clr-name": "RefusalCodes",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/proof.count@1"
+          }
+        },
+        "refusals": {
+          "description": "The first refusals in full.",
+          "x-oc-clr-name": "Refusals",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/proof.refusal@1"
+          }
+        },
+        "optionProblems": {
+          "description": "The option table's sentences, one an option out of range.",
+          "x-oc-clr-name": "OptionProblems",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "profile": {
+          "description": "The profile, as the run would use it.",
+          "x-oc-clr-name": "Profile",
+          "type": "string"
+        },
+        "maxHeartbeats": {
+          "description": "The budget of an item, as a number.",
+          "x-oc-clr-name": "MaxHeartbeats",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "hardCapSeconds": {
+          "description": "The wall cap of an item, as a number.",
+          "x-oc-clr-name": "HardCapSeconds",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "permittedAxioms": {
+          "description": "The axiom policy's names.",
+          "x-oc-clr-name": "PermittedAxioms",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowNative": {
+          "description": "Whether native-evaluation axioms are permitted.",
+          "x-oc-clr-name": "AllowNative",
+          "type": "boolean"
+        },
+        "confirm": {
+          "description": "Which accepted items are confirmed.",
+          "x-oc-clr-name": "Confirm",
+          "$ref": "#/$defs/ProofConfirm"
+        },
+        "confirmRate": {
+          "description": "The share confirmed with sample.",
+          "x-oc-clr-name": "ConfirmRate",
+          "type": "number",
+          "format": "double"
+        },
+        "recheckRate": {
+          "description": "The share of settled non-accepted items checked again.",
+          "x-oc-clr-name": "RecheckRate",
+          "type": "number",
+          "format": "double"
+        },
+        "nominalCheckBoundSeconds": {
+          "description": "Taken items times the hard cap: a nominal bound of the candidates' own budgets only, not an estimate of the job's time; it leaves out the profile's fetch, the challenge exports, retries, confirmations and disputes.",
+          "x-oc-clr-name": "NominalCheckBoundSeconds",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "packages": {
+          "description": "The packages a run would make.",
+          "x-oc-clr-name": "Packages",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "itemsPerPackage": {
+          "description": "The items of the largest of them.",
+          "x-oc-clr-name": "ItemsPerPackage",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "messages": {
+          "description": "Fixed sentences.",
+          "x-oc-clr-name": "Messages",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "proof.count@1": {
+      "type": "object",
+      "title": "ProofCount",
+      "description": "One count of a summary: a name (a refusal code, a sandbox) and how many times it was met. A list of these is a summary's table, in the order the summary gives it. A part of the preflight's document (proof.count@1) and of the certificate's copies by sandbox. Published into the platform's job document vocabulary as proof.count@1, as a part of the preflight's document.",
+      "x-oc-type-id": "proof.count@1",
+      "x-oc-binding-name": "ProofCount",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCountData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "name": {
+          "description": "What is counted.",
+          "x-oc-clr-name": "Name",
+          "type": "string"
+        },
+        "count": {
+          "description": "How many times it was met.",
+          "x-oc-clr-name": "Count",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "proof.diagnostics@1": {
+      "type": "object",
+      "title": "ProofDiagnostics",
+      "description": "What the Proof controller of the process that answers carries and can do (proof.diagnostics@1): its version, the platform as a runtime identifier, the toolchains and profiles it holds, its disk and memory, on Windows the commit limit and charge, the sandbox and why there is none, and how many Lean processes a check runs at once, with why. Nothing here names the machine: numbers, versions, ids and fixed words without a path. Published into the platform's job document vocabulary as proof.diagnostics@1: an application that is not .NET reads the diagnostics as a document of this type.",
+      "x-oc-type-id": "proof.diagnostics@1",
+      "x-oc-binding-name": "ProofDiagnostics",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofRuntimeDiagnosticsData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "controllerVersion": {
+          "description": "The controller's version.",
+          "x-oc-clr-name": "ControllerVersion",
+          "type": "string"
+        },
+        "platform": {
+          "description": "A runtime identifier (linux-x64, win-x64, osx-arm64).",
+          "x-oc-clr-name": "Platform",
+          "type": "string"
+        },
+        "toolchainsHeld": {
+          "description": "The Lean versions whose toolchain the process holds.",
+          "x-oc-clr-name": "ToolchainsHeld",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "profilesHeld": {
+          "description": "The ids of the profiles the process holds.",
+          "x-oc-clr-name": "ProfilesHeld",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "freeDiskBytes": {
+          "description": "The free disk of the client's folders, in bytes.",
+          "x-oc-clr-name": "FreeDiskBytes",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "memoryBytes": {
+          "description": "The machine's memory, in bytes.",
+          "x-oc-clr-name": "MemoryBytes",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "availableMemoryBytes": {
+          "description": "The memory available now, in bytes.",
+          "x-oc-clr-name": "AvailableMemoryBytes",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "commitLimitBytes": {
+          "description": "The commit limit (Windows); 0 elsewhere.",
+          "x-oc-clr-name": "CommitLimitBytes",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "commitChargedBytes": {
+          "description": "The commit charged now (Windows); 0 elsewhere.",
+          "x-oc-clr-name": "CommitChargedBytes",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "sandbox": {
+          "description": "bwrap or none.",
+          "x-oc-clr-name": "Sandbox",
+          "type": "string"
+        },
+        "sandboxProblem": {
+          "description": "Why there is no sandbox, in fixed words without a path; empty when there is one or none is needed.",
+          "x-oc-clr-name": "SandboxProblem",
+          "type": "string"
+        },
+        "checkDegree": {
+          "description": "The Lean processes a check runs at once here.",
+          "x-oc-clr-name": "CheckDegree",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "degreeReason": {
+          "description": "Why: cores, cap, memory, commit or no_memory.",
+          "x-oc-clr-name": "DegreeReason",
+          "type": "string"
+        }
+      }
+    },
+    "proof.refusal@1": {
+      "type": "object",
+      "title": "ProofRefusal",
+      "description": "Why a Lean text was not taken (proof.refusal@1, a part of the preflights): the item it belongs to, the first rule it broke, where, and a sentence a person can act on. Two machines that read the same text under the same limits give the same refusal, member for member. Of the text a refusal shows one token at most (Construct), cut to 64 characters and with a blank for whatever would break the line or hide text; the sentence holds no more of the text than that token. Published into the platform's job document vocabulary as proof.refusal@1, as a part of the preflights' documents.",
+      "x-oc-type-id": "proof.refusal@1",
+      "x-oc-binding-name": "ProofRefusal",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofRefusalData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "row": {
+          "description": "Row: the line of the set the item stands on, from 1, blank lines counted; 0 for a text that is no item of a set (a module of a challenge). The check of a text does not know it: whoever holds the set sets it (0 until then).",
+          "x-oc-clr-name": "Row",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "id": {
+          "description": "Id: the item's id, as the set gave it; empty for a text that is no item of a set, and for a row whose id could not be read. Set by whoever holds the set (empty until then).",
+          "x-oc-clr-name": "Id",
+          "type": "string"
+        },
+        "field": {
+          "description": "Which text of the item it is (challenge, solution), or the module's name. Set by whoever holds the item or the challenge (empty until then).",
+          "x-oc-clr-name": "Field",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line of the text the refusal is about (the first line is 1); 0 when the refusal is about the text as a whole and not about a place in it.",
+          "x-oc-clr-name": "Line",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "construct": {
+          "description": "The one token the refusal is about, as it may be shown: at most 64 characters, on one plain line. Empty when the refusal is about no token.",
+          "x-oc-clr-name": "Construct",
+          "type": "string"
+        },
+        "code": {
+          "description": "The code of the rule (one of All). Empty on an object nothing has filled.",
+          "x-oc-clr-name": "Code",
+          "type": "string"
+        },
+        "reason": {
+          "description": "What is wrong, in a sentence a person can act on. Of the text it holds no more than Construct.",
+          "x-oc-clr-name": "Reason",
+          "type": "string"
+        }
+      }
+    },
+    "proof.replayOptions@1": {
+      "type": "object",
+      "title": "ProofReplayOptions",
+      "description": "The options of a replay (proof.replayOptions@1), for ProofReplay and ProofReplayPreflight. The caps at 0 mean \"computed from the export's size\" (ProofReplayOptionsRules holds the ceilings). The permitted axioms hold a value of their own when empty (no axiom at all), so a new instance holds the standard three. No option chooses a kernel or a sandbox. Published into the platform's job document vocabulary as proof.replayOptions@1: an application that is not .NET sends the options of a replay as a document of this type, each member by its name in camel case, a member left out at its default. A member the options do not have is refused there, never passed over.",
+      "x-oc-type-id": "proof.replayOptions@1",
+      "x-oc-binding-name": "ProofReplayOptions",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofReplayOptionsData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "stages": {
+          "description": "stages: full, fast or both; the export form takes full only.",
+          "x-oc-clr-name": "Stages",
+          "$ref": "#/$defs/ProofStages"
+        },
+        "permittedAxioms": {
+          "description": "permitted_axioms: passed to the comparator, at most 64 names; an empty list permits none, sorryAx is refused whatever, and native axioms are permitted only by AllowNative. A new instance holds the standard three.",
+          "x-oc-clr-name": "PermittedAxioms",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowNative": {
+          "description": "allow_native: accept native-evaluation axioms.",
+          "x-oc-clr-name": "AllowNative",
+          "type": "boolean"
+        },
+        "memoryCapMb": {
+          "description": "memory_cap_mb: 0: each verification's cap from the export's size; otherwise every verification's cap in MiB, at most 24,576.",
+          "x-oc-clr-name": "MemoryCapMb",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "wallCapMinutes": {
+          "description": "wall_cap_min: 0: each verification's wall cap from the export's size; otherwise minutes, at most 480.",
+          "x-oc-clr-name": "WallCapMinutes",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "proof.replayPreflight@1": {
+      "type": "object",
+      "title": "ProofReplayPreflight",
+      "description": "What a replay's manifest, project blob, challenge and options come to before anything is sent to a node (proof.replayPreflight@1, script ProofReplayPreflight): the host's bounded checks only. It reads the manifest, the blob's size and digest, the export's first line and the challenge, never the export itself; the full pre-check runs on the nodes, before any kernel. Published into the platform's job document vocabulary as proof.replayPreflight@1: an application that is not .NET reads a replay preflight as a document of this type.",
+      "x-oc-type-id": "proof.replayPreflight@1",
+      "x-oc-binding-name": "ProofReplayPreflight",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofReplayPreflightData, OutWit.Controller.AI.Proof.Model",
+      "properties": {
+        "runnable": {
+          "description": "Whether a run would start: the manifest, the blob, the meta line, the challenge and the options pass.",
+          "x-oc-clr-name": "Runnable",
+          "type": "boolean"
+        },
+        "form": {
+          "description": "The manifest's form: export or compiled.",
+          "x-oc-clr-name": "Form",
+          "type": "string"
+        },
+        "stages": {
+          "description": "The stages the run would take: full, fast or both.",
+          "x-oc-clr-name": "Stages",
+          "type": "string"
+        },
+        "manifestProblems": {
+          "description": "Fixed sentences, one a broken rule of the manifest.",
+          "x-oc-clr-name": "ManifestProblems",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blobBytes": {
+          "description": "The project blob's size in bytes.",
+          "x-oc-clr-name": "BlobBytes",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "blobSha256Matches": {
+          "description": "Whether the project blob's size and SHA-256 are the manifest's.",
+          "x-oc-clr-name": "BlobSha256Matches",
+          "type": "boolean"
+        },
+        "metaLine": {
+          "description": "The export's first line as read: the exporter and the versions.",
+          "x-oc-clr-name": "MetaLine",
+          "type": "string"
+        },
+        "challengeRefusals": {
+          "description": "The sanitizer's refusals of the challenge's modules.",
+          "x-oc-clr-name": "ChallengeRefusals",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/proof.refusal@1"
+          }
+        },
+        "optionProblems": {
+          "description": "The option table's sentences, one an option out of range (ProofReplayOptionsData)).",
+          "x-oc-clr-name": "OptionProblems",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "theorems": {
+          "description": "The main theorems.",
+          "x-oc-clr-name": "Theorems",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "permittedAxioms": {
+          "description": "The axiom policy's names.",
+          "x-oc-clr-name": "PermittedAxioms",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowNative": {
+          "description": "Whether native-evaluation axioms are permitted.",
+          "x-oc-clr-name": "AllowNative",
+          "type": "boolean"
+        },
+        "profileId": {
+          "description": "The revision's profile id: a label.",
+          "x-oc-clr-name": "ProfileId",
+          "type": "string"
+        },
+        "profileState": {
+          "description": "to_make or pinned.",
+          "x-oc-clr-name": "ProfileState",
+          "type": "string"
+        },
+        "caps": {
+          "description": "Per verification, its cap: resolved, or pending until its artifacts exist.",
+          "x-oc-clr-name": "Caps",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/proof.cap@1"
+          }
+        },
+        "messages": {
+          "description": "Fixed sentences.",
+          "x-oc-clr-name": "Messages",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ProofConfirm": {
+      "type": "string",
+      "title": "ProofConfirm",
+      "description": "Which accepted items of a check run are confirmed on machines other than the one that checked them (the option confirm). The values are the words the options use, in lower case: all, sample.",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofConfirm",
+      "enum": [
+        "all",
+        "sample"
+      ],
+      "x-oc-member-descriptions": {
+        "all": "Every accepted item is confirmed on two machines.",
+        "sample": "A share of the accepted items is confirmed (the option confirmRate); the rows left out say not_asked."
+      }
+    },
+    "ProofStages": {
+      "type": "string",
+      "title": "ProofStages",
+      "description": "Which stages a replay runs (the option stages). The values are the words the options use, in lower case: full, fast, both. The export form takes full only; the compiled form any.",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofStages",
+      "enum": [
+        "full",
+        "fast",
+        "both"
+      ],
+      "x-oc-member-descriptions": {
+        "full": "The full stage: the whole closure replayed from the axioms by two kernels.",
+        "fast": "The compiled form's fast stage only: the project's modules replayed on top of Mathlib's official build.",
+        "both": "Both stages."
+      }
+    }
+  }
+}

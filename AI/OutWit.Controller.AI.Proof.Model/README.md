@@ -8,8 +8,10 @@ pre-check; the language layer, which reads the Lean texts that reach a machine b
 (a lexer, a command splitter, a sanitizer, and the assembler of the text an item becomes); and
 the model of the controller's runs: the wire types of a `check` run and of a `replay`, the closed
 lists of words their documents are written with, the two keys a `check` run groups its work by,
-and the settlement of a certificate and of a `check` row. No activity and no document writer
-exists yet, and the package is not published.
+and the settlement of a certificate and of a `check` row; and the documents a lab reads and
+writes: their writers, a validator that holds one run's documents to each other, the schemas of
+what a lab writes, and the job document types an application that is not .NET sends and reads. No
+activity exists yet, and the package is not published.
 
 ## The pre-check of an export
 
@@ -740,3 +742,52 @@ reported apart and never a lie.
 computes is null when the step never ran or no copy of it completed, and a row without a path or
 whose process did not complete has no heartbeats. A test holds the settlement to these rules over
 every combination of stage state, copy agreement, binding, refusal and execution failure.
+
+## The documents
+
+The documents a lab reads are written by the writers under `Writing`, each from the model's
+settled state and the run's data, in one fixed member order, compact, a time with at most three
+decimals and a count by word naming every word of its list:
+
+| Document | Writer | Written from |
+|---|---|---|
+| `proof-results/1` | `ProofResultsWriter` | a row's settled state (`ProofResultsRowData`): every word from `ProofRowSettlement`, what `ProofPresenceRules.Row` leaves out written null, `none` or empty; each row counted into the run's `ProofCheckTally` as it is written |
+| `proof-certificate/1` | `ProofCertificateWriter` | the certificate as `ProofCertificateDocument.Settle` makes it of the run's data and the settled state: every word, count and fixed sentence from the settlement, every member the presence rules leave out null; anything else is refused |
+| `proof-report/1` | `ProofReportWriter` | a `check` run's tally, or a `replay`'s certificate and its copies' results, numbered, never a machine |
+| `proof-integrity/1` | `ProofIntegrityWriter` | the same tally or settled steps, and the run's ledger (`ProofIntegrityData`); the alarms of a `replay` are its settlement's |
+| `proof-provenance/1` | `ProofProvenanceWriter` | what the run ran with (`ProofProvenanceData`), the profile, the options as resolved |
+| `proof-profile/1` | `ProofProfileWriter` | a `ProofProfileData` |
+| `proof-capabilities/1` | `ProofCapabilitiesWriter` | what the controller states (`ProofCapabilitiesData`), and the model's own defaults, ceilings, limits and every closed list of words |
+
+A writer refuses what is not the contract's before it writes a byte (`ProofDocumentException`: a
+row out of the set's order or without the answer its settlement names, a certificate that is not
+what its state makes of it). A message is never refused, since it can carry what a stranger wrote:
+`ProofDocumentText` cuts it to 1,024 characters and writes a fixed sentence in place of one that
+still names an absolute path of a machine (the controller normalises every message before it
+keeps it: the known roots become tokens, other absolute paths their last part).
+
+`ProofDocumentsValidator` holds the documents of one run to each other where a schema cannot: the
+report counts the rows the results carry, no acceptance is counted verified without its
+confirmation, `counted` follows from the verdict and the confirmation, `fully_confirmed` and the
+alarms follow from the rows, a certificate claims two kernels only when nanoda settled acceptance,
+the alarms, the outcome and the sentences agree with the stages and the kernels, one binding
+throughout, the provenance names the certificate's profile and versions, and no message names a
+path. It reads documents of any shape without an exception; each violation names its rule by a
+fixed word.
+
+The schemas of what a lab writes are under `docs/`: a line of a `check` item set
+(`proof-items.schema.json`), a `replay`'s manifest (`proof-replay-manifest.schema.json`) and its
+challenge (`proof-challenge.schema.json`), with the bounds of `ProofInputLimits`. The schemas of
+what a lab reads, the pages an application starts from and the examples the writers wrote are in
+the controller package's `docs/`.
+
+### The job documents
+
+The options, the preflights and the diagnostics are published into the platform's job document
+vocabulary: `proof.checkOptions@1`, `proof.replayOptions@1`, `proof.checkPreflight@1`,
+`proof.replayPreflight@1`, `proof.diagnostics@1`, and `proof.count@1`, `proof.refusal@1` and
+`proof.cap@1`, which the preflights are made of. A build writes the vocabulary's schema and its
+Python and C++ bindings into `Documents/` (`proof.schema.json`, `proof_documents.py`,
+`proof_documents.hpp`), packed under `documents/`; on the build server the build holds the
+committed files to the types instead and fails on a file that is not what they give. The options
+refuse a member they do not have.

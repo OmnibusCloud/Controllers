@@ -1,4 +1,5 @@
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Collections;
@@ -11,7 +12,12 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// to a node (<c>proof.replayPreflight@1</c>, script <c>ProofReplayPreflight</c>): the host's bounded
 /// checks only. It reads the manifest, the blob's size and digest, the export's first line and the
 /// challenge, never the export itself; the full pre-check runs on the nodes, before any kernel.
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.replayPreflight@1</c>: an
+/// application that is not .NET reads a <c>replay</c> preflight as a document of this type.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.replayPreflight@1")]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence, so that no reader of the old layout is ever handed the

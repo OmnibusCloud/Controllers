@@ -1,4 +1,5 @@
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Collections;
@@ -12,7 +13,12 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// profiles it holds, its disk and memory, on Windows the commit limit and charge, the sandbox and why
 /// there is none, and how many Lean processes a <c>check</c> runs at once, with why. Nothing here names
 /// the machine: numbers, versions, ids and fixed words without a path.
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.diagnostics@1</c>: an application
+/// that is not .NET reads the diagnostics as a document of this type.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.diagnostics@1")]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence, so that no reader of the old layout is ever handed the
