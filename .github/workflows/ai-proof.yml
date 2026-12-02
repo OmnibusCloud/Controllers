@@ -32,8 +32,14 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # Lean module built by the controller's code, and the 646 golden items, each sanitized and
 # assembled by the language layer and run through a fresh Lean process by the controller's code,
 # held to the verdicts of the committed list; beside them, items written for the report's form.
-# The job "lean-platforms" sets the platforms' rows side by side. On macOS the hosted runner holds
-# the profile only by paging, so a job somebody starts by hand runs a few items there.
+# The same items then go through the controller's pool of long-lived Lean processes (Lean's
+# community read-eval-print loop, built from its pinned sources by the toolchain's lake and kept
+# under the hash of its pins), as many at once as the runner's own memory gives, each held to the
+# list and to the fresh path's verdict of the same item; a pooled process is ended from outside in
+# the middle of a part of the set; the loop's answers are held to the committed fixtures, and the
+# items of one pooled process to not seeing each other. The job "lean-platforms" sets the platforms'
+# rows side by side. On macOS the hosted runner holds the profile only by paging, so a job
+# somebody starts by hand runs a few items there on the fresh path (the pool needs 16 GB).
 #
 # A job that runs tests by a filter fails when the filter ran none, or skipped one.
 
@@ -128,7 +134,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest AnAcceptedItemsReportIsReadMemberForMemberTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheSameVerdictOnBothPathsTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -347,10 +353,12 @@ jobs:
           if-no-files-found: error
 
   # Lean itself. The profile is fetched and made ready by its pins (Lean/Real/get.sh: the release,
-  # Mathlib's commit, Mathlib's own cache), the controller's module is built by the controller's
-  # code, and the tests of the category Lean run the items through the controller's code. The
-  # log states the counts by verdict and by execution, the flips, the time, and what the module's
-  # build gave; the rows of every item are kept for the comparison of the platforms.
+  # Mathlib's commit, Mathlib's own cache, the read-eval-print loop built from its sources), the
+  # controller's module is built by the controller's code, and the tests of the category Lean run
+  # the items through the controller's code, on both process paths. The log states the counts by
+  # verdict and by execution, the flips, the time, the pool's rate, imports, recycles and memory,
+  # what the module's build and the loop's build gave; the rows of every item on both paths are
+  # kept for the comparison of the platforms, the loop's answers for its fixtures.
   lean:
     needs: golden
     name: lean (${{ matrix.os }})
@@ -361,7 +369,7 @@ jobs:
           - { os: ubuntu-24.04, platform: linux-x64, degree: 4 }
           - { os: windows-2022, platform: win-x64, degree: 3 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    timeout-minutes: 180
     defaults:
       run:
         shell: bash
@@ -395,7 +403,18 @@ jobs:
           path: ${{ runner.temp }}/lean/mathlib-cache
           key: proof-lean-mathlib-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
 
-      - name: Lean and Mathlib
+      # The read-eval-print loop as the toolchain's lake built it from its pinned sources, with the
+      # mark of the pins it was built for, kept between runs under the hash of the pins: built
+      # again only when they change (the log of a build states its time).
+      - name: The read-eval-print loop kept from an earlier run
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ runner.temp }}/lean/repl
+            ${{ runner.temp }}/lean/repl.ready
+          key: proof-lean-repl-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env') }}
+
+      - name: Lean, Mathlib and the read-eval-print loop
         run: |
           started=$(date +%s)
           bash "$TESTS/Lean/Real/get.sh" "$RUNNER_TEMP/lean"
@@ -404,6 +423,8 @@ jobs:
             echo "PROOF_LEAN_WORK=$RUNNER_TEMP/lean-work"
             echo "PROOF_LEAN_DEGREE=${{ matrix.degree }}"
             echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}.jsonl"
+            echo "PROOF_LEAN_POOL_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-pool.jsonl"
+            echo "PROOF_LEAN_REPL_ANSWERS=$RUNNER_TEMP/repl-answers/${{ matrix.platform }}"
           } >> "$GITHUB_ENV"
 
       - name: Build
@@ -428,6 +449,14 @@ jobs:
         with:
           name: lean-rows-${{ matrix.platform }}
           path: ${{ runner.temp }}/rows
+          retention-days: 14
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: repl-answers-${{ matrix.platform }}
+          path: ${{ runner.temp }}/repl-answers
           retention-days: 14
           if-no-files-found: warn
 
@@ -458,7 +487,8 @@ jobs:
 
   # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
   # process takes minutes to import it), so a few golden items run here, in the same mixed order as
-  # everywhere, one at a time, under the ceiling of an item's hard cap.
+  # everywhere, one at a time, under the ceiling of an item's hard cap, on the fresh path only: the
+  # pool's degree on a Mac below 16 GB is 0.
   lean-macos:
     needs: golden
     if: github.event_name == 'workflow_dispatch' && inputs.lean_macos
@@ -508,7 +538,7 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Lean" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/lean.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Lean&FullyQualifiedName!~ProofPool" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/lean.log"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}

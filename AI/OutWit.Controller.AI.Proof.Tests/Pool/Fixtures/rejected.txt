@@ -1,0 +1,21 @@
+{"sorries":
+ [{"proofState": 1,
+   "pos": {"line": 5, "column": 49},
+   "goal": "n : ℕ\n⊢ n + 0 = n",
+   "endPos": {"line": 5, "column": 54}}],
+ "messages":
+ [{"severity": "warning",
+   "pos": {"line": 5, "column": 8},
+   "endPos": {"line": 5, "column": 19},
+   "data": "declaration uses 'sorry'"},
+  {"severity": "error",
+   "pos": {"line": 10, "column": 8},
+   "endPos": {"line": 10, "column": 22},
+   "data":
+   "Type mismatch\n  Nat.zero_add n\nhas type\n  0 + n = n : Prop\nbut is expected to have type\n  n + 0 = n : Prop"},
+  {"severity": "info",
+   "pos": {"line": 11, "column": 0},
+   "endPos": {"line": 11, "column": 17},
+   "data":
+   "{\"axioms\":[\"sorryAx\"],\"challenge\":{\"heartbeats\":1210,\"nanos\":3007311},\"challenge_kind\":\"theorem\",\"challenge_type_hash\":2774106553,\"format\":\"witproof-report/1\",\"kind\":\"theorem\",\"lean\":\"4.36.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9\",\"name\":\"add_zero_eq\",\"native_axioms\":[],\"nonce\":\"0123456789abcdef0123456789abcdef\",\"same_type\":true,\"solution\":{\"heartbeats\":3301,\"nanos\":15800211},\"type_hash\":2774106553,\"value_hash\":3489320101}"}],
+ "env": 2}
