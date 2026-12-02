@@ -156,7 +156,8 @@ internal static class ProofExportRun
             LongestLine = lines.Longest,
             LargestLiteralDigits = book.LargestLiteralDigits,
             DeepestTerm = book.DeepestTerm,
-            DuplicatesChecked = book.Entries.Checked
+            DuplicatesChecked = book.Entries.Checked,
+            DuplicatesSkippedReason = book.Entries.SkippedReason
         };
     }
 

@@ -53,7 +53,9 @@ internal static class ProofCertificateExpectations
     [
         ("disputed", view => new[] { view.ExportCompiled, view.Fast, view.Compare, view.Kernel }.Any(step => Class(step) == "disp")),
         ("kernels_disagree", view => (Class(view.Compare) == "ok" && Class(view.Kernel) == "rej") || (Class(view.Compare) == "rej" && view.Compare!.Outcome == "kernel_rejected" && Class(view.Kernel) == "ok")),
-        ("stages_disagree", view => view.State.Stages == "both" && Class(view.Fast) == "rej" && FullOutcome(view) == "accepted"),
+        ("stages_disagree", view => view.State.Stages == "both"
+                                    && ((Class(view.Fast) == "rej" && FullOutcome(view) == "accepted")
+                                        || (Class(view.Fast) == "ok" && FullOutcome(view) is "kernel_rejected" or "statement_mismatch" or "axioms_refused"))),
         ("profile_disagree", view => Class(view.Profile) == "ref" && view.Profile!.Dispute is "no_majority" or "too_few_copies" or "surplus_copies"),
         ("challenge_export_disagree", view => Class(view.ChallengeExport) == "ref" && view.ChallengeExport!.Refusal == "challenge_mismatch"),
         ("cap_on_passed_export", view => Class(view.Precheck) == "ok" && new[] { view.Compare, view.Kernel }.Any(step => step?.Execution is "timeout" or "memory_cap" or "crashed")),

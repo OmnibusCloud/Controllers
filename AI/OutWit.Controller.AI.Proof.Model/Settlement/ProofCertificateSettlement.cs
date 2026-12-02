@@ -172,7 +172,10 @@ public static class ProofCertificateSettlement
         if ((Accepted(compare) && Rejected(kernel)) || (Rejected(compare) && compare!.Outcome == ProofResultWords.KERNEL_REJECTED && Accepted(kernel)))
             alarms.Add(ProofRunWords.KERNELS_DISAGREE);
 
-        if (full && fast is not null && Rejected(fast) && FullOutcome(state) == ProofResultWords.ACCEPTED)
+        // The stages settled opposite answers, either way: a fast rejection beside an accepted full
+        // stage (no certificate), or a fast acceptance beside the full stage's rejection (which stands).
+        var fullOutcome = FullOutcome(state);
+        if (full && fast is not null && ((Rejected(fast) && fullOutcome == ProofResultWords.ACCEPTED) || (Accepted(fast) && IsRejection(fullOutcome))))
             alarms.Add(ProofRunWords.STAGES_DISAGREE);
 
         var profile = state.ProfilePinned ? null : state.Profile;
@@ -218,6 +221,11 @@ public static class ProofCertificateSettlement
             return Rejected(kernel) ? kernel!.Outcome : ProofResultWords.ACCEPTED;
 
         return ProofResultWords.UNDETERMINED;
+    }
+
+    private static bool IsRejection(string outcome)
+    {
+        return outcome is ProofResultWords.KERNEL_REJECTED or ProofResultWords.STATEMENT_MISMATCH or ProofResultWords.AXIOMS_REFUSED;
     }
 
     private static string StatementIntegrity(ProofCertificateStateData state)

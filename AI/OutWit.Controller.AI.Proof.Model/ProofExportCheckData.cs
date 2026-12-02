@@ -190,7 +190,7 @@ public sealed partial class ProofExportCheckData : ModelBase
     /// <summary>
     /// Why the repeated-entry rule was left out: <c>entries_over_limit</c>, <c>table_full</c> or
     /// <c>probe_limit</c> (<see cref="ProofRunWords.DUPLICATES_SKIPPED_REASONS"/>); null when the
-    /// rule ran over the whole export, and while the reader does not say.
+    /// rule ran over the whole export.
     /// </summary>
     [ToString]
     [MemoryPackOrder(17)]

@@ -94,7 +94,7 @@ public sealed class ProofModelWireLayoutTests
         [nameof(ProofReplayManifestProjectData)] = 3,
         [nameof(ProofReplayManifestSourcesData)] = 2,
         [nameof(ProofReplayOptionsData)] = 5,
-        [nameof(ProofReplayPreflightData)] = 15,
+        [nameof(ProofReplayPreflightData)] = 16,
         [nameof(ProofResultBatchData)] = 11,
         [nameof(ProofResultData)] = 16,
         [nameof(ProofRowAnswerData)] = 6,

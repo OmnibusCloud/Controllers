@@ -141,7 +141,7 @@ bytes under the same expectations and limits give the same object, member for me
 | `LargestLiteralDigits` | the digits of the largest number literal |
 | `DeepestTerm` | the deepest term |
 | `DuplicatesChecked` | whether the repeated-entry rule ran over the whole export |
-| `DuplicatesSkippedReason` | why the rule was left out: `entries_over_limit`, `table_full` or `probe_limit`; null when it ran over the whole export. The reader of this version does not say why, and leaves it null |
+| `DuplicatesSkippedReason` | why the rule was left out: `entries_over_limit`, `table_full` or `probe_limit`; null when it ran over the whole export |
 
 The counts describe an accepted export; a refusal carries none (they are 0). A digest is there
 when the bytes it is of were read to their end: always for an accepted export. After a refusal
@@ -718,8 +718,9 @@ dimensions. What decides the outcome, first to last:
 5. `kernel`'s rejection of what `compare` accepted (`kernel_rejected`, the alarm `kernels_disagree`);
 6. the stages: the fast stage alone gives its own answer (`fast_only`); the full stage needs
    `compare`'s acceptance, since a kernel's verdict never stands alone; with both stages, the fast
-   stage's rejection beside an accepted full stage is undetermined (`stages_disagree`), and its
-   failure leaves the full stage's acceptance standing, partial (`fast_incomplete`).
+   stage's rejection beside an accepted full stage is undetermined (`stages_disagree`), its
+   acceptance beside the full stage's rejection leaves the rejection standing (`stages_disagree`
+   too), and its failure leaves the full stage's acceptance standing, partial (`fast_incomplete`).
 
 The execution is that of the earliest step that ran and did not complete, in the pipeline's order
 (profile, challenge export, compiled export, fast stage, `compare`, `kernel`); a step that never ran

@@ -38,13 +38,13 @@ public static class ProofKeys
 
     /// <summary>The challenge key of an item.</summary>
     /// <param name="profileManifestSha256">The SHA-256 of the profile's environment manifest.</param>
-    /// <param name="assemblerVersion">The version of the assembler that makes the item's text.</param>
+    /// <param name="assemblerVersion">The version of the assembled text's form (<see cref="ProofLangAssembler.VERSION"/>).</param>
     /// <param name="challenge">The challenge's text, as the item gave it.</param>
     /// <param name="open">The item's <c>open</c> entries in order, each as the sanitizer accepted it.</param>
     /// <param name="budget">The challenge's budget of heartbeats: the profile's (<see cref="ProofLangHeader.CHALLENGE_MAX_HEARTBEATS"/>), never the item's.</param>
     /// <returns>The key: 64 lower-case hexadecimal digits.</returns>
     /// <exception cref="ArgumentNullException">A text or the list is null, or an entry of it.</exception>
-    public static string Challenge(string profileManifestSha256, string assemblerVersion, string challenge, IReadOnlyList<string> open, long budget)
+    public static string Challenge(string profileManifestSha256, int assemblerVersion, string challenge, IReadOnlyList<string> open, long budget)
     {
         return ChallengeEncoding(profileManifestSha256, assemblerVersion, challenge, open, budget).Key();
     }
@@ -64,21 +64,20 @@ public static class ProofKeys
 
     /// <summary>The canonical encoding of a challenge key, before its SHA-256.</summary>
     /// <param name="profileManifestSha256">The SHA-256 of the profile's environment manifest.</param>
-    /// <param name="assemblerVersion">The assembler's version.</param>
+    /// <param name="assemblerVersion">The version of the assembled text's form.</param>
     /// <param name="challenge">The challenge's text.</param>
     /// <param name="open">The item's <c>open</c> entries in order.</param>
     /// <param name="budget">The challenge's budget of heartbeats.</param>
     /// <returns>The writer holding the encoding.</returns>
-    internal static ProofKeyWriter ChallengeEncoding(string profileManifestSha256, string assemblerVersion, string challenge, IReadOnlyList<string> open, long budget)
+    internal static ProofKeyWriter ChallengeEncoding(string profileManifestSha256, int assemblerVersion, string challenge, IReadOnlyList<string> open, long budget)
     {
         ArgumentNullException.ThrowIfNull(profileManifestSha256);
-        ArgumentNullException.ThrowIfNull(assemblerVersion);
         ArgumentNullException.ThrowIfNull(challenge);
         ThrowIfNullEntries(open);
 
         return new ProofKeyWriter(ENCODING_VERSION, CHALLENGE)
             .Text(profileManifestSha256)
-            .Text(assemblerVersion)
+            .Number(assemblerVersion)
             .Text(challenge)
             .Texts(open)
             .Number(budget);

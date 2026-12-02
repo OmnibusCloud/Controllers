@@ -15,7 +15,7 @@ public sealed class ProofKeysTests
 
     private const string PROFILE = "2ace03071f6e0ad0f9b5c6a1d4f2b3e9c8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3";
     private const string OTHER_PROFILE = "9a41d7c0e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9";
-    private const string ASSEMBLER = "1";
+    private const int ASSEMBLER = ProofLangAssembler.VERSION;
     private const string CHALLENGE = "theorem numina_04217 (x : Real) (h : 2 * x + 3 = 7) : x = 2 := by sorry";
     private const string EXPORT = "5c1e90ab5c1e90ab5c1e90ab5c1e90ab5c1e90ab5c1e90ab5c1e90ab5c1e90ab";
     private const string VERIFIER = "lake comparator 4.36.0";
@@ -38,6 +38,7 @@ public sealed class ProofKeysTests
             Assert.That(Challenge(), Is.EqualTo(key), "a pure function");
             Assert.That(ProofKeys.ChallengeEncoding(PROFILE, ASSEMBLER, CHALLENGE, OPEN, ProofLangHeader.CHALLENGE_MAX_HEARTBEATS).Bytes()[0], Is.EqualTo(ProofKeys.ENCODING_VERSION));
             Assert.That(ProofKeys.ENCODING_VERSION, Is.EqualTo(1));
+            Assert.That(ProofLangAssembler.VERSION, Is.EqualTo(1), "the assembled text's form");
         });
     }
 
@@ -61,7 +62,7 @@ public sealed class ProofKeysTests
         {
             Assert.That(Challenge(budget: 400_000), Is.Not.EqualTo(Challenge()), "another budget");
             Assert.That(Challenge(profile: OTHER_PROFILE), Is.Not.EqualTo(Challenge()), "another profile");
-            Assert.That(Challenge(assembler: "2"), Is.Not.EqualTo(Challenge()), "another assembler");
+            Assert.That(Challenge(assembler: ASSEMBLER + 1), Is.Not.EqualTo(Challenge()), "another assembler");
             Assert.That(Challenge(challenge: CHALLENGE + " "), Is.Not.EqualTo(Challenge()), "another text");
         });
     }
@@ -71,10 +72,10 @@ public sealed class ProofKeysTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(ProofKeys.Challenge(PROFILE, "12", "x", [], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, "1", "2x", [], 1)));
-            Assert.That(ProofKeys.Challenge(PROFILE, "1", "x", ["a"], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, "1", "xa", [], 1)));
-            Assert.That(ProofKeys.Challenge(PROFILE, "1", "x", ["ab"], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, "1", "x", ["a", "b"], 1)));
-            Assert.That(ProofKeys.Challenge(PROFILE, "1", "x", ["", ""], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, "1", "x", [""], 1)), "an empty entry is an entry");
+            Assert.That(ProofKeys.Challenge("ab", ASSEMBLER, "x", [], 1), Is.Not.EqualTo(ProofKeys.Challenge("a", ASSEMBLER, "bx", [], 1)));
+            Assert.That(ProofKeys.Challenge(PROFILE, ASSEMBLER, "x", ["a"], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, ASSEMBLER, "xa", [], 1)));
+            Assert.That(ProofKeys.Challenge(PROFILE, ASSEMBLER, "x", ["ab"], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, ASSEMBLER, "x", ["a", "b"], 1)));
+            Assert.That(ProofKeys.Challenge(PROFILE, ASSEMBLER, "x", ["", ""], 1), Is.Not.EqualTo(ProofKeys.Challenge(PROFILE, ASSEMBLER, "x", [""], 1)), "an empty entry is an entry");
         });
     }
 
@@ -83,13 +84,13 @@ public sealed class ProofKeysTests
     {
         // The bytes of a small key's encoding, written out: another encoding shows here, and is
         // another version of it.
-        var bytes = ProofKeys.ChallengeEncoding("ab", "1", "x", ["N"], 200_000).Bytes();
+        var bytes = ProofKeys.ChallengeEncoding("ab", 1, "x", ["N"], 200_000).Bytes();
         var expected = new byte[]
         {
             1,
             0, 0, 0, 15, (byte)'p', (byte)'r', (byte)'o', (byte)'o', (byte)'f', (byte)'.', (byte)'c', (byte)'h', (byte)'a', (byte)'l', (byte)'l', (byte)'e', (byte)'n', (byte)'g', (byte)'e',
             0, 0, 0, 2, (byte)'a', (byte)'b',
-            0, 0, 0, 1, (byte)'1',
+            0, 0, 0, 0, 0, 0, 0, 1,
             0, 0, 0, 1, (byte)'x',
             0, 0, 0, 1, 0, 0, 0, 1, (byte)'N',
             0, 0, 0, 0, 0, 3, 13, 64
@@ -143,7 +144,7 @@ public sealed class ProofKeysTests
     public void AChallengeKeyIsNeverAConfirmationKeyTest()
     {
         // The same texts in both encodings: the name each is written under keeps them apart.
-        Assert.That(ProofKeys.Confirmation("a", "b", [], false, "c"), Is.Not.EqualTo(ProofKeys.Challenge("a", "b", "c", [], 0)));
+        Assert.That(ProofKeys.Confirmation("a", "b", [], false, "c"), Is.Not.EqualTo(ProofKeys.Challenge("a", 0, "c", [], 0)));
     }
 
     [Test]
@@ -163,7 +164,7 @@ public sealed class ProofKeysTests
 
     #region Tools
 
-    private static string Challenge(string profile = PROFILE, string assembler = ASSEMBLER, string challenge = CHALLENGE, string[]? open = null, long budget = ProofLangHeader.CHALLENGE_MAX_HEARTBEATS)
+    private static string Challenge(string profile = PROFILE, int assembler = ASSEMBLER, string challenge = CHALLENGE, string[]? open = null, long budget = ProofLangHeader.CHALLENGE_MAX_HEARTBEATS)
     {
         return ProofKeys.Challenge(profile, assembler, challenge, open ?? OPEN, budget);
     }

@@ -228,7 +228,7 @@ public static class ProofRunWords
     /// <summary>Alarm: two kernels disagree on an export that passed the pre-check.</summary>
     public const string KERNELS_DISAGREE = "kernels_disagree";
 
-    /// <summary>Alarm: the fast stage settled a rejection and the full stage <c>accepted</c>.</summary>
+    /// <summary>Alarm: the stages settled opposite answers: the fast stage a rejection beside an accepted full stage, or an acceptance beside the full stage's rejection.</summary>
     public const string STAGES_DISAGREE = "stages_disagree";
 
     /// <summary>Alarm: two machines did not agree on a profile's manifest.</summary>

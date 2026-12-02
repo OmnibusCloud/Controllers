@@ -39,6 +39,7 @@ public sealed partial class ProofReplayPreflightData : ModelBase
                && BlobSha256Matches.Is(other.BlobSha256Matches)
                && MetaLine.Is(other.MetaLine)
                && ChallengeRefusals.Is(other.ChallengeRefusals)
+               && OptionProblems.Is(other.OptionProblems)
                && Theorems.Is(other.Theorems)
                && PermittedAxioms.Is(other.PermittedAxioms)
                && AllowNative.Is(other.AllowNative)
@@ -62,6 +63,7 @@ public sealed partial class ProofReplayPreflightData : ModelBase
             BlobSha256Matches = BlobSha256Matches,
             MetaLine = MetaLine,
             ChallengeRefusals = [.. ChallengeRefusals.Select(item => item.Clone())],
+            OptionProblems = [.. OptionProblems],
             Theorems = [.. Theorems],
             PermittedAxioms = [.. PermittedAxioms],
             AllowNative = AllowNative,
@@ -116,35 +118,42 @@ public sealed partial class ProofReplayPreflightData : ModelBase
     [MemoryPackOrder(7)]
     public List<ProofRefusalData> ChallengeRefusals { get; set; } = [];
 
-    /// <summary>The main theorems.</summary>
+    /// <summary>
+    /// The option table's sentences, one an option out of range (<see
+    /// cref="ProofReplayOptionsRules.Check"/>).
+    /// </summary>
     [MemoryPackOrder(8)]
+    public List<string> OptionProblems { get; set; } = [];
+
+    /// <summary>The main theorems.</summary>
+    [MemoryPackOrder(9)]
     public List<string> Theorems { get; set; } = [];
 
     /// <summary>The axiom policy's names.</summary>
-    [MemoryPackOrder(9)]
+    [MemoryPackOrder(10)]
     public List<string> PermittedAxioms { get; set; } = [];
 
     /// <summary>Whether native-evaluation axioms are permitted.</summary>
     [ToString]
-    [MemoryPackOrder(10)]
+    [MemoryPackOrder(11)]
     public bool AllowNative { get; set; }
 
     /// <summary>The revision's profile id: a label.</summary>
     [ToString]
-    [MemoryPackOrder(11)]
+    [MemoryPackOrder(12)]
     public string ProfileId { get; set; } = "";
 
     /// <summary><c>to_make</c> or <c>pinned</c>.</summary>
     [ToString]
-    [MemoryPackOrder(12)]
+    [MemoryPackOrder(13)]
     public string ProfileState { get; set; } = "";
 
     /// <summary>Per verification, its cap: resolved, or pending until its artifacts exist.</summary>
-    [MemoryPackOrder(13)]
+    [MemoryPackOrder(14)]
     public List<ProofCapData> Caps { get; set; } = [];
 
     /// <summary>Fixed sentences.</summary>
-    [MemoryPackOrder(14)]
+    [MemoryPackOrder(15)]
     public List<string> Messages { get; set; } = [];
 
     #endregion

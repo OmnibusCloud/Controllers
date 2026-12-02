@@ -182,6 +182,9 @@ internal sealed class ProofExportTable
     /// <summary>How many keys the table holds.</summary>
     public long Keys { get; private set; }
 
+    /// <summary>Whether the table holds as many keys as it takes: three quarters of its slots.</summary>
+    public bool IsFull => Keys >= m_maxKeys;
+
     /// <summary>How many slots the looks of the run have read.</summary>
     public long Probes { get; private set; }
 

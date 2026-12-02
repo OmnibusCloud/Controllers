@@ -462,13 +462,14 @@
       "5: BlobSha256Matches: Boolean = false",
       "6: MetaLine: String = \"\"",
       "7: ChallengeRefusals: List<ProofRefusalData> = []",
-      "8: Theorems: List<String> = []",
-      "9: PermittedAxioms: List<String> = []",
-      "10: AllowNative: Boolean = false",
-      "11: ProfileId: String = \"\"",
-      "12: ProfileState: String = \"\"",
-      "13: Caps: List<ProofCapData> = []",
-      "14: Messages: List<String> = []"
+      "8: OptionProblems: List<String> = []",
+      "9: Theorems: List<String> = []",
+      "10: PermittedAxioms: List<String> = []",
+      "11: AllowNative: Boolean = false",
+      "12: ProfileId: String = \"\"",
+      "13: ProfileState: String = \"\"",
+      "14: Caps: List<ProofCapData> = []",
+      "15: Messages: List<String> = []"
     ],
     "ProofResultBatchData": [
       "0: ResultsBlobId: Guid = Guid.Empty",

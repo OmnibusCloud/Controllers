@@ -41,6 +41,8 @@ public sealed class ProofCertificateMatrixTests
             "accepted", "timeout", "partial", "fast_incomplete", "");
         yield return Cell("compare accepted, kernel accepted, fast rejected", Both(Reject("fast", "kernel_rejected"), Accept("compare"), Accept("kernel")),
             "undetermined", "completed", "complete", "", "stages_disagree");
+        yield return Cell("compare and kernel rejected, fast accepted", Both(Accept("fast"), Reject("compare", "kernel_rejected"), Reject("kernel", "kernel_rejected")),
+            "kernel_rejected", "completed", "complete", "", "stages_disagree");
         yield return Cell("compare statement mismatch, kernel disputed", Full(Reject("compare", "statement_mismatch"), Dispute("kernel")),
             "statement_mismatch", "completed", "complete", "", "disputed");
         yield return Cell("compare axioms refused, kernel disputed", Full(Reject("compare", "axioms_refused"), Dispute("kernel")),
