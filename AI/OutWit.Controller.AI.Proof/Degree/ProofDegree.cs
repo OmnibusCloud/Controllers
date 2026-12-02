@@ -1,0 +1,143 @@
+using System.Globalization;
+using OutWit.Controller.AI.Proof.Pool;
+
+namespace OutWit.Controller.AI.Proof.Degree;
+
+/// <summary>
+/// The degree of <c>check</c>: how many Lean processes of the profile (Mathlib whole) a machine
+/// runs at once, from its figures. One process a core, never more than the ceiling of a node, and
+/// never more than the memory holds, counted per system as each holds the profile:
+/// <list type="bullet">
+/// <item><b>Linux</b>: the profile's compiled files are mapped by every process and held once
+/// (7.1 GiB of the page cache), and each process takes 0.6 GiB of its own beside them (a further
+/// pooled process took 0.55-0.59 GiB of the available memory; a process that checks an item is 7.4
+/// GiB resident, the files with its own). So: as many as fit in the memory available now once the
+/// files are held, each counted at its own share and the growth a pooled process may reach before
+/// it is recycled (1 GiB: <see cref="ProofPoolOptions.DEFAULT_RECYCLE_GROWTH"/>). A machine whose
+/// whole memory holds not one is 0.</item>
+/// <item><b>Windows</b>: every process is charged the whole mapping of the files in commit (8.5
+/// GiB a process that checks an item); the commit limit (the memory and the page files) decides,
+/// not the memory. So: as many as the commit free now holds, each counted at 8.5 GiB and the
+/// growth.</item>
+/// <item><b>macOS</b>: as Linux (the files 4.7 GiB once, 0.8 GiB a process of its own, and the
+/// growth), from 16 GB only: below it a process holds the profile only by paging (an import takes
+/// minutes, an item minutes more).</item>
+/// </list>
+/// A degree of 0 says in its reason why the machine cannot run <c>check</c>, now or at all.
+/// </summary>
+internal static class ProofDegree
+{
+    #region Constants
+
+    /// <summary>The most Lean processes of <c>check</c> on a node.</summary>
+    public const int CEILING = 16;
+
+    /// <summary>Linux: the profile's compiled files, mapped by every process and held once: 7.1 GiB.</summary>
+    public static readonly long LINUX_MAPPED = Gibibytes(7.1);
+
+    /// <summary>Linux: what a process holds of its own beside the files: 0.6 GiB.</summary>
+    public static readonly long LINUX_PROCESS = Gibibytes(0.6);
+
+    /// <summary>Windows: the commit a process that checks an item is charged: 8.5 GiB.</summary>
+    public static readonly long WINDOWS_PROCESS = Gibibytes(8.5);
+
+    /// <summary>macOS: the profile's compiled files, held once: 4.7 GiB.</summary>
+    public static readonly long MACOS_MAPPED = Gibibytes(4.7);
+
+    /// <summary>macOS: what a process holds of its own beside the files: 0.8 GiB.</summary>
+    public static readonly long MACOS_PROCESS = Gibibytes(0.8);
+
+    /// <summary>macOS: the least memory a Mac must have in all: 15 GiB, which a machine sold as 16 GB has.</summary>
+    public static readonly long MACOS_LEAST = Gibibytes(15);
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>
+    /// The degree of a machine.
+    /// </summary>
+    /// <param name="machine">Its figures.</param>
+    /// <param name="growth">How far above its import a pooled process may grow before it is recycled, in bytes.</param>
+    /// <returns>The degree, what decided it, and why.</returns>
+    /// <exception cref="ArgumentNullException">The machine is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The growth is negative.</exception>
+    public static ProofDegreeAnswer Of(ProofDegreeMachine machine, long growth = ProofPoolOptions.DEFAULT_RECYCLE_GROWTH)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentOutOfRangeException.ThrowIfNegative(growth);
+
+        var cores = Math.Max(1, machine.Cores);
+        return machine.Platform switch
+        {
+            ProofDegreePlatform.Windows => ByCommit(machine, cores, WINDOWS_PROCESS + growth),
+            ProofDegreePlatform.MacOS => ByMemory(machine, cores, MACOS_MAPPED, MACOS_PROCESS + growth, MACOS_LEAST,
+                $"below 16 GB macOS holds the profile only by paging (an import takes minutes)"),
+            _ => ByMemory(machine, cores, LINUX_MAPPED, LINUX_PROCESS + growth, LINUX_MAPPED + LINUX_PROCESS + growth,
+                $"one Lean process of the profile needs {Shown(LINUX_MAPPED + LINUX_PROCESS + growth)} GiB")
+        };
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static ProofDegreeAnswer ByMemory(ProofDegreeMachine machine, int cores, long mapped, long process, long least, string why)
+    {
+        if (machine.TotalMemory < least)
+            return Zero(ProofDegreeLimit.Machine, $"this machine cannot run check: it has {Shown(machine.TotalMemory)} GiB of memory, and {why}");
+
+        var room = machine.AvailableMemory - mapped;
+        var fit = room <= 0 ? 0 : room / process;
+        var figures = $"{Shown(machine.AvailableMemory)} GiB of memory are available, of which the profile's files take {Shown(mapped)} GiB once "
+            + $"and each Lean process {Shown(process)} GiB of its own (with the growth it may reach before it is recycled)";
+        return fit < 1
+            ? Zero(ProofDegreeLimit.Memory, "this machine cannot run check now: " + figures)
+            : Bound(cores, fit, ProofDegreeLimit.Memory, figures);
+    }
+
+    private static ProofDegreeAnswer ByCommit(ProofDegreeMachine machine, int cores, long process)
+    {
+        var free = machine.CommitLimit - machine.CommitCharge;
+        var fit = free <= 0 ? 0 : free / process;
+        var figures = $"{Shown(free)} GiB of the machine's commit are free (the limit {Shown(machine.CommitLimit)} GiB, {Shown(machine.CommitCharge)} GiB charged), "
+            + $"and each Lean process is charged {Shown(process)} GiB (with the growth it may reach before it is recycled)";
+        return fit < 1
+            ? Zero(ProofDegreeLimit.Commit, "this machine cannot run check now: " + figures)
+            : Bound(cores, fit, ProofDegreeLimit.Commit, figures);
+    }
+
+    /// <summary>The least of the cores, the ceiling and what the memory holds, and which of them it is.</summary>
+    private static ProofDegreeAnswer Bound(int cores, long fit, ProofDegreeLimit resource, string figures)
+    {
+        var bound = Math.Min(cores, CEILING);
+        if (fit < bound)
+            return new ProofDegreeAnswer { Degree = (int)fit, Limit = resource, Reason = $"{Processes(fit)}: {figures}" };
+
+        return cores > CEILING
+            ? new ProofDegreeAnswer { Degree = CEILING, Limit = ProofDegreeLimit.Ceiling, Reason = $"{Processes(CEILING)}: the ceiling of a node; {figures}" }
+            : new ProofDegreeAnswer { Degree = cores, Limit = ProofDegreeLimit.Cores, Reason = $"{Processes(cores)}: one a core; {figures}" };
+    }
+
+    private static ProofDegreeAnswer Zero(ProofDegreeLimit limit, string reason)
+    {
+        return new ProofDegreeAnswer { Degree = 0, Limit = limit, Reason = reason };
+    }
+
+    private static string Processes(long count)
+    {
+        return count == 1 ? "1 process" : count.ToString(CultureInfo.InvariantCulture) + " processes";
+    }
+
+    private static string Shown(long bytes)
+    {
+        return (bytes / (double)(1L << 30)).ToString("F1", CultureInfo.InvariantCulture);
+    }
+
+    private static long Gibibytes(double count)
+    {
+        return (long)(count * (1L << 30));
+    }
+
+    #endregion
+}
