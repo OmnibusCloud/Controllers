@@ -1,4 +1,5 @@
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Values;
@@ -11,7 +12,12 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// have that cap free. A cap that depends on an export that does not exist yet is
 /// <c>pending_artifacts</c>: the host computes it from the verified artifacts' sizes before dispatch,
 /// and past the ceiling it is the refusal <c>cap_over_ceiling</c>.
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.cap@1</c>, as a part of the
+/// <c>replay</c> preflight's document.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.cap@1")]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence, so that no reader of the old layout is ever handed the

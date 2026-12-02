@@ -19,6 +19,28 @@
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
   </ItemGroup>
 
+  <!-- The job document vocabulary: an application that is not .NET sends a run's options, and
+       reads the preflights and the diagnostics, as JSON documents of the types published with
+       [JobDocumentContract] (proof.checkOptions@1, proof.replayOptions@1, proof.checkPreflight@1,
+       proof.replayPreflight@1, proof.diagnostics@1, and proof.count@1, proof.refusal@1 and
+       proof.cap@1, which the preflights are made of). The generator is a build-time package and no
+       dependency of this one: it compiles the attribute into this assembly (the server matches it
+       by its full name) and, after a build, writes the vocabulary into Documents/: the schema and
+       the bindings for Python and C++, with the summaries of the documentation file. The files are
+       committed and packed under documents/. On the build server it holds the committed files to
+       the types instead, and a file that is not what the types give fails the build. -->
+  <PropertyGroup>
+    <OcDocumentsCheck Condition="'$(OcDocumentsCheck)' == '' And '$(GITHUB_ACTIONS)' == 'true'">true</OcDocumentsCheck>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OutWit.Cloud.Documents.Generator" Version="1.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Documents\**" Exclude="Documents\**\__pycache__\**" Pack="true" PackagePath="documents\" />
+  </ItemGroup>
+
   <Import Project="..\..\Build\OutWit.Controller.Model.targets" />
 
 </Project>

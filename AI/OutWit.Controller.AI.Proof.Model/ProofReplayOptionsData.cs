@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using MemoryPack;
+using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Collections;
@@ -12,7 +14,15 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// cref="ProofReplayOptionsRules"/> holds the ceilings). The permitted axioms hold a value of their own
 /// when empty (no axiom at all), so a new instance holds the standard three. No option chooses a kernel
 /// or a sandbox.
+/// <para>
+/// Published into the platform's job document vocabulary as <c>proof.replayOptions@1</c>: an
+/// application that is not .NET sends the options of a <c>replay</c> as a document of this type, each
+/// member by its name in camel case, a member left out at its default. A member the options do not have
+/// is refused there, never passed over.
+/// </para>
 /// </summary>
+[JobDocumentContract("proof.replayOptions@1")]
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
 // changes only behind a version fence, so that no reader of the old layout is ever handed the
