@@ -296,10 +296,10 @@ cut to 64 characters.
 | `ProofLangResult<T>` | what an entry gives: `Value`, or `Refusal` |
 | `ProofLangChallenge`, `ProofLangSolution`, `ProofLangModule`, `ProofLangName`, `ProofLangOpen` | a text as accepted: only the sanitizer makes them |
 | `ProofLangAssembler` | `Assemble(header, solution, open)`: the one text an item becomes |
-| `ProofLangHeader` | what stands before the item in that text: the profile's imports and namespaces, the budget |
+| `ProofLangHeader` | what stands before the item in that text: the profile's imports and namespaces, the item's budget; and the profile's budget of a challenge (`CHALLENGE_MAX_HEARTBEATS`) |
 | `ProofLangAssembly`, `ProofLangSpan` | the text, and the lines of its parts |
 | `ProofLangLimits` | the sizes; the constants are the ceilings, and a limits object can only lower them |
-| `ProofLangPrelude` | the names of the controller's own module, namespace and commands in the assembled text; provisional |
+| `ProofLangPrelude` | the names of the controller's own module, namespace and commands in the assembled text |
 | `ProofRefusalCodes` | the nine codes of a refusal |
 | `ProofRefusalData` | a refusal: a wire type (MemoryPack, `ModelBase`) |
 
@@ -314,7 +314,7 @@ if (!solution.IsAccepted)
     return;
 }
 
-var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 };
+var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 400_000 };
 var item = ProofLangAssembler.Assemble(header, solution.Value, [ProofLangSanitizer.Open("Real").Value!]);
 ```
 
@@ -396,9 +396,10 @@ any depth of brackets, also inside a proof:
 - `set_option` of an option that is not on the list below.
 
 The keywords of commands that define code or syntax (`simproc`, `declare_syntax_cat`,
-`unlock_limits` and their kin) are not on this list: they start a command, and a solution or a
-challenge of a `check` item holds no second command and a module only the commands it may
-hold, so they are refused already.
+`unlock_limits`, `elab_stx_quot`, the `declare_...` commands of Lean's library that declare
+theorems and simplification procedures in bulk, and their kin) are not on this list: they start
+a command, and a solution or a challenge of a `check` item holds no second command and a module
+only the commands it may hold, so they are refused already, wherever a command may stand.
 
 A word inside a comment, a string without a brace, a raw string, or a name (`«run_cmd»`,
 `Foo.syntax`, `` `elab ``) is text, and passes.
@@ -414,8 +415,10 @@ sources finds declared as syntax (a hash sign and a word as an atom of `syntax`,
 `macro` and their kin, or of a parser), each source at the commit the tests pin, test folders
 and scripts included, and the controller's own two; a test on the build server reads those
 sources and holds the table to them, list by list. The table rests on that reading: a library
-it was not read from can declare a hash command it does not hold, and the next phase holds it
-against the token table of the profile's real environment.
+it was not read from can declare a hash command it does not hold. A second test on the build
+server holds it against the token table of the profile's real environment, where every token
+that starts with a hash sign is an entry or a reviewed exception (an array literal `#[`, a
+vector literal `#v[`).
 
 - Lean's own, at the release Mathlib is built with (29): `#check`, `#check_assertions`, `#check_failure`, `#check_simp`, `#check_tactic`, `#check_tactic_failure`, `#discr_tree_key`, `#discr_tree_simp_key`, `#dump_async_env_state`, `#eval`, `#eval!`, `#exit`, `#grind_lint`, `#guard`, `#guard_expr`, `#guard_msgs`, `#guard_panic`, `#import_path`, `#info_trees`, `#postprocess_traces`, `#print`, `#reduce`, `#show_deprecated_modules`, `#synth`, `#time`, `#version`, `#where`, `#widget`, `#with_exporting`.
 - The packages of Mathlib's manifest, and not Lean (36): `#aesop_rules`, `#aesop_stats`, `#browse`, `#checkh`, `#checkh'`, `#collapse`, `#copy`, `#demo`, `#demo1`, `#expr_graph`, `#find_home`, `#foo`, `#go_to`, `#help`, `#html`, `#import_diff`, `#instances`, `#leansearch`, `#lint`, `#list_linters`, `#loogle`, `#min_imports`, `#my_test`, `#norm_imports`, `#pretty_current_imports`, `#redundant_imports`, `#reexport`, `#sample`, `#search`, `#show_decl_needs`, `#show_imports`, `#show_unused`, `#statesearch`, `#test`, `#transitivelyRequiredModules_test`, `#unused_transitive_imports`.
@@ -442,7 +445,13 @@ stand, and an honest proof holds them inside tactic blocks: `open ... in` and `s
 in`. They start no command when an `in` follows before the next command keyword. A solution
 with a second command is refused: `declaration_count` for a second declaration,
 `command_not_allowed` for anything else. The command keywords are a table: Lean's own
-commands, and those of Mathlib that a reading of all of Mathlib's sources found.
+commands, those of Mathlib that a reading of all of Mathlib's sources found, and those the
+token table of the profile's environment holds as the first token of a command and that reading
+did not meet (eleven `declare_...` commands and `elab_stx_quot` of Lean's library; `deprecate`,
+`variables` and `whatsnew`, Mathlib's old spellings of `#deprecate`, `variable` and
+`#whats_new`). A test on the build server holds the table to that token table: every token
+that starts a command there is a keyword of the table, a modifier, a command of a hash sign or
+a reviewed exception, and none is a gap.
 
 The same holds of the lexer: where Lean's own reader of tokens would raise an error, Lean
 goes on from a place inside the token, and what a lexer would have called text may be run. So
@@ -517,20 +526,21 @@ Two machines that read the same text give the same refusal, member for member.
 ### The text an item becomes
 
 `ProofLangAssembler` writes, top to bottom: the profile's imports and the controller's own
-module; the budget as a `set_option maxHeartbeats` line, which stands before anything of the
-item (an item may not set the option); the namespaces the profile opens, then the item's, one
-`open` line an entry; the challenge, inside a namespace of the controller's own and under a
-measuring command; the solution under the same command (a declaration as it came, a proof body
-on lines of its own behind the challenge's head); one command that reports on both. For the
-item of the example above:
+module; the item's budget as a `set_option maxHeartbeats` line, which stands before anything
+of the item (an item may not set the option); the namespaces the profile opens, then the
+item's, one `open` line an entry; the challenge, inside a namespace of the controller's own and
+under a measuring command, which stands under the profile's budget; the solution under the same
+measuring command and the item's budget (a declaration as it came, a proof body on lines of its
+own behind the challenge's head); one command that reports on both. For the item of the example
+above:
 
 ```lean
 import Mathlib
 import WitProof
-set_option maxHeartbeats 200000
+set_option maxHeartbeats 400000
 open Real
 namespace WitProofChallenge
-#wit_proof_measure "challenge" in
+set_option maxHeartbeats 200000 in #wit_proof_measure "challenge" in
 theorem two_mul_le (x : ℝ) (h : 0 ≤ x) : x ≤ 2 * x := by sorry
 end WitProofChallenge
 #wit_proof_measure "solution" in
@@ -546,9 +556,22 @@ challenge and of the solution are the item's texts, unchanged; the same header a
 the same bytes on every machine. The assembler takes a solution and the item's entries only
 as the sanitizer accepted them: a text that did not pass cannot reach it.
 
-The names `WitProof`, `WitProofChallenge`, `#wit_proof_measure` and `#wit_proof_report` are
-provisional (`ProofLangPrelude`): the Lean module that defines the two commands is not written
-yet.
+**The two budgets.** The challenge is held to the profile's budget, never the item's: Lean's
+default of 200,000 heartbeats (`ProofLangHeader.CHALLENGE_MAX_HEARTBEATS`). A challenge that does
+not elaborate within it does not elaborate on the profile (`challenge_error`); one that needs
+more than an item's low budget still elaborates, and the item's budget holds the solution alone.
+The option is set with `set_option ... in` around the challenge's measuring command, not inside
+it, so that the heartbeats measured are the challenge's own, and on that command's line, so that
+every part keeps its lines whatever the budgets are.
+
+The names `WitProof`, `WitProofChallenge`, `#wit_proof_measure` and `#wit_proof_report`
+(`ProofLangPrelude`) are those of the controller's own Lean module, `Lean/WitProof.lean` in the
+controller's project
+([`OutWit.Controller.AI.Proof`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/README.md)),
+which defines the two commands. Both commands are entries of the table of hash commands, so the
+layer refuses either in every text of an item, glued to more letters or not: the test
+`AnEntryIsRefusedInEveryKindOfTextTest` of `ProofLangHashCommandTests` holds every entry of the
+table, these two among them, refused in a challenge, a solution and a module.
 
 ### What the lexer reads, and what it does not know
 

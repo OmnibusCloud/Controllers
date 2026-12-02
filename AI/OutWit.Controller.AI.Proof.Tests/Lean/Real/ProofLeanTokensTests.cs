@@ -16,7 +16,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// run), each read by Lean's reader of tokens with the profile's table (the tool
 /// <c>WitProofTokens.lean</c>). Every comment the lexer reads must be a stretch Lean skips, every
 /// documentation comment, string, character, number, name and command of a hash sign one of
-/// Lean's tokens; every other case is listed. Lean's reading is the same on every platform, so it
+/// Lean's tokens; every other case is listed. And no spelling the layer refuses (a refused word, a
+/// refused attribute, a command of a hash sign of its table) is one of Lean's tokens at a place
+/// where the lexer read something else: the count of such tokens is printed by spelling, and the
+/// test fails on any. Lean's reading is the same on every platform, so it
 /// runs on Linux. The tables of the profile's environment come from the same run
 /// (<see cref="ProofLeanTablesTests"/>).
 /// </summary>
@@ -107,10 +110,18 @@ public sealed class ProofLeanTokensTests
         foreach (var group in errors.GroupBy(entry => entry.Message).OrderByDescending(group => group.Count()).Take(GROUPS))
             TestContext.Out.WriteLine($"  {group.Count()}: {group.Key}; first at {group.First().Where}");
 
+        var (spelled, misread) = ProofLeanSpellings.Compare(texts, readings);
+        TestContext.Out.WriteLine($"Lean's tokens spelled as the layer refuses: {spelled.Values.Sum()}, by spelling: {ProofLeanSpellings.Counts(spelled)}");
+        TestContext.Out.WriteLine($"of them where the lexer read something else: {misread.Count}, by spelling: "
+            + ProofLeanSpellings.Counts(misread.GroupBy(entry => entry.Spelling, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal)));
+        foreach (var (spelling, where) in misread.Take(GROUPS))
+            TestContext.Out.WriteLine($"  {spelling}: {where}");
+
         Assert.Multiple(() =>
         {
             Assert.That(readings, Has.Count.EqualTo(texts.Count), "Lean read every text");
             Assert.That(hidden.Select(entry => $"{entry.Where}: {entry.Group}"), Is.Empty, "every stretch the lexer takes for text is text for Lean");
+            Assert.That(misread.Select(entry => $"{entry.Spelling}: {entry.Where}"), Is.Empty, "no spelling the layer refuses is Lean's token where the lexer read something else");
         });
     }
 

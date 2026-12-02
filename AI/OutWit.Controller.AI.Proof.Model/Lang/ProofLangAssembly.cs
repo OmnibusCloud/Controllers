@@ -6,8 +6,9 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// item give the same text, byte for byte, on every machine.
 /// <para>
 /// The lines of the challenge and of the solution are the item's texts, unchanged. The lines
-/// between the parts are the controller's own: the namespace of the challenge and the commands
-/// that measure and report.
+/// between the parts are the controller's own: the namespace of the challenge, the profile's
+/// budget of the challenge on its measuring command's line, and the commands that measure and
+/// report. The lines of every part are the same whatever the budgets are.
 /// </para>
 /// </summary>
 public sealed class ProofLangAssembly
@@ -31,7 +32,7 @@ public sealed class ProofLangAssembly
     /// <summary>The text: every line ends with a line feed.</summary>
     public string Text { get; }
 
-    /// <summary>The lines before anything of the item: the imports, the budget, the opened namespaces.</summary>
+    /// <summary>The lines before anything of the item: the imports, the item's budget, the opened namespaces.</summary>
     public ProofLangSpan Header { get; }
 
     /// <summary>The lines of the challenge, as it came.</summary>

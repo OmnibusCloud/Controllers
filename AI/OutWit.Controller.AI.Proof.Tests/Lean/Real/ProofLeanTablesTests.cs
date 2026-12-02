@@ -12,8 +12,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// keyword of a command of the layer, a modifier or a command of a hash sign; else it is one of the
 /// reviewed lines of <c>Lean/Real/table-exceptions.tsv</c>, with its reason. A line whose reason
 /// starts with <c>gap:</c> is a token the layer's tables lack and should hold: those are printed
-/// apart, and a gap the layer has closed must leave the file. What the layer holds and the profile
-/// lacks is printed. Runs on Linux with the reading of the tokens.
+/// apart, and the test fails on any, so the layer's tables lack no token of the profile. What the
+/// layer holds and the profile lacks is printed. Runs on Linux with the reading of the tokens.
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
@@ -62,7 +62,7 @@ public sealed class ProofLeanTablesTests
         var known = ProofLangWords.COMMANDS.Concat(ProofLangWords.MODIFIERS).Concat(ProofLangHashCommands.ALL).ToHashSet(StringComparer.Ordinal);
         var missing = starts.Where(token => !known.Contains(token) && !exceptions.ContainsKey(token)).Order(StringComparer.Ordinal).ToList();
         var lacking = ProofLangWords.COMMANDS.Where(word => !starts.Contains(word)).Order(StringComparer.Ordinal).ToList();
-        var closed = exceptions.Where(pair => pair.Value.StartsWith(GAP, StringComparison.Ordinal) && known.Contains(pair.Key)).Select(pair => pair.Key).ToList();
+        var gaps = exceptions.Where(pair => pair.Value.StartsWith(GAP, StringComparison.Ordinal)).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToList();
         var stale = exceptions.Keys.Where(token => !starts.Contains(token) && !(token.Length > 1 && token[0] == HASH && tokens.Contains(token))).Order(StringComparer.Ordinal).ToList();
 
         TestContext.Out.WriteLine($"first tokens of the parsers of commands: {commands.Count}, of them tokens: {starts.Count}");
@@ -77,7 +77,7 @@ public sealed class ProofLeanTablesTests
         Assert.Multiple(() =>
         {
             Assert.That(missing, Is.Empty, "every token that starts a command of the profile is the layer's, or an exception with its reason");
-            Assert.That(closed, Is.Empty, "a gap the layer's tables now hold leaves the exceptions");
+            Assert.That(gaps, Is.Empty, "the layer's tables lack no token of the profile: no exception is a gap");
             Assert.That(stale, Is.Empty, "every exception is a token of the profile that starts a command or with a hash sign");
         });
     }

@@ -80,7 +80,11 @@ boundary is the trust domain, not this check.
 `ProofLeanRun.Check` takes the toolchain and the search path (`ProofLeanSetup`) and an assembled
 item (`ProofLeanItem`: its text with the lines of its parts, its folder, its hard cap, its memory
 cap), writes the text to the item's folder, and runs a fresh `lean --json -DElab.async=false` on
-it. No budget is passed on the command line: the text sets it.
+it. No budget is passed on the command line: the text sets two. The solution elaborates under
+the item's budget; the challenge under the profile's, Lean's default of 200,000 heartbeats
+(`ProofLangHeader.CHALLENGE_MAX_HEARTBEATS`), whatever the item's: a challenge that does not
+elaborate within it does not elaborate on the profile, and one that does is never a
+`challenge_error` for an item's lower budget.
 
 - **The environment** is cleared and set (`ProofLeanEnvironment`): the search path, the
   toolchain's programs alone on the path, the home and temporary folders in the item's folder, a
@@ -106,9 +110,10 @@ it. No budget is passed on the command line: the text sets it.
 
 Every line that opens a JSON object must be one of Lean's messages (`ProofLeanOutput`), or the
 item has no verdict; a line that opens none is counted and ignored. The errors are placed in a
-part of the text by their line: the import lines, the item's lines (the budget and the opened
-namespaces), the challenge with its namespace and measuring command, the solution with its
-measuring command and, for a proof body, the challenge's head before it.
+part of the text by their line: the import lines, the item's lines (the item's budget and the
+opened namespaces), the challenge with its namespace and its measuring command under the
+profile's budget, the solution with its measuring command and, for a proof body, the
+challenge's head before it.
 
 | Verdict | When |
 |---|---|
@@ -141,5 +146,6 @@ reader of Lean's output and the process runner on Linux, macOS and Windows witho
 build server the tests of the category `Lean` run Lean 4.36.0 with Mathlib v4.36.0 on Linux and
 Windows: the 646 items of the golden set through this code, each held to its verdict; items
 written for the report's form; what Lean does with the constructs the language layer refuses;
-the lexer of the language layer against Lean's own reading of texts; and the layer's tables
-against the profile's token table.
+the lexer of the language layer against Lean's own reading of texts, with no spelling the layer
+refuses read by Lean as a token where the lexer read something else; and the layer's tables
+against the profile's token table, with no gap.

@@ -14,8 +14,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// The golden set through Lean: the 646 items of the <c>check</c> mode, each sanitized and
 /// assembled by the language layer and run by the controller's own code (a fresh Lean process of
 /// the profile, the controller's module built for the toolchain, the verdict read from what Lean
-/// said), held to the verdict the committed list states. The ten items made with an added axiom
-/// are refused by the layer and never reach Lean. A difference fails the test, except a flip: an
+/// said), held to the verdict the committed list states, every one of them by its verdict: the
+/// challenge elaborates under the profile's budget and the solution under the item's, so an item
+/// made with a low budget is held to <c>budget</c>. The ten items made with an added axiom are
+/// refused by the layer and never reach Lean. A difference fails the test, except a flip: an
 /// item whose solution ends within a hair of its budget may land on either side of it, which is
 /// reported and not counted. The counts by verdict and by execution, the time and the class of
 /// the first errors are printed, and a row of every item is written for the comparison of the
@@ -42,18 +44,6 @@ public sealed class ProofLeanGoldenTests
 
     /// <summary>A flip: an item that ends this close to its budget, as a share of it, may land on either side.</summary>
     private const double FLIP_SHARE = 0.001;
-
-    /// <summary>
-    /// The items the assembled text gives another verdict than the list, with the verdict it
-    /// gives. The list was made with the challenge elaborated under the set's budget and the
-    /// solution under the item's own; the assembler writes one budget before anything of the item,
-    /// so an item made with a budget below what its statement takes to elaborate is a challenge
-    /// that does not elaborate under the job's budget.
-    /// </summary>
-    private static readonly Dictionary<string, string> BY_THE_ASSEMBLY = new(StringComparer.Ordinal)
-    {
-        ["made-budget_low-h-dd609a30-4b81"] = ProofCheckWords.CHALLENGE_ERROR
-    };
 
     #endregion
 
@@ -119,15 +109,6 @@ public sealed class ProofLeanGoldenTests
             }
 
             var got = Word(result);
-            if (BY_THE_ASSEMBLY.TryGetValue(id, out var assembled))
-            {
-                TestContext.Out.WriteLine($"{id}: {got} (the list: {expected}; the assembled text: {assembled}): {Shown(result.FirstError)}");
-                if (got != assembled)
-                    differences.Add($"{id}: {got}, expected {assembled} by the assembly");
-
-                continue;
-            }
-
             if (got == expected)
                 continue;
 

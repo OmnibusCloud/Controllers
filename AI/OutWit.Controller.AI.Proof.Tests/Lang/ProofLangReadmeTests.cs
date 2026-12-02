@@ -28,11 +28,12 @@ public sealed class ProofLangReadmeTests
         var readme = Readme();
         var challenge = ProofLangSanitizer.Challenge(CHALLENGE);
         var solution = ProofLangSanitizer.Solution(challenge.Value!, SOLUTION);
-        var item = ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 }, solution.Value!, [ProofLangSanitizer.Open("Real").Value!]);
+        var item = ProofLangAssembler.Assemble(new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 400_000 }, solution.Value!, [ProofLangSanitizer.Open("Real").Value!]);
 
         Assert.Multiple(() =>
         {
             Assert.That(readme, Does.Contain($"ProofLangSanitizer.Challenge(\"{CHALLENGE}\")").And.Contain($"ProofLangSanitizer.Solution(challenge.Value!, \"{SOLUTION}\")"), "the example is the one assembled here");
+            Assert.That(readme, Does.Contain("new ProofLangHeader { Imports = [\"Mathlib\"], MaxHeartbeats = 400_000 }"), "with the header assembled here");
             Assert.That(readme, Does.Contain("```lean\n" + item.Text + "```"), "the text shown is the text made");
             Assert.That(readme, Does.Contain("the header is lines 1 to 4, the\nchallenge line 7, the head line 10, the solution line 11, the report line 12"));
             Assert.That((item.Header, item.Challenge, item.Head, item.Solution, item.Report),
@@ -62,7 +63,11 @@ public sealed class ProofLangReadmeTests
                 .And.Contain(FormattableString.Invariant($"| {ProofLangLimits.SOLUTION_BYTES:N0} |"))
                 .And.Contain(FormattableString.Invariant($"{ProofLangLimits.NAME_BYTES} bytes")));
             foreach (var name in new[] { ProofLangPrelude.MODULE, ProofLangPrelude.NAMESPACE, ProofLangPrelude.MEASURE, ProofLangPrelude.REPORT })
-                Assert.That(readme, Does.Contain($"`{name}`"), "a name of the controller's own that the README does not call provisional");
+                Assert.That(readme, Does.Contain($"`{name}`"), "a name of the controller's own that the README does not name");
+
+            Assert.That(readme, Does.Not.Contain("provisional").IgnoreCase, "the names of the controller's own are final");
+            Assert.That(readme, Does.Contain("`AnEntryIsRefusedInEveryKindOfTextTest`"), "the README points to the test that refuses the controller's own commands");
+            Assert.That(readme, Does.Contain(FormattableString.Invariant($"default of {ProofLangHeader.CHALLENGE_MAX_HEARTBEATS:N0} heartbeats")), "the README states the profile's budget of a challenge");
         });
     }
 
