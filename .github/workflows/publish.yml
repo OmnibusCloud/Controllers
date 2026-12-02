@@ -62,6 +62,7 @@ on:
           - OutWit.Controller.AI.Verify
           - OutWit.Controller.AI.Corpus
           - OutWit.Controller.AI.Smt
+          - OutWit.Controller.AI.Proof
           # Models
           - OutWit.Controller.Grid.Model
           - OutWit.Controller.Variables.Model
@@ -75,6 +76,7 @@ on:
           - OutWit.Controller.AI.Verify.Model
           - OutWit.Controller.AI.Corpus.Model
           - OutWit.Controller.AI.Smt.Model
+          - OutWit.Controller.AI.Proof.Model
           # Scripts (content-only nupkgs that ship bundled .wit scripts)
           - OutWit.Controller.Matrices.Scripts
           - OutWit.Controller.Render.Scripts
