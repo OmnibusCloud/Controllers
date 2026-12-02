@@ -22,7 +22,10 @@ namespace OutWit.Controller.AI.Proof.Degree;
 /// The memory: the pages of the files the processes touch are held once
 /// (<see cref="WINDOWS_MAPPED"/>), and each process holds <see cref="WINDOWS_PROCESS_OWN"/> of its
 /// own and the growth beside them, all in the memory available now, so that the profile is never
-/// held by paging. A machine whose whole memory holds not one is 0.</item>
+/// held by paging. On the 16 GiB build runner the first pooled process took 3.4 GiB of the memory
+/// available after its import, each further one 0.4-0.5 GiB, and eight items more took nothing
+/// that showed; the system-managed page file grew by itself from 2.9 GiB to 18.1 GiB for three
+/// processes. A machine whose whole memory holds not one is 0.</item>
 /// <item><b>macOS</b>: as Linux (the files 4.7 GiB once, 0.8 GiB a process of its own, and the
 /// growth), from 16 GB only: below it a process holds the profile only by paging (an import takes
 /// minutes, an item minutes more).</item>
@@ -47,8 +50,8 @@ internal static class ProofDegree
     /// <summary>Windows: the commit a process that checks an item is charged: 8.5 GiB.</summary>
     public static readonly long WINDOWS_PROCESS = Gibibytes(8.5);
 
-    /// <summary>Windows: the pages of the profile's files the processes touch, held once in memory: 4.7 GiB.</summary>
-    public static readonly long WINDOWS_MAPPED = Gibibytes(4.7);
+    /// <summary>Windows: the pages of the profile's files the processes touch, held once in memory, with the first process's own: 3.4 GiB, as measured.</summary>
+    public static readonly long WINDOWS_MAPPED = Gibibytes(3.4);
 
     /// <summary>Windows: what a process holds in memory of its own beside the files' pages: 0.6 GiB.</summary>
     public static readonly long WINDOWS_PROCESS_OWN = Gibibytes(0.6);

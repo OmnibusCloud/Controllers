@@ -380,9 +380,9 @@ jobs:
           - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: fresh, category: LeanFresh }
           - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: pool, category: LeanPool }
           - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: challenges, category: LeanChallenges }
-          - { os: windows-2022, platform: win-x64, degree: 3, part: fresh, category: LeanFresh }
-          - { os: windows-2022, platform: win-x64, degree: 3, part: pool, category: LeanPool, pool_exports: 200 }
-          - { os: windows-2022, platform: win-x64, degree: 3, part: challenges, category: LeanChallenges }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: fresh, category: LeanFresh }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: pool, category: LeanPool, pool_exports: 200 }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: challenges, category: LeanChallenges }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:

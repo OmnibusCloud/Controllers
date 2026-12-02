@@ -45,7 +45,7 @@ public sealed class ProofDegreeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(answer.Degree, Is.EqualTo(7), "(73 + 40 - 40) / 9.5 GiB, below (30 - 4.7) / 1.6 GiB");
+            Assert.That(answer.Degree, Is.EqualTo(7), "(73 + 40 - 40) / 9.5 GiB, below (30 - 3.4) / 1.6 GiB");
             Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
             Assert.That(answer.Reason, Does.Contain("which the page files may grow by 40.0 GiB"));
         });
@@ -64,16 +64,29 @@ public sealed class ProofDegreeTests
     }
 
     [Test]
-    public void TheWindowsMiniPcRunsOneByItsMemoryTest()
+    public void TheWindowsMiniPcRunsTwoByItsMemoryTest()
     {
-        // 16 GB; the system and the client take a large share: 7.0 GiB available. Its page file may grow by 30 GiB, but the memory holds one process beside the profile.
+        // 16 GB; the system and the client take a large share: 7.0 GiB available. Its page file may grow by 30 GiB, but the memory holds two processes beside the profile.
         var answer = ProofDegree.Of(Windows(cores: 16, total: 15.8, available: 7.0, limit: 18.4, charge: 7.6, growth: 30));
 
         Assert.Multiple(() =>
         {
-            Assert.That(answer.Degree, Is.EqualTo(1));
+            Assert.That(answer.Degree, Is.EqualTo(2), "(7.0 - 3.4) / 1.6, below 40.8 GiB of commit / 9.5 GiB");
             Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Memory));
-            Assert.That(answer.Reason, Does.StartWith("1 process: 7.0 GiB of memory are available"));
+            Assert.That(answer.Reason, Does.StartWith("2 processes: 7.0 GiB of memory are available"));
+        });
+    }
+
+    [Test]
+    public void TheBuildRunnerOnWindowsRunsOneACoreTest()
+    {
+        // The 16 GiB runner as measured before its pool: 10.4 GiB available, 6.3 GiB charged, a system-managed page file of 2.9 GiB that may grow to 31.9 GiB.
+        var answer = ProofDegree.Of(Windows(cores: 4, total: 16.0, available: 10.4, limit: 18.9, charge: 6.3, growth: 29.0));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.EqualTo(4), "(10.4 - 3.4) / 1.6 and 41.6 GiB of commit / 9.5 GiB both hold four");
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Cores));
         });
     }
 
@@ -194,8 +207,8 @@ public sealed class ProofDegreeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(answer.Degree, Is.EqualTo(2), "29 GiB of commit hold 3, the memory (9 - 4.7) / 1.6 holds 2");
-            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Memory));
+            Assert.That(answer.Degree, Is.EqualTo(3), "29 GiB of commit hold 3 where 9 GiB held none; the memory (9 - 3.4) / 1.6 holds 3");
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
         });
     }
 
