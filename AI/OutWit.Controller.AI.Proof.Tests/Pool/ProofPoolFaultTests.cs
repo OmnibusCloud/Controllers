@@ -59,13 +59,14 @@ public sealed class ProofPoolFaultTests
 
     #region Ending Tests
 
-    [TestCase("crash", ProofPoolEnding.Exited)]
-    [TestCase("garbage", ProofPoolEnding.Unreadable)]
-    [TestCase("refuse", ProofPoolEnding.Refused)]
-    [TestCase("noreport", ProofPoolEnding.Undetermined)]
-    [TestCase("twice", ProofPoolEnding.Undetermined)]
-    public void AFailedTurnRunsTheItemAgainInAFreshProcessTest(string words, ProofPoolEnding ending)
+    [TestCase("crash", nameof(ProofPoolEnding.Exited))]
+    [TestCase("garbage", nameof(ProofPoolEnding.Unreadable))]
+    [TestCase("refuse", nameof(ProofPoolEnding.Refused))]
+    [TestCase("noreport", nameof(ProofPoolEnding.Undetermined))]
+    [TestCase("twice", nameof(ProofPoolEnding.Undetermined))]
+    public void AFailedTurnRunsTheItemAgainInAFreshProcessTest(string words, string endingName)
     {
+        var ending = Enum.Parse<ProofPoolEnding>(endingName);
         var items = new[]
         {
             ProofPoolFake.Item("wit_fault_before", "", m_folder),
