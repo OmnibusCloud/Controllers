@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Proof.Degree;
+using static OutWit.Controller.AI.Proof.Tests.Mock.ProofDegreeFake;
 
 namespace OutWit.Controller.AI.Proof.Tests.Degree;
 
@@ -7,8 +8,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Degree;
 /// desktop of 32 threads (on Windows, with its commit as measured, and on Linux), a 16 GB mini-PC
 /// on Windows whose system takes a large share, a 5 GB Linux machine, a 16 GB Mac and an 8 GB
 /// Mac; then each rule with the shape it refuses and the one it lets through: the cores, the
-/// ceiling, the memory now, the commit now, the machine's whole memory, the growth a pooled
-/// process may reach. The figures of the machine the tests run on are read and give an answer.
+/// ceiling, the memory now, the commit now with the page files' growth, the machine's whole
+/// memory, the growth a pooled process may reach, the processes already let start. The figures
+/// of the machine the tests run on are read and give an answer.
 /// </summary>
 [TestFixture]
 public sealed class ProofDegreeTests
@@ -22,16 +24,30 @@ public sealed class ProofDegreeTests
     #region Machine Tests
 
     [Test]
-    public void TheDesktopOnWindowsRunsThreeByItsCommitTest()
+    public void TheDesktopOnWindowsRunsThreeByItsCommitAsInstalledTest()
     {
-        // 64 GB, 16 cores of 32 threads; a commit limit of 73 GiB, of which the machine charges about 40 by itself.
+        // 64 GB, 16 cores of 32 threads; a commit limit of 73 GiB, of which the machine charges about 40 by itself; no page file growth.
         var answer = ProofDegree.Of(Windows(cores: 32, total: 63.7, available: 30, limit: 73, charge: 40));
 
         Assert.Multiple(() =>
         {
             Assert.That(answer.Degree, Is.EqualTo(3));
             Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
-            Assert.That(answer.Reason, Does.StartWith("3 processes: 33.0 GiB of the machine's commit are free"));
+            Assert.That(answer.Reason, Does.StartWith("3 processes: 33.0 GiB of the machine's commit can be charged"));
+        });
+    }
+
+    [Test]
+    public void TheDesktopOnWindowsRunsMoreWhenItsPageFilesMayGrowTest()
+    {
+        // The same desktop with a system-managed page file that may grow by 40 GiB: its memory decides then.
+        var answer = ProofDegree.Of(Windows(cores: 32, total: 63.7, available: 30, limit: 73, charge: 40, growth: 40));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.EqualTo(7), "(73 + 40 - 40) / 9.5 GiB, below (30 - 4.7) / 1.6 GiB");
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
+            Assert.That(answer.Reason, Does.Contain("which the page files may grow by 40.0 GiB"));
         });
     }
 
@@ -48,16 +64,16 @@ public sealed class ProofDegreeTests
     }
 
     [Test]
-    public void TheWindowsMiniPcRunsOneByItsCommitTest()
+    public void TheWindowsMiniPcRunsOneByItsMemoryTest()
     {
-        // 16 GB; the page file as installed (2.6 GiB); the system and the client charge 7.6 GiB.
-        var answer = ProofDegree.Of(Windows(cores: 16, total: 15.8, available: 7.0, limit: 18.4, charge: 7.6));
+        // 16 GB; the system and the client take a large share: 7.0 GiB available. Its page file may grow by 30 GiB, but the memory holds one process beside the profile.
+        var answer = ProofDegree.Of(Windows(cores: 16, total: 15.8, available: 7.0, limit: 18.4, charge: 7.6, growth: 30));
 
         Assert.Multiple(() =>
         {
             Assert.That(answer.Degree, Is.EqualTo(1));
-            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
-            Assert.That(answer.Reason, Does.StartWith("1 process: "));
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Memory));
+            Assert.That(answer.Reason, Does.StartWith("1 process: 7.0 GiB of memory are available"));
         });
     }
 
@@ -72,6 +88,19 @@ public sealed class ProofDegreeTests
             Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Machine));
             Assert.That(answer.Reason, Does.StartWith("this machine cannot run check: it has 5.0 GiB of memory"));
             Assert.That(answer.Reason, Does.Contain("one Lean process of the profile needs 8.7 GiB"));
+        });
+    }
+
+    [Test]
+    public void AFourGigabyteWindowsMachineCannotRunCheckTest()
+    {
+        var answer = ProofDegree.Of(Windows(cores: 4, total: 4.0, available: 3.0, limit: 40, charge: 2));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.Zero);
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Machine));
+            Assert.That(answer.Reason, Does.StartWith("this machine cannot run check: it has 4.0 GiB of memory"));
         });
     }
 
@@ -153,17 +182,47 @@ public sealed class ProofDegreeTests
         {
             Assert.That(answer.Degree, Is.Zero);
             Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
-            Assert.That(answer.Reason, Does.StartWith("this machine cannot run check now: 9.0 GiB of the machine's commit are free"));
+            Assert.That(answer.Reason, Does.StartWith("this machine cannot run check now: 9.0 GiB of the machine's commit can be charged"));
         });
     }
 
     [Test]
-    public void OnWindowsTheCommitDecidesNotTheMemoryTest()
+    public void TheGrowthOfThePageFilesCountsInTheCommitTest()
     {
-        // Little memory available, much commit free: Windows pages, it does not refuse.
+        // The same machine, whose page files may still grow by 20 GiB: three processes' commit.
+        var answer = ProofDegree.Of(Windows(cores: 8, total: 15.8, available: 9, limit: 20, charge: 11, growth: 20));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.EqualTo(2), "29 GiB of commit hold 3, the memory (9 - 4.7) / 1.6 holds 2");
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Memory));
+        });
+    }
+
+    [Test]
+    public void OnWindowsTheMemoryBoundsWhatTheCommitWouldHoldTest()
+    {
+        // Little memory available, much commit free: the profile would be held by paging, so none runs.
         var answer = ProofDegree.Of(Windows(cores: 8, total: 15.8, available: 2, limit: 48, charge: 8));
 
-        Assert.That(answer.Degree, Is.EqualTo(4), "40 GiB of commit free / 9.5 GiB");
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.Zero);
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Memory));
+            Assert.That(answer.Reason, Does.StartWith("this machine cannot run check now: 2.0 GiB of memory are available"));
+        });
+    }
+
+    [Test]
+    public void OnWindowsTheCommitDecidesWhenTheMemoryHoldsMoreTest()
+    {
+        var answer = ProofDegree.Of(Windows(cores: 8, total: 31.8, available: 26, limit: 48, charge: 8));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.EqualTo(4), "40 GiB of commit / 9.5 GiB; the memory holds 13");
+            Assert.That(answer.Limit, Is.EqualTo(ProofDegreeLimit.Commit));
+        });
     }
 
     [Test]
@@ -177,6 +236,23 @@ public sealed class ProofDegreeTests
             Assert.That(ProofDegree.Of(machine).Degree, Is.EqualTo(1), "8.5 GiB and 1 GiB of growth a process");
             Assert.That(ProofDegree.Of(machine, growth: 0).Degree, Is.EqualTo(1), "17.0 GiB free / 8.5 GiB is just under 2");
             Assert.That(ProofDegree.Of(Windows(cores: 4, total: 16, available: 12.8, limit: 22, charge: 3.4), growth: 0).Degree, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void TheProcessesAlreadyLetStartAreCountedFirstTest()
+    {
+        var linux = Linux(cores: 16, total: 31.3, available: 20);
+        var windows = Windows(cores: 16, total: 63.7, available: 50, limit: 73, charge: 10);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofDegree.Of(linux).Degree, Is.EqualTo(8), "(20 - 7.1) / 1.6");
+            Assert.That(ProofDegree.Of(linux, reserved: 3).Degree, Is.EqualTo(5), "three more of 1.6 GiB are counted first");
+            Assert.That(ProofDegree.Of(linux, reserved: 3).Reason, Does.Contain("3 processes already let start"));
+            Assert.That(ProofDegree.Of(windows).Degree, Is.EqualTo(6), "63 GiB of commit / 9.5 GiB");
+            Assert.That(ProofDegree.Of(windows, reserved: 2).Degree, Is.EqualTo(4), "two more of 9.5 GiB are charged first");
+            Assert.That(ProofDegree.Of(linux, reserved: 8).Degree, Is.Zero);
         });
     }
 
@@ -200,9 +276,13 @@ public sealed class ProofDegreeTests
     }
 
     [Test]
-    public void ANegativeGrowthIsRefusedTest()
+    public void ANegativeGrowthOrReservationIsRefusedTest()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ProofDegree.Of(Linux(cores: 4, total: 16, available: 14), growth: -1));
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => ProofDegree.Of(Linux(cores: 4, total: 16, available: 14), growth: -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ProofDegree.Of(Linux(cores: 4, total: 16, available: 14), reserved: -1));
+        });
     }
 
     #endregion
@@ -215,7 +295,8 @@ public sealed class ProofDegreeTests
         var machine = ProofDegreeMachine.Current();
         var answer = ProofDegree.Of(machine);
         TestContext.Out.WriteLine($"{machine.Platform}, {machine.Cores} cores, {machine.TotalMemory / (double)GIB:F1} GiB, {machine.AvailableMemory / (double)GIB:F1} available, "
-            + $"commit {machine.CommitLimit / (double)GIB:F1} limit, {machine.CommitCharge / (double)GIB:F1} charged: {answer.Degree} ({answer.Reason})");
+            + $"commit {machine.CommitLimit / (double)GIB:F1} limit, {machine.CommitCharge / (double)GIB:F1} charged, page files may grow by {machine.PageFileGrowth / (double)GIB:F1}: "
+            + $"{answer.Degree} ({answer.Reason})");
 
         Assert.Multiple(() =>
         {
@@ -224,42 +305,15 @@ public sealed class ProofDegreeTests
             Assert.That(machine.AvailableMemory, Is.GreaterThan(0).And.LessThanOrEqualTo(machine.TotalMemory));
             Assert.That(answer.Reason, Is.Not.Empty);
             if (OperatingSystem.IsWindows())
+            {
                 Assert.That(machine.CommitLimit, Is.GreaterThanOrEqualTo(machine.CommitCharge).And.GreaterThan(0));
+                Assert.That(machine.PageFileGrowth, Is.GreaterThanOrEqualTo(0));
+            }
             else
-                Assert.That(machine.CommitLimit + machine.CommitCharge, Is.Zero);
+            {
+                Assert.That(machine.CommitLimit + machine.CommitCharge + machine.PageFileGrowth, Is.Zero);
+            }
         });
-    }
-
-    #endregion
-
-    #region Tools
-
-    private static ProofDegreeMachine Linux(int cores, double total, double available)
-    {
-        return new ProofDegreeMachine { Platform = ProofDegreePlatform.Linux, Cores = cores, TotalMemory = Bytes(total), AvailableMemory = Bytes(available) };
-    }
-
-    private static ProofDegreeMachine Mac(int cores, double total, double available)
-    {
-        return new ProofDegreeMachine { Platform = ProofDegreePlatform.MacOS, Cores = cores, TotalMemory = Bytes(total), AvailableMemory = Bytes(available) };
-    }
-
-    private static ProofDegreeMachine Windows(int cores, double total, double available, double limit, double charge)
-    {
-        return new ProofDegreeMachine
-        {
-            Platform = ProofDegreePlatform.Windows,
-            Cores = cores,
-            TotalMemory = Bytes(total),
-            AvailableMemory = Bytes(available),
-            CommitLimit = Bytes(limit),
-            CommitCharge = Bytes(charge)
-        };
-    }
-
-    private static long Bytes(double gibibytes)
-    {
-        return (long)(gibibytes * GIB);
     }
 
     #endregion

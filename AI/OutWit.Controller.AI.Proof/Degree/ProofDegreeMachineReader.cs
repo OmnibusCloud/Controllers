@@ -7,8 +7,8 @@ namespace OutWit.Controller.AI.Proof.Degree;
 
 /// <summary>
 /// Reads the figures of the machine this runs on: on Linux from <c>/proc/meminfo</c>, on Windows
-/// from the system's figures of memory and commit, on macOS from the system's values and its
-/// counts of pages; the cores from the runtime. A figure that cannot be read is 0; nothing throws.
+/// from the system's figures of memory and commit and its page files, on macOS from the system's
+/// values and its counts of pages; the cores from the runtime. A figure that cannot be read is 0; nothing throws.
 /// </summary>
 internal static class ProofDegreeMachineReader
 {
@@ -105,14 +105,16 @@ internal static class ProofDegreeMachineReader
             return new ProofDegreeMachine { Platform = ProofDegreePlatform.Windows, Cores = Environment.ProcessorCount, TotalMemory = 0, AvailableMemory = 0 };
 
         var page = (long)info.PageSize;
+        var total = (long)info.PhysicalTotal * page;
         return new ProofDegreeMachine
         {
             Platform = ProofDegreePlatform.Windows,
             Cores = Environment.ProcessorCount,
-            TotalMemory = (long)info.PhysicalTotal * page,
+            TotalMemory = total,
             AvailableMemory = (long)info.PhysicalAvailable * page,
             CommitLimit = (long)info.CommitLimit * page,
-            CommitCharge = (long)info.CommitTotal * page
+            CommitCharge = (long)info.CommitTotal * page,
+            PageFileGrowth = ProofDegreePageFiles.Growth(ProofDegreePageFiles.Read(), total)
         };
     }
 

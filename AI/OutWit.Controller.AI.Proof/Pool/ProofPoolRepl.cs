@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using OutWit.Controller.AI.Proof.Check;
+using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Processes;
 
@@ -13,8 +14,9 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// its own that is its home and holds the file of the nonce; the profile imported once; then one
 /// item after another. Each item is given a nonce of its own, written to that file before the
 /// item's command (the process reads it at the item's report), and is watched until its answer
-/// under the item's hard cap and five seconds, the pool's memory cap and a cancel. Ended, its
-/// whole tree ends and its folder is removed.
+/// under the item's hard cap and five seconds, the pool's memory cap and a cancel. It holds a
+/// share of the machine (<see cref="ProofDegreeAdmission"/>) from before it starts until it has
+/// ended. Ended, its whole tree ends, its folder is removed and its share is given back.
 /// </summary>
 internal sealed class ProofPoolRepl : IDisposable
 {
@@ -38,8 +40,10 @@ internal sealed class ProofPoolRepl : IDisposable
     private readonly Task m_output;
     private readonly Task m_errors;
     private readonly string m_folder;
+    private readonly ProofCheckRoots m_roots;
     private readonly string m_nonceFile;
     private readonly long m_memoryCap;
+    private readonly ProofDegreeShare m_share;
     private int m_env = -1;
     private bool m_disposed;
 
@@ -47,10 +51,12 @@ internal sealed class ProofPoolRepl : IDisposable
 
     #region Constructors
 
-    private ProofPoolRepl(ProofProcessTree tree, string folder, string nonceFile, long memoryCap)
+    private ProofPoolRepl(ProofProcessTree tree, string folder, ProofCheckRoots roots, string nonceFile, long memoryCap, ProofDegreeShare share)
     {
         m_tree = tree;
+        m_share = share;
         m_folder = folder;
+        m_roots = roots;
         m_nonceFile = nonceFile;
         m_memoryCap = memoryCap;
 
@@ -65,17 +71,35 @@ internal sealed class ProofPoolRepl : IDisposable
     #region Functions
 
     /// <summary>
-    /// Starts the pooled program in a folder of its own, which is made and holds nothing else.
+    /// Starts the pooled program in a folder of its own, which is made and holds nothing else,
+    /// once the admission has given it a share of the machine (it waits for one).
     /// </summary>
     /// <param name="setup">The toolchain, the search path and the pooled program.</param>
     /// <param name="folder">The process's folder.</param>
     /// <param name="memoryCap">The memory cap of the process's tree, in bytes; 0: none.</param>
+    /// <param name="admission">The admission the process takes its share from.</param>
+    /// <param name="token">Cancels the wait for a share.</param>
     /// <returns>The process, which has imported nothing yet.</returns>
-    /// <exception cref="ProofProcessStartException">The program could not be started.</exception>
+    /// <exception cref="ProofProcessStartException">No share was given (the machine can never hold one, or the wait was cancelled), or the program could not be started.</exception>
     /// <exception cref="IOException">The folder could not be made.</exception>
-    public static ProofPoolRepl Start(ProofLeanSetup setup, string folder, long memoryCap)
+    public static ProofPoolRepl Start(ProofLeanSetup setup, string folder, long memoryCap, ProofDegreeAdmission admission, CancellationToken token = default)
     {
-        Directory.CreateDirectory(folder);
+        ArgumentNullException.ThrowIfNull(admission);
+
+        var share = admission.Enter(token);
+        if (!share.IsAdmitted)
+            throw new ProofProcessStartException("No share of the machine was given: " + share.Reason);
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch
+        {
+            share.Dispose();
+            throw;
+        }
+
         var nonceFile = Path.Combine(folder, NONCE_FILE);
         try
         {
@@ -89,10 +113,11 @@ internal sealed class ProofPoolRepl : IDisposable
                 MemoryCap = memoryCap,
                 Input = true
             });
-            return new ProofPoolRepl(tree, folder, nonceFile, memoryCap);
+            return new ProofPoolRepl(tree, folder, ProofCheckRoots.For(setup, "", folder), nonceFile, memoryCap, share);
         }
         catch (ProofProcessStartException)
         {
+            share.Dispose();
             Remove(folder);
             throw;
         }
@@ -113,7 +138,7 @@ internal sealed class ProofPoolRepl : IDisposable
         if (ending != ProofPoolEnding.Answered)
             return new ProofPoolAttempt { Ending = ending, Seconds = watch.Elapsed.TotalSeconds, Said = m_tail.Text };
 
-        var output = new ProofLeanOutput(0);
+        var output = new ProofLeanOutput(0, m_roots);
         var answer = ProofPoolReplProtocol.Read(text, 0, output);
         var seconds = watch.Elapsed.TotalSeconds;
         if (answer.Kind == ProofPoolReplKind.Refused)
@@ -162,7 +187,7 @@ internal sealed class ProofPoolRepl : IDisposable
             return new ProofPoolAttempt { Ending = ending, Seconds = seconds, Said = ending == ProofPoolEnding.Exited ? m_tail.Text : "" };
 
         Served++;
-        var output = new ProofLeanOutput(item.Assembly.Report.First);
+        var output = new ProofLeanOutput(item.Assembly.Report.First, m_roots);
         var answer = ProofPoolReplProtocol.Read(text, item.ImportLines, output);
         if (answer.Kind == ProofPoolReplKind.Refused)
             return new ProofPoolAttempt { Ending = ProofPoolEnding.Refused, Seconds = seconds, Said = answer.Said };
@@ -191,7 +216,7 @@ internal sealed class ProofPoolRepl : IDisposable
         return m_tree.SamplePrivate();
     }
 
-    /// <summary>Ends the process's whole tree and removes its folder. Never throws.</summary>
+    /// <summary>Ends the process's whole tree, removes its folder and gives its share back. Never throws.</summary>
     public void Dispose()
     {
         if (m_disposed)
@@ -208,6 +233,7 @@ internal sealed class ProofPoolRepl : IDisposable
 
         m_tree.Dispose();
         Remove(m_folder);
+        m_share.Dispose();
     }
 
     #endregion

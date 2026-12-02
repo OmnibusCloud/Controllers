@@ -18,6 +18,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
+[Category(ProofLeanGoldenTests.POOL)]
 [NonParallelizable]
 public sealed class ProofPoolReplRealTests
 {

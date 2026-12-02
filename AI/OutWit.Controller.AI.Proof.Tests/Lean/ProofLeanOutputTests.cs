@@ -48,6 +48,24 @@ public sealed class ProofLeanOutputTests
     }
 
     [Test]
+    public void AnErrorIsKeptNormalisedBeforeItIsCutTest()
+    {
+        var roots = Proof.Check.ProofCheckRoots.Of("/work/items/n-1", ["/work/lean/mathlib"], "/work/lean/toolchain", ["/home/someone"]);
+        var text = "unknown module prefix 'X'\n\nNo directory 'X' or file 'X.olean' in the search path entries:\n/work/lean/toolchain/lib/lean\n/work/lean/mathlib/.lake/build/lib/lean\n"
+            + "/home/someone/cache/lib\n/opt/elsewhere/lib\n" + new string('w', 2 * ProofLeanOutput.TEXT_CAP);
+        var output = new ProofLeanOutput(REPORT_LINE, roots);
+        output.Line(Error(1, text));
+
+        var kept = output.ErrorMessages.Single().Text;
+        Assert.Multiple(() =>
+        {
+            Assert.That(kept, Does.StartWith("unknown module prefix 'X'\n\nNo directory 'X' or file 'X.olean' in the search path entries:\n<toolchain>/lib/lean\n<profile>/.lake/build/lib/lean\n<home>/cache/lib\nlib\nwww"));
+            Assert.That(kept, Has.Length.EqualTo(ProofLeanOutput.TEXT_CAP));
+            Assert.That(kept, Does.Not.Contain("someone").And.Not.Contain("/work/"));
+        });
+    }
+
+    [Test]
     public void AMessageWithoutAnEndIsReadTest()
     {
         var output = Read("{\"severity\":\"error\",\"pos\":{\"line\":11,\"column\":0},\"endPos\":null,\"data\":\"unsolved goals\",\"fileName\":\"item.lean\"}");

@@ -6,7 +6,8 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// Reads what <c>lean --json</c> writes on its standard output about one assembled text, line by
 /// line, within bounds: every line that opens a JSON object must be one message of Lean's
 /// (a severity, a place, a text), or it is counted as unreadable; a line that opens none is
-/// counted as foreign and otherwise ignored. It keeps the errors (each text cut to a bound) and
+/// counted as foreign and otherwise ignored. It keeps the errors (each text normalised and cut to
+/// a bound: <see cref="Check.ProofCheckMessages"/>, since a message can name the machine's folders) and
 /// the whole texts of the information messages that stand where the controller's report stands
 /// (the first column of the report's line); warnings and other information are counted only.
 /// Nothing a line holds makes it throw. The messages a pooled process answers with come in
@@ -17,8 +18,8 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
 {
     #region Constants
 
-    /// <summary>How much of a message's text is kept, in characters.</summary>
-    public const int TEXT_CAP = 1024;
+    /// <summary>How much of a message's text is kept, in characters, after it was normalised.</summary>
+    public const int TEXT_CAP = Check.ProofCheckMessages.CAP;
 
     /// <summary>How much of a report's text is kept, in characters: a longer one is cut, and no longer reads as a report.</summary>
     public const int REPORT_CAP = 64 << 10;
@@ -48,6 +49,7 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
     #region Fields
 
     private readonly int m_reportLine;
+    private readonly Check.ProofCheckRoots m_roots;
     private readonly List<ProofLeanMessage> m_errors = [];
     private readonly List<string> m_reports = [];
     private int m_order;
@@ -59,10 +61,12 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
     /// <summary>
     /// Makes a reader of the messages about one text.
     /// </summary>
-    /// <param name="reportLine">The line of the text the controller's report command stands on.</param>
-    public ProofLeanOutput(int reportLine)
+    /// <param name="reportLine">The line of the text the controller's report command stands on; 0: none.</param>
+    /// <param name="roots">The folders of the machine a message may name; null: the user's home alone.</param>
+    public ProofLeanOutput(int reportLine, Check.ProofCheckRoots? roots = null)
     {
         m_reportLine = reportLine;
+        m_roots = roots ?? Check.ProofCheckRoots.Machine();
     }
 
     #endregion
@@ -135,8 +139,8 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
             Line = line,
             Column = column,
             EndLine = Math.Max(0, endLine),
-            FileName = Cut(fileName),
-            Text = Cut(text),
+            FileName = Check.ProofCheckMessages.Normalise(fileName, m_roots, TEXT_CAP),
+            Text = kind == ProofLeanSeverity.Error ? Check.ProofCheckMessages.Normalise(text, m_roots, TEXT_CAP) : "",
             IsBudget = kind == ProofLeanSeverity.Error && BUDGET.Any(words => text.Contains(words, StringComparison.Ordinal))
         };
 
@@ -220,11 +224,6 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
         {
             return false;
         }
-    }
-
-    private static string Cut(string text)
-    {
-        return text.Length > TEXT_CAP ? text[..TEXT_CAP] : text;
     }
 
     #endregion

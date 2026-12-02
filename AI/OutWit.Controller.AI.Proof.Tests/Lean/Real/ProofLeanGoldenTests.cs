@@ -9,19 +9,23 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// <summary>
 /// The golden set through Lean: the 646 items of the <c>check</c> mode, each sanitized and
 /// assembled by the language layer and run by the controller's own code (a fresh Lean process of
-/// the profile, the controller's module built for the toolchain, the verdict read from what Lean
-/// said), held to the verdict the committed list states, every one of them by its verdict: the
-/// challenge elaborates under the profile's budget and the solution under the item's, so an item
-/// made with a low budget is held to <c>budget</c>. The ten items made with an added axiom are
-/// refused by the layer and never reach Lean. A difference fails the test, except a flip: an
-/// item whose solution ends within a hair of its budget may land on either side of it, which is
-/// reported and not counted. The counts by verdict and by execution, the time and the class of
-/// the first errors are printed, and a row of every item is written for the comparison of the
-/// platforms. The run is kept for the pool's test, which compares its own with it. Runs on the
-/// build server only, where <c>Lean/Real/get.sh</c> put the profile.
+/// the profile writing the text's compiled module, the controller's module built for the
+/// toolchain, the verdict read from what Lean said), held to the verdict the committed list
+/// states, every one of them by its verdict: the challenge elaborates under the profile's budget
+/// and the solution under the item's, so an item made with a low budget is held to
+/// <c>budget</c>. The ten items made with an added axiom are refused by the layer and never reach
+/// Lean. A difference fails the test, except a flip: an item whose solution ends within a hair of
+/// its budget may land on either side of it, which is reported and not counted. Every accepted
+/// item is exported by the toolchain's exporter from its module, and the export must pass the
+/// pre-check; no message kept of any item holds an absolute path, a folder of the machine or the
+/// user's name. The counts by verdict and by execution, the time, the class of the first errors
+/// and what the exports cost are printed, and a row of every item, with its export's digest, is
+/// written for the comparison of the paths and the platforms. Runs on the build server only,
+/// where <c>Lean/Real/get.sh</c> put the profile.
 /// </summary>
 [TestFixture]
 [Category(CATEGORY)]
+[Category(FRESH)]
 [NonParallelizable]
 public sealed class ProofLeanGoldenTests
 {
@@ -29,6 +33,18 @@ public sealed class ProofLeanGoldenTests
 
     /// <summary>The category of the tests that run Lean.</summary>
     public const string CATEGORY = "Lean";
+
+    /// <summary>The tests of the fresh path, with the exports of its accepted items: a job of their own on each platform.</summary>
+    public const string FRESH = "LeanFresh";
+
+    /// <summary>The tests of the pool, with the exports of its accepted items: a job of their own on each platform.</summary>
+    public const string POOL = "LeanPool";
+
+    /// <summary>The exports of the challenges of the golden set, one for each key: a job of their own on each platform.</summary>
+    public const string CHALLENGES = "LeanChallenges";
+
+    /// <summary>The measurement of pooled processes' memory: the first step of the pool's job, before any other Lean work on the machine.</summary>
+    public const string MEMORY = "LeanMemory";
 
     private const int ITEMS = 646;
 
@@ -105,6 +121,45 @@ public sealed class ProofLeanGoldenTests
         });
     }
 
+    [Test]
+    public void EveryAcceptedItemIsExportedAndPassesThePrecheckTest()
+    {
+        var run = ProofLeanGolden.Fresh(m_setup);
+        var accepted = run.Results.Where(pair => pair.Value.Verdict == ProofCheckVerdict.Accepted).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToList();
+        var failed = accepted.Where(id => !run.Exports.TryGetValue(id, out var export) || !export.IsExported)
+            .Select(id => $"{id}: {(run.Exports.TryGetValue(id, out var export) ? $"{export.Outcome}: {export.Reason}" : "no export")}").ToList();
+        var exports = run.Exports.Values.ToList();
+        var processes = run.Results.Values.Where(result => result.Verdict == ProofCheckVerdict.Accepted).Select(result => result.Seconds).Order().ToList();
+
+        TestContext.Out.WriteLine($"the fresh path: {accepted.Count} items accepted, {exports.Count(export => export.IsExported)} exported; {ProofLeanGoldenExports.Describe(exports)}");
+        if (processes.Count > 0)
+            TestContext.Out.WriteLine($"the fresh process of an accepted item, which wrote its module, seconds: median {processes[processes.Count / 2]:F1}, most {processes[^1]:F1}");
+
+        failed.ForEach(failure => TestContext.Out.WriteLine("  " + failure));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(accepted, Is.Not.Empty);
+            Assert.That(failed, Is.Empty, "every accepted item is exported, and the pre-check accepts its export");
+            Assert.That(exports.Where(export => export.IsExported).Select(export => export.Sha256), Is.All.Match("^[0-9a-f]{64}$"));
+        });
+    }
+
+    [Test]
+    public void NoKeptMessageNamesTheMachineTest()
+    {
+        var run = ProofLeanGolden.Fresh(m_setup);
+        var messages = run.Results.Select(pair => (pair.Key + " (first error)", pair.Value.FirstError))
+            .Concat(run.Exports.Select(pair => (pair.Key + " (export)", pair.Value.Reason)));
+
+        var leaks = ProofLeanGoldenExports.Leaks(messages, [m_setup.Root, m_setup.Profile, ProofLeanData.Work(), .. m_setup.SearchPath]);
+        TestContext.Out.WriteLine($"messages kept: {run.Results.Values.Count(result => result.FirstError.Length > 0)} first errors, "
+            + $"{run.Exports.Values.Count(export => export.Reason.Length > 0)} reasons of exports; naming the machine: {leaks.Count}");
+        leaks.ForEach(leak => TestContext.Out.WriteLine("  " + leak));
+
+        Assert.That(leaks, Is.Empty);
+    }
+
     #endregion
 
     #region Tools
@@ -142,11 +197,12 @@ public sealed class ProofLeanGoldenTests
         foreach (var item in run.Items.OrderBy(item => item.Id, StringComparer.Ordinal))
         {
             var result = run.Results.GetValueOrDefault(item.Id);
-            writer.Write(JsonSerializer.Serialize(new Dictionary<string, object?>
+            var row = new Dictionary<string, object?>
             {
                 ["id"] = item.Id,
                 ["expected"] = item.Expected,
                 ["refusal"] = item.Refusal,
+                ["path"] = "fresh",
                 ["verdict"] = result == null ? null : ProofCheckWords.Of(result.Verdict),
                 ["execution"] = result == null ? null : ProofCheckWords.Of(result.Execution),
                 ["cause"] = result?.Cause.ToString(),
@@ -157,7 +213,9 @@ public sealed class ProofLeanGoldenTests
                 ["value_hash"] = result?.ValueHash?.ToString(),
                 ["seconds"] = result == null ? null : Math.Round(result.Seconds, 3),
                 ["peak_memory"] = result?.PeakMemory
-            }));
+            };
+            ProofLeanGoldenExports.Fields(run.Exports.GetValueOrDefault(item.Id), row);
+            writer.Write(JsonSerializer.Serialize(row));
             writer.Write('\n');
         }
     }

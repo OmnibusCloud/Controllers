@@ -209,7 +209,8 @@ public sealed class ProofPoolFaultTests
             Folder = Path.Combine(m_folder, "pool"),
             MemoryCap = memoryCap,
             Fresh = ProofPoolFake.Fresh(m_fresh),
-            Progress = progress
+            Progress = progress,
+            Admission = ProofDegreeFake.Roomy()
         }, token);
         TestContext.Out.WriteLine(run.Stats.Describe());
         return run;

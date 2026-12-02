@@ -213,6 +213,7 @@ internal static class ProofCheckClassifier
             TypeHash = report?.TypeHash,
             ValueHash = report?.ValueHash,
             Lean = report?.Lean ?? "",
+            Name = report?.Name ?? "",
             Seconds = process.Seconds,
             PeakMemory = process.PeakMemory,
             ExitCode = process.ExitCode,

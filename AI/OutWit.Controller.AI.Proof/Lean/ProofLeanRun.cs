@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using OutWit.Controller.AI.Proof.Check;
+using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Processes;
 
 namespace OutWit.Controller.AI.Proof.Lean;
@@ -10,14 +11,29 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// toolchain started on it (<c>--json</c>, <c>-DElab.async=false</c> so that a command's
 /// heartbeats are counted on its own thread, no budget on the command line: the text sets it)
 /// with a cleared environment, under the item's caps on the whole process tree, its messages
-/// read, and the verdict made of them.
+/// read, and the verdict made of them. The process takes its share of the machine from the
+/// admission before it starts, and gives it back when its tree has ended.
+/// <para>
+/// Asked to, Lean also writes the text's compiled module beside it (<c>-o</c>), from which the
+/// toolchain's exporter exports an accepted declaration (<see cref="ProofCheckExports"/>). The
+/// module is named after the file (<see cref="MODULE"/>), as Lean names the module of every text it
+/// reads from a file, so the run is the same with or without it; Lean writes it only when the text
+/// gave no error.
+/// </para>
 /// </summary>
 internal static class ProofLeanRun
 {
     #region Constants
 
+    /// <summary>The module an item's text is, by its file's name: the name its compiled module is imported by.</summary>
+    public const string MODULE = "item";
+
+    /// <summary>The compiled module of an item, in its folder, when Lean was asked to write it.</summary>
+    public const string COMPILED = MODULE + ".olean";
+
     private const string JSON = "--json";
     private const string SINGLE_THREAD = "-DElab.async=false";
+    private const string OUTPUT = "-o";
 
     private static readonly UTF8Encoding UTF8 = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -30,24 +46,33 @@ internal static class ProofLeanRun
     /// </summary>
     /// <param name="setup">The toolchain and the search path.</param>
     /// <param name="item">The item.</param>
-    /// <param name="token">Cancels the run: the process tree is ended, and the result says so.</param>
+    /// <param name="token">Cancels the run, also while it waits for its share: the process tree is ended, and the result says so.</param>
+    /// <param name="module">Whether Lean writes the text's compiled module beside it (<see cref="COMPILED"/>).</param>
+    /// <param name="admission">The admission the process takes its share from; null: <see cref="ProofDegreeAdmission.Shared"/>.</param>
     /// <returns>The verdict and the execution.</returns>
     /// <exception cref="ArgumentNullException">The setup or the item is null.</exception>
     /// <exception cref="IOException">The item's text could not be written to its folder.</exception>
-    public static ProofCheckResult Check(ProofLeanSetup setup, ProofLeanItem item, CancellationToken token = default)
+    public static ProofCheckResult Check(ProofLeanSetup setup, ProofLeanItem item, CancellationToken token = default, bool module = false, ProofDegreeAdmission? admission = null)
     {
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(item);
 
         Directory.CreateDirectory(item.Folder);
         File.WriteAllText(Path.Combine(item.Folder, ProofLeanItem.FILE_NAME), item.Assembly.Text, UTF8);
+        if (module)
+            File.Delete(Path.Combine(item.Folder, COMPILED));
+
+        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(token);
+        if (!share.IsAdmitted)
+            return NotAdmitted(share);
 
         var nonce = RandomNumberGenerator.GetHexString(32, lowercase: true);
-        var output = new ProofLeanOutput(item.Assembly.Report.First);
+        var output = new ProofLeanOutput(item.Assembly.Report.First, ProofCheckRoots.For(setup, item.Folder, item.Folder));
+        var arguments = module ? new[] { JSON, SINGLE_THREAD, OUTPUT, COMPILED, ProofLeanItem.FILE_NAME } : [JSON, SINGLE_THREAD, ProofLeanItem.FILE_NAME];
         var process = ProofProcessRunner.Run(new ProofProcessRequest
         {
             Program = setup.Lean,
-            Arguments = [JSON, SINGLE_THREAD, ProofLeanItem.FILE_NAME],
+            Arguments = arguments,
             Folder = item.Folder,
             Environment = ProofLeanEnvironment.For(setup, item.Folder, nonce),
             WallCap = item.HardCap + ProofLeanItem.GRACE,
@@ -55,6 +80,21 @@ internal static class ProofLeanRun
         }, output, token);
 
         return ProofCheckClassifier.Classify(item, process, output, nonce);
+    }
+
+    /// <summary>
+    /// The result of a run that never started: cancelled while it waited for its share, or
+    /// refused one because the machine can never hold a Lean process of the profile.
+    /// </summary>
+    /// <param name="share">What the admission answered.</param>
+    /// <returns>The result: no verdict.</returns>
+    public static ProofCheckResult NotAdmitted(ProofDegreeShare share)
+    {
+        ArgumentNullException.ThrowIfNull(share);
+
+        return share.Outcome == ProofDegreeShareOutcome.Cancelled
+            ? new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Cancelled }
+            : new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Crashed, Cause = ProofCheckCause.NotAdmitted };
     }
 
     #endregion

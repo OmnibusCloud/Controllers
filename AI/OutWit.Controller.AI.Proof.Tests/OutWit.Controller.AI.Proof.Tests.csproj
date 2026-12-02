@@ -28,4 +28,10 @@
     <None Update="Pool\fake_repl.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The tests of the export without Lean run a stand-in of the toolchain's exporter with the
+       machine's Python (Lean/fake_export.py). -->
+  <ItemGroup>
+    <None Update="Lean\fake_export.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

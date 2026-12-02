@@ -100,7 +100,8 @@ internal static class ProofPoolFake
     #region Tools
 
     /// <summary>The machine's Python, from the path; null when there is none (a launcher of the Windows store is none).</summary>
-    private static string? Python()
+    /// <returns>The program, by its full path.</returns>
+    public static string? Python()
     {
         var names = OperatingSystem.IsWindows() ? new[] { "python.exe", "python3.exe" } : new[] { "python3", "python" };
         foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))

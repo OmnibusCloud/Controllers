@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Proof.Lean;
+using OutWit.Controller.AI.Proof.Model.Lang;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
@@ -18,6 +19,12 @@ internal sealed class ProofLeanGoldenItem
 
     /// <summary>The assembled item; null when the layer refused it.</summary>
     public ProofLeanItem? Item { get; init; }
+
+    /// <summary>The challenge as the layer accepted it; null when the layer refused it.</summary>
+    public ProofLangChallenge? Challenge { get; init; }
+
+    /// <summary>The item's <c>open</c> entries as the layer accepted them.</summary>
+    public IReadOnlyList<ProofLangOpen> Open { get; init; } = [];
 
     /// <summary>The layer's refusal code; empty when it took the item.</summary>
     public string Refusal { get; init; } = "";

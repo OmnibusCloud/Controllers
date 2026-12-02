@@ -41,6 +41,15 @@ internal static class ProofDegreeNative
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool K32GetPerformanceInfo(ref PERFORMANCE_INFORMATION pPerformanceInformation, uint cb);
 
+    /// <summary>Reads a class of the system's information into a buffer (Windows): the page files among them.</summary>
+    [DllImport("ntdll.dll")]
+    public static extern uint NtQuerySystemInformation(int informationClass, nint information, uint length, out uint returned);
+
+    /// <summary>Reads what a process holds of memory (Windows), the private working set among it.</summary>
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool K32GetProcessMemoryInfo(nint process, ref PROCESS_MEMORY_COUNTERS_EX2 counters, uint cb);
+
     /// <summary>Reads a value of the system by its name (macOS).</summary>
     [DllImport(LIBC, SetLastError = true)]
     public static extern int sysctlbyname([MarshalAs(UnmanagedType.LPUTF8Str)] string name, out long value, ref nint size, nint newValue, nint newSize);
@@ -75,6 +84,25 @@ internal static class ProofDegreeNative
         public uint HandleCount;
         public uint ProcessCount;
         public uint ThreadCount;
+    }
+
+    /// <summary>What a process holds of memory, member for member as Windows declares it (from Windows 10 1809): the private working set and the commit it shares among it; sizes in bytes.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_MEMORY_COUNTERS_EX2
+    {
+        public uint cb;
+        public uint PageFaultCount;
+        public nuint PeakWorkingSetSize;
+        public nuint WorkingSetSize;
+        public nuint QuotaPeakPagedPoolUsage;
+        public nuint QuotaPagedPoolUsage;
+        public nuint QuotaPeakNonPagedPoolUsage;
+        public nuint QuotaNonPagedPoolUsage;
+        public nuint PagefileUsage;
+        public nuint PeakPagefileUsage;
+        public nuint PrivateUsage;
+        public nuint PrivateWorkingSetSize;
+        public ulong SharedCommitUsage;
     }
 
     #endregion

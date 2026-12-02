@@ -15,5 +15,8 @@ internal enum ProofPoolRecycle
     Header,
 
     /// <summary>It had ended between two items, by itself or from outside.</summary>
-    Ended
+    Ended,
+
+    /// <summary>The next item runs in a fresh process, which takes the place's share of the machine.</summary>
+    Fresh
 }

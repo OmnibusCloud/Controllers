@@ -14,8 +14,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// the hash of their ids, the same on every platform), each sanitized and assembled by the
 /// language layer under its budget, or the layer's refusal; how a result is compared with the
 /// committed list (its verdict, or its execution where there is none; a flip at a budget); and the
-/// fresh path's run of all of them, made once a test run and kept, so that the pool's run is
-/// compared with it item by item whichever test runs first.
+/// fresh path's run of all of them, each run writing its compiled module and each accepted item
+/// exported from it, made once a test run and kept.
 /// </summary>
 internal static class ProofLeanGolden
 {
@@ -150,13 +150,17 @@ internal static class ProofLeanGolden
         var work = Path.Combine(ProofLeanData.Work(), "golden");
         var items = Items(work);
         var results = new ConcurrentDictionary<string, ProofCheckResult>(StringComparer.Ordinal);
+        var exports = new ConcurrentDictionary<string, ProofLeanExportResult>(StringComparer.Ordinal);
         var watch = Stopwatch.StartNew();
         var done = 0;
         Parallel.ForEach(items.Where(item => item.Item != null), new ParallelOptions { MaxDegreeOfParallelism = ProofLeanData.Degree() }, item =>
         {
             try
             {
-                results[item.Id] = ProofLeanRun.Check(setup, item.Item!);
+                var result = ProofLeanRun.Check(setup, item.Item!, module: true);
+                results[item.Id] = result;
+                if (result.Verdict == ProofCheckVerdict.Accepted)
+                    exports[item.Id] = ProofCheckExports.Written(setup, item.Item!, result);
             }
             finally
             {
@@ -168,7 +172,7 @@ internal static class ProofLeanGolden
                 TestContext.Progress.WriteLine($"fresh: {count} in {watch.Elapsed.TotalSeconds:F0} s");
         });
 
-        return new ProofLeanGoldenRun { Items = items, Results = results, Seconds = watch.Elapsed.TotalSeconds };
+        return new ProofLeanGoldenRun { Items = items, Results = results, Exports = exports, Seconds = watch.Elapsed.TotalSeconds };
     }
 
     /// <summary>One item: sanitized and assembled by the layer, or the layer's refusal.</summary>
@@ -198,6 +202,8 @@ internal static class ProofLeanGolden
         {
             Id = id,
             Row = row,
+            Challenge = challenge.Value,
+            Open = entries,
             Item = new ProofLeanItem
             {
                 Folder = Path.Combine(folder, id),

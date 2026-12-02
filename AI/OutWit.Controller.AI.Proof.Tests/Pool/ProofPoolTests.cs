@@ -212,7 +212,8 @@ public sealed class ProofPoolTests
             Folder = Path.Combine(m_folder, "pool"),
             RecycleItems = recycleItems,
             RecycleGrowth = growth,
-            Fresh = ProofPoolFake.Fresh(m_fresh)
+            Fresh = ProofPoolFake.Fresh(m_fresh),
+            Admission = ProofDegreeFake.Roomy()
         });
         TestContext.Out.WriteLine(run.Stats.Describe());
         return run;

@@ -43,6 +43,12 @@ internal static class ProofLeanData
     /// <summary>Where the tests of the loop's forms write the answers the loop gave, for the fixtures.</summary>
     public const string ANSWERS_VARIABLE = "PROOF_LEAN_REPL_ANSWERS";
 
+    /// <summary>Mathlib's checkout: the profile's own folder.</summary>
+    public const string MATHLIB_VARIABLE = "PROOF_LEAN_MATHLIB";
+
+    /// <summary>Where the golden run of the challenges writes a row for each challenge key.</summary>
+    public const string CHALLENGE_ROWS_VARIABLE = "PROOF_LEAN_CHALLENGE_ROWS";
+
     /// <summary>The hard cap of an item of the tests: well above the heaviest proof of the golden set on the slowest platform of the build server that holds the profile in memory.</summary>
     public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromSeconds(120);
 
@@ -75,7 +81,12 @@ internal static class ProofLeanData
             Assert.Ignore(message);
         }
 
-        return new ProofLeanSetup { Root = root!, SearchPath = search!.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) };
+        return new ProofLeanSetup
+        {
+            Root = root!,
+            SearchPath = search!.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries),
+            Profile = Environment.GetEnvironmentVariable(MATHLIB_VARIABLE) ?? ""
+        };
     }
 
     /// <summary>
@@ -96,7 +107,7 @@ internal static class ProofLeanData
             Assert.Ignore(message);
         }
 
-        return new ProofLeanSetup { Root = setup.Root, SearchPath = setup.SearchPath, Repl = repl! };
+        return new ProofLeanSetup { Root = setup.Root, SearchPath = setup.SearchPath, Profile = setup.Profile, Repl = repl! };
     }
 
     /// <summary>The folder the tests work in, made when it is not there.</summary>
@@ -143,7 +154,7 @@ internal static class ProofLeanData
         lock (LOCK)
             build = m_build ??= ProofLeanPrelude.Build(profile, folder);
 
-        return new ProofLeanSetup { Root = profile.Root, SearchPath = [.. profile.SearchPath, folder] };
+        return profile.Searching(folder);
     }
 
     #endregion
