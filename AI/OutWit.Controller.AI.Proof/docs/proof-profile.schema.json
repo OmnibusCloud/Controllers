@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof/docs/proof-profile.schema.json",
+  "title": "Proof profile",
+  "description": "A trusted environment for a Mathlib revision (proof-profile/1): the check profile pinned in the controller, or a replay profile made on two machines. Its identity is Mathlib's full revision, the toolchain's version and archive digests, and the environment's manifest digest; its id is a label for people. No contract of this version takes a profile as an input: a lab may keep the document, a run makes its own.",
+  "type": "object",
+  "required": ["schema", "id", "lean", "mathlib", "cache", "asset", "environment", "machines_agreed", "reproduced_from_source"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-profile/1" },
+    "id": {
+      "type": "string",
+      "pattern": "^lean-[0-9A-Za-z.-]+-mathlib-[0-9a-f]{8}$",
+      "description": "lean-<version>-mathlib-<first 8 of the commit>: a label, never the identity."
+    },
+    "lean": {
+      "type": "object",
+      "required": ["version", "githash", "archives"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "string" },
+        "githash": { "$ref": "#/$defs/commit" },
+        "archives": {
+          "type": "object",
+          "description": "The official release's archives by platform, with their SHA-256 as GitHub states it.",
+          "additionalProperties": false,
+          "properties": { "win-x64": { "$ref": "#/$defs/archive" }, "linux-x64": { "$ref": "#/$defs/archive" }, "osx-arm64": { "$ref": "#/$defs/archive" } }
+        }
+      }
+    },
+    "mathlib": {
+      "type": "object",
+      "required": ["commit", "tag"],
+      "additionalProperties": false,
+      "properties": { "commit": { "$ref": "#/$defs/commit" }, "tag": { "type": ["string", "null"] } }
+    },
+    "cache": {
+      "type": "object",
+      "description": "The files of Mathlib's cache the environment is made of, each by its key (which a node cannot compute), its SHA-256 and its size.",
+      "required": ["endpoint", "container", "files", "bytes", "ltar"],
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": { "type": "string" },
+        "container": { "type": "string" },
+        "files": { "$ref": "#/$defs/count" },
+        "bytes": { "$ref": "#/$defs/count" },
+        "ltar": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "sha256", "bytes"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "sha256": { "$ref": "#/$defs/digest" }, "bytes": { "$ref": "#/$defs/count" } }
+          }
+        }
+      }
+    },
+    "asset": {
+      "type": ["object", "null"],
+      "description": "The check profile only: the controller's release asset; null for a replay profile.",
+      "required": ["url", "sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": { "url": { "type": "string" }, "sha256": { "$ref": "#/$defs/digest" }, "bytes": { "$ref": "#/$defs/count" } }
+    },
+    "environment": {
+      "type": "object",
+      "description": "What Lean reads after unpacking. The manifest's SHA-256 is taken over one line a file (its normalised relative path, its size and its SHA-256), the lines sorted by path.",
+      "required": ["files", "bytes", "manifest_sha256", "by_kind"],
+      "additionalProperties": false,
+      "properties": {
+        "files": { "$ref": "#/$defs/count" },
+        "bytes": { "$ref": "#/$defs/count" },
+        "manifest_sha256": { "$ref": "#/$defs/digest" },
+        "by_kind": {
+          "type": "object",
+          "description": "The digests of the compiled files by kind.",
+          "additionalProperties": false,
+          "properties": {
+            "olean": { "$ref": "#/$defs/digest" },
+            "olean_server": { "$ref": "#/$defs/digest" },
+            "olean_private": { "$ref": "#/$defs/digest" },
+            "ir": { "$ref": "#/$defs/digest" }
+          }
+        }
+      }
+    },
+    "machines_agreed": { "$ref": "#/$defs/count", "description": "Machines whose manifests were equal." },
+    "reproduced_from_source": {
+      "type": "boolean",
+      "description": "Whether the build server rebuilt the revision from source and found every compiled file of the cache to the byte."
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "count": { "type": "integer", "minimum": 0 },
+    "archive": {
+      "type": "object",
+      "required": ["url", "sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": { "url": { "type": "string" }, "sha256": { "$ref": "#/$defs/digest" }, "bytes": { "$ref": "#/$defs/count" } }
+    }
+  }
+}

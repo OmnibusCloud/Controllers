@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof.Model/docs/proof-challenge.schema.json",
+  "title": "Proof challenge",
+  "description": "The trusted statement of a replay (proof-challenge/1), the job owner's: it travels apart from the manifest because its author may not be the submitter. Its modules in elaboration order, with their names (part of the statement: private and auxiliary names carry them), the theorems it declares with sorry, and the Lean options and thread stack it is elaborated with, which the certificate prints. Module names are unique; a module may import the profile's modules and earlier modules of the challenge, nothing else. The controller does not verify who wrote a text: the source is the job's statement.",
+  "type": "object",
+  "required": ["schema", "source", "modules", "theorems"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-challenge/1" },
+    "source": { "type": "string", "enum": ["job_owner", "submitter", "catalogue"], "description": "Who the job says wrote it." },
+    "catalogue": {
+      "type": ["object", "null"],
+      "description": "source catalogue only: the entry as the job names it (its id, the Mathlib commit it is for, the SHA-256 of its text); null otherwise.",
+      "required": ["id", "revision", "sha256"],
+      "additionalProperties": false,
+      "properties": { "id": { "type": "string", "minLength": 1 }, "revision": { "$ref": "#/$defs/commit" }, "sha256": { "$ref": "#/$defs/digest" } }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["name", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "maxLength": 65536, "description": "The module's Lean text, at most 64 KiB of UTF-8." }
+        }
+      }
+    },
+    "theorems": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "description": "The theorems the challenge declares with sorry: the manifest's, named as there.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+    },
+    "options": {
+      "type": "object",
+      "description": "The Lean options the challenge is elaborated with, from an allow-list; none when absent.",
+      "additionalProperties": false,
+      "properties": {
+        "autoImplicit": { "type": "boolean" },
+        "relaxedAutoImplicit": { "type": "boolean" },
+        "maxHeartbeats": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "maxSynthPendingDepth": { "type": "integer", "minimum": 0 },
+        "maxRecDepth": { "type": "integer", "minimum": 0 },
+        "synthInstance.maxHeartbeats": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "thread_stack_kb": { "type": ["integer", "null"], "minimum": 1, "maximum": 1048576, "description": "Lean's --tstack; null or absent: Lean's own." }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "source": { "const": "catalogue" } } },
+      "then": { "required": ["catalogue"], "properties": { "catalogue": { "type": "object" } } },
+      "else": { "properties": { "catalogue": { "type": "null" } } }
+    }
+  ],
+  "$defs": { "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } }
+}

@@ -41,6 +41,15 @@
     <None Include="Documents\**" Exclude="Documents\**\__pycache__\**" Pack="true" PackagePath="documents\" />
   </ItemGroup>
 
+  <!-- The schemas of what a lab writes (a line of a check item set, a replay's manifest and its
+       challenge), the contracts a lab writes to: packed under docs/, beside the README that names
+       them. -->
+  <ItemGroup>
+    <None Update="docs\proof-items.schema.json" Pack="true" PackagePath="docs\proof-items.schema.json" />
+    <None Update="docs\proof-replay-manifest.schema.json" Pack="true" PackagePath="docs\proof-replay-manifest.schema.json" />
+    <None Update="docs\proof-challenge.schema.json" Pack="true" PackagePath="docs\proof-challenge.schema.json" />
+  </ItemGroup>
+
   <Import Project="..\..\Build\OutWit.Controller.Model.targets" />
 
 </Project>

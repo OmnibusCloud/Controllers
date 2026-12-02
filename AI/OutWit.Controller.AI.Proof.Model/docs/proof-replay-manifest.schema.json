@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Proof.Model/docs/proof-replay-manifest.schema.json",
+  "title": "Proof replay manifest",
+  "description": "The submitter's declaration of what was built (proof-replay-manifest/1): the form, the Lean version and build, the Mathlib commit that selects the profile, the project as declared, the main theorems, and the export or the compiled files by their digests. A third party who checks a claim takes the claimant's manifest as it is: everything in it is declared, never fetched or built, and the certificate says so. The axiom policy is not here: it is the job owner's, in the options. The exporter and the format a replay reads are a closed list: lean4export, format 3.1.x; anything else is refused before any kernel (meta_invalid), never a rejection.",
+  "type": "object",
+  "required": ["schema", "form", "lean", "lean_githash", "mathlib", "project", "theorems"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "proof-replay-manifest/1" },
+    "form": { "type": "string", "enum": ["export", "compiled"], "description": "What the project blob holds." },
+    "lean": {
+      "type": "string",
+      "pattern": "^(4\\.(3[5-9]|[4-9][0-9]|[1-9][0-9]{2,})|([5-9]|[1-9][0-9]+)\\.[0-9]+)\\.[0-9]+(-rc[0-9]+)?$",
+      "description": "The project's Lean version, 4.35.0 or later (-rcN allowed); the export's meta line must say the same."
+    },
+    "lean_githash": { "$ref": "#/$defs/commit", "description": "The Lean build's commit, as lean --version and the meta line give it." },
+    "mathlib": { "$ref": "#/$defs/commit", "description": "The project's Mathlib commit, from its lake-manifest.json: it selects the profile." },
+    "project": {
+      "type": "object",
+      "description": "The project as the submitter declares it; never fetched or built.",
+      "required": ["name", "url", "commit"],
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string" }, "url": { "type": "string" }, "commit": { "type": "string" } }
+    },
+    "theorems": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "description": "The main theorems, namespace included; the challenge declares the same names. A name is its parts joined by dots, each part text (no number part, no dot inside a part), at most 1,000 bytes.",
+      "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+    },
+    "export": {
+      "type": ["object", "null"],
+      "description": "The export form: the blob as uploaded, its compression, the NDJSON after decompression (the nodes compare its length and SHA-256 with these, exactly), and the command that made it, printed for readers.",
+      "required": ["blob_sha256", "blob_bytes", "compression", "sha256", "bytes", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "blob_sha256": { "$ref": "#/$defs/digest" },
+        "blob_bytes": { "type": "integer", "minimum": 1 },
+        "compression": { "type": "string", "enum": ["zstd", "none"] },
+        "sha256": { "$ref": "#/$defs/digest" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 17179869184 },
+        "command": { "type": "string" }
+      }
+    },
+    "compiled": {
+      "type": ["object", "null"],
+      "description": "The compiled form: the archive as uploaded, and one entry a module of the project's own packages with the SHA-256 of each of its files (null where the module has no such file). Module names are unique.",
+      "required": ["blob_sha256", "blob_bytes", "archive", "modules"],
+      "additionalProperties": false,
+      "properties": {
+        "blob_sha256": { "$ref": "#/$defs/digest" },
+        "blob_bytes": { "type": "integer", "minimum": 1, "maximum": 17179869184 },
+        "archive": { "const": "zip" },
+        "modules": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20000,
+          "items": {
+            "type": "object",
+            "required": ["module", "olean", "olean_server", "olean_private", "ir"],
+            "additionalProperties": false,
+            "properties": {
+              "module": { "type": "string", "minLength": 1 },
+              "olean": { "$ref": "#/$defs/digest_or_null" },
+              "olean_server": { "$ref": "#/$defs/digest_or_null" },
+              "olean_private": { "$ref": "#/$defs/digest_or_null" },
+              "ir": { "$ref": "#/$defs/digest_or_null" }
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": ["object", "null"],
+      "description": "A blob of the sources, for readers; never built.",
+      "required": ["sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": { "sha256": { "$ref": "#/$defs/digest" }, "bytes": { "type": "integer", "minimum": 0 } }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "form": { "const": "export" } } },
+      "then": { "required": ["export"], "properties": { "export": { "type": "object" }, "compiled": { "type": "null" } } },
+      "else": { "required": ["compiled"], "properties": { "compiled": { "type": "object" }, "export": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "digest_or_null": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+  }
+}

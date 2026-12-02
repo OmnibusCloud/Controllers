@@ -33,6 +33,23 @@
     <ControllerModuleFile Include="$(MSBuildProjectDirectory)\THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 
+  <!-- The schemas of the documents a lab reads (the results, the certificate, the report, the
+       integrity, the provenance, a profile and the capabilities), what a lab can rely on and the page
+       an application starts from, and the examples the controller's writers wrote: packed under
+       docs/, beside the README that names them. -->
+  <ItemGroup>
+    <None Update="docs\proof-results.schema.json" Pack="true" PackagePath="docs\proof-results.schema.json" />
+    <None Update="docs\proof-certificate.schema.json" Pack="true" PackagePath="docs\proof-certificate.schema.json" />
+    <None Update="docs\proof-report.schema.json" Pack="true" PackagePath="docs\proof-report.schema.json" />
+    <None Update="docs\proof-integrity.schema.json" Pack="true" PackagePath="docs\proof-integrity.schema.json" />
+    <None Update="docs\proof-provenance.schema.json" Pack="true" PackagePath="docs\proof-provenance.schema.json" />
+    <None Update="docs\proof-profile.schema.json" Pack="true" PackagePath="docs\proof-profile.schema.json" />
+    <None Update="docs\proof-capabilities.schema.json" Pack="true" PackagePath="docs\proof-capabilities.schema.json" />
+    <None Update="docs\application.md" Pack="true" PackagePath="docs\application.md" />
+    <None Update="docs\capabilities.md" Pack="true" PackagePath="docs\capabilities.md" />
+    <None Update="docs\examples\*" Pack="true" PackagePath="docs\examples\" />
+  </ItemGroup>
+
   <!-- The consumer side: the package's module copied to the consumer's @Controllers/proof.module/, as every
        controller package does (a server takes the controller from it). -->
   <ItemGroup>
