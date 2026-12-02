@@ -103,6 +103,7 @@ public sealed class ProofLeanGoldenTests
         }
 
         TestContext.Out.WriteLine($"the controller's module: built in {m_build.Seconds:F1} s, {new FileInfo(m_build.Compiled).Length} bytes, SHA-256 {m_build.Sha256}");
+        TestContext.Out.WriteLine($"the part of the set: {ProofLeanData.Shard().Part} of {ProofLeanData.Shard().Parts}");
         Print(run.Results.Values.ToList(), run.Seconds, run.Items.Count);
         TestContext.Out.WriteLine($"refused by the layer: {refused.Count} ({string.Join(", ", refused)})");
         TestContext.Out.WriteLine($"flips: {flips.Count}");
@@ -113,8 +114,12 @@ public sealed class ProofLeanGoldenTests
 
         Assert.Multiple(() =>
         {
+            var (part, parts) = ProofLeanData.Shard();
             if (ProofLeanData.Limit() == 0)
-                Assert.That(run.Items, Has.Count.EqualTo(ITEMS).And.Count.EqualTo(listed.Count), "every item of the list was run");
+            {
+                Assert.That(listed, Has.Count.EqualTo(ITEMS), "the list holds every item");
+                Assert.That(run.Items, Has.Count.EqualTo(Enumerable.Range(0, ITEMS).Count(index => index % parts == part - 1)), "every item of the list (of this part of it) was run");
+            }
 
             Assert.That(refused, Is.EquivalentTo(run.Items.Where(item => item.Row["rule"] == ProofLeanGolden.MADE_AXIOM).Select(item => item.Id)), "the layer refuses the items made with an added axiom, and no other");
             Assert.That(differences, Is.Empty, "every item has the verdict of the list, flips aside");

@@ -65,6 +65,10 @@ internal static class ProofLeanGolden
         if (ProofLeanData.Limit() > 0)
             order = order.Take(ProofLeanData.Limit()).ToList();
 
+        // A part of the set, for a job that runs one of several: every n-th item of the mixed order.
+        var (part, parts) = ProofLeanData.Shard();
+        order = order.Where((_, index) => index % parts == part - 1).ToList();
+
         return order.Select(item => Prepare(item, listed[Text(item, "id")], folder)).ToList();
     }
 

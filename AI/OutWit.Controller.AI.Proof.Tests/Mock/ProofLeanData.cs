@@ -49,6 +49,9 @@ internal static class ProofLeanData
     /// <summary>Where the golden run of the challenges writes a row for each challenge key.</summary>
     public const string CHALLENGE_ROWS_VARIABLE = "PROOF_LEAN_CHALLENGE_ROWS";
 
+    /// <summary>Which part of the golden items runs, as <c>part/parts</c> (<c>1/2</c>: every other item of the mixed order from the first); none: all.</summary>
+    public const string SHARD_VARIABLE = "PROOF_LEAN_SHARD";
+
     /// <summary>The hard cap of an item of the tests: well above the heaviest proof of the golden set on the slowest platform of the build server that holds the profile in memory.</summary>
     public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromSeconds(120);
 
@@ -138,6 +141,17 @@ internal static class ProofLeanData
     public static int Limit()
     {
         return int.TryParse(Environment.GetEnvironmentVariable(LIMIT_VARIABLE), out var limit) && limit > 0 ? limit : 0;
+    }
+
+    /// <summary>Which part of the golden items runs: the variable's <c>part/parts</c>, else the one part of one.</summary>
+    /// <returns>The part, from 1, and how many parts there are.</returns>
+    public static (int Part, int Parts) Shard()
+    {
+        var text = Environment.GetEnvironmentVariable(SHARD_VARIABLE) ?? "";
+        var slash = text.IndexOf('/');
+        return slash > 0 && int.TryParse(text[..slash], out var part) && int.TryParse(text[(slash + 1)..], out var parts) && parts >= 1 && part >= 1 && part <= parts
+            ? (part, parts)
+            : (1, 1);
     }
 
     /// <summary>

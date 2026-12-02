@@ -1,10 +1,12 @@
 """The golden set's rows of the paths and the platforms, side by side.
 
-    compare.py --platforms <platform>[,<platform>...] <rows.jsonl>...
+    compare.py --platforms <platform>[,<platform>...] [--items <count>] <rows.jsonl>...
 
 The rows of one platform come in three files: <platform>.jsonl (the fresh path, with the export
 of every accepted item), <platform>-pool.jsonl (the pool, with the exports the pool path made) and
-<platform>-challenges.jsonl (one row for every challenge key, with the challenge's export). Each
+<platform>-challenges.jsonl (one row for every challenge key, with the challenge's export). A part
+of the set run by a job of its own writes <platform>.<part>.jsonl, and the parts are read as one;
+with --items the fresh path of every platform named must hold that many items. Each
 platform's jobs already held every item to the verdict of the committed list (flips aside); this
 compares the paths and the platforms with each other:
 
@@ -23,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 
@@ -53,25 +56,30 @@ def compare_words(label: str, a: dict, b: dict, differences: list) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--platforms", required=True, help="the platforms whose rows must all be there, separated by commas")
+    parser.add_argument("--items", type=int, default=0, help="how many items every platform's fresh path must hold; 0: not held")
     parser.add_argument("rows", nargs="*")
     options = parser.parse_args()
-    files = {os.path.splitext(os.path.basename(path))[0]: path for path in options.rows}
     differences: list = []
 
     fresh, pool, challenges = {}, {}, {}
-    for name, path in sorted(files.items()):
+    for path in sorted(options.rows):
+        # A part of the set, <name>.<part>, is read into its whole.
+        name = re.sub(r"\.\d+$", "", os.path.splitext(os.path.basename(path))[0])
         if name.endswith("-challenges"):
-            challenges[name[:-len("-challenges")]] = read(path, "key")
+            challenges.setdefault(name[:-len("-challenges")], {}).update(read(path, "key"))
         elif name.endswith("-pool"):
-            pool[name[:-len("-pool")]] = read(path)
+            pool.setdefault(name[:-len("-pool")], {}).update(read(path))
         else:
-            fresh[name] = read(path)
-    for platform in [name for name in options.platforms.split(",") if name]:
+            fresh.setdefault(name, {}).update(read(path))
+    expected = [name for name in options.platforms.split(",") if name]
+    for platform in expected:
         for kind, rows in (("fresh", fresh), ("pool", pool), ("challenges", challenges)):
             if platform not in rows:
                 differences.append(f"{platform}: no rows of the {kind} job")
 
     for platform, rows in sorted(fresh.items()):
+        if options.items and platform in expected and len(rows) != options.items:
+            differences.append(f"{platform}: the fresh path holds {len(rows)} items, not {options.items}")
         counts: dict = {}
         for row in rows.values():
             counts[word(row)] = counts.get(word(row), 0) + 1
