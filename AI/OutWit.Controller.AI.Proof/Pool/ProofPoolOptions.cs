@@ -14,9 +14,9 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// an item; on macOS 9 MiB an item. A process is ended between two items, and the next item
 /// starts a new one, after <see cref="RecycleItems"/> items (150, the middle of 100-200) or as
 /// soon as its own memory is <see cref="RecycleGrowth"/> (1 GiB) above what it held after the
-/// import, whichever comes first: on Linux the count decides as a rule, on Windows the memory,
-/// after 75-120 items. A new process imports the profile again (2-3.5 s on Linux, 6-8 s on
-/// Windows), about 2 % of a process's time at most. A pooled process is thus ended once it is
+/// import, whichever comes first: heavy proofs make a process grow faster, and then the memory
+/// decides before the count. A new process imports the profile again (2-5 s on Linux, 6-8 s on
+/// Windows), a few percent of a process's time at most. A pooled process is thus ended once it is
 /// 1 GiB above its import, and the degree counts each process with that growth
 /// (<see cref="OutWit.Controller.AI.Proof.Degree.ProofDegree"/>).
 /// </para>
