@@ -12,8 +12,10 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// group runs at nice 10. Its memory is the resident memory of the group's processes, sampled
 /// (<see cref="ProofProcessMemoryPosix"/>); on macOS the kernel's account of the program's own peak
 /// is taken beside the samples. Its standard input is the null device, or a pipe the caller
-/// writes when the request asks for one; every end of a pipe the caller keeps is closed in any
-/// other program started after it.
+/// writes when the request asks for one. A program keeps no descriptor of the caller's but its
+/// three standard ones, so that the end of an input it is given is the end its caller makes: on
+/// Linux every pipe is made closed at a program's start, on macOS the start closes every
+/// descriptor its file actions do not name.
 /// <para>
 /// The group's number is the program's own; after the program has ended and been waited for, a
 /// kill of the group reaches what is left of it, unless the system has given the number to a
@@ -97,7 +99,8 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
                 Check(posix_spawn_file_actions_addchdir_np(actions, request.Folder), "posix_spawn_file_actions_addchdir_np");
                 Check(sigfillset(all), "sigfillset");
                 Check(sigemptyset(none), "sigemptyset");
-                Check(posix_spawnattr_setflags(attributes, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK), "posix_spawnattr_setflags");
+                var flags = (short)(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | (OperatingSystem.IsMacOS() ? POSIX_SPAWN_CLOEXEC_DEFAULT_MAC : 0));
+                Check(posix_spawnattr_setflags(attributes, flags), "posix_spawnattr_setflags");
                 Check(posix_spawnattr_setpgroup(attributes, 0), "posix_spawnattr_setpgroup");
                 Check(posix_spawnattr_setsigdefault(attributes, all), "posix_spawnattr_setsigdefault");
                 Check(posix_spawnattr_setsigmask(attributes, none), "posix_spawnattr_setsigmask");

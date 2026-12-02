@@ -125,8 +125,8 @@ internal static class ProofProcessMemoryPosix
             if (!line.StartsWith(ANONYMOUS, StringComparison.Ordinal))
                 continue;
 
-            // "RssAnon:     123456 kB"
-            var fields = line[ANONYMOUS.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // "RssAnon:\t  123456 kB": a tab behind the colon, spaces before the number.
+            var fields = line[ANONYMOUS.Length..].Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
             return fields.Length > 0 && long.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var kibibytes) ? kibibytes * KIBIBYTE : 0;
         }
 
