@@ -11,7 +11,7 @@ using static OutWit.Controller.AI.Proof.Tests.Documents.ProofDocumentSamples;
 namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
-/// The data of the R1 kit's certificate in short (PFR's main theorem, the export form, the full
+/// The data of the PFR kit's certificate in short (PFR's main theorem, the export form, the full
 /// stage on the check profile's revision): the run's data of the certificate, the settled state of
 /// its steps, every copy's result, and what the run ran with. The export's size, its SHA-256 after
 /// decompression, its Lean build, the project's commit and the pre-check's counts are PFR's own, as
@@ -33,7 +33,7 @@ internal static class ProofReplaySamples
 
     #region Functions
 
-    /// <summary>The settled state of R1's steps: every step on two bound copies.</summary>
+    /// <summary>The settled state of the PFR kit's steps: every step on two bound copies.</summary>
     public static ProofCertificateStateData State()
     {
         return new ProofCertificateStateData
@@ -50,7 +50,7 @@ internal static class ProofReplaySamples
         };
     }
 
-    /// <summary>The run's data of R1's certificate, before its state settles it.</summary>
+    /// <summary>The run's data of the PFR kit's certificate, before its state settles it.</summary>
     public static ProofCertificateData Data()
     {
         var challenge = "import Mathlib\n\nnamespace Marton\n\ntheorem pfr_conjecture : PFRStatement := sorry\n\nend Marton\n";
@@ -63,8 +63,8 @@ internal static class ProofReplaySamples
                 {
                     Source = ProofRunWords.SUBMITTER,
                     Modules = [new ProofChallengeModuleData { Name = "PFRPalomar.Challenge", Text = challenge, Sha256 = Digest(challenge) }],
-                    Sha256 = Digest("R1 challenge document"),
-                    ExportSha256 = Digest("R1 challenge export"),
+                    Sha256 = Digest("PFR challenge document"),
+                    ExportSha256 = Digest("PFR challenge export"),
                     ExportBytes = 77_392_716
                 },
                 PermittedAxioms = [.. STANDARD]
@@ -85,10 +85,10 @@ internal static class ProofReplaySamples
             },
             Inputs = new ProofCertificateInputsData
             {
-                ManifestSha256 = Digest("R1 manifest"),
+                ManifestSha256 = Digest("PFR manifest"),
                 Export = new ProofCertificateExportData
                 {
-                    BlobSha256 = Digest("R1 export blob"),
+                    BlobSha256 = Digest("PFR export blob"),
                     BlobBytes = 80_948_380,
                     Compression = ProofRunWords.ZSTD,
                     Sha256 = EXPORT_SHA256,
@@ -123,7 +123,7 @@ internal static class ProofReplaySamples
         };
     }
 
-    /// <summary>Every copy's result of R1's full stage, in the order the results came.</summary>
+    /// <summary>Every copy's result of the PFR kit's full stage, in the order the results came.</summary>
     public static List<ProofVerificationResultData> Copies()
     {
         return
@@ -135,7 +135,7 @@ internal static class ProofReplaySamples
         ];
     }
 
-    /// <summary>What R1's run ran with.</summary>
+    /// <summary>What the PFR kit's run ran with.</summary>
     public static ProofProvenanceData Provenance()
     {
         return new ProofProvenanceData
@@ -148,13 +148,13 @@ internal static class ProofReplaySamples
                 new ProofKernelData { Name = ProofDocumentWords.KERNEL_NANODA, Version = "0.4.17", Program = ProofDocumentWords.PROGRAM_NANODA }
             ],
             Sandboxes = [ProofResultWords.BWRAP, ProofResultWords.NONE],
-            Manifest = new ProofDigestData { Sha256 = Digest("R1 manifest"), Bytes = 1_142 },
-            Challenge = new ProofDigestData { Sha256 = Digest("R1 challenge document"), Bytes = 318 },
-            Project = new ProofDigestData { Sha256 = Digest("R1 export blob"), Bytes = 80_948_380 }
+            Manifest = new ProofDigestData { Sha256 = Digest("PFR manifest"), Bytes = 1_142 },
+            Challenge = new ProofDigestData { Sha256 = Digest("PFR challenge document"), Bytes = 318 },
+            Project = new ProofDigestData { Sha256 = Digest("PFR export blob"), Bytes = 80_948_380 }
         };
     }
 
-    /// <summary>R1's ledger: the challenge's export and the full stage, every copy bound.</summary>
+    /// <summary>The PFR kit's ledger: the challenge's export and the full stage, every copy bound.</summary>
     public static ProofIntegrityData Ledger()
     {
         return new ProofIntegrityData
@@ -241,7 +241,7 @@ internal static class ProofReplaySamples
 
     private static ProofCertificateRecheckData Recheck()
     {
-        var challenge = Digest("R1 challenge export");
+        var challenge = Digest("PFR challenge export");
         return new ProofCertificateRecheckData
         {
             ComparatorConfig = new ProofCertificateComparatorData { ChallengeModule = "PFRPalomar.Challenge", SolutionModule = "PFRPalomar.Solution" },

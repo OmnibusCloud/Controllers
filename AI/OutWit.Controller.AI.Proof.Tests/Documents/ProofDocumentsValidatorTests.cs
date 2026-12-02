@@ -7,7 +7,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
 /// The semantic validator's rules, each with a document broken on purpose: the honest documents of
-/// the sample check run and of the R1 replay pass, and each break is found by the rule that names
+/// the sample check run and of the PFR replay pass, and each break is found by the rule that names
 /// it. A document of another shape is reported, never thrown on.
 /// </summary>
 [TestFixture]

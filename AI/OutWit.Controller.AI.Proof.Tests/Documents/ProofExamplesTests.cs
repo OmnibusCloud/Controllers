@@ -8,7 +8,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 /// <summary>
 /// The examples a lab reads under the controller's <c>docs/examples/</c>, written by the code: the
 /// item set of a small check run, its results (an accepted, confirmed row and a refused one among
-/// them) and its report, the R1 kit's certificate in short, and the check profile. Each file is what
+/// them) and its report, the PFR kit's certificate in short, and the check profile. Each file is what
 /// the writers write from the model's data (a document indented for reading, the JSON lines as they
 /// are), each is taken by its schema, and the documents of each run agree. Set the environment
 /// variable <c>WITAI_PROOF_WRITE_EXAMPLES</c> to write the files from the code on purpose.
@@ -32,7 +32,7 @@ public sealed class ProofExamplesTests
     [TestCase("items.jsonl")]
     [TestCase("results.jsonl")]
     [TestCase("report-check.json")]
-    [TestCase("certificate-r1.json")]
+    [TestCase("certificate-pfr.json")]
     [TestCase("profile.json")]
     public void AnExampleIsWhatTheWritersWriteTest(string file)
     {
@@ -63,7 +63,7 @@ public sealed class ProofExamplesTests
                 Assert.That(results.IsValid(ProofDocumentRun.Parse(line)), Is.True, line);
 
             Assert.That(ProofDocumentRun.Schema(ProofDocumentWords.REPORT).IsValid(ProofDocumentRun.Parse(Example("report-check.json"))), Is.True, "report-check.json");
-            Assert.That(ProofDocumentRun.Schema(ProofDocumentWords.CERTIFICATE).IsValid(ProofDocumentRun.Parse(Example("certificate-r1.json"))), Is.True, "certificate-r1.json");
+            Assert.That(ProofDocumentRun.Schema(ProofDocumentWords.CERTIFICATE).IsValid(ProofDocumentRun.Parse(Example("certificate-pfr.json"))), Is.True, "certificate-pfr.json");
             Assert.That(ProofDocumentRun.Schema(ProofDocumentWords.PROFILE).IsValid(ProofDocumentRun.Parse(Example("profile.json"))), Is.True, "profile.json");
         });
     }
@@ -89,7 +89,7 @@ public sealed class ProofExamplesTests
             "items.jsonl" => string.Concat(ProofDocumentSamples.ItemLines().Select(line => line + "\n")),
             "results.jsonl" => string.Concat(Check().Results.Select(line => line + "\n")),
             "report-check.json" => Indented(Check().Report),
-            "certificate-r1.json" => Indented(ProofCertificateWriterTests.Replay(ProofReplaySamples.State()).Certificate),
+            "certificate-pfr.json" => Indented(ProofCertificateWriterTests.Replay(ProofReplaySamples.State()).Certificate),
             "profile.json" => Indented(ProofDocumentRun.Text(stream => ProofProfileWriter.Write(stream, ProofDocumentSamples.CheckProfile()))),
             _ => throw new ArgumentOutOfRangeException(nameof(file), file, "no such example")
         };

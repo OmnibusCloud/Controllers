@@ -7,7 +7,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 /// The schemas' own rules, each with a document broken on its purpose: an honest document the
 /// writers wrote passes, and the same document with one rule broken (a member the schema does not
 /// list, a word outside its list, a member that depends on another set otherwise) does not. What a
-/// lab writes is held the same way, from the examples' item, the R1 kit's manifest and a challenge.
+/// lab writes is held the same way, from the examples' item, the PFR kit's manifest and a challenge.
 /// </summary>
 [TestFixture]
 public sealed class ProofSchemaRulesTests

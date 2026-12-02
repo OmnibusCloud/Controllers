@@ -246,7 +246,7 @@ resolved them.
 | [`items.jsonl`](examples/items.jsonl) | a small check item set of five items |
 | [`results.jsonl`](examples/results.jsonl) | its results: an accepted, confirmed item; a refused one; a rejection its re-check agreed with; a budget reached; an axiom refused |
 | [`report-check.json`](examples/report-check.json) | its report |
-| [`certificate-r1.json`](examples/certificate-r1.json) | the certificate of the R1 kit (PFR's main theorem, the export form, the full stage) in short |
+| [`certificate-pfr.json`](examples/certificate-pfr.json) | the certificate of the PFR kit (its main theorem, the export form, the full stage) in short |
 | [`profile.json`](examples/profile.json) | the check profile, its cache in short |
 
 Values a kit or the profile pins in this repository are theirs: PFR's export (its size, its

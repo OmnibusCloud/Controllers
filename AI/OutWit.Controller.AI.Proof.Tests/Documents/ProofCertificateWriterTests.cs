@@ -8,7 +8,7 @@ using OutWit.Controller.AI.Proof.Tests.Settlement;
 namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
-/// The certificate as its settled state makes it and as the writer writes it: the R1 kit's
+/// The certificate as its settled state makes it and as the writer writes it: the PFR kit's
 /// certificate is the contract's example; every distinct shape the settlement can give a certificate
 /// writes a certificate, a report, an integrity document and a provenance their schemas take and
 /// the validator holds together; a certificate that is not what its state makes of it, or that
@@ -26,10 +26,10 @@ public sealed class ProofCertificateWriterTests
 
     #endregion
 
-    #region R1 Tests
+    #region PFR Tests
 
     [Test]
-    public void TheR1CertificateIsTheContractsExampleTest()
+    public void ThePfrCertificateIsTheContractsExampleTest()
     {
         var state = ProofReplaySamples.State();
         var certificate = ProofCertificateDocument.Settle(ProofReplaySamples.Data(), state);
@@ -55,7 +55,7 @@ public sealed class ProofCertificateWriterTests
     }
 
     [Test]
-    public void TheR1RunsDocumentsAreTakenByTheirSchemasAndAgreeTest()
+    public void ThePfrRunsDocumentsAreTakenByTheirSchemasAndAgreeTest()
     {
         var run = Replay(ProofReplaySamples.State());
 
@@ -222,7 +222,7 @@ public sealed class ProofCertificateWriterTests
 
     #region Tools
 
-    /// <summary>The documents of a replay of a state, from R1's data shaped to the state's form.</summary>
+    /// <summary>The documents of a replay of a state, from the PFR kit's data shaped to the state's form.</summary>
     internal static ProofDocumentRun.ReplayDocuments Replay(ProofCertificateStateData state)
     {
         var data = ProofReplaySamples.Data();
