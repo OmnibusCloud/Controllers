@@ -58,5 +58,12 @@ internal sealed class ProofProcessRequest
     /// <summary>How much of the end of standard error is kept, in characters.</summary>
     public int ErrorTail { get; init; } = DEFAULT_ERROR_TAIL;
 
+    /// <summary>
+    /// Whether the program's standard input is a pipe the caller writes
+    /// (<see cref="ProofProcessTree.Input"/>): a program that takes one request after another. Otherwise
+    /// it reads nothing: an input closed at once on Windows, the null device on Linux and macOS.
+    /// </summary>
+    public bool Input { get; init; }
+
     #endregion
 }

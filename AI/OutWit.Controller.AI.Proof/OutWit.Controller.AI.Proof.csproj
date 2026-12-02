@@ -5,7 +5,7 @@
   <PropertyGroup>
     <ControllerName>Proof</ControllerName>
     <Version>0.1.0</Version>
-    <Description>Lean 4 proofs checked on the machines of one trust domain. This version holds the Lean side of a check: the controller's own Lean module (the commands that measure an item and report on it), one assembled item elaborated by a fresh Lean process under a wall-clock cap and a memory cap on its whole process tree, and Lean's messages and report read into a verdict and an execution outcome. It has no activity yet.</Description>
+    <Description>Lean 4 proofs checked on the machines of one trust domain. This version holds the Lean side of a check: the controller's own Lean module (the commands that measure an item and report on it), one assembled item elaborated by a fresh Lean process under a wall-clock cap and a memory cap on its whole process tree, a pool of long-lived Lean processes that import the profile once and take item after item, the number of processes a machine's memory holds, and Lean's messages and report read into a verdict and an execution outcome on either path. It has no activity yet.</Description>
     <PackageTags>lean;lean4;proof;mathlib;check;witengine;witcloud;controller</PackageTags>
     <ControllerFeatures>proof-check</ControllerFeatures>
     <ControllerUseCases>Checking Lean 4 proofs against a pinned Mathlib on the machines of one trust domain</ControllerUseCases>
@@ -23,6 +23,14 @@
        with the toolchain it holds (ProofLeanPrelude). The same text on every checkout (.gitattributes). -->
   <ItemGroup>
     <EmbeddedResource Include="Lean\WitProof.lean" LogicalName="OutWit.Controller.AI.Proof.Lean.WitProof.lean" />
+  </ItemGroup>
+
+  <!-- What the controller runs of others on a node and does not carry (the read-eval-print loop a
+       pooled process runs, built on the node from its pinned sources), and its terms. A committed
+       file, kept byte for byte on every checkout (.gitattributes), since the module's content digest
+       covers it; a test holds it to the commit the loop is built from and to the licence text it gives. -->
+  <ItemGroup>
+    <ControllerModuleFile Include="$(MSBuildProjectDirectory)\THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 
   <Import Project="..\..\Build\OutWit.Controller.targets" />

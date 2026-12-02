@@ -6,7 +6,9 @@ Lean 4 proofs checked on the machines of one trust domain.
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds the Lean side of a check, as internal code, and no activity yet: the controller's
 own Lean module, one assembled item run through a fresh Lean process under caps on its whole
-process tree, and the verdict read from what Lean said. The data side (the reader of a Lean
+process tree, a pool of long-lived Lean processes that import the profile once and take item
+after item, the number of processes a machine's memory holds, and the verdict read from what
+Lean said on either path. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the
 text an item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -23,7 +25,7 @@ item's own texts. No item may hold either: the language layer refuses both by na
 
 | Command | What it does |
 |---|---|
-| `#wit_proof_measure "<part>" in <command>` | elaborates the command, and records the heartbeats it used on the thread that elaborates it (the counter Lean's own `maxHeartbeats` budget reads; Lean is started with `-DElab.async=false`, so that this is the command's own thread) and the nanoseconds it took. It says nothing |
+| `#wit_proof_measure "<part>" in <command>` | elaborates the command, and records the heartbeats it used on the thread that elaborates it (the counter Lean's own `maxHeartbeats` budget reads; Lean is started with `-DElab.async=false`, so that this is the command's own thread) and the nanoseconds it took, under the nonce of the text. It says nothing |
 | `#wit_proof_report <solution> <challenge>` | says, in one information message, what the solution declared against the challenge's theorem |
 
 The module imports Lean alone, so one build serves every profile of a toolchain. The assembly
@@ -41,7 +43,7 @@ another shape is no report (`ProofLeanReport`).
 | Member | |
 |---|---|
 | `format` | `witproof-report/1` |
-| `nonce` | the value of the process's environment variable `WIT_PROOF_NONCE` |
+| `nonce` | the nonce of the text: the value of the process's environment variable `WIT_PROOF_NONCE`; for a pooled process, which has none, what the file named by the variable `WIT_PROOF_NONCE_FILE` holds |
 | `lean` | Lean's version |
 | `name` | the solution's constant, by its full name |
 | `kind`, `challenge_kind` | the kind of the solution's and of the challenge's constant: `theorem`, `definition`, `axiom`, `opaque`, `other`, `missing` |
@@ -59,10 +61,14 @@ Lean reads it. What keeps a solution from writing it:
   a solution says (a trace of a string, a suggestion of a tactic) stands on the solution's own
   lines. Only a message at the report's place is read as the report.
 - **One.** Two messages at that place leave the item without a verdict.
-- **The nonce.** Every run gives its process a fresh random nonce in its environment, which no
-  line of the text holds; a report that does not repeat it is no report of this run. To repeat
-  it, a solution would have to read the process's environment, which takes running code of its
-  own choosing.
+- **The nonce.** Every item is given a fresh random nonce, which no line of its text holds: a
+  fresh process in its environment, a pooled process in a file of its own folder, written anew
+  before each item's text is given (an environment cannot change after a process starts). A
+  report that does not repeat it is no report of this item. To repeat it, a solution would have
+  to read the process's environment or that file, which takes running code of its own choosing.
+  The measures are kept under the nonce of the text they were made in, and the report reads only
+  those of its own: what an earlier text of a pooled process measured never reaches the report
+  of a later one.
 - **What the layer refuses.** The language layer refuses every way of running code while Lean
   reads a text that it knows (evaluation commands, elaborators, macros, initializers, the
   attributes that put compiled code in place of a definition) and every string with a brace, so
@@ -139,13 +145,75 @@ that decided the verdict is kept, cut to 1,024 characters, with its class by its
 (`unknown_identifier`, `type_mismatch`, `unsolved_goals`, `tactic_failed`, `syntax`, `other`);
 the others are counted.
 
+## The pool
+
+`ProofPool.Run` takes the setup with the pooled program (`ProofLeanSetup.Repl`: Lean's community
+read-eval-print loop, `leanprover-community/repl`, built against the toolchain), the assembled
+items and the options (`ProofPoolOptions`), and gives one row an item (`ProofPoolRow`: the result,
+the path that gave it, how the item's turn in the pool ended), in the items' order, with what the
+run did (`ProofPoolStats`). Where the import of the profile costs seconds, a pool is what makes a
+batch fast: a pooled process imports it once.
+
+- **A pooled process** (`ProofPoolRepl`) runs the loop in a process tree of its own, as a fresh
+  process runs (the same Job Object or process group, below normal priority, the same cleared
+  environment, and the toolchain's root, so that the loop does not ask `lean` for it at every
+  item). Its first command imports the item's import lines, the profile's modules and the
+  controller's own; each item after it is the rest of the item's text, byte for byte, run in the
+  environment the import left. The loop leaves that environment as it was and puts what an item
+  declares, opens or sets in a new one beside it, so an item never sees what an earlier one did.
+- **The answer** is read by the reader and the classifier of the fresh path. The loop's forms
+  are in one place (`ProofPoolReplProtocol`): a command is one line of JSON (a character beyond
+  the basic plane goes unescaped, which Lean's reader of JSON needs); in an answer a place counts
+  from the command's first line, so the import lines are added to it, and information is named
+  `info`. A pooled process does not end with an item, so the rule of the exit code does not
+  apply; every other rule does.
+- **The places** of the pool (`ProofPoolSlot`) take items from one queue, one at a time, each
+  holding one Lean process at a time.
+- **Recycling.** A process keeps what every item left behind, and grows: on Linux 4-7 MiB an
+  item, on Windows 8-14 MiB of commit. It is ended between two items after 150 items, or as soon
+  as its own memory (its private commit on Windows, its anonymous resident memory on Linux, its
+  footprint on macOS) is 1 GiB above what it held after its import, whichever comes first, and
+  when the next item has another header; the next item starts a new one.
+- **Failures.** A crash or an end from outside, the watchdog (the item's hard cap and five
+  seconds), the pool's memory cap, an answer that cannot be read, an error of the loop's own, an
+  answer that gives no result: the process is ended, the item runs again once in a fresh
+  process, under the pool's memory cap, and the run goes on with a new process. A process takes
+  an item only when it has answered the one before, so nothing else is lost with it. An item that
+  carries a memory cap of its own runs in a fresh process; so do the items of a place whose
+  processes could not import twice in a row. A cancel ends every tree, and the items not taken get
+  a cancelled row. No item is lost or given two results.
+- **Heartbeats** of the two paths are not comparable: a pooled process has initialised what
+  earlier items touched, so its counts are a little lower and depend on its history.
+
+The loop itself is not in the module. Its licence (Apache-2.0) is in `THIRD-PARTY-NOTICES.txt`;
+the build server builds it from its sources at the pinned commit (the tag `v4.36.0`) with the
+toolchain's `lake`.
+
+## The degree
+
+`ProofDegree.Of` takes a machine's figures (`ProofDegreeMachine`; `ProofDegreeMachine.Current()`
+reads those of the machine it runs on) and says how many Lean processes of the profile it runs at
+once, what decided it, and why in words; a degree of 0 says why the machine cannot run a check.
+A process is counted with the 1 GiB its own memory may grow by before it is recycled.
+
+| System | Processes at once |
+|---|---|
+| Linux | the cores, at most 16, and at most what the memory available now holds beside the profile's files, mapped once (7.1 GiB), at 0.6 GiB and 1 GiB a process; none on a machine of less than 8.7 GiB |
+| Windows | the cores, at most 16, and at most what the commit free now holds (the limit less the charge), at 8.5 GiB and 1 GiB a process: every process is charged the whole mapping of the profile's files |
+| macOS | from 15 GiB of memory (a Mac sold as 16 GB; below it the profile is held only by paging): the cores, at most 16, and at most what the memory available holds beside the files (4.7 GiB), at 0.8 GiB and 1 GiB a process |
+
 ## Tests
 
 The tests of `OutWit.Controller.AI.Proof.Tests` hold the classifier, the report's form, the
-reader of Lean's output and the process runner on Linux, macOS and Windows without Lean. On the
-build server the tests of the category `Lean` run Lean 4.36.0 with Mathlib v4.36.0 on Linux and
-Windows: the 646 items of the golden set through this code, each held to its verdict; items
-written for the report's form; what Lean does with the constructs the language layer refuses;
-the lexer of the language layer against Lean's own reading of texts, with no spelling the layer
-refuses read by Lean as a token where the lexer read something else; and the layer's tables
-against the profile's token table, with no gap.
+reader of Lean's output, the process runner, the pool and the degree on Linux, macOS and Windows
+without Lean: the pool with a stand-in of the loop (`Pool/fake_repl.py`, run by Python), every
+way a pooled process can fail among it, and the loop's forms with its answers as it writes them
+(`Pool/Fixtures`). On the build server the tests of the category `Lean` run Lean 4.36.0 with
+Mathlib v4.36.0 on Linux and Windows: the 646 items of the golden set through this code, each held
+to its verdict, on the fresh path and through the pool, the two paths compared item by item; a
+pooled process ended from outside in the middle of a part of the set; items of one pooled process
+that must not see each other; the loop's answers held to the fixtures; items written for the
+report's form; what Lean does with the constructs the language layer refuses; the lexer of the
+language layer against Lean's own reading of texts, with no spelling the layer refuses read by
+Lean as a token where the lexer read something else; and the layer's tables against the profile's
+token table, with no gap.

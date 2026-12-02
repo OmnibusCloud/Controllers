@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using static OutWit.Controller.AI.Proof.Processes.ProofProcessWin32;
 
 namespace OutWit.Controller.AI.Proof.Processes;
@@ -27,6 +28,7 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
     private readonly Process m_process;
     private readonly nint m_job;
     private readonly nint m_port;
+    private readonly Stream? m_input;
     private bool m_capActed;
     private bool m_exited;
     private int? m_exitCode;
@@ -36,11 +38,12 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
 
     #region Constructors
 
-    private ProofProcessTreeWindows(Process process, nint job, nint port)
+    private ProofProcessTreeWindows(Process process, nint job, nint port, Stream? input)
     {
         m_process = process;
         m_job = job;
         m_port = port;
+        m_input = input;
     }
 
     #endregion
@@ -66,6 +69,8 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                // What the caller writes goes as bytes; no mark of an encoding precedes it.
+                StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                 WorkingDirectory = request.Folder
             };
             foreach (var argument in request.Arguments)
@@ -83,8 +88,13 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
                 throw new ProofProcessStartException($"The program could not be put into its job (error {error}).");
             }
 
-            process.StandardInput.Close();
-            return new ProofProcessTreeWindows(process, job, port);
+            Stream? input = null;
+            if (request.Input)
+                input = process.StandardInput.BaseStream;
+            else
+                process.StandardInput.Close();
+
+            return new ProofProcessTreeWindows(process, job, port, input);
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException or ProofProcessStartException)
         {
@@ -126,6 +136,23 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
     }
 
     /// <inheritdoc />
+    public override long SamplePrivate()
+    {
+        if (HasExited())
+            return 0;
+
+        try
+        {
+            var counters = new PROCESS_MEMORY_COUNTERS_EX { cb = (uint)Marshal.SizeOf<PROCESS_MEMORY_COUNTERS_EX>() };
+            return K32GetProcessMemoryInfo(m_process.Handle, ref counters, counters.cb) ? (long)counters.PrivateUsage : 0;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <inheritdoc />
     public override void Kill()
     {
         if (!TerminateJobObject(m_job, KILLED_EXIT_CODE))
@@ -149,6 +176,15 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
         m_disposed = true;
         if (!HasExited())
             Kill();
+
+        // The process does not close the standard input it handed out: the caller's end is closed here.
+        try
+        {
+            m_input?.Dispose();
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+        }
 
         m_process.Dispose();
         CloseHandle(m_port);
@@ -225,6 +261,12 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
 
     /// <inheritdoc />
     public override Stream Errors => m_process.StandardError.BaseStream;
+
+    /// <inheritdoc />
+    public override Stream? Input => m_input;
+
+    /// <inheritdoc />
+    public override int Id => m_process.Id;
 
     /// <inheritdoc />
     public override int? ExitCode => m_exitCode;

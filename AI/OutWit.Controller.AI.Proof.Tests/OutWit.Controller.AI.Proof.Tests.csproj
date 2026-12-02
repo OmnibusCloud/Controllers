@@ -21,4 +21,11 @@
     <None Update="Export\Real\pins.env" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The tests of the pool read the read-eval-print loop's answers as it writes them (Pool/Fixtures),
+       and run a stand-in of the loop with the machine's Python (Pool/fake_repl.py). -->
+  <ItemGroup>
+    <None Update="Pool\Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Pool\fake_repl.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

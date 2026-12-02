@@ -63,6 +63,7 @@ public sealed class ProofLeanPreludeTests
         {
             Assert.That(source, Does.Contain($"def reportFormat : String := \"{ProofLeanReport.FORMAT}\""));
             Assert.That(source, Does.Contain($"def nonceVariable : String := \"{ProofLeanEnvironment.NONCE}\""));
+            Assert.That(source, Does.Contain($"def nonceFileVariable : String := \"{ProofLeanEnvironment.NONCE_FILE}\""));
             Assert.That(members, Is.EquivalentTo(new[]
             {
                 "format", "nonce", "lean", "name", "kind", "challenge_kind", "same_type", "axioms", "native_axioms",
@@ -80,6 +81,24 @@ public sealed class ProofLeanPreludeTests
         var measure = source[source.IndexOf("elab \"#wit_proof_measure", StringComparison.Ordinal)..source.IndexOf("elab \"#wit_proof_report", StringComparison.Ordinal)];
 
         Assert.That(measure, Does.Not.Contain("log"));
+    }
+
+    [Test]
+    public void TheReportReadsOnlyTheRecordsOfItsOwnNonceTest()
+    {
+        // A process that reads one text after another: what a text measured whose report never ran
+        // must not reach the report of the next text, which has another nonce.
+        var source = ProofLeanPrelude.Source();
+        var measure = source[source.IndexOf("elab \"#wit_proof_measure", StringComparison.Ordinal)..source.IndexOf("elab \"#wit_proof_report", StringComparison.Ordinal)];
+        var report = source[source.IndexOf("elab \"#wit_proof_report", StringComparison.Ordinal)..];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(measure, Does.Contain("let nonce <- currentNonce"));
+            Assert.That(measure, Does.Contain("if entry.1 == nonce then (entry.1, entry.2.push mark) else (nonce, #[mark])"));
+            Assert.That(report, Does.Contain("let marks := if entry.1 == nonce then entry.2 else #[]"));
+            Assert.That(report, Does.Contain("(\"nonce\", Json.str nonce)"));
+        });
     }
 
     #endregion

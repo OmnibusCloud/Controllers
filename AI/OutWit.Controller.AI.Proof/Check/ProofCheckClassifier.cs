@@ -14,9 +14,13 @@ namespace OutWit.Controller.AI.Proof.Check;
 /// Then the report. It is the one information message at the place of the report command (the
 /// first column of its line): the solution's messages stand on the solution's lines, since Lean
 /// places a message by the syntax it is about. One such message is read as the report; it must
-/// be of the report's form and repeat the nonce the process was given in its environment, which
-/// no line of the text holds. Two or more, or one that is no report of this run, leave the item
-/// without a verdict.
+/// be of the report's form and repeat the nonce the item was given (a fresh process in its
+/// environment, a pooled process in a file written before each item), which no line of the text
+/// holds. Two or more, or one that is no report of this item, leave the item without a verdict.
+/// </para>
+/// <para>
+/// A pooled process's answer has no ending of its own: it is read from the report on, by the
+/// same rules (<see cref="ClassifyAnswer"/>).
 /// </para>
 /// <para>
 /// Then the errors, each placed in a part of the text by its line: an error on an import line
@@ -51,9 +55,63 @@ internal static class ProofCheckClassifier
     public static ProofCheckResult Classify(ProofLeanItem item, ProofProcessResult process, ProofLeanOutput output, string nonce)
     {
         var ending = Ending(process, output);
-        if (ending != null)
-            return Result(item, process, ending.Value.Execution, ProofCheckVerdict.Undetermined, ending.Value.Cause);
+        return ending != null
+            ? Result(item, process, ending.Value.Execution, ProofCheckVerdict.Undetermined, ending.Value.Cause)
+            : Read(item, process, output, nonce);
+    }
 
+    /// <summary>
+    /// Classifies what a pooled process answered about one item: Lean's messages about the item's
+    /// text, mapped into Lean's own words and places, read by the same rules as those of a fresh
+    /// process. A pooled process does not end with the item, so there is no exit code to hold to
+    /// the errors: an answer whose messages could not all be read has no verdict, and the rest
+    /// is the same as for a fresh process.
+    /// </summary>
+    /// <param name="item">The item that was asked.</param>
+    /// <param name="answer">What the answer cost: its seconds, the process's memory after it; no ending of its own.</param>
+    /// <param name="output">What Lean said about the item.</param>
+    /// <param name="nonce">The nonce the item was given.</param>
+    /// <returns>The verdict and the execution, with what led to them.</returns>
+    public static ProofCheckResult ClassifyAnswer(ProofLeanItem item, ProofProcessResult answer, ProofLeanOutput output, string nonce)
+    {
+        return output.Unreadable > 0 || output.OverlongLines > 0
+            ? Result(item, answer, ProofCheckExecution.Crashed, ProofCheckVerdict.Undetermined, ProofCheckCause.OutputUnreadable)
+            : Read(item, answer, output, nonce);
+    }
+
+    /// <summary>
+    /// The part of an item's text a line stands in.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="line">The line (the first is 1).</param>
+    /// <returns>The part.</returns>
+    public static ProofCheckPart Place(ProofLeanItem item, int line)
+    {
+        var text = item.Assembly;
+        if (line >= 1 && line <= item.ImportLines)
+            return ProofCheckPart.Imports;
+
+        if (line > item.ImportLines && line <= text.Header.Last)
+            return ProofCheckPart.Item;
+
+        // The challenge's namespace and measuring command stand before it, the end of its namespace after it.
+        if (line > text.Header.Last && line <= text.Challenge.Last + 1)
+            return ProofCheckPart.Challenge;
+
+        // The solution's measuring command stands on the line after the challenge's namespace ends.
+        if (line > text.Challenge.Last + 1 && line <= text.Solution.Last)
+            return ProofCheckPart.Solution;
+
+        return line == text.Report.First ? ProofCheckPart.Report : ProofCheckPart.Outside;
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>The verdict of what Lean said about an item whose run gave something to read: the report, then the errors by part.</summary>
+    private static ProofCheckResult Read(ProofLeanItem item, ProofProcessResult process, ProofLeanOutput output, string nonce)
+    {
         if (output.Candidates > 1)
             return Result(item, process, ProofCheckExecution.Crashed, ProofCheckVerdict.Undetermined, ProofCheckCause.ReportDuplicated);
 
@@ -86,36 +144,6 @@ internal static class ProofCheckClassifier
 
         return Verdict(item, process, report, counts);
     }
-
-    /// <summary>
-    /// The part of an item's text a line stands in.
-    /// </summary>
-    /// <param name="item">The item.</param>
-    /// <param name="line">The line (the first is 1).</param>
-    /// <returns>The part.</returns>
-    public static ProofCheckPart Place(ProofLeanItem item, int line)
-    {
-        var text = item.Assembly;
-        if (line >= 1 && line <= item.ImportLines)
-            return ProofCheckPart.Imports;
-
-        if (line > item.ImportLines && line <= text.Header.Last)
-            return ProofCheckPart.Item;
-
-        // The challenge's namespace and measuring command stand before it, the end of its namespace after it.
-        if (line > text.Header.Last && line <= text.Challenge.Last + 1)
-            return ProofCheckPart.Challenge;
-
-        // The solution's measuring command stands on the line after the challenge's namespace ends.
-        if (line > text.Challenge.Last + 1 && line <= text.Solution.Last)
-            return ProofCheckPart.Solution;
-
-        return line == text.Report.First ? ProofCheckPart.Report : ProofCheckPart.Outside;
-    }
-
-    #endregion
-
-    #region Tools
 
     /// <summary>The execution of a run that has no verdict whatever Lean said: a cap, a cancel, a crash, output that cannot be read.</summary>
     private static (ProofCheckExecution Execution, ProofCheckCause Cause)? Ending(ProofProcessResult process, ProofLeanOutput output)

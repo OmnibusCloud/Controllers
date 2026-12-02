@@ -58,5 +58,21 @@ public sealed class ProofLeanEnvironmentTests
         }
     }
 
+    [Test]
+    public void APooledProcessGetsTheNonceFileAndTheRootTest()
+    {
+        var variables = ProofLeanEnvironment.ForPool(SETUP, "pooled", Path.Combine("pooled", "nonce"));
+        var one = ProofLeanEnvironment.For(SETUP, "pooled", "");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(variables.Keys, Is.EquivalentTo(one.Keys.Append(ProofLeanEnvironment.NONCE_FILE).Append(ProofLeanEnvironment.LEAN_SYSROOT)));
+            Assert.That(variables.Keys, Has.None.EqualTo(ProofLeanEnvironment.NONCE), "a nonce fixed at the start would serve every item");
+            Assert.That(variables[ProofLeanEnvironment.NONCE_FILE], Is.EqualTo(Path.Combine("pooled", "nonce")));
+            Assert.That(variables[ProofLeanEnvironment.LEAN_SYSROOT], Is.EqualTo(SETUP.Root));
+            Assert.That(variables["HOME"], Is.EqualTo("pooled"));
+        });
+    }
+
     #endregion
 }

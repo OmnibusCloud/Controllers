@@ -1,3 +1,6 @@
 # The controller's own Lean module is built on the node from the text the assembly carries, and a
 # compiled module is compared by its bytes: line feeds on every checkout.
 *.lean text eol=lf
+# The third-party notices of the module: a file the module's content digest covers, the same bytes
+# on every checkout.
+THIRD-PARTY-NOTICES.txt -text

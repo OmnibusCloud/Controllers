@@ -1,3 +1,7 @@
 # The pins of the real exports are read by bash on the build server and by the tests on every
 # platform: line feeds on every checkout.
 Export/Real/pins.env text eol=lf
+# The read-eval-print loop's answers as it writes them, and the stand-in of the loop Python runs:
+# the same bytes on every checkout.
+Pool/Fixtures/*.txt text eol=lf
+Pool/*.py text eol=lf

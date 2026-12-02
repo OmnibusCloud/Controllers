@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
@@ -10,9 +9,13 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// A program's process tree on Linux and macOS: the process group the program leads from its
 /// first instruction (started by <c>posix_spawn</c> into a new group), so that whatever it starts
 /// is in the group unless it leaves it on purpose, and a kill of the group ends all of it. The
-/// group runs at nice 10. Its memory is the resident memory of the group's processes, sampled:
-/// on Linux from <c>/proc</c>, on macOS from the system's list of the group; on macOS the kernel's
-/// account of the program's own peak is taken beside the samples.
+/// group runs at nice 10. Its memory is the resident memory of the group's processes, sampled
+/// (<see cref="ProofProcessMemoryPosix"/>); on macOS the kernel's account of the program's own peak
+/// is taken beside the samples. Its standard input is the null device, or a pipe the caller
+/// writes when the request asks for one. A program keeps no descriptor of the caller's but its
+/// three standard ones, so that the end of an input it is given is the end its caller makes: on
+/// Linux every pipe is made closed at a program's start, on macOS the start closes every
+/// descriptor its file actions do not name.
 /// <para>
 /// The group's number is the program's own; after the program has ended and been waited for, a
 /// kill of the group reaches what is left of it, unless the system has given the number to a
@@ -25,8 +28,6 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
     #region Constants
 
     private const int NICE = 10;
-    private const int GROUP_PIDS = 4096;
-    private const string PROC = "/proc";
     private const string DEV_NULL = "/dev/null";
 
     #endregion
@@ -36,6 +37,7 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
     private readonly int m_pid;
     private readonly FileStream m_output;
     private readonly FileStream m_errors;
+    private readonly FileStream? m_input;
     private bool m_exited;
     private int? m_exitCode;
     private int? m_signal;
@@ -46,11 +48,12 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
 
     #region Constructors
 
-    private ProofProcessTreePosix(int pid, FileStream output, FileStream errors)
+    private ProofProcessTreePosix(int pid, FileStream output, FileStream errors, FileStream? input)
     {
         m_pid = pid;
         m_output = output;
         m_errors = errors;
+        m_input = input;
     }
 
     #endregion
@@ -65,19 +68,7 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
     /// <exception cref="ProofProcessStartException">A pipe could not be made, or the program could not be started.</exception>
     public static new ProofProcessTreePosix Start(ProofProcessRequest request)
     {
-        var output = Pipe();
-        int[] errors;
-        try
-        {
-            errors = Pipe();
-        }
-        catch
-        {
-            close(output[0]);
-            close(output[1]);
-            throw;
-        }
-
+        var pipes = new List<int[]>();
         var actions = Marshal.AllocHGlobal(OPAQUE_SIZE);
         var attributes = Marshal.AllocHGlobal(OPAQUE_SIZE);
         var all = Marshal.AllocHGlobal(OPAQUE_SIZE);
@@ -86,6 +77,10 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
         var started = false;
         try
         {
+            var output = Pipe(pipes);
+            var errors = Pipe(pipes);
+            var input = request.Input ? Pipe(pipes) : null;
+
             Zero(actions);
             Zero(attributes);
             Zero(all);
@@ -94,13 +89,18 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
             Check(posix_spawnattr_init(attributes), "posix_spawnattr_init");
             try
             {
-                Check(posix_spawn_file_actions_addopen(actions, 0, DEV_NULL, O_RDONLY, 0), "posix_spawn_file_actions_addopen");
+                if (input != null)
+                    Check(posix_spawn_file_actions_adddup2(actions, input[0], 0), "posix_spawn_file_actions_adddup2");
+                else
+                    Check(posix_spawn_file_actions_addopen(actions, 0, DEV_NULL, O_RDONLY, 0), "posix_spawn_file_actions_addopen");
+
                 Check(posix_spawn_file_actions_adddup2(actions, output[1], 1), "posix_spawn_file_actions_adddup2");
                 Check(posix_spawn_file_actions_adddup2(actions, errors[1], 2), "posix_spawn_file_actions_adddup2");
                 Check(posix_spawn_file_actions_addchdir_np(actions, request.Folder), "posix_spawn_file_actions_addchdir_np");
                 Check(sigfillset(all), "sigfillset");
                 Check(sigemptyset(none), "sigemptyset");
-                Check(posix_spawnattr_setflags(attributes, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK), "posix_spawnattr_setflags");
+                var flags = (short)(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | (OperatingSystem.IsMacOS() ? POSIX_SPAWN_CLOEXEC_DEFAULT_MAC : 0));
+                Check(posix_spawnattr_setflags(attributes, flags), "posix_spawnattr_setflags");
                 Check(posix_spawnattr_setpgroup(attributes, 0), "posix_spawnattr_setpgroup");
                 Check(posix_spawnattr_setsigdefault(attributes, all), "posix_spawnattr_setsigdefault");
                 Check(posix_spawnattr_setsigmask(attributes, none), "posix_spawnattr_setsigmask");
@@ -110,10 +110,15 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
                 Check(posix_spawn(out var pid, request.Program, actions, attributes, argv, envp), "posix_spawn");
                 started = true;
 
+                // The program's own ends are closed here: the caller keeps the other end of each pipe.
                 close(output[1]);
                 close(errors[1]);
+                if (input != null)
+                    close(input[0]);
+
                 setpriority(PRIO_PGRP, pid, NICE);
-                return new ProofProcessTreePosix(pid, Reader(output[0]), Reader(errors[0]));
+                return new ProofProcessTreePosix(pid, Wrap(output[0], FileAccess.Read), Wrap(errors[0], FileAccess.Read),
+                    input != null ? Wrap(input[1], FileAccess.Write) : null);
             }
             finally
             {
@@ -136,10 +141,11 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
             Marshal.FreeHGlobal(none);
             if (!started)
             {
-                close(output[0]);
-                close(output[1]);
-                close(errors[0]);
-                close(errors[1]);
+                foreach (var pipe in pipes)
+                {
+                    close(pipe[0]);
+                    close(pipe[1]);
+                }
             }
         }
     }
@@ -176,14 +182,13 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
     /// <inheritdoc />
     public override long SampleMemory()
     {
-        try
-        {
-            return OperatingSystem.IsMacOS() ? GroupMemoryMac() : GroupMemoryLinux();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or EntryPointNotFoundException or DllNotFoundException)
-        {
-            return 0;
-        }
+        return ProofProcessMemoryPosix.Group(m_pid);
+    }
+
+    /// <inheritdoc />
+    public override long SamplePrivate()
+    {
+        return HasExited() ? 0 : ProofProcessMemoryPosix.Private(m_pid);
     }
 
     /// <inheritdoc />
@@ -206,6 +211,7 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
                 Thread.Sleep(10);
         }
 
+        m_input?.Dispose();
         m_output.Dispose();
         m_errors.Dispose();
     }
@@ -214,29 +220,32 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
 
     #region Tools
 
-    private static int[] Pipe()
+    /// <summary>Makes a pipe whose two ends are closed in any program started after it, and keeps it in the list of those to close when the start fails.</summary>
+    private static int[] Pipe(List<int[]> pipes)
     {
         var descriptors = new int[2];
         if (OperatingSystem.IsLinux())
         {
             if (pipe2(descriptors, O_CLOEXEC_LINUX) != 0)
                 throw new ProofProcessStartException($"A pipe could not be made (errno {Marshal.GetLastPInvokeError()}).");
+        }
+        else
+        {
+            // macOS has no pipe2: the flag is set right after.
+            if (pipe(descriptors) != 0)
+                throw new ProofProcessStartException($"A pipe could not be made (errno {Marshal.GetLastPInvokeError()}).");
 
-            return descriptors;
+            fcntl(descriptors[0], F_SETFD, FD_CLOEXEC);
+            fcntl(descriptors[1], F_SETFD, FD_CLOEXEC);
         }
 
-        // macOS has no pipe2: the flag is set right after.
-        if (pipe(descriptors) != 0)
-            throw new ProofProcessStartException($"A pipe could not be made (errno {Marshal.GetLastPInvokeError()}).");
-
-        fcntl(descriptors[0], F_SETFD, FD_CLOEXEC);
-        fcntl(descriptors[1], F_SETFD, FD_CLOEXEC);
+        pipes.Add(descriptors);
         return descriptors;
     }
 
-    private static FileStream Reader(int descriptor)
+    private static FileStream Wrap(int descriptor, FileAccess access)
     {
-        return new FileStream(new SafeFileHandle(descriptor, ownsHandle: true), FileAccess.Read, bufferSize: 0);
+        return new FileStream(new SafeFileHandle(descriptor, ownsHandle: true), access, bufferSize: 0);
     }
 
     private static nint[] Strings(List<nint> owned, IEnumerable<string> values)
@@ -281,70 +290,6 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
         m_ownPeak = OperatingSystem.IsMacOS() ? maxResident : 0;
     }
 
-    /// <summary>The resident memory of the group's processes, from their lines in <c>/proc</c>.</summary>
-    private long GroupMemoryLinux()
-    {
-        var page = (long)Environment.SystemPageSize;
-        long total = 0;
-        foreach (var folder in Directory.EnumerateDirectories(PROC))
-        {
-            var name = Path.GetFileName(folder.AsSpan());
-            if (name.IsEmpty || !char.IsAsciiDigit(name[0]))
-                continue;
-
-            string line;
-            try
-            {
-                line = File.ReadAllText(Path.Combine(folder, "stat"));
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
-
-            // pid (comm) state ppid pgrp ...: the name may hold anything, so the fields are read behind its last parenthesis.
-            var end = line.LastIndexOf(')');
-            if (end < 0)
-                continue;
-
-            var fields = line[(end + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (fields.Length < 22 || !int.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out var group) || group != m_pid)
-                continue;
-
-            if (long.TryParse(fields[21], NumberStyles.None, CultureInfo.InvariantCulture, out var pages))
-                total += pages * page;
-        }
-
-        return total;
-    }
-
-    /// <summary>The resident memory of the group's processes, from the system's list of the group.</summary>
-    private long GroupMemoryMac()
-    {
-        var pids = new int[GROUP_PIDS];
-        var count = Math.Min(proc_listpgrppids(m_pid, pids, pids.Length * sizeof(int)), pids.Length);
-        var info = Marshal.AllocHGlobal(OPAQUE_SIZE);
-        try
-        {
-            long total = 0;
-            for (var index = 0; index < count; index++)
-            {
-                if (pids[index] <= 0)
-                    continue;
-
-                Zero(info);
-                if (proc_pid_rusage(pids[index], RUSAGE_INFO_V0, info) == 0)
-                    total += Marshal.ReadInt64(info, RUSAGE_INFO_RESIDENT_OFFSET);
-            }
-
-            return total;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(info);
-        }
-    }
-
     #endregion
 
     #region Properties
@@ -354,6 +299,12 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
 
     /// <inheritdoc />
     public override Stream Errors => m_errors;
+
+    /// <inheritdoc />
+    public override Stream? Input => m_input;
+
+    /// <inheritdoc />
+    public override int Id => m_pid;
 
     /// <inheritdoc />
     public override int? ExitCode => m_exitCode;

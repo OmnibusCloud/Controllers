@@ -1,0 +1,16 @@
+{"sorries":
+ [{"proofState": 0,
+   "pos": {"line": 5, "column": 48},
+   "goal": "n : ℕ\n⊢ n + 0 = n",
+   "endPos": {"line": 5, "column": 53}}],
+ "messages":
+ [{"severity": "warning",
+   "pos": {"line": 5, "column": 8},
+   "endPos": {"line": 5, "column": 19},
+   "data": "declaration uses `sorry`"},
+  {"severity": "info",
+   "pos": {"line": 11, "column": 0},
+   "endPos": {"line": 11, "column": 59},
+   "data":
+   "{\"axioms\":[\"propext\"],\"challenge\":{\"heartbeats\":15729,\"nanos\":2040119},\"challenge_kind\":\"theorem\",\"challenge_type_hash\":720014397,\"format\":\"witproof-report/1\",\"kind\":\"theorem\",\"lean\":\"4.36.0\",\"name\":\"add_zero_eq\",\"native_axioms\":[],\"nonce\":\"0123456789abcdef0123456789abcdef\",\"same_type\":true,\"solution\":{\"heartbeats\":23954,\"nanos\":2432743},\"type_hash\":720014397,\"value_hash\":3899455965}"}],
+ "env": 1}

@@ -32,6 +32,15 @@ internal static class ProofProcessPosix
     /// <summary>The flag of <c>posix_spawn</c>: the program starts with the signal mask the attributes name.</summary>
     public const short POSIX_SPAWN_SETSIGMASK = 0x08;
 
+    /// <summary>
+    /// The flag of <c>posix_spawn</c> on macOS: every descriptor the file actions do not name is
+    /// closed in the program. The flag a descriptor is closed by when a program starts is set with
+    /// <c>fcntl</c>, a call of a variable number of arguments, which a call from .NET does not reach
+    /// right on Apple silicon (the variable arguments go on the stack there): this flag makes the
+    /// program's descriptors its own whatever that flag says.
+    /// </summary>
+    public const short POSIX_SPAWN_CLOEXEC_DEFAULT_MAC = 0x4000;
+
     /// <summary><c>waitpid</c> and <c>wait4</c> return at once when the child has not ended.</summary>
     public const int WNOHANG = 1;
 
@@ -58,6 +67,9 @@ internal static class ProofProcessPosix
 
     /// <summary>Where the resident size stands in a <c>rusage_info_v0</c> (macOS): behind a UUID and six counters.</summary>
     public const int RUSAGE_INFO_RESIDENT_OFFSET = 64;
+
+    /// <summary>Where the physical footprint stands in a <c>rusage_info_v0</c> (macOS): right behind the resident size.</summary>
+    public const int RUSAGE_INFO_FOOTPRINT_OFFSET = 72;
 
     private const string LIBC = "libc";
     private const string LIBPROC = "/usr/lib/libproc.dylib";
