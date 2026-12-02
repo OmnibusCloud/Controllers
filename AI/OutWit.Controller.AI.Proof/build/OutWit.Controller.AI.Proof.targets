@@ -1,0 +1,33 @@
+<Project>
+
+  <!--
+      Consumer-side targets for the OutWit.Controller.AI.Proof NuGet package.
+      Auto-imported into any csproj that PackageReferences this controller.
+      Copies the package's content/module/* into the consumer's
+      $(OutputPath)@Controllers\proof.module\ so the controller runtime can
+      find the controller DLL, the Proof.Model DLL and the manifest. Proof has
+      no Tier-2 data assets: a node fetches its toolchain and profile at run time.
+  -->
+
+  <PropertyGroup>
+    <_OutWitProofModulePackageContent>$(MSBuildThisFileDirectory)..\content\module\</_OutWitProofModulePackageContent>
+    <_OutWitProofModuleOutputDir>$(OutputPath)@Controllers\proof.module\</_OutWitProofModuleOutputDir>
+  </PropertyGroup>
+
+  <Target Name="OutWitCopyProofModule"
+          AfterTargets="ResolveAssemblyReferences"
+          BeforeTargets="Build"
+          Condition="Exists('$(_OutWitProofModulePackageContent)')">
+    <ItemGroup>
+      <_OutWitProofFiles Include="$(_OutWitProofModulePackageContent)**\*" />
+    </ItemGroup>
+    <Copy
+        SourceFiles="@(_OutWitProofFiles)"
+        DestinationFiles="@(_OutWitProofFiles->'$(_OutWitProofModuleOutputDir)%(RecursiveDir)%(Filename)%(Extension)')"
+        SkipUnchangedFiles="true"
+        OverwriteReadOnlyFiles="true" />
+    <Message Importance="Normal"
+             Text="OutWit.Controller.AI.Proof: staged module to '$(_OutWitProofModuleOutputDir)'." />
+  </Target>
+
+</Project>
