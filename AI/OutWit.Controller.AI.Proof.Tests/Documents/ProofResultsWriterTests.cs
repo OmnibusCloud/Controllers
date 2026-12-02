@@ -91,6 +91,7 @@ public sealed class ProofResultsWriterTests
                 var text = ProofDocumentRun.Text(stream => ProofResultsWriter.Write(stream, row, new ProofCheckTally()));
                 var written = ProofDocumentRun.Parse(text);
                 Assert.That(schema.IsValid(written), Is.True, $"{family} #{count}: {text}");
+                Assert.That(ProofPresenceCheck.Unmet(written, ProofPresenceRules.Row(ProofRowSettlement.Settle(state)), row: true), Is.Empty, $"{family} #{count}");
                 Assert.That(text, Does.EndWith("\n").And.Not.Contain("\n\n"), "one line a row");
                 count++;
             }

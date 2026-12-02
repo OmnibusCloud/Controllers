@@ -106,6 +106,8 @@ public sealed class ProofCertificateWriterTests
                     Assert.That(schemas[name].IsValid(ProofDocumentRun.Parse(text)), Is.True, $"{name} of {Signature(state)}: {text}");
 
                 Assert.That(run.Violations().Select(violation => $"{violation.Rule}: {violation.Detail}"), Is.Empty, Signature(state));
+                Assert.That(ProofPresenceCheck.Unmet(ProofDocumentRun.Parse(run.Certificate), ProofPresenceRules.Certificate(state)), Is.Empty,
+                    $"what the presence rules leave out: {Signature(state)}");
                 shapes++;
             }
         });
