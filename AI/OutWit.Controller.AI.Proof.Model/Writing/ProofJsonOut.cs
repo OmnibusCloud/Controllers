@@ -179,6 +179,12 @@ internal static class ProofJsonOut
         };
     }
 
+    /// <summary>Whether a text is a SHA-256 as the documents write one: 64 lower-case hexadecimal digits.</summary>
+    public static bool IsDigest(string? text)
+    {
+        return text is { Length: 64 } && text.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+    }
+
     /// <summary>Writes the pre-check's verdict and counts, or null.</summary>
     public static void Precheck(Utf8JsonWriter writer, string name, ProofExportCheckData? precheck)
     {

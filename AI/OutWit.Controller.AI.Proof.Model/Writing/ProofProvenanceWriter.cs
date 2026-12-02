@@ -33,7 +33,7 @@ public static class ProofProvenanceWriter
         if (profile.Asset is null)
             problems.Add("profile: the check profile has no asset");
 
-        if (!IsDigest(provenance.BytesReadSha256))
+        if (!ProofJsonOut.IsDigest(provenance.BytesReadSha256))
             problems.Add("inputs.bytes_read_sha256 is not 64 lower-case hexadecimal digits");
 
         if (problems.Count > 0)
@@ -84,7 +84,7 @@ public static class ProofProvenanceWriter
         ArgumentNullException.ThrowIfNull(certificate);
 
         var inputs = new[] { ("manifest", provenance.Manifest), ("challenge", provenance.Challenge), ("project", provenance.Project) };
-        var problems = inputs.Where(input => input.Item2 is null || !IsDigest(input.Item2.Sha256)).Select(input => $"inputs.{input.Item1} has no SHA-256").ToList();
+        var problems = inputs.Where(input => input.Item2 is null || !ProofJsonOut.IsDigest(input.Item2.Sha256)).Select(input => $"inputs.{input.Item1} has no SHA-256").ToList();
         if (problems.Count > 0)
             throw new ProofDocumentException(problems);
 
@@ -166,11 +166,6 @@ public static class ProofProvenanceWriter
     {
         var used = sandboxes.ToHashSet(StringComparer.Ordinal);
         ProofJsonOut.Texts(writer, "sandboxes", ProofResultWords.SANDBOXES.Where(used.Contains));
-    }
-
-    private static bool IsDigest(string? text)
-    {
-        return text is { Length: 64 } && text.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
     }
 
     #endregion

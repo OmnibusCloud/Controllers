@@ -116,7 +116,7 @@ public static class ProofResultsWriter
         if (answered && !string.IsNullOrEmpty(row.Answer?.ErrorKind) && !ProofResultWords.ERROR_KINDS.Contains(row.Answer.ErrorKind, StringComparer.Ordinal))
             problems.Add($"error_kind '{Token(row.Answer.ErrorKind)}' is no class of a first error");
 
-        if (settled.Verdict == ProofResultWords.ACCEPTED && !IsDigest(row.Answer?.ExportSha256))
+        if (settled.Verdict == ProofResultWords.ACCEPTED && !ProofJsonOut.IsDigest(row.Answer?.ExportSha256))
             problems.Add("export_sha256 of an accepted row is not 64 lower-case hexadecimal digits");
 
         if (settled.Status == ProofRunWords.REFUSED)
@@ -178,11 +178,6 @@ public static class ProofResultsWriter
     private static string Expected(string? expected)
     {
         return expected is ProofResultWords.ACCEPTED or ProofRunWords.NOT_ACCEPTED ? expected : ProofRunWords.NONE;
-    }
-
-    private static bool IsDigest(string? text)
-    {
-        return text is { Length: 64 } && text.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
     }
 
     /// <summary>A word of the caller's as a problem names it: at most 64 characters.</summary>
