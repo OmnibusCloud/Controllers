@@ -59,6 +59,9 @@ internal static class ProofProcessPosix
     /// <summary>Where the resident size stands in a <c>rusage_info_v0</c> (macOS): behind a UUID and six counters.</summary>
     public const int RUSAGE_INFO_RESIDENT_OFFSET = 64;
 
+    /// <summary>Where the physical footprint stands in a <c>rusage_info_v0</c> (macOS): right behind the resident size.</summary>
+    public const int RUSAGE_INFO_FOOTPRINT_OFFSET = 72;
+
     private const string LIBC = "libc";
     private const string LIBPROC = "/usr/lib/libproc.dylib";
 

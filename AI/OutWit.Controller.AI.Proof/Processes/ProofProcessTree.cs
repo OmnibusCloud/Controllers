@@ -31,6 +31,15 @@ internal abstract class ProofProcessTree : IDisposable
     /// <returns>The memory.</returns>
     public abstract long SampleMemory();
 
+    /// <summary>
+    /// The memory the program alone holds now, in bytes: on Windows its private commit, on Linux
+    /// its anonymous resident memory, on macOS its physical footprint; 0 when unknown or when it
+    /// has ended. Pages of files that other processes map too are not in it, so it says what a
+    /// long-lived program has grown by, whatever the files it maps.
+    /// </summary>
+    /// <returns>The memory.</returns>
+    public abstract long SamplePrivate();
+
     /// <summary>Ends every process of the tree that still runs. Never throws.</summary>
     public abstract void Kill();
 
@@ -46,6 +55,12 @@ internal abstract class ProofProcessTree : IDisposable
 
     /// <summary>The program's standard error.</summary>
     public abstract Stream Errors { get; }
+
+    /// <summary>The program's standard input when the request asked for one (<see cref="ProofProcessRequest.Input"/>); null otherwise.</summary>
+    public abstract Stream? Input { get; }
+
+    /// <summary>The program's process number.</summary>
+    public abstract int Id { get; }
 
     /// <summary>The exit code, once the program ended by itself; null before, or when it died by a signal.</summary>
     public abstract int? ExitCode { get; }

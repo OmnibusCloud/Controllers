@@ -5,7 +5,8 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// <summary>
 /// The calls of Windows that hold a process tree: a Job Object that kills its processes when its
 /// last handle closes, holds the commit of all of them under a cap, runs them below normal
-/// priority, and tells a completion port when the cap acted.
+/// priority, and tells a completion port when the cap acted; and the call that reads what one
+/// process alone has committed.
 /// </summary>
 internal static class ProofProcessWin32
 {
@@ -80,6 +81,11 @@ internal static class ProofProcessWin32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool CloseHandle(nint hObject);
 
+    /// <summary>Reads the memory counters of a process, its private commit among them.</summary>
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool K32GetProcessMemoryInfo(nint hProcess, ref PROCESS_MEMORY_COUNTERS_EX ppsmemCounters, uint cb);
+
     #endregion
 
     #region Structures
@@ -129,6 +135,23 @@ internal static class ProofProcessWin32
     {
         public nint CompletionKey;
         public nint CompletionPort;
+    }
+
+    /// <summary>The memory counters of a process, member for member as Windows declares them.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_MEMORY_COUNTERS_EX
+    {
+        public uint cb;
+        public uint PageFaultCount;
+        public nuint PeakWorkingSetSize;
+        public nuint WorkingSetSize;
+        public nuint QuotaPeakPagedPoolUsage;
+        public nuint QuotaPagedPoolUsage;
+        public nuint QuotaPeakNonPagedPoolUsage;
+        public nuint QuotaNonPagedPoolUsage;
+        public nuint PagefileUsage;
+        public nuint PeakPagefileUsage;
+        public nuint PrivateUsage;
     }
 
     #endregion
