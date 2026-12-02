@@ -138,10 +138,14 @@ public sealed class ProofPoolMemoryTests
                 if (!ProofDegreeNative.K32GetProcessMemoryInfo(process.Handle, ref counters, counters.cb))
                     return "a process: its figures could not be read";
 
+                // A system older than Windows 11 leaves the private working set and the shared commit at 0: then they are not stated.
                 var workingSet = (long)counters.WorkingSetSize;
                 var own = (long)counters.PrivateWorkingSetSize;
-                return string.Create(CultureInfo.InvariantCulture, $"a process: working set {Mib(workingSet)} MiB, of it its own {Mib(own)} and shared {Mib(workingSet - own)}; "
-                    + $"commit {Mib((long)counters.PrivateUsage)} MiB, shared commit {Mib((long)counters.SharedCommitUsage)} MiB");
+                var split = own > 0
+                    ? string.Create(CultureInfo.InvariantCulture, $", of it its own {Mib(own)} and shared {Mib(workingSet - own)}")
+                    : " (the system states no private part of it)";
+                var shared = counters.SharedCommitUsage > 0 ? string.Create(CultureInfo.InvariantCulture, $", shared commit {Mib((long)counters.SharedCommitUsage)} MiB") : "";
+                return string.Create(CultureInfo.InvariantCulture, $"a process: working set {Mib(workingSet)} MiB{split}; commit {Mib((long)counters.PrivateUsage)} MiB{shared}");
             }
 
             var status = File.ReadAllLines($"/proc/{id}/status").Where(line => line.StartsWith("Vm", StringComparison.Ordinal) || line.StartsWith("Rss", StringComparison.Ordinal))
