@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Check;
@@ -33,6 +34,9 @@ public sealed class ProofPoolGoldenTests
     /// <summary>At which item sent the test of the fault ends the process that holds it.</summary>
     private const int FAULT_AT = 40;
 
+    /// <summary>How long the figures of the machine are read again while it can run no process.</summary>
+    private static readonly TimeSpan SETTLE = TimeSpan.FromMinutes(5);
+
     #endregion
 
     #region Fields
@@ -51,10 +55,25 @@ public sealed class ProofPoolGoldenTests
         Assert.That(build.Built, Is.True, "the controller's Lean module was not built: " + build.Said);
         m_setup = ProofLeanData.RequireRepl(setup);
 
-        var machine = ProofDegreeMachine.Current();
-        m_degree = ProofDegree.Of(machine);
-        TestContext.Progress.WriteLine($"the build server: {machine.Platform}, {machine.Cores} cores, {Gib(machine.TotalMemory)} GiB, {Gib(machine.AvailableMemory)} GiB available, "
-            + $"commit limit {Gib(machine.CommitLimit)} GiB, {Gib(machine.CommitCharge)} GiB charged; the degree: {m_degree.Degree} ({m_degree.Reason})");
+        // The tests before these ran Lean processes; what they held may take a while to come back
+        // (Windows gives commit back as processes are torn down): the figures are read again until
+        // the machine runs at least one process, for a while, and every reading is printed with the
+        // processes that hold the most.
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            var machine = ProofDegreeMachine.Current();
+            m_degree = ProofDegree.Of(machine);
+            TestContext.Progress.WriteLine($"the build server after {watch.Elapsed.TotalSeconds:F0} s: {machine.Platform}, {machine.Cores} cores, {Gib(machine.TotalMemory)} GiB, "
+                + $"{Gib(machine.AvailableMemory)} GiB available, commit limit {Gib(machine.CommitLimit)} GiB, {Gib(machine.CommitCharge)} GiB charged; "
+                + $"the degree: {m_degree.Degree} ({m_degree.Reason})");
+            if (m_degree.Degree > 0 || watch.Elapsed > SETTLE)
+                break;
+
+            TestContext.Progress.WriteLine("the processes that hold the most: " + Holders());
+            Thread.Sleep(TimeSpan.FromSeconds(10));
+        }
+
         Assert.That(m_degree.Degree, Is.GreaterThan(0), "the build server can run check: " + m_degree.Reason);
     }
 
@@ -196,6 +215,27 @@ public sealed class ProofPoolGoldenTests
             }));
             writer.Write('\n');
         }
+    }
+
+    /// <summary>The six processes of the machine that hold the most memory of their own, by name, in MiB.</summary>
+    private static string Holders()
+    {
+        var holders = new List<(string Name, long Private)>();
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                try
+                {
+                    holders.Add((process.ProcessName, process.PrivateMemorySize64));
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                {
+                }
+            }
+        }
+
+        return string.Join(", ", holders.OrderByDescending(holder => holder.Private).Take(6).Select(holder => $"{holder.Name} {holder.Private >> 20}"));
     }
 
     private static string Gib(long bytes)
