@@ -47,14 +47,14 @@ internal static class ProofLeanSpellings
             var read = ProofLangLexer.Read(texts[index].Text);
             var stop = read.Fault is { } fault ? reading.Byte(fault.Offset) : int.MaxValue;
             var starts = read.Tokens.ToDictionary(token => reading.Byte(token.Offset));
-            foreach (var (start, end, spelling) in reading.Spelled(longest).OrderBy(token => token.Start))
+            foreach (var (start, _, spelling) in reading.Spelled(longest).OrderBy(token => token.Start))
             {
                 if (start >= stop || !REFUSED.Contains(spelling))
                     continue;
 
                 spelled[spelling] = spelled.GetValueOrDefault(spelling) + 1;
                 var found = starts.TryGetValue(start, out var token);
-                if (found && IsReadAs(read, reading, token, end, spelling))
+                if (found && IsReadAs(read, token, spelling))
                     continue;
 
                 var lexer = found ? $"{token.Kind} \"{Shown(read.Text.Substring(token.Offset, Math.Min(token.Length, SHOWN)))}\"" : "no token that starts there";
@@ -77,14 +77,17 @@ internal static class ProofLeanSpellings
 
     #region Tools
 
-    /// <summary>Whether the lexer's token at the start of Lean's is what the rules read as Lean's spelling, to Lean's end.</summary>
-    private static bool IsReadAs(ProofLangText read, ProofLeanReading reading, ProofLangToken token, int end, string spelling)
+    /// <summary>
+    /// Whether the lexer's token at the start of Lean's is what the rules read as Lean's
+    /// spelling: from the same place, the same characters are the same stretch, so it ends where
+    /// Lean's ends.
+    /// </summary>
+    private static bool IsReadAs(ProofLangText read, ProofLangToken token, string spelling)
     {
         if (spelling[0] == ProofLangHashCommands.HASH)
-            return token.Kind == ProofLangTokenKind.HashWord && reading.Byte(token.End) == end && read.Span(token).SequenceEqual(spelling);
+            return token.Kind == ProofLangTokenKind.HashWord && read.Span(token).SequenceEqual(spelling);
 
-        return read.IsWord(token) && read.IsIn(token, REFUSED_WORDS, out var length) && reading.Byte(token.Offset + length) == end
-               && read.Text.AsSpan(token.Offset, length).SequenceEqual(spelling);
+        return read.IsWord(token) && read.IsIn(token, REFUSED_WORDS, out var length) && read.Text.AsSpan(token.Offset, length).SequenceEqual(spelling);
     }
 
     private static string Shown(string text)
