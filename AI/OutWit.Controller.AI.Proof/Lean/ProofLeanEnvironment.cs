@@ -69,6 +69,21 @@ internal static class ProofLeanEnvironment
         return variables;
     }
 
+    /// <summary>
+    /// The environment of the toolchain's exporter: that of one process, without a nonce, with the
+    /// folder of the module it exports on the search path behind the profile's, and the
+    /// toolchain's root, so that it does not ask <c>lean</c> for it.
+    /// </summary>
+    /// <param name="setup">The toolchain and the search path.</param>
+    /// <param name="folder">The folder of the module, which is also the process's home and temporary folder.</param>
+    /// <returns>The variables, and nothing else.</returns>
+    public static IReadOnlyDictionary<string, string> ForExport(ProofLeanSetup setup, string folder)
+    {
+        var variables = Base(setup.Searching(folder), folder);
+        variables[LEAN_SYSROOT] = setup.Root;
+        return variables;
+    }
+
     #endregion
 
     #region Tools

@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Proof.Check;
+using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 
 namespace OutWit.Controller.AI.Proof.Pool;
@@ -69,7 +70,13 @@ internal sealed class ProofPoolOptions
     /// <summary>How many imports in a row may fail before a slot runs every further item it takes in a fresh process.</summary>
     public int ImportAttempts { get; init; } = DEFAULT_IMPORT_ATTEMPTS;
 
-    /// <summary>The fresh path; null: <see cref="ProofLeanRun.Check"/> with the pool's toolchain.</summary>
+    /// <summary>
+    /// The admission every process of the run takes its share of the machine from, a pooled one
+    /// and a fresh one alike: a place of the pool waits for a share before it starts a process.
+    /// </summary>
+    public ProofDegreeAdmission Admission { get; init; } = ProofDegreeAdmission.Shared;
+
+    /// <summary>The fresh path; null: <see cref="ProofLeanRun.Check"/> with the pool's toolchain and admission.</summary>
     public Func<ProofLeanItem, CancellationToken, ProofCheckResult>? Fresh { get; init; }
 
     /// <summary>What hears how the run goes; null: nothing.</summary>

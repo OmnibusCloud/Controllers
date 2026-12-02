@@ -55,6 +55,9 @@ internal sealed class ProofCheckResult
     /// <summary>Lean's version as the report states it; empty without a report.</summary>
     public string Lean { get; init; } = "";
 
+    /// <summary>The solution's constant by its full name, as the report states it; empty without a report.</summary>
+    public string Name { get; init; } = "";
+
     /// <summary>The wall-clock seconds of the process.</summary>
     public double Seconds { get; init; }
 

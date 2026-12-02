@@ -46,5 +46,11 @@ internal sealed class ProofDegreeMachine
     /// <summary>On Windows, the commit charged now, in bytes; 0 elsewhere.</summary>
     public long CommitCharge { get; init; }
 
+    /// <summary>
+    /// On Windows, how far the page files may still grow, in bytes, and with them the commit limit
+    /// (<see cref="ProofDegreePageFiles.Growth"/>); 0 elsewhere, and where no page file may grow.
+    /// </summary>
+    public long PageFileGrowth { get; init; }
+
     #endregion
 }

@@ -35,6 +35,23 @@ internal static class ProofProcessRunner
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(sink);
 
+        return Run(request, new ProofProcessLines(sink, request.LineCap, request.OutputCap), token);
+    }
+
+    /// <summary>
+    /// Runs a program to its end, or to a cap, or to a cancel, its standard output read by a pump
+    /// of the caller's (a file of what it wrote, for a program whose output is its result).
+    /// </summary>
+    /// <param name="request">What to run, and its caps.</param>
+    /// <param name="pump">What reads standard output to its end; its own bound holds, not the request's.</param>
+    /// <param name="token">Cancels the run: the tree is ended and the run says so.</param>
+    /// <returns>How the run ended.</returns>
+    /// <exception cref="ArgumentNullException">The request or the pump is null.</exception>
+    public static ProofProcessResult Run(ProofProcessRequest request, IProofProcessPump pump, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(pump);
+
         var watch = Stopwatch.StartNew();
         ProofProcessTree tree;
         try
@@ -48,9 +65,8 @@ internal static class ProofProcessRunner
 
         using (tree)
         {
-            var lines = new ProofProcessLines(sink, request.LineCap, request.OutputCap);
             var tail = new ProofProcessTail(request.ErrorTail);
-            var output = Task.Factory.StartNew(() => lines.Pump(tree.Output), TaskCreationOptions.LongRunning);
+            var output = Task.Factory.StartNew(() => pump.Pump(tree.Output), TaskCreationOptions.LongRunning);
             var errors = Task.Factory.StartNew(() => tail.Pump(tree.Errors), TaskCreationOptions.LongRunning);
 
             var ours = Watch(tree, request, watch, token, out var sampled);
@@ -75,8 +91,8 @@ internal static class ProofProcessRunner
                 Signal = tree.Signal,
                 Seconds = seconds,
                 PeakMemory = Math.Max(sampled, tree.PeakMemory),
-                OutputBytes = lines.Bytes,
-                OutputDropped = lines.Dropped,
+                OutputBytes = pump.Bytes,
+                OutputDropped = pump.Dropped,
                 ErrorTail = tail.Text
             };
         }

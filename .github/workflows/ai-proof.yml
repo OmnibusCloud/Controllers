@@ -27,19 +27,26 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # hash commands they declare and the files that start a process or reach the network. The log
 # states what each reading counted.
 #
-# The jobs "lean" run Lean itself, on Linux and on Windows: the official Lean release and Mathlib
-# of the check profile (Mathlib's compiled files from Mathlib's own cache), the controller's own
-# Lean module built by the controller's code, and the 646 golden items, each sanitized and
-# assembled by the language layer and run through a fresh Lean process by the controller's code,
-# held to the verdicts of the committed list; beside them, items written for the report's form.
-# The same items then go through the controller's pool of long-lived Lean processes (Lean's
-# community read-eval-print loop, built from its pinned sources by the toolchain's lake and kept
-# under the hash of its pins), as many at once as the runner's own memory gives, each held to the
-# list and to the fresh path's verdict of the same item; a pooled process is ended from outside in
+# The jobs "lean" run Lean itself, on Linux and on Windows, in three parts on each, each a job of
+# its own under 90 minutes, on the official Lean release and Mathlib of the check profile
+# (Mathlib's compiled files from Mathlib's own cache) and the controller's own Lean module built
+# by the controller's code. The fresh part: the 646 golden items, each sanitized and assembled by
+# the language layer and run through a fresh Lean process by the controller's code, held to the
+# verdicts of the committed list, every accepted item exported by the toolchain's exporter and
+# its export held to the pre-check; beside them, items written for the report's form, and a
+# message that names the machine's folders kept without them. The pool part: first what one, two
+# and three pooled processes hold of the runner, measured before any other Lean work there; then
+# the same items through the controller's pool of long-lived Lean processes (Lean's community
+# read-eval-print loop, built from its pinned sources by the toolchain's lake and kept under the
+# hash of its pins), as many at once as the runner's figures give, each held to the list, and the
+# accepted ones exported as the pool path exports them; a pooled process is ended from outside in
 # the middle of a part of the set; the loop's answers are held to the committed fixtures, and the
-# items of one pooled process to not seeing each other. The job "lean-platforms" sets the platforms'
-# rows side by side. On macOS the hosted runner holds the profile only by paging, so a job
-# somebody starts by hand runs a few items there on the fresh path (the pool needs 16 GB).
+# items of one pooled process to not seeing each other. The challenges part: the challenge of
+# every key of the golden set elaborated alone and exported once. Every part keeps its rows, and
+# the job "lean-platforms" sets them side by side: the pool against the fresh path, Linux against
+# Windows, the exports' digests; it fails on any difference. On macOS the hosted runner holds the
+# profile only by paging, so a job somebody starts by hand runs a few items there on the fresh
+# path (the pool needs 16 GB).
 #
 # A job that runs tests by a filter fails when the filter ran none, or skipped one.
 
@@ -134,7 +141,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheSameVerdictOnBothPathsTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -352,24 +359,34 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # Lean itself. The profile is fetched and made ready by its pins (Lean/Real/get.sh: the release,
-  # Mathlib's commit, Mathlib's own cache, the read-eval-print loop built from its sources), the
-  # controller's module is built by the controller's code, and the tests of the category Lean run
-  # the items through the controller's code, on both process paths. The log states the counts by
-  # verdict and by execution, the flips, the time, the pool's rate, imports, recycles and memory,
-  # what the module's build and the loop's build gave; the rows of every item on both paths are
-  # kept for the comparison of the platforms, the loop's answers for its fixtures.
+  # Lean itself, in three parts on each platform, each a job of its own. The profile is fetched and
+  # made ready by its pins (Lean/Real/get.sh: the release, Mathlib's commit, Mathlib's own cache, the
+  # read-eval-print loop built from its sources), the controller's module is built by the
+  # controller's code, and the tests of the part's category run the items through the controller's
+  # code: the fresh path (LeanFresh), the pool (LeanPool, after the measurement of LeanMemory), the
+  # challenges (LeanChallenges). The log states the counts by verdict and by execution, the flips,
+  # the time, the pool's rate, imports, recycles and memory, what the exports cost, what the
+  # module's build and the loop's build gave; the rows of every item and every challenge key are
+  # kept for the comparison of the paths and the platforms, the loop's answers for its fixtures.
+  # On Windows the fresh part runs in two jobs, each every other item of the mixed order (the whole
+  # set took 71-81 minutes there), and the pool part exports the first 200 of the accepted items on
+  # the pool path (all of them took 36-54 minutes); the fresh parts export every accepted item.
   lean:
     needs: golden
-    name: lean (${{ matrix.os }})
+    name: lean ${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, platform: linux-x64, degree: 4 }
-          - { os: windows-2022, platform: win-x64, degree: 3 }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: fresh, category: LeanFresh }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: pool, category: LeanPool }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: challenges, category: LeanChallenges }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: fresh, category: LeanFresh, shard: '1/2', suffix: '.1' }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: fresh, category: LeanFresh, shard: '2/2', suffix: '.2' }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: pool, category: LeanPool, pool_exports: 200 }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: challenges, category: LeanChallenges }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -422,45 +439,64 @@ jobs:
           {
             echo "PROOF_LEAN_WORK=$RUNNER_TEMP/lean-work"
             echo "PROOF_LEAN_DEGREE=${{ matrix.degree }}"
-            echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}.jsonl"
+            echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}${{ matrix.suffix }}.jsonl"
+            echo "PROOF_LEAN_SHARD=${{ matrix.shard }}"
             echo "PROOF_LEAN_POOL_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-pool.jsonl"
+            echo "PROOF_LEAN_CHALLENGE_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-challenges.jsonl"
+            echo "PROOF_LEAN_POOL_EXPORTS=${{ matrix.pool_exports || 0 }}"
             echo "PROOF_LEAN_REPL_ANSWERS=$RUNNER_TEMP/repl-answers/${{ matrix.platform }}"
           } >> "$GITHUB_ENV"
 
       - name: Build
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
+      # Before any other Lean work on the runner: what one, two and three pooled processes hold of it.
+      - name: Measure the memory of pooled processes
+        if: matrix.part == 'pool'
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/memory.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanMemory" --logger "console;verbosity=detailed" | tee "$log"
+          total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          if [ "${total:-0}" -ne 1 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=LeanMemory ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the one, and run it"
+            exit 1
+          fi
+
       - name: Test
         run: |
           set -o pipefail
           started=$(date +%s)
           log="$RUNNER_TEMP/lean.log"
-          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Lean" --logger "console;verbosity=detailed" | tee "$log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=${{ matrix.category }}" --logger "console;verbosity=detailed" | tee "$log"
           echo "the tests took $(( $(date +%s) - started )) s"
           total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           if [ "${total:-0}" -eq 0 ] || [ "${passed:-0}" != "$total" ]; then
-            echo "::error::the filter Category=Lean ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
+            echo "::error::the filter Category=${{ matrix.category }} ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
             exit 1
           fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: lean-rows-${{ matrix.platform }}
+          name: lean-rows-${{ matrix.platform }}-${{ matrix.part }}${{ matrix.suffix }}
           path: ${{ runner.temp }}/rows
           retention-days: 14
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'pool' }}
         with:
           name: repl-answers-${{ matrix.platform }}
           path: ${{ runner.temp }}/repl-answers
           retention-days: 14
           if-no-files-found: warn
 
-  # The platforms side by side, item by item: what differs is reported, never counted.
+  # The paths and the platforms side by side, item by item and key by key: the pool against the
+  # fresh path, Linux against Windows, every export's digest on both paths and both platforms, every
+  # challenge's export on both platforms. Any difference, or a part whose rows are missing, fails.
   lean-platforms:
     needs: lean
     if: ${{ !cancelled() }}
@@ -482,8 +518,7 @@ jobs:
         run: |
           shopt -s nullglob
           rows=("$RUNNER_TEMP"/rows/*.jsonl)
-          [ "${#rows[@]}" -gt 0 ] || { echo "no platform left its rows"; exit 0; }
-          python3 -I "$TESTS/Lean/Real/compare.py" "${rows[@]}"
+          python3 -I "$TESTS/Lean/Real/compare.py" --platforms linux-x64,win-x64 --items 646 "${rows[@]}"
 
   # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
   # process takes minutes to import it), so a few golden items run here, in the same mixed order as
@@ -538,7 +573,7 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Lean&FullyQualifiedName!~ProofPool" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/lean.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanFresh" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/lean.log"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}

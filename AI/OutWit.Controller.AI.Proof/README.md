@@ -7,8 +7,10 @@ Lean 4 proofs checked on the machines of one trust domain.
 version holds the Lean side of a check, as internal code, and no activity yet: the controller's
 own Lean module, one assembled item run through a fresh Lean process under caps on its whole
 process tree, a pool of long-lived Lean processes that import the profile once and take item
-after item, the number of processes a machine's memory holds, and the verdict read from what
-Lean said on either path. The data side (the reader of a Lean
+after item, the number of processes a machine's memory holds and one admission that every Lean
+process takes its share of the machine from, the verdict read from what Lean said on either
+path with Lean's messages kept without the machine's folders, and the exports of accepted items
+and of challenges by the toolchain's exporter. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the
 text an item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -141,9 +143,27 @@ challenge's head before it.
 | `crashed` | Lean died by a signal or an exception, ended with an exit code that is neither 0 nor 1 or does not fit its errors, wrote a line that is no message, could not start, did not load the profile, or gave no report and no error |
 
 Without the report (Lean stops a file after 100 errors) the errors alone decide. The first error
-that decided the verdict is kept, cut to 1,024 characters, with its class by its opening words
+that decided the verdict is kept, normalised (below), with its class by its opening words
 (`unknown_identifier`, `type_mismatch`, `unsolved_goals`, `tactic_failed`, `syntax`, `other`);
 the others are counted.
+
+### The messages kept
+
+A message of Lean's can name the folders of the machine that ran it (the item's folder, the
+profile, a home folder, and with it the user's name). Every error kept from Lean, on either path,
+and every reason an export gives is normalised before it is kept (`ProofCheckMessages`):
+
+1. the item's folder, the profile's folders (its own and its search path), the toolchain's folder
+   and the homes (the process's and the user's) are replaced by `<item>`, `<profile>`,
+   `<toolchain>` and `<home>`, the rest of the path kept, in any spelling a machine gives them:
+   either separator, any case, a run of separators (a path shown as a string literal), the
+   prefixes `\\?\` and `\\.\`, `file:` addresses with their escapes, a folder's resolved and
+   short names (`ProofCheckRoots`); the longest folder first, so that a folder inside another
+   gets its own token;
+2. any other absolute path, in any platform's shape (a slash and two parts, a drive, a share, a
+   device path, a `file:` address), is cut to its last part; a formula's slash, a relative path
+   and a web address are left alone;
+3. then the text is cut to 1,024 characters, never inside a surrogate pair.
 
 ## The pool
 
@@ -199,21 +219,84 @@ A process is counted with the 1 GiB its own memory may grow by before it is recy
 | System | Processes at once |
 |---|---|
 | Linux | the cores, at most 16, and at most what the memory available now holds beside the profile's files, mapped once (7.1 GiB), at 0.6 GiB and 1 GiB a process; none on a machine of less than 8.7 GiB |
-| Windows | the cores, at most 16, and at most what the commit free now holds (the limit less the charge), at 8.5 GiB and 1 GiB a process: every process is charged the whole mapping of the profile's files |
+| Windows | the cores, at most 16, and the lower of two bounds. The commit: every process is charged the whole mapping of the profile's files (8.5 GiB and 1 GiB a process), and the commit that can be charged is the limit now and what the page files may still grow by (`ProofDegreePageFiles`: up to a file's stated maximum, or for a system-managed file Windows' rule of three times the memory or 4 GB at most an eighth of its volume, and into half of its volume's free room at most), less the charge now. The memory: what the memory available now holds beside the pages of the profile's files the processes touch, held once (3.4 GiB: what the first pooled process took of the build runner's memory after its import, its own with it), at 0.6 GiB and 1 GiB a process, so that the profile is never held by paging; none on a machine whose whole memory holds not one |
 | macOS | from 15 GiB of memory (a Mac sold as 16 GB; below it the profile is held only by paging): the cores, at most 16, and at most what the memory available holds beside the files (4.7 GiB), at 0.8 GiB and 1 GiB a process |
+
+### The admission
+
+The client runs several packages at once, so a degree read when a batch starts reserves nothing.
+One admission in the process (`ProofDegreeAdmission.Shared`) gives a share of the machine to every
+Lean process of the profile the controller starts (a pooled process, a fresh run, an export, a
+challenge's elaboration and its export), before it starts, and takes it back when its process
+tree has ended; no more shares are out at once than the degree of the machine's figures. A
+reading taken while no share is out sets the budget; one taken while shares are out may only
+raise it, every share out counted as a process whose memory the figures do not show yet. The
+figures are read when the admission is first asked, again when a request would otherwise wait or
+be refused (so a machine that gives its memory back late after other work admits as soon as it
+has), and again when no share is out and the last reading is older than a minute. A request that
+can never fit (the machine's whole memory is below one process) is refused with the reason in
+words; one that can fit later waits, for a share given back or the next reading, until it is
+cancelled. A place of the pool holds one share at a time: before it runs an item in a fresh
+process it ends its pooled process.
+
+## The exports
+
+An accepted item leaves an export that machines other than the checker judge against the
+challenge's export (`ProofCheckExports`). The toolchain's exporter (`leanexport`, which the
+official release carries) imports the item's compiled module with the profile behind it and
+writes the theorem and everything it rests on, with the quotient's four constants, the permitted
+axioms and the kernel's primitives, as the toolchain's comparator exports them and in its order
+(`ProofLeanExport`). Its output is written into a file byte for byte, at most 1 GiB, with its
+SHA-256 on the way, and the export is then read by the structural pre-check of the model package:
+an export the toolchain made must pass it, and a refusal is a defect, never a verdict on the item.
+The exporter runs in the module's folder, under caps on its whole process tree, with a cleared
+environment, and takes its share of the machine as a checking process does.
+
+- **The fresh path**: the item's own run writes its compiled module (`lean -o`; Lean names the
+  module after the file in any case, so the run is the same), and the module is exported when the
+  run accepts the item.
+- **The pool path**: a pooled process writes no module (the read-eval-print loop keeps what an
+  item declared in its memory, and what it can write to disk, its pickle of an environment, is its
+  own record of the session, not a module the exporter can import). An item a pooled process
+  accepted is run once more, alone, in a fresh process that writes its module, and exported from
+  that run, which must accept the item too: the text is the same bytes, and the export the same
+  bytes as the fresh path's.
+
+### The challenges
+
+Items are grouped by their challenge's key, not by its text: the model's `ProofKeys.Challenge`
+(`ProofChallengeExport.Key`) over the profile's manifest digest, the assembler's version
+(`ProofLangAssembler.VERSION`, of which the text a challenge is elaborated alone in is a part),
+the challenge's text, the item's `open` entries in order, and the challenge's budget (the
+profile's 200,000 heartbeats, never the item's). Each key's challenge is elaborated once, alone (`ProofChallengeText`: the profile's imports, the
+profile's budget, the profile's namespaces and the item's entries, the challenge at the top level,
+nothing of the controller's own), by a fresh `lean` that writes its module, and exported as a
+solution's export is (`ProofChallengeExport`). A challenge that gives an error does not elaborate
+on the profile: it is a `challenge_error` for every item of its key, with Lean's first error
+normalised, and has no export.
 
 ## Tests
 
 The tests of `OutWit.Controller.AI.Proof.Tests` hold the classifier, the report's form, the
-reader of Lean's output, the process runner, the pool and the degree on Linux, macOS and Windows
-without Lean: the pool with a stand-in of the loop (`Pool/fake_repl.py`, run by Python), every
-way a pooled process can fail among it, and the loop's forms with its answers as it writes them
-(`Pool/Fixtures`). On the build server the tests of the category `Lean` run Lean 4.36.0 with
-Mathlib v4.36.0 on Linux and Windows: the 646 items of the golden set through this code, each held
-to its verdict, on the fresh path and through the pool, the two paths compared item by item; a
-pooled process ended from outside in the middle of a part of the set; items of one pooled process
-that must not see each other; the loop's answers held to the fixtures; items written for the
-report's form; what Lean does with the constructs the language layer refuses; the lexer of the
-language layer against Lean's own reading of texts, with no spelling the layer refuses read by
-Lean as a token where the lexer read something else; and the layer's tables against the profile's
-token table, with no gap.
+reader of Lean's output, the normalisation of messages, the process runner and its file of
+standard output, the pool, the degree, the page files' growth and the admission on Linux, macOS
+and Windows without Lean: the pool with a stand-in of the loop (`Pool/fake_repl.py`, run by
+Python), every way a pooled process can fail among it, and the loop's forms with its answers as it
+writes them (`Pool/Fixtures`); the export with a stand-in of the exporter (`Lean/fake_export.py`);
+the admission over a machine whose figures a test sets; the challenge key against an encoding
+made apart from it. On the build server the tests of the category `Lean` run Lean 4.36.0 with
+Mathlib v4.36.0 on Linux and Windows, in three parts on each, each a job of its own: the 646 items
+of the golden set through this code on the fresh path, each held to its verdict and every accepted
+item exported and its export held to the pre-check, and a message that names the machine's folders
+kept without them; the same items through the pool, each held to its verdict, the accepted ones
+exported as the pool path exports them, after a measurement of what one, two and three pooled
+processes hold of the machine; the challenge of every key of the set elaborated alone and
+exported once; no kept message of any of them naming the machine. The rows of every part are
+compared afterwards: the pool against the fresh path, Linux against Windows, every export's
+digest on both paths and both platforms, any difference a failure. Beside them: a pooled process
+ended from outside in the middle of a part of the set; items of one pooled process that must not
+see each other; the loop's answers held to the fixtures; items written for the report's form;
+what Lean does with the constructs the language layer refuses; the lexer of the language layer
+against Lean's own reading of texts, with no spelling the layer refuses read by Lean as a token
+where the lexer read something else; and the layer's tables against the profile's token table,
+with no gap.

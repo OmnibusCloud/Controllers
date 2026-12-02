@@ -5,3 +5,5 @@ Export/Real/pins.env text eol=lf
 # the same bytes on every checkout.
 Pool/Fixtures/*.txt text eol=lf
 Pool/*.py text eol=lf
+# The stand-in of the toolchain's exporter Python runs.
+Lean/*.py text eol=lf

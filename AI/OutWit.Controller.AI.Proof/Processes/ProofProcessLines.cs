@@ -7,7 +7,7 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// line longer than the line cap is counted and skipped, and past the output cap everything is
 /// drained and counted, never held. The program never waits on a full pipe, whatever it says.
 /// </summary>
-internal sealed class ProofProcessLines
+internal sealed class ProofProcessLines : IProofProcessPump
 {
     #region Constants
 
@@ -46,10 +46,7 @@ internal sealed class ProofProcessLines
 
     #region Functions
 
-    /// <summary>
-    /// Reads the stream to its end. An error of the stream ends the reading as its end does.
-    /// </summary>
-    /// <param name="stream">The stream.</param>
+    /// <inheritdoc />
     public void Pump(Stream stream)
     {
         var buffer = new byte[CHUNK];
@@ -152,10 +149,10 @@ internal sealed class ProofProcessLines
 
     #region Properties
 
-    /// <summary>The bytes read.</summary>
+    /// <inheritdoc />
     public long Bytes { get; private set; }
 
-    /// <summary>The bytes past the output cap, drained and not read.</summary>
+    /// <inheritdoc />
     public long Dropped { get; private set; }
 
     #endregion

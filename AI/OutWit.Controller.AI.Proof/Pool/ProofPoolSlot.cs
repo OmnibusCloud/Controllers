@@ -16,9 +16,10 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// no result), the process is ended at once and the item runs again, once, in a fresh process;
 /// the next item starts a new pooled process. Since a process takes an item only when it has
 /// answered the one before, no item it had not started is lost with it: they are still in the
-/// queue. An item that carries its own memory cap runs in a fresh process; so does every item
+/// queue. An item that carries its own memory cap runs in a fresh process, and the place's pooled
+/// process ends first, since a place holds one share of the machine at a time; so does every item
 /// of a place whose pooled processes failed to import as many times in a row as the options
-/// allow.
+/// allow. A place waits for its share before it starts a process (<see cref="ProofPoolOptions.Admission"/>).
 /// </para>
 /// </summary>
 internal sealed class ProofPoolSlot
@@ -99,6 +100,10 @@ internal sealed class ProofPoolSlot
         var item = m_items[index];
         if (item.MemoryCap > 0)
         {
+            // The fresh process takes the place's share of the machine: the pooled process, if any, ends first.
+            if (m_repl != null)
+                Recycle(ProofPoolRecycle.Fresh);
+
             Fresh(index, ProofPoolEnding.OwnMemoryCap, token);
             return;
         }
@@ -143,7 +148,7 @@ internal sealed class ProofPoolSlot
         ProofPoolRepl repl;
         try
         {
-            repl = ProofPoolRepl.Start(m_setup, folder, m_options.MemoryCap);
+            repl = ProofPoolRepl.Start(m_setup, folder, m_options.MemoryCap, m_options.Admission, token);
         }
         catch (Exception exception) when (exception is ProofProcessStartException or IOException or UnauthorizedAccessException)
         {
@@ -183,7 +188,7 @@ internal sealed class ProofPoolSlot
             var fresh = item.MemoryCap > 0 || m_options.MemoryCap <= 0 ? item : WithCap(item, m_options.MemoryCap);
             try
             {
-                result = m_options.Fresh != null ? m_options.Fresh(fresh, token) : ProofLeanRun.Check(m_setup, fresh, token);
+                result = m_options.Fresh != null ? m_options.Fresh(fresh, token) : ProofLeanRun.Check(m_setup, fresh, token, admission: m_options.Admission);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

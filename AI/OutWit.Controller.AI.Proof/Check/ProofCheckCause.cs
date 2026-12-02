@@ -12,6 +12,9 @@ internal enum ProofCheckCause
     /// <summary>Lean could not be started.</summary>
     NotStarted,
 
+    /// <summary>Lean was not started: the machine can never hold a Lean process of the profile (<see cref="Degree.ProofDegreeAdmission"/>).</summary>
+    NotAdmitted,
+
     /// <summary>Lean died by a signal (Linux, macOS).</summary>
     Signal,
 

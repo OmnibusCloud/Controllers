@@ -1,0 +1,50 @@
+using OutWit.Controller.AI.Proof.Lean;
+using OutWit.Controller.AI.Proof.Model.Lang;
+
+namespace OutWit.Controller.AI.Proof.Challenge;
+
+/// <summary>
+/// One challenge to elaborate alone and export: its key, the profile's header, the challenge and
+/// its item's <c>open</c> entries as the sanitizer accepted them, where it is written, and the
+/// bounds of the run.
+/// </summary>
+internal sealed class ProofChallengeRequest
+{
+    #region Constants
+
+    /// <summary>
+    /// The wall-clock cap of a challenge's elaboration: far above what a statement takes under the
+    /// profile's budget of 200,000 heartbeats with the import of the profile before it.
+    /// </summary>
+    public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromMinutes(5);
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>The challenge's key (<see cref="ProofChallengeExport.Key"/>).</summary>
+    public required string Key { get; init; }
+
+    /// <summary>The profile's imports and namespaces.</summary>
+    public required ProofLangHeader Header { get; init; }
+
+    /// <summary>The challenge as the sanitizer accepted it.</summary>
+    public required ProofLangChallenge Challenge { get; init; }
+
+    /// <summary>The item's <c>open</c> entries as the sanitizer accepted them, in order.</summary>
+    public IReadOnlyList<ProofLangOpen> Open { get; init; } = [];
+
+    /// <summary>The folder the challenge's text, its compiled module and its export are written to: its own.</summary>
+    public required string Folder { get; init; }
+
+    /// <summary>The wall-clock cap of the elaboration (the exporter has its own).</summary>
+    public TimeSpan HardCap { get; init; } = DEFAULT_HARD_CAP;
+
+    /// <summary>The memory cap of each process's tree, in bytes; 0: none.</summary>
+    public long MemoryCap { get; init; }
+
+    /// <summary>The axioms exported beside the theorem: the comparator compares each in both exports.</summary>
+    public IReadOnlySet<string> PermittedAxioms { get; init; } = ProofLeanItem.STANDARD_AXIOMS;
+
+    #endregion
+}

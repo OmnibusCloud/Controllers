@@ -11,18 +11,21 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 
 /// <summary>
 /// The golden set on the pool path: the items the language layer takes, run through as many
-/// pooled processes as the build server's own figures give (<see cref="ProofDegree"/>), each held
-/// to the verdict of the committed list (flips at a budget reported, not counted), and to the
-/// fresh path's verdict of the same item in the same run, item by item: any difference between
-/// the two paths fails. The rate, the imports, the recycles and the most a pooled process held
-/// are printed, with how the counts of heartbeats compare between the paths (never the same:
-/// a pooled process has initialised what earlier items touched). Then a pooled process is ended
-/// from outside in the middle of a part of the set (a fault the test injects): no item is lost,
-/// and each has one verdict, the fresh path's for the item the process held. Runs on the build
-/// server only.
+/// pooled processes as the build server's own figures give (<see cref="ProofDegree"/>, each process
+/// admitted by the controller's admission), each held to the verdict of the committed list (flips
+/// at a budget reported, not counted). The pool's rows are written, and the job that sets the
+/// paths and the platforms side by side compares them with the fresh path's, item by item. The
+/// rate, the imports, the recycles and the most a pooled process held are printed. The accepted
+/// items are then exported as the pool path exports them: each run again alone in a fresh process
+/// that writes its module, the run again held to accept it too, and the export to pass the
+/// pre-check; what that costs an item is printed. No message kept of any item holds an absolute
+/// path, a folder of the machine or the user's name. Then a pooled process is ended from outside
+/// in the middle of a part of the set (a fault the test injects): no item is lost, and each has the
+/// verdict of the list. Runs on the build server only.
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
+[Category(ProofLeanGoldenTests.POOL)]
 [NonParallelizable]
 public sealed class ProofPoolGoldenTests
 {
@@ -65,8 +68,8 @@ public sealed class ProofPoolGoldenTests
             var machine = ProofDegreeMachine.Current();
             m_degree = ProofDegree.Of(machine);
             TestContext.Progress.WriteLine($"the build server after {watch.Elapsed.TotalSeconds:F0} s: {machine.Platform}, {machine.Cores} cores, {Gib(machine.TotalMemory)} GiB, "
-                + $"{Gib(machine.AvailableMemory)} GiB available, commit limit {Gib(machine.CommitLimit)} GiB, {Gib(machine.CommitCharge)} GiB charged; "
-                + $"the degree: {m_degree.Degree} ({m_degree.Reason})");
+                + $"{Gib(machine.AvailableMemory)} GiB available, commit limit {Gib(machine.CommitLimit)} GiB, {Gib(machine.CommitCharge)} GiB charged, "
+                + $"page files may grow by {Gib(machine.PageFileGrowth)} GiB; the degree: {m_degree.Degree} ({m_degree.Reason})");
             if (m_degree.Degree > 0 || watch.Elapsed > SETTLE)
                 break;
 
@@ -82,66 +85,61 @@ public sealed class ProofPoolGoldenTests
     #region Golden Tests
 
     [Test]
-    public void EveryGoldenItemHasTheSameVerdictOnBothPathsTest()
+    public void EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest()
     {
         var folder = Path.Combine(ProofLeanData.Work(), "pool-golden");
         var items = ProofLeanGolden.Items(folder).Where(item => item.Item != null).ToList();
         var run = Run(items, folder, null);
-        var fresh = ProofLeanGolden.Fresh(m_setup);
 
         var listDifferences = new List<string>();
         var flips = new List<string>();
-        var pathDifferences = new List<string>();
-        var counted = 0;
-        var equal = 0;
-        var ratios = new List<double>();
         foreach (var (item, row) in items.Zip(run.Rows))
         {
             var got = ProofLeanGolden.Word(row.Result);
-            if (got != item.Expected)
-            {
-                if (ProofLeanGolden.IsFlip(item.Expected, got, row.Result, item.Row))
-                    flips.Add($"{item.Id}: {got} on the {row.Path} path (the list: {item.Expected}), {row.Result.SolutionHeartbeats} heartbeats");
-                else
-                    listDifferences.Add($"{item.Id}: {got} on the {row.Path} path ({row.Ending}, {row.Result.Cause}), expected {item.Expected}; {Shown(row.Result.FirstError)}");
-            }
+            if (got == item.Expected)
+                continue;
 
-            var other = fresh.Results[item.Id];
-            if (ProofLeanGolden.Word(other) != got)
-                pathDifferences.Add($"{item.Id}: {got} on the {row.Path} path, {ProofLeanGolden.Word(other)} fresh");
-
-            if (row.Path == ProofPoolPath.Pool && row.Result.SolutionHeartbeats is long pooled && pooled > 0 && other.SolutionHeartbeats is long alone && alone > 0)
-            {
-                counted++;
-                equal += pooled == alone ? 1 : 0;
-                ratios.Add(pooled / (double)alone);
-            }
+            if (ProofLeanGolden.IsFlip(item.Expected, got, row.Result, item.Row))
+                flips.Add($"{item.Id}: {got} on the {row.Path} path (the list: {item.Expected}), {row.Result.SolutionHeartbeats} heartbeats");
+            else
+                listDifferences.Add($"{item.Id}: {got} on the {row.Path} path ({row.Ending}, {row.Result.Cause}), expected {item.Expected}; {Shown(row.Result.FirstError)}");
         }
 
-        ratios.Sort();
-        TestContext.Out.WriteLine($"the pool: {items.Count} items in {run.Seconds:F0} s, {m_degree.Degree} processes: {60.0 * items.Count / Math.Max(1, run.Seconds):F1} items a minute "
-            + $"(fresh: {fresh.Items.Count} items in {fresh.Seconds:F0} s at {ProofLeanData.Degree()} at a time)");
+        TestContext.Out.WriteLine($"the pool: {items.Count} items in {run.Seconds:F0} s, {m_degree.Degree} processes: {60.0 * items.Count / Math.Max(1, run.Seconds):F1} items a minute");
         TestContext.Out.WriteLine(run.Stats.Describe());
         TestContext.Out.WriteLine("by verdict and path: " + ProofLeanGolden.Counts(run.Rows.Select(row => $"{ProofLeanGolden.Word(row.Result)}/{row.Path}")));
         TestContext.Out.WriteLine("fresh turns by why: " + ProofLeanGolden.Counts(run.Rows.Where(row => row.Path == ProofPoolPath.Fresh).Select(row => row.Ending.ToString())));
-        if (ratios.Count > 0)
-            TestContext.Out.WriteLine($"heartbeats pooled against fresh: the same on {equal} of {counted}; ratio median {ratios[ratios.Count / 2]:F3}, least {ratios[0]:F3}, most {ratios[^1]:F3}");
-
         TestContext.Out.WriteLine($"flips: {flips.Count}");
         flips.ForEach(flip => TestContext.Out.WriteLine("  " + flip));
         TestContext.Out.WriteLine($"differences from the list: {listDifferences.Count}");
         listDifferences.ForEach(difference => TestContext.Out.WriteLine("  " + difference));
-        TestContext.Out.WriteLine($"differences between the paths: {pathDifferences.Count}");
-        pathDifferences.ForEach(difference => TestContext.Out.WriteLine("  " + difference));
-        WriteRows(items, run);
+
+        // The pool path's exports: the accepted items run again alone, writing their modules.
+        var accepted = items.Zip(run.Rows).Where(pair => pair.Second.Result.Verdict == ProofCheckVerdict.Accepted).Select(pair => pair.First).ToList();
+        var chosen = ProofLeanGoldenExports.PoolLimit() > 0 ? accepted.Take(ProofLeanGoldenExports.PoolLimit()).ToList() : accepted;
+        var exports = ProofLeanGoldenExports.Again(m_setup, chosen, m_degree.Degree, out var seconds);
+        var failed = chosen.Where(item => !exports[item.Id].IsExported)
+            .Select(item => $"{item.Id}: {exports[item.Id].Outcome} ({(exports[item.Id].Check is { } again ? ProofLeanGolden.Word(again) : "not run")} again): {exports[item.Id].Reason}").ToList();
+        PrintExports(chosen.Count, accepted.Count, exports.Values.ToList(), seconds);
+        failed.ForEach(failure => TestContext.Out.WriteLine("  " + failure));
+
+        var messages = items.Zip(run.Rows).Select(pair => (pair.First.Id + " (first error)", pair.Second.Result.FirstError))
+            .Concat(exports.Select(pair => (pair.Key + " (export)", pair.Value.Reason)))
+            .Concat(exports.Select(pair => (pair.Key + " (first error again)", pair.Value.Check?.FirstError ?? "")));
+        var leaks = ProofLeanGoldenExports.Leaks(messages, [m_setup.Root, m_setup.Profile, ProofLeanData.Work(), .. m_setup.SearchPath]);
+        TestContext.Out.WriteLine($"messages naming the machine: {leaks.Count}");
+        leaks.ForEach(leak => TestContext.Out.WriteLine("  " + leak));
+
+        WriteRows(items, run, exports);
         ProofLeanGolden.Remove(folder);
 
         Assert.Multiple(() =>
         {
             Assert.That(run.Rows.Select(row => row.Index), Is.EqualTo(Enumerable.Range(0, items.Count)), "every item has one row");
             Assert.That(listDifferences, Is.Empty, "every item has the verdict of the list, flips aside");
-            Assert.That(pathDifferences, Is.Empty, "every item has the same verdict on both paths");
             Assert.That(run.Stats.Pooled, Is.GreaterThan(items.Count * 9 / 10), "the pool answered for the items, not the fresh path");
+            Assert.That(failed, Is.Empty, "every accepted item is accepted again and exported, and the pre-check accepts its export");
+            Assert.That(leaks, Is.Empty, "no kept message names the machine");
         });
     }
 
@@ -154,11 +152,12 @@ public sealed class ProofPoolGoldenTests
         var items = ProofLeanGolden.Items(folder).Where(item => item.Item != null && item.Expected is not ("timeout" or "memout")).Take(FAULT_ITEMS).ToList();
         var progress = new ProofPoolProgressKiller(FAULT_AT);
         var run = Run(items, folder, progress);
-        var fresh = ProofLeanGolden.Fresh(m_setup);
         ProofLeanGolden.Remove(folder);
 
-        var differences = items.Zip(run.Rows).Where(pair => ProofLeanGolden.Word(pair.Second.Result) != ProofLeanGolden.Word(fresh.Results[pair.First.Id]))
-            .Select(pair => $"{pair.First.Id}: {ProofLeanGolden.Word(pair.Second.Result)} on the {pair.Second.Path} path, {ProofLeanGolden.Word(fresh.Results[pair.First.Id])} fresh").ToList();
+        var differences = items.Zip(run.Rows)
+            .Where(pair => ProofLeanGolden.Word(pair.Second.Result) != pair.First.Expected
+                && !ProofLeanGolden.IsFlip(pair.First.Expected, ProofLeanGolden.Word(pair.Second.Result), pair.Second.Result, pair.First.Row))
+            .Select(pair => $"{pair.First.Id}: {ProofLeanGolden.Word(pair.Second.Result)} on the {pair.Second.Path} path, {pair.First.Expected} in the list").ToList();
         TestContext.Out.WriteLine($"{items.Count} items in {run.Seconds:F0} s; ended from outside: {progress.Killed}; {run.Stats.Describe()}");
         differences.ForEach(difference => TestContext.Out.WriteLine("  " + difference));
 
@@ -169,7 +168,7 @@ public sealed class ProofPoolGoldenTests
             Assert.That(progress.Finished.Order(), Is.EqualTo(Enumerable.Range(0, items.Count)), "every item was done once");
             Assert.That(run.Rows.Where(row => row.Path == ProofPoolPath.Fresh).Select(row => row.Ending), Is.EqualTo(new[] { ProofPoolEnding.Exited }),
                 "the item the process held, and no other, ran again in a fresh process");
-            Assert.That(differences, Is.Empty, "each item has the verdict it has on the fresh path");
+            Assert.That(differences, Is.Empty, "each item has the verdict of the list");
         });
     }
 
@@ -188,7 +187,19 @@ public sealed class ProofPoolGoldenTests
         });
     }
 
-    private static void WriteRows(List<ProofLeanGoldenItem> items, ProofPoolRun run)
+    private static void PrintExports(int chosen, int accepted, List<ProofLeanExportResult> exports, double seconds)
+    {
+        var again = exports.Where(export => export.Check != null).Select(export => export.Check!.Seconds).Order().ToList();
+        var whole = exports.Where(export => export.Check != null).Select(export => export.Check!.Seconds + export.Seconds).Order().ToList();
+        TestContext.Out.WriteLine($"the pool path's exports: {chosen} of {accepted} accepted items run again alone and exported in {seconds:F0} s; {ProofLeanGoldenExports.Describe(exports)}");
+        if (again.Count > 0)
+        {
+            TestContext.Out.WriteLine($"an item's run again, which writes its module, seconds: median {again[again.Count / 2]:F1}, 90th percentile {again[again.Count * 9 / 10]:F1}, most {again[^1]:F1}");
+            TestContext.Out.WriteLine($"an item's export on the pool path in all (its run again and the exporter), seconds: median {whole[whole.Count / 2]:F1}, 90th percentile {whole[whole.Count * 9 / 10]:F1}, most {whole[^1]:F1}");
+        }
+    }
+
+    private static void WriteRows(List<ProofLeanGoldenItem> items, ProofPoolRun run, IReadOnlyDictionary<string, ProofLeanExportResult> exports)
     {
         if (Environment.GetEnvironmentVariable(ProofLeanData.POOL_ROWS_VARIABLE) is not { Length: > 0 } path)
             return;
@@ -197,7 +208,7 @@ public sealed class ProofPoolGoldenTests
         using var writer = new StreamWriter(path, append: false, new UTF8Encoding(false));
         foreach (var (item, row) in items.Zip(run.Rows).OrderBy(pair => pair.First.Id, StringComparer.Ordinal))
         {
-            writer.Write(JsonSerializer.Serialize(new Dictionary<string, object?>
+            var fields = new Dictionary<string, object?>
             {
                 ["id"] = item.Id,
                 ["expected"] = item.Expected,
@@ -212,7 +223,12 @@ public sealed class ProofPoolGoldenTests
                 ["value_hash"] = row.Result.ValueHash?.ToString(),
                 ["seconds"] = Math.Round(row.Result.Seconds, 3),
                 ["private_memory"] = row.Path == ProofPoolPath.Pool ? row.Result.PeakMemory : null
-            }));
+            };
+            var export = exports.GetValueOrDefault(item.Id);
+            fields["again_verdict"] = export?.Check == null ? null : ProofLeanGolden.Word(export.Check);
+            fields["again_seconds"] = export?.Check == null ? null : Math.Round(export.Check.Seconds, 3);
+            ProofLeanGoldenExports.Fields(export, fields);
+            writer.Write(JsonSerializer.Serialize(fields));
             writer.Write('\n');
         }
     }
