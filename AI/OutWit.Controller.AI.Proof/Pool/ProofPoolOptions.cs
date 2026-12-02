@@ -16,8 +16,9 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// soon as its own memory is <see cref="RecycleGrowth"/> (1 GiB) above what it held after the
 /// import, whichever comes first: on Linux the count decides as a rule, on Windows the memory,
 /// after 75-120 items. A new process imports the profile again (2-3.5 s on Linux, 6-8 s on
-/// Windows), about 2 % of a process's time at most. A pooled process is thus never more than
-/// 1 GiB above its import, which the degree counts (<see cref="OutWit.Controller.AI.Proof.Degree.ProofDegree"/>).
+/// Windows), about 2 % of a process's time at most. A pooled process is thus ended once it is
+/// 1 GiB above its import, and the degree counts each process with that growth
+/// (<see cref="OutWit.Controller.AI.Proof.Degree.ProofDegree"/>).
 /// </para>
 /// </summary>
 internal sealed class ProofPoolOptions
