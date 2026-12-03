@@ -26,7 +26,8 @@ on:
       - 'Grid/**'
       - 'Build/**'
       - 'nuget.config'
-      - '.github/workflows/ai-verify.yml'
+      # Every one: the tests of the supply chain read them all.
+      - '.github/workflows/**'
   push:
     branches: [main, ai-controllers]
     paths:
@@ -34,7 +35,8 @@ on:
       - 'Grid/**'
       - 'Build/**'
       - 'nuget.config'
-      - '.github/workflows/ai-verify.yml'
+      # Every one: the tests of the supply chain read them all.
+      - '.github/workflows/**'
 
 # The jobs read the repository and nothing else: they build and test, and publish nothing.
 permissions:
