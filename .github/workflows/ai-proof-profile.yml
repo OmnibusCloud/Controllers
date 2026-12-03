@@ -28,6 +28,15 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # memory, so Lean's version, the controller's module, the pool's program and an item with one small
 # import run there (and on the others too).
 #
+# The jobs "activities" are a node as the engine runs it: the controller's module is loaded by the
+# engine's own plugin loader, and packages go to it by a script, references out, blobs fetched, references
+# back. On Linux and Windows forty golden items are checked against the real profile, their challenges
+# exported and the accepted ones confirmed, with the verdicts and the exports the golden jobs of "AI Proof"
+# have; a cancel in the middle must leave no process. On those and on macOS, where the runner cannot hold
+# the library, the toolchain's comparator judges two exports with nothing on its path but the toolchain and
+# the controller's own small program, and the machine's benchmark gives its rate. The log states how long
+# each activity took on each platform.
+#
 # The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
 # is not a required check.
 #
@@ -53,21 +62,17 @@ on:
     branches: [main]
     paths:
       - 'AI/OutWit.Controller.AI.Proof.Assets/**'
-      - 'AI/OutWit.Controller.AI.Proof/Profile/**'
-      - 'AI/OutWit.Controller.AI.Proof/Lean/**'
-      - 'AI/OutWit.Controller.AI.Proof/Processes/**'
-      - 'AI/OutWit.Controller.AI.Proof/Pool/**'
+      - 'AI/OutWit.Controller.AI.Proof/**'
       - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Node/**'
       - '.github/workflows/ai-proof-profile.yml'
   # The same paths as above.
   pull_request:
     paths:
       - 'AI/OutWit.Controller.AI.Proof.Assets/**'
-      - 'AI/OutWit.Controller.AI.Proof/Profile/**'
-      - 'AI/OutWit.Controller.AI.Proof/Lean/**'
-      - 'AI/OutWit.Controller.AI.Proof/Processes/**'
-      - 'AI/OutWit.Controller.AI.Proof/Pool/**'
+      - 'AI/OutWit.Controller.AI.Proof/**'
       - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Node/**'
       - '.github/workflows/ai-proof-profile.yml'
 
 # A newer commit of a pull request makes the run of the older one pointless.
@@ -403,6 +408,7 @@ jobs:
           program="$(ls -d "$PROOF_PROFILE_ROOT"/parts/repl-*/files/repl*)"
           for text in "$PROOF_PROFILE_ROOT" "$(echo "$PROOF_PROFILE_ROOT" | tr / '\\')" staging /home/runner runneradmin /Users/runner; do
             echo "$(grep -a -c -F -- "$text" "$program" || true) lines of the program hold: $text"
+            echo "$(grep -a -c -F -- "$text" "$(ls -d "$PROOF_PROFILE_ROOT"/parts/which-*/files/which*)" || true) lines of the comparator's hold it"
           done
           if [ "$RUNNER_OS" = macOS ]; then otool -l "$program" | grep -A2 LC_RPATH || true; otool -L "$program" | head -20; fi
 
@@ -416,7 +422,7 @@ jobs:
           grep -q "^Library: what the store held of it is not whole (.*Mathlib/Logic/Relator.olean)): it is made again" "$RUNNER_TEMP/repair.log"
           grep -q ", $ASSET_BYTES bytes fetched$" "$RUNNER_TEMP/repair.log"
           $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
-          [ "$(ls "$PROOF_PROFILE_ROOT/parts" | wc -l | tr -d ' ')" = 4 ]
+          [ "$(ls "$PROOF_PROFILE_ROOT/parts" | wc -l | tr -d ' ')" = 5 ]
 
       - name: Test
         env:
@@ -464,7 +470,7 @@ jobs:
             $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/next.log"
             grep -q "$1" "$RUNNER_TEMP/next.log" || { echo "::error::it does not say: $1"; exit 1; }
             grep -q '^held; ' "$RUNNER_TEMP/next.log"
-            [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 4 ]
+            [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 5 ]
             $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
           }
           killed Toolchain:Fetch:50%
@@ -478,14 +484,95 @@ jobs:
           whole '^Loop Build: '
           echo "PROOF_PROFILE_ROOT=$root" >> "$GITHUB_ENV"
 
-      # The two small programs are built from the toolchain and the assembly alone: in a network of its own,
-      # which has nothing but a loopback, the build must succeed.
-      - name: The module and the pool's program built without a network
+      # The module and the two small programs are built from the toolchain and the assembly alone: in a network
+      # of its own, which has nothing but a loopback, the build must succeed.
+      - name: The module and the two programs built without a network
         if: runner.os == 'Linux'
         run: |
-          python3 -I -c "import glob,shutil,sys; [shutil.rmtree(part) for part in glob.glob(sys.argv[1] + '/parts/witproof-*') + glob.glob(sys.argv[1] + '/parts/repl-*')]" "$PROOF_PROFILE_ROOT"
+          python3 -I -c "import glob,shutil,sys; [shutil.rmtree(part) for part in glob.glob(sys.argv[1] + '/parts/witproof-*') + glob.glob(sys.argv[1] + '/parts/repl-*') + glob.glob(sys.argv[1] + '/parts/which-*')]" "$PROOF_PROFILE_ROOT"
           sudo unshare --net bash -c "ip link set lo up; ! timeout 10 curl -sS https://github.com > /dev/null; exec sudo -u $(id -un) env PATH='$PATH' HOME='$HOME' DOTNET_ROOT='${DOTNET_ROOT:-}' \
             $PREPARE --root '$PROOF_PROFILE_ROOT' --library '$PROOF_PROFILE_LIBRARY'" | tee "$RUNNER_TEMP/alone.log"
           grep -q '^Module Build: ' "$RUNNER_TEMP/alone.log"
           grep -q '^Loop Build: ' "$RUNNER_TEMP/alone.log"
+          grep -q '^Which Build: ' "$RUNNER_TEMP/alone.log"
           grep -q '^held; .*, 0 bytes fetched$' "$RUNNER_TEMP/alone.log"
+
+  # The activities as the engine runs them, on a node of its own for each platform. The store is prepared
+  # where the controller looks for it on a host that has no cache storage: under the host's temp storage.
+  activities:
+    needs: [compare, golden]
+    if: ${{ !cancelled() && needs.golden.result == 'success' && needs.compare.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, golden: true }
+          - { os: windows-2022, platform: win-x64, golden: true }
+          - { os: macos-15, platform: osx-arm64, golden: false }
+    name: activities (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: matrix.golden
+        with:
+          name: proof-mathlib
+          path: ${{ runner.temp }}/asset
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: matrix.golden
+        with:
+          name: profile-golden-items
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: The store, as a node prepares it
+        env:
+          GOLDEN: ${{ matrix.golden }}
+        run: |
+          . "$RECIPE/pins.env"
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          root="$(native "$RUNNER_TEMP")/n"
+          echo "PROOF_NODE_ROOT=$root" >> "$GITHUB_ENV"
+          if [ "$GOLDEN" = true ]; then use=(--library "$(native "$RUNNER_TEMP")/asset/$ASSET_FILE"); else use=(--use Confirm); fi
+          dotnet "$TESTS/bin/Release/net10.0/OutWit.Controller.AI.Proof.Tests.dll" prepare --root "$root/temp/proof-store" "${use[@]}"
+
+      - name: Test
+        env:
+          GOLDEN: ${{ matrix.golden }}
+        run: |
+          set -o pipefail
+          run() {
+            log="$RUNNER_TEMP/$1.log"
+            dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=$1" --logger "console;verbosity=detailed" | tee "$log"
+            passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+            [ "${passed:-0}" = "$2" ] || { echo "::error::the filter $1 passed ${passed:-no} test(s), not $2"; exit 1; }
+          }
+          run LeanNodeSmall 3
+          if [ "$GOLDEN" = true ]; then run LeanNodeGolden 6; fi

@@ -24,12 +24,18 @@ internal static class ProofLeanGolden
     /// <summary>The rule of the items made with an added axiom, which the layer refuses.</summary>
     public const string MADE_AXIOM = "axiom";
 
-    private const long BUDGET = 400_000;
+    /// <summary>The rule of the items made with a memory cap of their own.</summary>
+    public const string MEMOUT_RULE = "memout";
+
+    /// <summary>How the rules of the items made with a budget of their own begin.</summary>
+    public const string BUDGET_RULES = "budget_";
+
+    /// <summary>The set's budget, in thousands of heartbeats.</summary>
+    public const long BUDGET = 400_000;
+
     private const string OPEN = "open ";
     private const string TIMEOUT = "timeout";
     private const string MEMOUT = "memout";
-    private const string MEMOUT_RULE = "memout";
-    private const string BUDGET_RULES = "budget_";
 
     /// <summary>A flip: an item that ends this close to its budget, as a share of it, may land on either side.</summary>
     private const double FLIP_SHARE = 0.001;
@@ -60,8 +66,7 @@ internal static class ProofLeanGolden
     public static List<ProofLeanGoldenItem> Items(string folder)
     {
         var listed = Listed();
-        var texts = File.ReadLines(ProofLangData.RequireGolden()).Select(line => JsonDocument.Parse(line).RootElement.Clone());
-        var order = texts.OrderBy(item => Sha(Text(item, "id")), StringComparer.Ordinal).ToList();
+        var order = Texts();
         if (ProofLeanData.Limit() > 0)
             order = order.Take(ProofLeanData.Limit()).ToList();
 
@@ -70,6 +75,21 @@ internal static class ProofLeanGolden
         order = order.Where((_, index) => index % parts == part - 1).ToList();
 
         return order.Select(item => Prepare(item, listed[Text(item, "id")], folder)).ToList();
+    }
+
+    /// <summary>The items' own texts in their mixed order, as the dataset has them.</summary>
+    /// <returns>The items.</returns>
+    public static List<JsonElement> Texts()
+    {
+        return [.. File.ReadLines(ProofLangData.RequireGolden()).Select(line => JsonDocument.Parse(line).RootElement.Clone()).OrderBy(item => Sha(Text(item, "id")), StringComparer.Ordinal)];
+    }
+
+    /// <summary>An <c>open</c> entry as an item of a package has it: the dataset writes the command.</summary>
+    /// <param name="line">The dataset's line.</param>
+    /// <returns>The entry.</returns>
+    public static string Open(string line)
+    {
+        return line.StartsWith(OPEN, StringComparison.Ordinal) ? line[OPEN.Length..] : line;
     }
 
     /// <summary>
@@ -194,7 +214,7 @@ internal static class ProofLeanGolden
         var entries = new List<ProofLangOpen>();
         foreach (var line in item.GetProperty("opens").EnumerateArray().Select(open => open.GetString()!))
         {
-            var entry = ProofLangSanitizer.Open(line.StartsWith(OPEN, StringComparison.Ordinal) ? line[OPEN.Length..] : line);
+            var entry = ProofLangSanitizer.Open(Open(line));
             if (!entry.IsAccepted)
                 return new ProofLeanGoldenItem { Id = id, Row = row, Refusal = entry.Refusal.Code };
 

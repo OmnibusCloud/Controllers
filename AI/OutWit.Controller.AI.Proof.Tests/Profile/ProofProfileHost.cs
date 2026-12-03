@@ -9,11 +9,12 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 /// node's client runs it. Two can run at once, and one can end itself in the middle of a step as a
 /// client that is killed does: at once, with nothing cleaned up.
 /// <code>
-/// dotnet OutWit.Controller.AI.Proof.Tests.dll prepare --root FOLDER [--library FILE] [--kill PART:STAGE:WHEN]
+/// dotnet OutWit.Controller.AI.Proof.Tests.dll prepare --root FOLDER [--library FILE] [--use Check|Confirm] [--kill PART:STAGE:WHEN]
 /// dotnet OutWit.Controller.AI.Proof.Tests.dll prepare --root FOLDER --sample ADDRESS [--kill PART:STAGE:WHEN]
 /// </code>
 /// The first form prepares the <c>check</c> profile; with a file, the library's archive comes from it
-/// through a server on the loopback address, held to the same pins. The second prepares the small
+/// through a server on the loopback address, held to the same pins; for confirmations alone it needs no
+/// library. The second prepares the small
 /// profile of the tests, from a test's server, with stand-ins of the toolchain's programs. WHEN is a
 /// share of the step's bytes (<c>50%</c>) or a time after the step began (<c>3s</c>). It writes the
 /// report, and ends with 0 when the profile is held.
@@ -36,7 +37,7 @@ internal static class ProofProfileHost
     {
         if (arguments.Length < 3)
         {
-            Console.Error.WriteLine("prepare --root FOLDER [--library FILE | --sample ADDRESS] [--kill PART:STAGE:WHEN]");
+            Console.Error.WriteLine("prepare --root FOLDER [--library FILE | --sample ADDRESS] [--use Check|Confirm] [--kill PART:STAGE:WHEN]");
             return 64;
         }
 
@@ -49,7 +50,8 @@ internal static class ProofProfileHost
         var preparation = new ProofProfilePreparation(set, store, fetcher, sample == null ? null : new ProofProfileToolsFake(sample));
 
         var watch = Stopwatch.StartNew();
-        using var answer = await preparation.RunAsync(Progress(options.GetValueOrDefault("--kill")), CancellationToken.None);
+        var use = Enum.Parse<ProofProfileUse>(options.GetValueOrDefault("--use", nameof(ProofProfileUse.Check)));
+        using var answer = await preparation.RunAsync(Progress(options.GetValueOrDefault("--kill")), CancellationToken.None, use);
         foreach (var line in answer.Report.Lines())
             Console.WriteLine(line);
 
