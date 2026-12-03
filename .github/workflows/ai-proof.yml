@@ -147,6 +147,29 @@ jobs:
         shell: bash
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
+      # The scripts package: the bundled scripts and the consumer's targets, nothing else; and a project that
+      # takes the package has the scripts in its @Scripts folder, where a server reads them.
+      - name: The scripts package, and a project that takes it
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          scripts=AI/OutWit.Controller.AI.Proof/Scripts
+          feed="$RUNNER_TEMP/proof-scripts"
+          dotnet pack AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj -c Release -o "$feed"
+          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/ProofPreflight.wit', 'content/scripts/ProofPrepareProfile.wit', 'content/scripts/ProofRuntimeDiagnostics.wit', 'build/OutWit.Controller.AI.Proof.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$feed"/OutWit.Controller.AI.Proof.Scripts.*.nupkg
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj)"
+          consumer="$RUNNER_TEMP/proof-consumer"
+          mkdir -p "$consumer"
+          cat > "$consumer/Consumer.csproj" << EOF
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+            <ItemGroup><PackageReference Include="OutWit.Controller.AI.Proof.Scripts" Version="[$version]" /></ItemGroup>
+          </Project>
+          EOF
+          echo "<configuration><packageSources><clear /><add key=\"local\" value=\"$feed\" /></packageSources></configuration>" > "$consumer/nuget.config"
+          NUGET_PACKAGES="$RUNNER_TEMP/proof-consumer-packages" dotnet build "$consumer/Consumer.csproj" -c Release
+          diff -r "$scripts" "$consumer/bin/Release/net10.0/@Scripts"
+
       # Everything but the real exports, the real texts and Lean, which have jobs of their own below.
       # The log states what the fuzzes reached and how long the measured tests took on this platform.
       - name: Test

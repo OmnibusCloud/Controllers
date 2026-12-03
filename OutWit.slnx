@@ -89,6 +89,7 @@
     <Project Path="AI/OutWit.Controller.AI.Smt.Live/Tests/OutWit.Controller.AI.Smt.Live.Tests.csproj" />
     <Project Path="AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj" />
     <Project Path="AI/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj" />
+    <Project Path="AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj" />
     <Project Path="AI/OutWit.Controller.AI.Proof.Tests/OutWit.Controller.AI.Proof.Tests.csproj" />
   </Folder>
   <Folder Name="/Tools/">
