@@ -125,6 +125,16 @@ public sealed class ProofEngineTests
     }
 
     [Test]
+    public async Task APackageHandedToANodeComesBackTest()
+    {
+        var package = await ItemsAsync(ProofNodeRig.Items(3));
+        var answer = await m_engine.HandAsync(CHECK, package);
+
+        Assert.That(ProofNodeRig.Rows<ProofCheckRowData>(m_engine.Blobs, answer, ProofPackageKind.Rows).Select(row => row.Row.Verdict), Is.EqualTo(Enumerable.Repeat(ProofResultWords.ACCEPTED, 3)));
+        Assert.That(answer.Ticket, Is.EqualTo(package.Ticket));
+    }
+
+    [Test]
     public async Task APackageANodeDoesNotTakeComesBackWithItsCodeTest()
     {
         var good = await ItemsAsync(ProofNodeRig.Items(2));

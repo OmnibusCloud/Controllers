@@ -85,6 +85,23 @@ internal sealed class ProofEngineRig : IDisposable
         return ShareAsync(CONFIRM, packages);
     }
 
+    /// <summary>
+    /// Hands one package to a node as a server does: an activity, its variables, and the name of what comes
+    /// back. The engine's local host stops a job after 300 seconds, which a server's host does not do, and a
+    /// node takes longer for a package of real proofs.
+    /// </summary>
+    /// <param name="activity">The activity's name.</param>
+    /// <param name="package">The package's reference.</param>
+    /// <returns>The node's answer.</returns>
+    public async Task<ProofResultBatchData> HandAsync(string activity, ProofBatchData package)
+    {
+        var job = Engine.Compile($"Job:ProofPackage(ProofBatch:package) {{ ProofResultBatch:result = {activity}(package); }}");
+        job.UpdateParameters(package);
+        var (status, variables) = await Node.Process(Guid.NewGuid(), job.Activities.Single(), job.Variables, ["result"]);
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        return (ProofResultBatchData)variables.Single().Value!;
+    }
+
     /// <summary>Makes the profile ready.</summary>
     /// <param name="profile">The profile's id.</param>
     /// <returns>What it took.</returns>

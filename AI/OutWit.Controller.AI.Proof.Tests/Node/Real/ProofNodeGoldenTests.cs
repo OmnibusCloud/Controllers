@@ -12,7 +12,7 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Proof.Tests.Node.Real;
 
 /// <summary>
-/// The golden package through the engine to a node that has the real profile: forty items go out as one blob
+/// The golden package through the engine's node on the real profile: forty items go out as one blob
 /// and come back with the verdicts of the committed list and the exports the golden jobs made; their
 /// challenges' exports are the golden jobs' too; every accepted item is confirmed; a cancel in the middle ends
 /// every process; and the machine's benchmark judges its fixed set as it must. How long each took is written.
@@ -53,15 +53,15 @@ public sealed class ProofNodeGoldenTests
         m_items = ProofNodeGolden.Items();
         m_prepared = await m_engine.PrepareAsync(ProofProfilePins.ID);
 
-        m_rows = await RunAsync<ProofItemData, ProofCheckRowData>("CheckBatch", ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.CHECK, m_items, item => item.Index, m_engine.CheckAsync);
+        m_rows = await RunAsync<ProofItemData, ProofCheckRowData>("Proof.CheckBatch", ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.CHECK, m_items, item => item.Index);
 
         var challenges = ProofNodeChain.Challenges(m_items);
-        m_challenges = await RunAsync<ProofChallengeEntryData, ProofChallengeRowData>("ChallengeExport", ProofPackageKind.Challenges, ProofPackageKind.ChallengeRows, ProofResultWords.CHALLENGE_EXPORT,
-            challenges, entry => entry.Index, m_engine.ExportAsync);
+        m_challenges = await RunAsync<ProofChallengeEntryData, ProofChallengeRowData>("Proof.ChallengeExport", ProofPackageKind.Challenges, ProofPackageKind.ChallengeRows, ProofResultWords.CHALLENGE_EXPORT,
+            challenges, entry => entry.Index);
 
         var confirmations = ProofNodeChain.Confirmations(m_items, m_rows, m_challenges);
-        m_confirmed = await RunAsync<ProofConfirmEntryData, ProofConfirmRowData>("ConfirmBatch", ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows, ProofResultWords.CONFIRM,
-            confirmations, entry => entry.Index, m_engine.ConfirmAsync);
+        m_confirmed = await RunAsync<ProofConfirmEntryData, ProofConfirmRowData>("Proof.ConfirmBatch", ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows, ProofResultWords.CONFIRM,
+            confirmations, entry => entry.Index);
     }
 
     [OneTimeTearDown]
@@ -189,15 +189,19 @@ public sealed class ProofNodeGoldenTests
 
     #region Tools
 
-    private async Task<List<TRow>> RunAsync<TEntry, TRow>(string activity, ProofPackageKind kind, ProofPackageKind rows, string verification, IReadOnlyCollection<TEntry> entries, Func<TEntry, int> index,
-        Func<ProofBatchData[], Task<List<ProofResultBatchData>>> run) where TEntry : class where TRow : class
+    private async Task<List<TRow>> RunAsync<TEntry, TRow>(string activity, ProofPackageKind kind, ProofPackageKind rows, string verification, IReadOnlyCollection<TEntry> entries, Func<TEntry, int> index)
+        where TEntry : class where TRow : class
     {
         var package = await PackageAsync(kind, verification, entries, index);
         var blobs = m_engine.Blobs.Count;
+        var lines = m_engine.Log.Lines.Count;
         var watch = Stopwatch.StartNew();
-        var answer = (await run([package])).Single();
+        var answer = await m_engine.HandAsync(activity, package);
         m_times.Add($"{activity}: {entries.Count} entries in {watch.Elapsed.TotalSeconds:F0} s at degree {answer.Degree}; the package {package.EntriesBytes >> 10} KiB, its rows {answer.SizeBytes >> 10} KiB and {m_engine.Blobs.Count - blobs - 1} exports; "
             + $"a process's peak {answer.PeakBytes >> 20} MiB; {answer.Kills} ended by a cap, {answer.Restarts} pooled ones started again {answer.FaultCode}");
+        m_times.AddRange(m_engine.Log.Lines.Skip(lines).Select(line => line.Text).Where(line => line.StartsWith("Proof: ", StringComparison.Ordinal)).Select(line => "    " + line));
+        TestContext.Progress.WriteLine(string.Join('
+', m_times));
         return ProofNodeRig.Rows<TRow>(m_engine.Blobs, answer, rows);
     }
 
