@@ -17,21 +17,21 @@ internal sealed class ProofProfileTools : IProofProfileTools
     /// <summary>The wall-clock cap of unpacking one batch of packed files: seconds on any machine that can hold the profile.</summary>
     public static readonly TimeSpan UNPACK_CAP = TimeSpan.FromMinutes(15);
 
-    /// <summary>The wall-clock cap of the loop's build.</summary>
-    public static readonly TimeSpan LOOP_CAP = TimeSpan.FromMinutes(30);
+    /// <summary>The wall-clock cap of a program's build: the loop's takes seconds to minutes.</summary>
+    public static readonly TimeSpan BUILD_CAP = TimeSpan.FromMinutes(30);
 
     /// <summary>The memory cap of unpacking, of the whole tree.</summary>
     public const long UNPACK_MEMORY = 4L << 30;
 
-    /// <summary>The memory cap of the loop's build, of the whole tree.</summary>
-    public const long LOOP_MEMORY = 8L << 30;
+    /// <summary>The memory cap of a program's build, of the whole tree.</summary>
+    public const long BUILD_MEMORY = 8L << 30;
 
     /// <summary>
-    /// How many modules the loop's build compiles at once, whatever the machine's cores: each is a process
-    /// that maps Lean's own library, so the figure bounds the build's memory, and its eleven modules
+    /// How many modules a program's build compiles at once, whatever the machine's cores: each is a process
+    /// that maps Lean's own library, so the figure bounds the build's memory, and the loop's eleven modules
     /// take seconds either way.
     /// </summary>
-    public const int LOOP_THREADS = 2;
+    public const int BUILD_THREADS = 2;
 
     private const int SAID = 1024;
 
@@ -56,18 +56,34 @@ internal sealed class ProofProfileTools : IProofProfileTools
     /// <inheritdoc />
     public ProofProfileToolRun BuildLoop(ProofLeanSetup toolchain, string source, string home, string program, CancellationToken token)
     {
+        return Build(toolchain, ProofProfileLoopSource.PROGRAM, source, home, program, token);
+    }
+
+    /// <inheritdoc />
+    public ProofProfileToolRun BuildWhich(ProofLeanSetup toolchain, string source, string home, string program, CancellationToken token)
+    {
+        return Build(toolchain, ProofProfilePartWhich.NAME, source, home, program, token);
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>Builds one program of a folder of sources with <c>lake</c>, and puts it where it is wanted.</summary>
+    private static ProofProfileToolRun Build(ProofLeanSetup toolchain, string name, string source, string home, string program, CancellationToken token)
+    {
         var environment = new Dictionary<string, string>(ProofLeanEnvironment.For(Bare(toolchain), home, ""), StringComparer.Ordinal)
         {
             // Lake builds with what is in the folder: no cache of the machine's or the user's, no network.
             ["LAKE_CACHE_DIR"] = "",
             ["LAKE_NO_CACHE"] = "true",
             ["LAKE_ARTIFACT_CACHE"] = "false",
-            ["LEAN_NUM_THREADS"] = LOOP_THREADS.ToString(CultureInfo.InvariantCulture),
+            ["LEAN_NUM_THREADS"] = BUILD_THREADS.ToString(CultureInfo.InvariantCulture),
             [ProofLeanEnvironment.LEAN_SYSROOT] = toolchain.Root
         };
         environment.Remove(ProofLeanEnvironment.LEAN_PATH);
 
-        var run = Run(toolchain, "lake", ["build", ProofProfileLoopSource.PROGRAM], source, environment, LOOP_CAP, LOOP_MEMORY, token);
+        var run = Run(toolchain, "lake", ["build", name], source, environment, BUILD_CAP, BUILD_MEMORY, token);
         if (!run.Succeeded)
             return run;
 
@@ -78,10 +94,6 @@ internal sealed class ProofProfileTools : IProofProfileTools
         File.Move(built, program);
         return run;
     }
-
-    #endregion
-
-    #region Tools
 
     private static ProofProfileToolRun Run(ProofLeanSetup toolchain, string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment,
         TimeSpan cap, long memory, CancellationToken token)

@@ -33,6 +33,12 @@
     <EmbeddedResource Include="Profile\Repl\**\*" LogicalName="OutWit.Controller.AI.Proof.Profile.Repl/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- And the sources of the program the toolchain's comparator asks on its path (ProofProfilePartWhich),
+       the controller's own. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Profile\Which\*" LogicalName="OutWit.Controller.AI.Proof.Profile.Which/%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- zstd, which the official Lean releases are compressed with: the managed port the model package
        reads compressed exports with, at the same version. A node loads a module with only the
        assemblies the host provides, so it is staged into the module beside the controller. -->

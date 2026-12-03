@@ -79,6 +79,17 @@ internal sealed class ProofProfileToolsFake : IProofProfileTools
         return new ProofProfileToolRun { Seconds = 0.1 };
     }
 
+    /// <inheritdoc />
+    public ProofProfileToolRun BuildWhich(ProofLeanSetup toolchain, string source, string home, string program, CancellationToken token)
+    {
+        Whiches++;
+        if (Before?.Invoke(nameof(BuildWhich), token) is { } failure)
+            return new ProofProfileToolRun { Failure = failure };
+
+        File.WriteAllText(program, "built from " + ProofProfileList.Of(source, null, token).Sha256);
+        return new ProofProfileToolRun { Seconds = 0.1 };
+    }
+
     #endregion
 
     #region Properties
@@ -94,6 +105,9 @@ internal sealed class ProofProfileToolsFake : IProofProfileTools
 
     /// <summary>How often the loop was built.</summary>
     public int Loops { get; private set; }
+
+    /// <summary>How often the program that answers the comparator was built.</summary>
+    public int Whiches { get; private set; }
 
     #endregion
 }

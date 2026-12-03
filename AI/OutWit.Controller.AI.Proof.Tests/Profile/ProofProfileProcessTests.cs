@@ -64,7 +64,7 @@ public sealed class ProofProfileProcessTests
             Assert.That(output, Does.Contain(said));
             Assert.That(m_server.Sent - sent, Is.LessThan(m_sample.ToolchainArchive.Length + m_sample.LibraryArchive.Length), "not from the start");
             Assert.That(Directory.GetFileSystemEntries(m_folder.In("store", "staging")), Is.Empty, "what the killed one left half made is gone");
-            Assert.That(new ProofProfileStore(new ProofProfileRootFixed(m_folder.In("store"))).Held(), Has.Count.EqualTo(4));
+            Assert.That(new ProofProfileStore(new ProofProfileRootFixed(m_folder.In("store"))).Held(), Has.Count.EqualTo(5));
         });
     }
 
@@ -78,7 +78,7 @@ public sealed class ProofProfileProcessTests
             Assert.That(both.Select(run => run.Code), Is.All.Zero, string.Join(Environment.NewLine, both.Select(run => run.Output)));
             Assert.That(m_server.Requests, Has.Count.EqualTo(2), "each archive once");
             Assert.That(both.Count(run => run.Output.Contains(" 0 bytes fetched", StringComparison.Ordinal)), Is.EqualTo(1), "one of them found everything held");
-            Assert.That(Directory.GetDirectories(m_folder.In("store", "parts")), Has.Length.EqualTo(4));
+            Assert.That(Directory.GetDirectories(m_folder.In("store", "parts")), Has.Length.EqualTo(5));
         });
     }
 

@@ -25,10 +25,17 @@ internal sealed class ProofProfileRootTemp : IProofProfileRoot
     /// <param name="storage">The host's temp storage.</param>
     /// <exception cref="ArgumentNullException">The storage is null.</exception>
     public ProofProfileRootTemp(IWitTempStorage storage)
+        : this((storage ?? throw new ArgumentNullException(nameof(storage))).RootPath)
     {
-        ArgumentNullException.ThrowIfNull(storage);
+    }
 
-        Folder = Path.Combine(Path.GetFullPath(storage.RootPath), NAME);
+    /// <summary>
+    /// Takes the folder under a temporary folder.
+    /// </summary>
+    /// <param name="rootPath">The temporary folder: the root of a host's temp storage.</param>
+    public ProofProfileRootTemp(string rootPath)
+    {
+        Folder = Path.Combine(Path.GetFullPath(rootPath), NAME);
     }
 
     #endregion
