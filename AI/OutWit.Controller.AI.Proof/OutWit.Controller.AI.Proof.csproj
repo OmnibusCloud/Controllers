@@ -25,10 +25,30 @@
     <EmbeddedResource Include="Lean\WitProof.lean" LogicalName="OutWit.Controller.AI.Proof.Lean.WitProof.lean" />
   </ItemGroup>
 
-  <!-- What the controller runs of others on a node and does not carry (the read-eval-print loop a
-       pooled process runs, built on the node from its pinned sources), and its terms. A committed
-       file, kept byte for byte on every checkout (.gitattributes), since the module's content digest
-       covers it; a test holds it to the commit the loop is built from and to the licence text it gives. -->
+  <!-- So do the sources of the read-eval-print loop a pooled process runs, and its licence: the files
+       of its repository at the pinned commit (ProofProfileLoopSource), which a node builds without the
+       network. Each goes by its name in the repository; the folders are set apart as the machine that
+       builds writes them, and the reader takes either. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Profile\Repl\**\*" LogicalName="OutWit.Controller.AI.Proof.Profile.Repl/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- zstd, which the official Lean releases are compressed with: the managed port the model package
+       reads compressed exports with, at the same version. A node loads a module with only the
+       assemblies the host provides, so it is staged into the module beside the controller. -->
+  <PropertyGroup>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ControllerModuleAssembly Include="ZstdSharp" />
+  </ItemGroup>
+
+  <!-- What the module carries of others (the sources of the read-eval-print loop a pooled process
+       runs, inside the assembly, and the zstd library), and its terms. A committed file, kept byte for
+       byte on every checkout (.gitattributes), since the module's content digest covers it; a test
+       holds it to the commit the loop is from, to the library's version and to the licence texts it
+       gives. -->
   <ItemGroup>
     <ControllerModuleFile Include="$(MSBuildProjectDirectory)\THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>

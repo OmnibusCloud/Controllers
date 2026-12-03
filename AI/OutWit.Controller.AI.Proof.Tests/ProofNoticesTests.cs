@@ -1,14 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests;
 
 /// <summary>
 /// The controller's third-party notices, held to what they are about: the read-eval-print loop
-/// the pool runs, at the commit the tests build it from (the pins of the tests of the category
-/// Lean), and the licence text they give whole, held to the hash they state for it.
+/// the pool runs, whose sources the assembly carries, at the commit the tests build it from too (the
+/// pins of the tests of the category Lean), the zstd library beside the controller, and the licence
+/// texts they give whole, each held to the hash they state for it.
 /// </summary>
 [TestFixture]
 public sealed class ProofNoticesTests
@@ -17,7 +19,7 @@ public sealed class ProofNoticesTests
 
     private const string NOTICES = "THIRD-PARTY-NOTICES.txt";
     private const string HASH_LINE = "(SHA-256 of that file: ";
-    private const string LICENCE_START = "                                 Apache License\n";
+    private const string RULE = "\n================================================================================\n";
 
     #endregion
 
@@ -34,29 +36,51 @@ public sealed class ProofNoticesTests
         {
             Assert.That(notices, Does.StartWith("THIRD-PARTY NOTICES\nThe module of the OmnibusCloud Proof controller\n"));
             Assert.That(commit, Does.Match("^[0-9a-f]{40}$"));
+            Assert.That(commit, Is.EqualTo(ProofProfileLoopSource.COMMIT), "the sources the assembly carries are from the commit the tests build the loop from");
+            Assert.That(tag, Is.EqualTo(ProofProfileLoopSource.TAG));
             Assert.That(notices, Does.Contain($"  1. Lean REPL (leanprover-community/repl) {tag}: Apache-2.0\n"));
             Assert.That(notices, Does.Contain($"Source:    https://github.com/leanprover-community/repl at {commit} (the tag {tag})\n"));
             Assert.That(notices, Does.Contain($"Text: https://raw.githubusercontent.com/leanprover-community/repl/{commit}/LICENSE\n"));
-            Assert.That(Regex.Matches(notices, @"^\d+\. ", RegexOptions.Multiline), Has.Count.EqualTo(1), "one part");
+            Assert.That(Regex.Matches(notices, @"^\d+\. ", RegexOptions.Multiline), Has.Count.EqualTo(3), "three parts");
         });
     }
 
     [Test]
-    public void TheLicenceIsGivenWholeAndHeldToItsHashTest()
+    public void EveryLicenceIsGivenWholeAndHeldToItsHashTest()
     {
         var notices = Notices();
-        var start = notices.IndexOf(LICENCE_START, StringComparison.Ordinal);
-        Assert.That(start, Is.GreaterThan(0), "the licence text is there");
 
-        var licence = notices[start..^1];
-        var stated = notices[(notices.IndexOf(HASH_LINE, StringComparison.Ordinal) + HASH_LINE.Length)..].Split(')')[0];
+        // A part's text stands between the line of its hash and the next part, or the end.
+        var texts = notices.Split(HASH_LINE).Skip(1)
+            .Select(part => (Stated: part.Split(')')[0], Text: part[(part.IndexOf("\n\n", StringComparison.Ordinal) + 2)..].Split(RULE)[0]))
+            .ToList();
 
         Assert.Multiple(() =>
         {
-            Assert.That(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(licence))), Is.EqualTo(stated));
-            Assert.That(licence, Does.Contain("Version 2.0, January 2004").And.EndWith("limitations under the License.\n"));
-            Assert.That(notices, Does.EndWith(licence + (char)10), "with a line after it");
+            Assert.That(texts, Has.Count.EqualTo(3));
+            foreach (var (stated, text) in texts)
+                Assert.That(Digest(text), Is.EqualTo(stated), text[..60]);
+
+            Assert.That(texts[0].Text, Does.Contain("Version 2.0, January 2004").And.EndWith("limitations under the License.\n"));
+            Assert.That(texts[0].Text, Is.EqualTo(Encoding.UTF8.GetString(ProofProfileLoopSource.Read("LICENSE"))), "the licence the assembly carries with the sources");
+            Assert.That(texts[1].Text, Does.StartWith("MIT License\n"));
+            Assert.That(texts[2].Text, Does.StartWith("BSD License\n").And.Contain("Zstandard"));
             Assert.That(notices, Does.Not.Contain("\r"));
+        });
+    }
+
+    [Test]
+    public void TheNoticesNameTheZstdLibraryAtTheReferencedVersionTest()
+    {
+        var model = Project("OutWit.Controller.AI.Proof.Model");
+        var controller = Project("OutWit.Controller.AI.Proof");
+        var version = Regex.Match(model, "Include=\"ZstdSharp.Port\" Version=\"([^\"]+)\"").Groups[1].Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Notices(), Does.Contain($"  2. ZstdSharp.Port {version}: MIT\n"));
+            Assert.That(controller, Does.Contain("<ControllerModuleAssembly Include=\"ZstdSharp\" />"), "the module carries the library the notices name");
+            Assert.That(Regex.Matches(controller, "<ControllerModuleAssembly "), Has.Count.EqualTo(1), "and no other of others");
         });
     }
 
@@ -67,6 +91,16 @@ public sealed class ProofNoticesTests
     private static string Notices()
     {
         return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI", "OutWit.Controller.AI.Proof", NOTICES), new UTF8Encoding(false));
+    }
+
+    private static string Project(string name)
+    {
+        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI", name, name + ".csproj"));
+    }
+
+    private static string Digest(string text)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
     private static string Pin(string name)
