@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Profile;
 
@@ -77,8 +78,7 @@ internal static class ProofProfileHost
     /// <returns>The process; its output is the caller's to read.</returns>
     public static Process Start(string assembly, string[] arguments)
     {
-        var dotnet = Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-        return Process.Start(new ProcessStartInfo(File.Exists(dotnet) ? Path.GetFullPath(dotnet) : "dotnet", [assembly, .. arguments])
+        return Process.Start(new ProcessStartInfo(ProofProcessPrograms.DotNet(), [assembly, .. arguments])
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         })!;

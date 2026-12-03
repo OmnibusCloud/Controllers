@@ -1,12 +1,14 @@
+using System.Runtime.InteropServices;
 using OutWit.Controller.AI.Proof.Processes;
+using OutWit.Controller.AI.Proof.Tests.Processes;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
 /// <summary>
 /// Programs of the platform the tests run on, for the tests of the process runner: the shell
 /// (<c>cmd.exe</c> on Windows, <c>/bin/sh</c> elsewhere), and for what a shell cannot do, a
-/// program that holds memory (PowerShell on Windows, Perl on Linux and macOS, both on the hosted
-/// build runners).
+/// program that holds memory: on Windows the test assembly itself (<see cref="ProofMemoryHost"/>; PowerShell takes
+/// half a minute and more to start on a hosted build runner), Perl on Linux and macOS.
 /// </summary>
 internal static class ProofProcessPrograms
 {
@@ -40,13 +42,17 @@ internal static class ProofProcessPrograms
     public static ProofProcessRequest Hold(int mebibytes, int seconds, TimeSpan cap)
     {
         if (OperatingSystem.IsWindows())
-        {
-            var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-            return Request(powershell, ["-NoProfile", "-NonInteractive", "-Command",
-                $"$a = New-Object byte[] ({mebibytes}MB); for ($i = 0; $i -lt $a.Length; $i += 4096) {{ $a[$i] = 1 }}; Start-Sleep -Seconds {seconds}"], cap, null);
-        }
+            return Request(DotNet(), [typeof(ProofMemoryHost).Assembly.Location, ProofTestProgram.HOLD, $"{mebibytes}", $"{seconds}"], cap, null);
 
         return Request("/usr/bin/perl", ["-e", $"my $x = 'a' x ({mebibytes} * 1024 * 1024); sleep {seconds};"], cap, null);
+    }
+
+    /// <summary>The program that runs an assembly: the one of the runtime the tests run on.</summary>
+    /// <returns>Its path; its name alone when it is not where it is installed.</returns>
+    public static string DotNet()
+    {
+        var program = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+        return File.Exists(program) ? Path.GetFullPath(program) : "dotnet";
     }
 
     /// <summary>The environment every test program gets: the system's programs on the path, and on Windows the system's folder, which its programs need.</summary>
