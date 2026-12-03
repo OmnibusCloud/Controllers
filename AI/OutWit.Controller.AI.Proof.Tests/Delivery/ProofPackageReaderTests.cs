@@ -147,6 +147,19 @@ public sealed class ProofPackageReaderTests
     }
 
     [Test]
+    public void AWholeFrameIsHeldToTheBoundTest()
+    {
+        // The frame is all there and an entry can be read from it: only its length is against it.
+        var item = Items(1).Single();
+        var path = Written([item]);
+        var length = MemoryPackSerializer.Serialize(item).Length;
+
+        Assert.That(ProofPackageReader.Read<ProofItemData>(path, ProofPackageKind.Items, 1, length).Single().Is(item), Is.True, "of the bound itself");
+        Assert.That(Assert.Throws<ProofPackageException>(() => ProofPackageReader.Read<ProofItemData>(path, ProofPackageKind.Items, 1, length - 1))!.Code,
+            Is.EqualTo(ProofResultWords.PACKAGE_UNREADABLE));
+    }
+
+    [Test]
     public void AFrameThatHoldsLessThanItClaimsIsRefusedTest()
     {
         Refused(Raw(stream =>
