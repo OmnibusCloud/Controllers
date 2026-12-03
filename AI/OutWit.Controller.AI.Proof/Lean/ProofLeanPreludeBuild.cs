@@ -19,6 +19,9 @@ internal sealed class ProofLeanPreludeBuild
     /// <summary>The seconds the build took.</summary>
     public double Seconds { get; init; }
 
+    /// <summary>The peak memory of the build's process tree, in bytes.</summary>
+    public long PeakMemory { get; init; }
+
     /// <summary>What Lean said while it built, cut to a bound.</summary>
     public string Said { get; init; } = "";
 

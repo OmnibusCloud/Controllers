@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Challenge;
@@ -9,6 +8,7 @@ using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Lang;
+using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Lean.Real;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
@@ -44,8 +44,8 @@ public sealed class ProofConfirmGoldenTests
     /// <summary>The memory cap of a confirmation's process tree: the least memory the plan asks of a confirming machine.</summary>
     public const long MEMORY_CAP = 4L << 30;
 
-    /// <summary>What stands for the digest of the profile's manifest, as in the tests of the challenges.</summary>
-    public static readonly string PROFILE = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("check profile: Lean 4.36.0, Mathlib v4.36.0")));
+    /// <summary>The digest of the profile's manifest: the profile's identity, which the keys are made with.</summary>
+    public const string PROFILE = ProofProfilePins.MANIFEST_SHA256;
 
     #endregion
 

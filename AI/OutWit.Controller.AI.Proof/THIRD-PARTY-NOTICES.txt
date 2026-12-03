@@ -1,36 +1,44 @@
 THIRD-PARTY NOTICES
 The module of the OmnibusCloud Proof controller
 
-The module carries nothing of others: every assembly in it is the controller's own. What the
-controller runs of others on a node, and does not carry, is named here with its terms: the
-read-eval-print loop for Lean that a pooled process of the check mode runs. A node builds it from
-its sources at the commit given below with the toolchain of the check profile; the module holds
-neither its sources nor a build of it.
+What the module carries of others, with its terms. Inside the controller's own assembly are the
+sources of the read-eval-print loop for Lean that a pooled process of the check mode runs: a node
+builds the program from them with the toolchain of the check profile, and the module holds no build
+of it. Beside the controller's assemblies is ZstdSharp.dll, which unpacks what is compressed with
+zstd. Every other assembly in the module is the controller's own.
 
 No text here is written from memory: each is a file at the address given with it, held to the
 SHA-256 given with it. A test of the controller (https://github.com/OmnibusCloud/Controllers)
-holds this file to the commit the tests build the loop from and to the licence text of that hash.
+holds this file to the commit the sources are from and to the licence texts of those hashes.
 
-The controller itself is its authors' work under the MIT licence. This file is about what it
-runs of others.
+What a node fetches to check proofs is not in the module and not passed on by it, and has its own
+terms with it: the official release of Lean 4.36.0 from its publisher
+(https://github.com/leanprover/lean4/releases/tag/v4.36.0, Apache-2.0; its file LICENSES names the
+libraries in it and their terms), and Mathlib's compiled files from the release
+proof-mathlib-v4.36.0-fc4f59e5 of https://github.com/OmnibusCloud/Controllers (Apache-2.0; the
+archive holds Mathlib's licence and the notices of the packages it is built on).
+
+The controller itself is its authors' work under the MIT licence.
 
 Parts
 -----
   1. Lean REPL (leanprover-community/repl) v4.36.0: Apache-2.0
+  2. ZstdSharp.Port 0.8.8: MIT
+  3. Zstandard 1.5.7: BSD-3-Clause
 
 ================================================================================
 1. Lean REPL (leanprover-community/repl) v4.36.0
 ================================================================================
 A read-eval-print loop for Lean 4: it imports a set of modules once and then elaborates one
 command after another against that environment, answering each in JSON. The pool of the check
-mode runs it as its long-lived Lean process.
+mode runs it as its long-lived Lean process. Its sources are in OutWit.Controller.AI.Proof.dll as
+its repository has them, unchanged: every file the program is built from, and its licence.
 
 Source:    https://github.com/leanprover-community/repl at 1b9fdf8ab81e52ba8651207c07e405129de2ffbe (the tag v4.36.0)
 Licence:   Apache-2.0; the text below is the file LICENSE of that repository at that commit
 
 Text: https://raw.githubusercontent.com/leanprover-community/repl/1b9fdf8ab81e52ba8651207c07e405129de2ffbe/LICENSE
 (SHA-256 of that file: b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1)
-
 
                                  Apache License
                            Version 2.0, January 2004
@@ -234,3 +242,78 @@ Text: https://raw.githubusercontent.com/leanprover-community/repl/1b9fdf8ab81e52
    See the License for the specific language governing permissions and
    limitations under the License.
 
+================================================================================
+2. ZstdSharp.Port 0.8.8
+================================================================================
+A port of the Zstandard library to C#: the file ZstdSharp.dll of the NuGet package, unchanged.
+
+Source:    https://github.com/oleg-st/ZstdSharp at 2cd0c019693bc786a5fe5c3be94e107b24e7267e
+Licence:   MIT; the text below is the file LICENSE of that repository at that commit
+
+Text: https://raw.githubusercontent.com/oleg-st/ZstdSharp/2cd0c019693bc786a5fe5c3be94e107b24e7267e/LICENSE
+(SHA-256 of that file: 9a6a7216e532c4ee4f78881d31fb641c27148eb01b2d0e8e3235ffe9a70a662c)
+
+MIT License
+
+Copyright (c) 2021 Oleg Stepanischev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+3. Zstandard 1.5.7
+================================================================================
+The compression library ZstdSharp is made from (its readme at the commit above says "Based on
+Zstandard v1.5.7"), in ZstdSharp.dll as C#.
+
+Source:    https://github.com/facebook/zstd at f8745da6ff1ad1e7bab384bd1f9d742439278e99 (the tag v1.5.7)
+Licence:   BSD-3-Clause; the text below is the file LICENSE of that repository at that commit
+
+Text: https://raw.githubusercontent.com/facebook/zstd/f8745da6ff1ad1e7bab384bd1f9d742439278e99/LICENSE
+(SHA-256 of that file: 7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8)
+
+BSD License
+
+For Zstandard software
+
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+ * Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+ * Neither the name Facebook, nor Meta, nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

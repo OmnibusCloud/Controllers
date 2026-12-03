@@ -1,0 +1,3 @@
+# The recipe of the check profile's asset (the pins bash reads, the scripts): LF on every checkout, so
+# a Windows checkout reads the same pins and packs the same archive.
+mathlib/** text eol=lf

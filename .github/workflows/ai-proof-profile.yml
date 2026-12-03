@@ -1,0 +1,491 @@
+name: AI Proof profile
+run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# The check profile of the Proof controller: the asset a node fetches, and the code that puts the
+# profile on a node.
+#
+# The asset is Mathlib's compiled files in one archive: the files of Mathlib's own cache for the
+# pinned commit, as the cache serves them, with the manifest of what Lean reads of them, Mathlib's
+# licence and the notices (AI/OutWit.Controller.AI.Proof.Assets/mathlib). Two jobs build it, on two
+# runner images, in two different folders; the bytes are compared and held to the pins of pins.env.
+# Three jobs then take the archive apart as a node does (the official Lean release of the platform,
+# its own leantar) on Linux, Windows and macOS, and hold every file to the one manifest: the same
+# files, the same bytes on each. One job more lists the files of the three official Lean archives
+# with a reader of its own and holds the lists to the pins the controller holds an unpacked
+# toolchain to.
+#
+# The node's part is proven by the jobs "node": on Linux, Windows and macOS the controller's own code
+# prepares the profile from an empty folder, as a node does, and the log states the bytes, the files,
+# the seconds and the memory of each step. Lean comes from its release by the controller's pins. The
+# library's archive comes, while its release does not exist, from this run's own artifact through a
+# server on the loopback address: the address is the only thing that is another, and the bytes are
+# held to the controller's pins of the SHA-256, the size and the manifest as a node's are. Then a
+# second preparation must fetch and build nothing; a file that is cut short must be found and its
+# part made again, once; a process killed in the middle of the fetch, of the unpacking and of the
+# build must leave a store the next one finishes; and nothing may be written outside the folder that
+# was given. On Linux and Windows twenty golden items run on the fresh path and on the pool with the
+# prepared profile, with the verdicts the list states; the macOS runner (7 GB) cannot hold the profile in
+# memory, so Lean's version, the controller's module, the pool's program and an item with one small
+# import run there (and on the others too).
+#
+# The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
+# is not a required check.
+#
+# The asset release is made by hand, once for each new archive, from a run of this workflow on
+# main that passed (its compare job held the archive to pins.env):
+#
+#   gh run download <run id> --repo OmnibusCloud/Controllers --name proof-mathlib --dir asset
+#   . AI/OutWit.Controller.AI.Proof.Assets/mathlib/pins.env
+#   echo "$ASSET_SHA256  asset/$ASSET_FILE" | sha256sum -c -
+#   test "$(wc -c < "asset/$ASSET_FILE")" -eq "$ASSET_BYTES"
+#   gh release create "$ASSET_RELEASE" "asset/$ASSET_FILE" asset/LICENSE asset/THIRD-PARTY-NOTICES.txt \
+#     --repo OmnibusCloud/Controllers --prerelease --target <the run's commit> \
+#     --title "Mathlib $MATHLIB_TAG, compiled (data of the Proof controller's check profile)" --notes-file <notes>
+#
+# The notes give the run, its commit, Mathlib's commit, the SHA-256 and size of the archive, and the
+# SHA-256, files and bytes of the manifest (facts.env of the artifact). A published archive is never
+# replaced: a node fetches it by the address and the SHA-256 the controller pins. A later packing is
+# a release of its own, and the controller's pins (Profile/ProofProfilePins.cs) move to it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Assets/**'
+      - 'AI/OutWit.Controller.AI.Proof/Profile/**'
+      - 'AI/OutWit.Controller.AI.Proof/Lean/**'
+      - 'AI/OutWit.Controller.AI.Proof/Processes/**'
+      - 'AI/OutWit.Controller.AI.Proof/Pool/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - '.github/workflows/ai-proof-profile.yml'
+  # The same paths as above.
+  pull_request:
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Assets/**'
+      - 'AI/OutWit.Controller.AI.Proof/Profile/**'
+      - 'AI/OutWit.Controller.AI.Proof/Lean/**'
+      - 'AI/OutWit.Controller.AI.Proof/Processes/**'
+      - 'AI/OutWit.Controller.AI.Proof/Pool/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - '.github/workflows/ai-proof-profile.yml'
+
+# A newer commit of a pull request makes the run of the older one pointless.
+concurrency:
+  group: ai-proof-profile-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  RECIPE: AI/OutWit.Controller.AI.Proof.Assets/mathlib
+  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  asset:
+    name: asset ${{ matrix.name }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: a
+            os: ubuntu-24.04
+          - name: b
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Build b runs the scripts from a copy in another folder, with its work folder at another
+      # depth: if any path reached the archive, the two builds would differ.
+      - name: Where the scripts run from
+        env:
+          BUILD: ${{ matrix.name }}
+        run: |
+          if [ "$BUILD" = a ]; then
+            echo "SCRIPTS=$GITHUB_WORKSPACE/$RECIPE" >> "$GITHUB_ENV"
+            echo "WORK=$RUNNER_TEMP/work" >> "$GITHUB_ENV"
+          else
+            mkdir -p "$RUNNER_TEMP/elsewhere/copy"
+            cp -R "$RECIPE" "$RUNNER_TEMP/elsewhere/copy/mathlib"
+            echo "SCRIPTS=$RUNNER_TEMP/elsewhere/copy/mathlib" >> "$GITHUB_ENV"
+            echo "WORK=$RUNNER_TEMP/b/second/work" >> "$GITHUB_ENV"
+          fi
+
+      # Lean, Mathlib's files packed and unpacked need about 12 GB: what the runner's image holds
+      # and this job does not use makes room.
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build
+        run: bash "$SCRIPTS/build.sh" "$RUNNER_TEMP/out" "$WORK"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proof-mathlib-build-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  compare:
+    needs: asset
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # pins.env, for the pins; before the downloads, which land beside it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: proof-mathlib-build-*
+          path: builds
+
+      - name: The two builds are the same bytes
+        run: |
+          . "$RECIPE/pins.env"
+          { echo "### the asset: two builds"; echo; echo "| file | bytes | build a | build b |"; echo "|---|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
+          for name in "$ASSET_FILE" manifest.tsv LICENSE THIRD-PARTY-NOTICES.txt facts.env; do
+            a="$(sha256sum "builds/proof-mathlib-build-a/$name" | cut -d' ' -f1)"
+            b="$(sha256sum "builds/proof-mathlib-build-b/$name" | cut -d' ' -f1)"
+            bytes="$(wc -c < "builds/proof-mathlib-build-a/$name" | tr -d ' ')"
+            echo "| $name | $bytes | \`$a\` | \`$b\` |" >> "$GITHUB_STEP_SUMMARY"
+            if cmp -s "builds/proof-mathlib-build-a/$name" "builds/proof-mathlib-build-b/$name"; then
+              echo "same bytes: $name  $a  $bytes bytes"
+            else
+              echo "::error::$name differs between the two builds: $a and $b"
+              exit 1
+            fi
+          done
+
+      # Kept before the pins are held: after a change that is meant to move them, the archive built
+      # here is what the next jobs of a corrected run are compared with by hand.
+      - name: The archive, as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proof-mathlib
+          path: builds/proof-mathlib-build-a
+          compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 7 }}
+          if-no-files-found: error
+
+      - name: The archive and the manifest are the ones pins.env pins
+        run: bash "$RECIPE/hold.sh" builds/proof-mathlib-build-a/facts.env
+
+  # The files of the three official Lean archives, listed by a reader that is not the controller's.
+  toolchains:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: List the files of each archive
+        run: |
+          . "$RECIPE/pins.env"
+          status=0
+          for platform in LINUX_X64 WIN_X64 OSX_ARM64; do
+            file="LEAN_${platform}_FILE"; digest="LEAN_${platform}_SHA256"; bytes="LEAN_${platform}_BYTES"
+            echo "== $platform: ${!file}"
+            curl -fsSL --retry 5 --retry-delay 10 --max-time 1800 -o "$RUNNER_TEMP/lean.tar.zst" "$LEAN_URL/${!file}"
+            echo "${!digest}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+            [ "$(wc -c < "$RUNNER_TEMP/lean.tar.zst" | tr -d ' ')" = "${!bytes}" ] || { echo "::error::${!file} is not ${!bytes} bytes"; exit 1; }
+            python3 -I "$RECIPE/toolchains.py" "$platform" "$RUNNER_TEMP/lean.tar.zst" "$RUNNER_TEMP/$platform.tsv" | tee "$RUNNER_TEMP/facts.env"
+            bash "$RECIPE/hold.sh" "$RUNNER_TEMP/facts.env" || status=1
+          done
+          exit $status
+
+      # The sources of the read-eval-print loop the assembly carries are held by a test to the name git
+      # gives the top folder of their commit; that the commit has that folder is git's word, asked here.
+      - name: The commit the loop's sources are from has the folder the test names
+        run: |
+          commit="$(sed -n 's/.*const string COMMIT = "\([0-9a-f]*\)".*/\1/p' AI/OutWit.Controller.AI.Proof/Profile/ProofProfileLoopSource.cs)"
+          tree="$(sed -n 's/.*const string TREE = "\([0-9a-f]*\)".*/\1/p' "$TESTS/Profile/ProofProfileLoopSourceTests.cs")"
+          git init -q "$RUNNER_TEMP/repl"
+          git -C "$RUNNER_TEMP/repl" fetch -q --depth 1 https://github.com/leanprover-community/repl "$commit"
+          seen="$(git -C "$RUNNER_TEMP/repl" rev-parse "$commit^{tree}")"
+          echo "commit $commit has the top folder $seen, the test names $tree"
+          [ -n "$tree" ] && [ "$seen" = "$tree" ]
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-toolchain-lists
+          path: ${{ runner.temp }}/*.tsv
+          retention-days: 14
+
+  # One manifest for every platform: the archive taken apart with the platform's own Lean release.
+  unpack:
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: LINUX_X64 }
+          - { os: windows-2022, platform: WIN_X64 }
+          - { os: macos-15, platform: OSX_ARM64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: proof-mathlib
+          path: asset
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Unpack with the toolchain's leantar and hold every file to the manifest
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          . "$RECIPE/pins.env"
+          work="$(cd "$RUNNER_TEMP" && pwd)/unpack"
+          mkdir -p "$work/lean" "$work/asset" "$work/environment"
+          file="LEAN_${PLATFORM}_FILE"; digest="LEAN_${PLATFORM}_SHA256"
+          curl -fsSL --retry 5 --retry-delay 10 --max-time 1800 -o "$work/lean.tar.zst" "$LEAN_URL/${!file}"
+          seen="$(openssl dgst -sha256 -r "$work/lean.tar.zst" | cut -d' ' -f1)"
+          [ "$seen" = "${!digest}" ] || { echo "::error::${!file} hashes to $seen"; exit 1; }
+          zstd -dc "$work/lean.tar.zst" | tar -xf - -C "$work/lean" --strip-components=1
+          tar -xf "asset/$ASSET_FILE" -C "$work/asset"
+          cmp "$work/asset/manifest.tsv" asset/manifest.tsv
+          started=$(date +%s)
+          ( cd "$work/environment" && find ../asset/ltar -name '*.ltar' | "$work/lean/bin/leantar" -x - )
+          echo "unpacked in $(( $(date +%s) - started )) s"
+          python3 -I "$RECIPE/manifest.py" hold "$work/environment" "$work/asset/manifest.tsv"
+
+  # The golden items, rebuilt from the pinned file of the dataset to the hashes of the list.
+  golden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch the golden items
+        run: bash "$TESTS/Lang/Real/get.sh" "$RUNNER_TEMP/lang" golden
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: profile-golden-items
+          path: ${{ runner.temp }}/lang/golden/items.jsonl
+          retention-days: 3
+          if-no-files-found: error
+
+  # The controller's own code on an empty folder, as on a node. Like the jobs above it runs on the archive
+  # as built also when a pin of the recipe is not yet what was built: its own pins are the code's.
+  node:
+    needs: [compare, golden]
+    if: ${{ !cancelled() && needs.golden.result == 'success' && needs.compare.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, items: true }
+          - { os: windows-2022, platform: win-x64, items: true }
+          - { os: macos-15, platform: osx-arm64, items: false }
+    name: node (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: proof-mathlib
+          path: ${{ runner.temp }}/asset
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: profile-golden-items
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # As in "AI Proof": the helper's signature is what Apple Silicon runs it by.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # The preparations run as a program of their own (Profile/ProofProfileHost.cs), without the runtime's
+      # own files for debuggers, so that what is written is the controller's and Lean's alone.
+      - name: Where everything is
+        run: |
+          . "$RECIPE/pins.env"
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          temp="$(native "$RUNNER_TEMP")"
+          {
+            echo "PREPARE=dotnet $(native "$GITHUB_WORKSPACE")/$TESTS/bin/Release/net10.0/OutWit.Controller.AI.Proof.Tests.dll prepare"
+            echo "PROOF_PROFILE_LIBRARY=$temp/asset/$ASSET_FILE"
+            echo "PROOF_PROFILE_ROOT=$temp/store"
+            echo "PROOF_LEAN_WORK=$temp/lean-work"
+            echo "DOTNET_EnableDiagnostics=0"
+          } >> "$GITHUB_ENV"
+          [ "$(wc -c < "$temp/asset/$ASSET_FILE" | tr -d ' ')" = "$ASSET_BYTES" ]
+
+      # The process has a home and a temporary folder of its own, and they must stay empty: they are what it, and
+      # what it starts, would write to. The machine's real ones are listed before and after as well; services of
+      # the system write there all the time, so of those files only what names Lean, its tools or the
+      # controller counts.
+      - name: A profile from an empty folder, and what else was written
+        run: |
+          home="$HOME"; tmp="${TMPDIR:-/tmp}"; own="$RUNNER_TEMP/own"
+          if [ "$RUNNER_OS" = Windows ]; then home="$(cygpath -m "$USERPROFILE")"; tmp="$(cygpath -m "$LOCALAPPDATA")/Temp"; own="$(cygpath -m "$own")"; fi
+          mkdir -p "$own/home" "$own/temp"
+          alone() {
+            env HOME="$own/home" USERPROFILE="$own/home" APPDATA="$own/home/roaming" LOCALAPPDATA="$own/home/local" XDG_CACHE_HOME="$own/home/cache" \
+              TMPDIR="$own/temp" TEMP="$own/temp" TMP="$own/temp" $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY"
+          }
+          echo "home $home, temporary folder $tmp, the store $PROOF_PROFILE_ROOT"
+          python3 -I "$TESTS/Profile/listing.py" take "$RUNNER_TEMP/before.json" "$home" "$tmp"
+          [ ! -e "$PROOF_PROFILE_ROOT" ]
+          started=$(date +%s)
+          alone | tee "$RUNNER_TEMP/first.log"
+          echo "the first preparation: $(( $(date +%s) - started )) s"
+          started=$(date +%s)
+          alone | tee "$RUNNER_TEMP/second.log"
+          echo "the second preparation: $(( $(date +%s) - started )) s"
+          grep -q ', 0 bytes fetched$' "$RUNNER_TEMP/second.log"
+          [ "$(wc -l < "$RUNNER_TEMP/second.log" | tr -d ' ')" = 1 ] || { echo "::error::the second preparation did something"; exit 1; }
+          du -sk "$PROOF_PROFILE_ROOT"/parts/* || true
+          left="$(find "$own" -mindepth 1 ! -path "$own/home" ! -path "$own/temp")"
+          [ -z "$left" ] || { echo "::error::written to the process's own home or temporary folder: $left"; exit 1; }
+          echo "the process's own home and temporary folder are empty"
+          python3 -I "$TESTS/Profile/listing.py" compare "$RUNNER_TEMP/before.json" "given=$PROOF_PROFILE_ROOT" "system=$home" "system=$tmp"
+
+      - name: What the pool's program names of the machine
+        if: ${{ !cancelled() }}
+        run: |
+          program="$(ls -d "$PROOF_PROFILE_ROOT"/parts/repl-*/files/repl*)"
+          for text in "$PROOF_PROFILE_ROOT" "$(echo "$PROOF_PROFILE_ROOT" | tr / '\\')" staging /home/runner runneradmin /Users/runner; do
+            echo "$(grep -a -c -F -- "$text" "$program" || true) lines of the program hold: $text"
+          done
+          if [ "$RUNNER_OS" = macOS ]; then otool -l "$program" | grep -A2 LC_RPATH || true; otool -L "$program" | head -20; fi
+
+      - name: A file of the profile cut short
+        run: |
+          file="$(ls "$PROOF_PROFILE_ROOT"/parts/mathlib-*/files/.lake/build/lib/lean/Mathlib/Logic/Relator.olean)"
+          bytes="$(wc -c < "$file" | tr -d ' ')"
+          python3 -I -c "import os,sys; os.truncate(sys.argv[1], int(sys.argv[2]) - 1)" "$file" "$bytes"
+          $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/repair.log"
+          . "$RECIPE/pins.env"
+          grep -q "^Library: what the store held of it is not whole (.*Mathlib/Logic/Relator.olean)): it is made again" "$RUNNER_TEMP/repair.log"
+          grep -q ", $ASSET_BYTES bytes fetched$" "$RUNNER_TEMP/repair.log"
+          $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
+          [ "$(ls "$PROOF_PROFILE_ROOT/parts" | wc -l | tr -d ' ')" = 4 ]
+
+      - name: Test
+        env:
+          ITEMS: ${{ matrix.items }}
+        run: |
+          set -o pipefail
+          filter="Category=LeanProfileSmall"; expected=2
+          if [ "$ITEMS" = true ]; then filter="$filter|Category=LeanProfileItems"; expected=4; fi
+          log="$RUNNER_TEMP/profile.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "$filter" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = "$expected" ] || { echo "::error::the filter $filter passed ${passed:-no} test(s), not $expected"; exit 1; }
+
+      # Windows takes paths past 259 characters only where a setting of the system and the program both
+      # say so: what Lean's programs do is read with the setting on and off.
+      - name: What Lean's programs do with long paths
+        if: runner.os == 'Windows' && !cancelled()
+        run: |
+          set -o pipefail
+          for setting in 1 0; do
+            MSYS_NO_PATHCONV=1 reg add 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' /v LongPathsEnabled /t REG_DWORD /d $setting /f
+            dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanProfilePaths" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/paths.log"
+            [ "$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$RUNNER_TEMP/paths.log" | tail -1)" = 2 ]
+          done
+
+      # A store of its own, and a process killed as a client is killed (no word, nothing cleaned up) in
+      # the middle of the fetch, of the unpacking and of the build: after each, the next preparation must
+      # end whole and say what it went on from, and the one after it do nothing.
+      - name: A process killed in the middle of the fetch, the unpacking and the build
+        run: |
+          python3 -I -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$PROOF_PROFILE_ROOT"
+          root="$PROOF_PROFILE_ROOT-2"
+          without() { python3 -I -c "import glob,shutil,sys; [shutil.rmtree(part) for part in glob.glob(sys.argv[1])]" "$root/parts/$1"; }
+          killed() {
+            echo "== killed at $1"
+            if $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" --kill "$1" > "$RUNNER_TEMP/killed.log" 2>&1; then
+              cat "$RUNNER_TEMP/killed.log"; echo "::error::the process was not killed at $1"; exit 1
+            fi
+            cat "$RUNNER_TEMP/killed.log"
+            grep -q "^ending this process now: $1" "$RUNNER_TEMP/killed.log"
+            echo "left: $(ls "$root/parts" | tr '\n' ' '); staging: $(ls "$root/staging" | tr '\n' ' '); fetch: $(du -k "$root"/fetch/* 2>/dev/null | tr '\n' ' ')"
+          }
+          whole() {
+            echo "== the next, to the end"
+            $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/next.log"
+            grep -q "$1" "$RUNNER_TEMP/next.log" || { echo "::error::it does not say: $1"; exit 1; }
+            grep -q '^held; ' "$RUNNER_TEMP/next.log"
+            [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 4 ]
+            $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
+          }
+          killed Toolchain:Fetch:50%
+          whole '^Toolchain: the fetch went on from the [0-9]* bytes an earlier preparation had left'
+          without 'mathlib-*'
+          killed Library:Fetch:50%
+          killed Library:Unpack:50%
+          whole '^Library: the archive was there whole, left by an earlier preparation; it is unpacked again'
+          without 'repl-*'
+          killed Loop:Build:4s
+          whole '^Loop Build: '
+          echo "PROOF_PROFILE_ROOT=$root" >> "$GITHUB_ENV"
+
+      # The two small programs are built from the toolchain and the assembly alone: in a network of its own,
+      # which has nothing but a loopback, the build must succeed.
+      - name: The module and the pool's program built without a network
+        if: runner.os == 'Linux'
+        run: |
+          python3 -I -c "import glob,shutil,sys; [shutil.rmtree(part) for part in glob.glob(sys.argv[1] + '/parts/witproof-*') + glob.glob(sys.argv[1] + '/parts/repl-*')]" "$PROOF_PROFILE_ROOT"
+          sudo unshare --net bash -c "ip link set lo up; ! timeout 10 curl -sS https://github.com > /dev/null; exec sudo -u $(id -un) env PATH='$PATH' HOME='$HOME' DOTNET_ROOT='${DOTNET_ROOT:-}' \
+            $PREPARE --root '$PROOF_PROFILE_ROOT' --library '$PROOF_PROFILE_LIBRARY'" | tee "$RUNNER_TEMP/alone.log"
+          grep -q '^Module Build: ' "$RUNNER_TEMP/alone.log"
+          grep -q '^Loop Build: ' "$RUNNER_TEMP/alone.log"
+          grep -q '^held; .*, 0 bytes fetched$' "$RUNNER_TEMP/alone.log"
