@@ -95,6 +95,12 @@ on:
       - 'global.json'
       - '.github/workflows/ai-proof.yml'
 
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
+# main have a group each and never end one another.
+concurrency:
+  group: ai-proof-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # The jobs read the repository and nothing else: they build and test, and publish nothing.
 permissions:
   contents: read
