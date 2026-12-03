@@ -246,6 +246,35 @@ public sealed class ProofIntakeTests
         Assert.That(first.Records.Select(record => record.Copies.Count).Distinct(), Is.EquivalentTo(new[] { 2, 3 }));
     }
 
+    [Test]
+    public async Task TheAnswersToAnItemStandInAnOrderOfTheirOwnWhateverPackageTheyCameInTest()
+    {
+        // The same two answers to every item, cut into packages in three ways, each with tickets of its own: the order
+        // of two results of a package by their bytes is another one every time, and says nothing about an item.
+        var items = ProofNodeRig.Items(24);
+        var images = new List<byte[]>();
+        foreach (var size in new[] { 24, 5, 1 })
+        {
+            var sent = new List<ProofBatchData>();
+            var returned = new List<ProofResultBatchData>();
+            foreach (var part in items.Chunk(size))
+            {
+                var package = await m_run.PackageAsync(part, ProofFanOut.RECHECKS);
+                sent.Add(package);
+                for (var machine = 0; machine < 2; machine++)
+                {
+                    var other = machine;
+                    returned.Add(await m_run.CheckAsync(package, item => ProofRunRows.Check(package.Ticket, item, item.Index % 2 == other ? ProofResultWords.REJECTED : ProofResultWords.BUDGET)));
+                }
+            }
+
+            await m_run.IntakeAsync(ProofFanOut.RECHECKS, sent, returned);
+            images.Add(m_run.Image);
+        }
+
+        Assert.That(images, Is.All.EqualTo(images[0]), "the records are the same bytes");
+    }
+
     #endregion
 
     #region Failure Tests
