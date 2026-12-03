@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 0.1.1, not on nuget.org, off by default.** The controller's manifest says
+**Status: 0.2.0, not on nuget.org, off by default.** The controller's manifest says
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds the Lean side of a check, as internal code, and no activity yet: the controller's
 own Lean module, one assembled item run through a fresh Lean process under caps on its whole
