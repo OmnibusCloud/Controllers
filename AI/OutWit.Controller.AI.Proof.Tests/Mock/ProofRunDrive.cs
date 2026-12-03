@@ -3,6 +3,7 @@ using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Plan;
+using OutWit.Controller.AI.Proof.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
@@ -71,6 +72,39 @@ internal sealed class ProofRunDrive
         return Run;
     }
 
+    /// <summary>
+    /// The run once more, as it would have been had the same answers come in another order: nothing is asked of a
+    /// machine again, and the seed of the samples is the first run's.
+    /// </summary>
+    /// <param name="items">The set.</param>
+    /// <param name="order">The order the results arrive in.</param>
+    /// <returns>The ledger.</returns>
+    public async Task<Guid> AgainAsync(Guid items, Random order)
+    {
+        var seed = (await ProofLedger.OpenAsync(Run, m_rig.Blobs)).Data.Seed;
+        var run = await m_rig.BeginAsync(items);
+        foreach (var fanOut in ProofFanOut.ALL)
+        {
+            (run, _) = await m_rig.TakeAsync(run, fanOut, Sent[fanOut], [.. Returned[fanOut].OrderBy(_ => order.Next())]);
+            if (fanOut != ProofFanOut.REPAIRS)
+                continue;
+
+            var ledger = await ProofLedger.OpenAsync(run, m_rig.Blobs);
+            ledger.Data.Seed = seed;
+            run = await ledger.StoreAsync(m_rig.Folder);
+        }
+
+        return run;
+    }
+
+    /// <summary>Settles the run as the activity does, and reads its documents.</summary>
+    /// <param name="run">The ledger; null: the run's own.</param>
+    /// <returns>The documents, held to their schemas and to each other.</returns>
+    public async Task<ProofSettledRun> SettleAsync(Guid? run = null)
+    {
+        return await ProofSettledRun.ReadAsync(await ProofSettle.RunAsync(run ?? Run, m_rig.Call), m_rig.Blobs);
+    }
+
     /// <summary>What a fan-out sent, package by package.</summary>
     /// <typeparam name="T">What an entry is.</typeparam>
     /// <param name="fanOut">The fan-out.</param>
@@ -119,6 +153,7 @@ internal sealed class ProofRunDrive
         if (Arrival is { } arrival)
             results = [.. results.OrderBy(_ => arrival.Next())];
 
+        Returned[fanOut] = results;
         (Run, var section) = await m_rig.TakeAsync(Run, fanOut, packages, results);
         return section;
     }
@@ -158,6 +193,9 @@ internal sealed class ProofRunDrive
 
     /// <summary>What every fan-out sent.</summary>
     public Dictionary<ProofFanOut, IReadOnlyList<ProofBatchData>> Sent { get; } = [];
+
+    /// <summary>What came back for every fan-out.</summary>
+    public Dictionary<ProofFanOut, IReadOnlyList<ProofResultBatchData>> Returned { get; } = [];
 
     /// <summary>What every fan-out came to.</summary>
     public Dictionary<ProofFanOut, ProofLedgerSectionData> Sections { get; } = [];

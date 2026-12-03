@@ -47,6 +47,8 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddActivityAdapter<WitActivityProofBegin, WitActivityAdapterProofBegin>();
         services.AddActivityAdapter<WitActivityProofTake, WitActivityAdapterProofTake>();
         services.AddActivityAdapter<WitActivityProofPlan, WitActivityAdapterProofPlan>();
+        services.AddActivityAdapter<WitActivityProofSettle, WitActivityAdapterProofSettle>();
+        services.AddActivityAdapter<WitActivityProofCollect, WitActivityAdapterProofCollect>();
         services.AddActivityAdapter<WitActivityProofForget, WitActivityAdapterProofForget>();
         services.AddActivityAdapter<WitActivityProofPlanPreparations, WitActivityAdapterProofPlanPreparations>();
         services.AddActivityAdapter<WitActivityProofCapabilities, WitActivityAdapterProofCapabilities>();

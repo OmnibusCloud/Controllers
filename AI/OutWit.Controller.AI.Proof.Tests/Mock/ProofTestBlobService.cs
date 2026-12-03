@@ -12,6 +12,7 @@ internal sealed class ProofTestBlobService : IWitBlobService
     #region Fields
 
     private readonly ConcurrentDictionary<Guid, string> m_paths = new();
+    private readonly ConcurrentDictionary<Guid, string> m_names = new();
     private readonly string m_folder;
     private int m_downloads;
 
@@ -47,6 +48,14 @@ internal sealed class ProofTestBlobService : IWitBlobService
         return m_paths[blobId];
     }
 
+    /// <summary>The name a stored blob was uploaded under.</summary>
+    /// <param name="blobId">The blob.</param>
+    /// <returns>The name.</returns>
+    public string NameOf(Guid blobId)
+    {
+        return m_names[blobId];
+    }
+
     #endregion
 
     #region IWitBlobService
@@ -70,6 +79,7 @@ internal sealed class ProofTestBlobService : IWitBlobService
         var blobId = Guid.NewGuid();
         var path = Path.Combine(m_folder, $"{blobId:N}{Path.GetExtension(localFilePath)}");
         File.Copy(localFilePath, path, overwrite: true);
+        m_names[blobId] = Path.GetFileName(localFilePath);
         m_paths[blobId] = path;
         return blobId;
     }
@@ -80,6 +90,7 @@ internal sealed class ProofTestBlobService : IWitBlobService
         var blobId = Guid.NewGuid();
         var path = Path.Combine(m_folder, $"{blobId:N}{Path.GetExtension(fileName)}");
         File.WriteAllBytes(path, data);
+        m_names[blobId] = fileName;
         m_paths[blobId] = path;
         return Task.FromResult(blobId);
     }

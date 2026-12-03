@@ -21,4 +21,16 @@ internal static class ProofRunDocuments
     public static readonly IReadOnlyList<string> ALL = [RESULTS, REPORT, INTEGRITY, PROVENANCE];
 
     #endregion
+
+    #region Functions
+
+    /// <summary>The name a document's blob has: what a person sees who downloads it.</summary>
+    /// <param name="word">The document's word.</param>
+    /// <returns>The name.</returns>
+    public static string FileName(string word)
+    {
+        return word == RESULTS ? "proof-results.jsonl" : $"proof-{word}.json";
+    }
+
+    #endregion
 }
