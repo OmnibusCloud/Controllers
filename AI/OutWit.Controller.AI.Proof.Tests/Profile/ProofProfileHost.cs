@@ -29,12 +29,12 @@ internal static class ProofProfileHost
 
     #region Functions
 
-    /// <summary>The program's entry.</summary>
-    /// <param name="arguments">The arguments.</param>
+    /// <summary>Runs a preparation.</summary>
+    /// <param name="arguments">The arguments, the program's name first.</param>
     /// <returns>0: the profile is held; 1: it is not; 64: the arguments were not understood.</returns>
-    public static async Task<int> Main(string[] arguments)
+    public static async Task<int> RunAsync(string[] arguments)
     {
-        if (arguments.Length < 3 || arguments[0] != "prepare")
+        if (arguments.Length < 3)
         {
             Console.Error.WriteLine("prepare --root FOLDER [--library FILE | --sample ADDRESS] [--kill PART:STAGE:WHEN]");
             return 64;
@@ -64,8 +64,19 @@ internal static class ProofProfileHost
     /// <returns>The process; its output is the caller's to read.</returns>
     public static Process Start(params string[] arguments)
     {
+        return Start(typeof(ProofProfileHost).Assembly.Location, arguments);
+    }
+
+    /// <summary>
+    /// Starts a copy of the program from a test.
+    /// </summary>
+    /// <param name="assembly">The copy of the test assembly.</param>
+    /// <param name="arguments">Its arguments.</param>
+    /// <returns>The process; its output is the caller's to read.</returns>
+    public static Process Start(string assembly, string[] arguments)
+    {
         var dotnet = Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-        return Process.Start(new ProcessStartInfo(File.Exists(dotnet) ? Path.GetFullPath(dotnet) : "dotnet", [typeof(ProofProfileHost).Assembly.Location, .. arguments])
+        return Process.Start(new ProcessStartInfo(File.Exists(dotnet) ? Path.GetFullPath(dotnet) : "dotnet", [assembly, .. arguments])
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         })!;

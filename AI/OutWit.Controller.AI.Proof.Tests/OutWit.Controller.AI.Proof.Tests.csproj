@@ -8,12 +8,18 @@
     <RunSettingsFilePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'proof.runsettings'))</RunSettingsFilePath>
   </PropertyGroup>
 
-  <!-- The assembly is a program too: one preparation of a profile in a process of its own, for the tests
-       that end such a process in the middle (Profile/ProofProfileHost.cs). Its entry is its own, not the
-       empty one a test project is given. -->
+  <!-- The assembly is a program too, for what a test must see in a process of its own: a preparation of a
+       profile, which tests end in the middle, and a host that loads the controller's module
+       (ProofTestProgram.cs). Its entry is its own, not the empty one a test project is given. -->
   <PropertyGroup>
     <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
+
+  <!-- Writes a copy of the engine's interfaces with the one interface this version of them does not have yet
+       (Loading/ProofEngineInterfaces.cs). -->
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
 
   <!-- The controller, and its model package with it. -->
   <ItemGroup>
