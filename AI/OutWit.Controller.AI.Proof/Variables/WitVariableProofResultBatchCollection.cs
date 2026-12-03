@@ -2,6 +2,7 @@ using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Collections;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Settlement;
 using OutWit.Engine.Data.Attributes;
 using OutWit.Engine.Data.Collections;
 using OutWit.Engine.Interfaces;
@@ -10,6 +11,7 @@ namespace OutWit.Controller.AI.Proof.Variables;
 
 /// <summary>
 /// Collection of what nodes returned for their packages: the output of a Grid.ForEach over a package activity.
+/// It asks Grid which package each result was returned for (<see cref="OnGridAnswer"/>).
 /// </summary>
 [Variable("ProofResultBatchCollection")]
 [MemoryPackable]
@@ -31,6 +33,23 @@ public sealed partial class WitVariableProofResultBatchCollection : WitCollectio
     public WitVariableProofResultBatchCollection(string name, IReadOnlyList<ProofResultBatchData?> value)
         : base(name, value)
     {
+    }
+
+    #endregion
+
+    #region Grid
+
+    /// <summary>
+    /// What Grid (1.4.0 and later) tells the return collection of a <c>Grid.ForEach</c>, once for every value it
+    /// keeps and before the value joins the results: the item of the call's collection the task was made of, and
+    /// the value the node returned for it, both the very objects. The host remembers which package each result came
+    /// back for (<see cref="ProofResultBindings"/>). It never throws and may be called from several threads.
+    /// </summary>
+    /// <param name="item">The item the task was made of; null or of another type for a call over something else.</param>
+    /// <param name="value">The value the node returned for the task.</param>
+    public void OnGridAnswer(object? item, object? value)
+    {
+        ProofResultBindings.Bind(item, value);
     }
 
     #endregion

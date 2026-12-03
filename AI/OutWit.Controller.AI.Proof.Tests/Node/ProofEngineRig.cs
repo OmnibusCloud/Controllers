@@ -140,9 +140,18 @@ internal sealed class ProofEngineRig : IDisposable
     /// <param name="name">The script's name, without its ending.</param>
     /// <param name="parameters">The job's parameters.</param>
     /// <returns>How the job ended, and its variables.</returns>
-    public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> ScriptAsync(string name, params object[] parameters)
+    public Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> ScriptAsync(string name, params object[] parameters)
     {
-        var job = Engine.Compile(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit")));
+        return TextAsync(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit")), parameters);
+    }
+
+    /// <summary>Runs a script to its end.</summary>
+    /// <param name="script">Its text.</param>
+    /// <param name="parameters">The job's parameters.</param>
+    /// <returns>How the job ended, and its variables.</returns>
+    public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> TextAsync(string script, params object[] parameters)
+    {
+        var job = Engine.Compile(script);
         return (await Engine.ScheduleAndWaitAsync(job, parameters), job.Variables);
     }
 
