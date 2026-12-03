@@ -71,31 +71,32 @@ public sealed class ProofPlanChecksTests
         });
     }
 
-    [Test]
-    public void OnlySettledRowsWithAVerdictOtherThanAcceptedAreEligibleTest()
+    [TestCase(ProofRunWords.OK, ProofResultWords.REJECTED, true)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.INCOMPLETE, true)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.AXIOMS_REFUSED, true)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.STATEMENT_MISMATCH, true)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.CHALLENGE_ERROR, true)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.BUDGET, true)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.ACCEPTED, false)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.UNDETERMINED, false)]
+    [TestCase(ProofRunWords.OK, ProofResultWords.NONE, false)]
+    [TestCase(ProofRunWords.OK, "", false)]
+    [TestCase(ProofRunWords.OK, "a word of no list", false)]
+    [TestCase(ProofRunWords.REFUSED, ProofResultWords.NONE, false)]
+    [TestCase(ProofRunWords.REFUSED, ProofResultWords.REJECTED, false)]
+    [TestCase(ProofRunWords.NO_RESULT, ProofResultWords.NONE, false)]
+    [TestCase(ProofRunWords.NO_RESULT, ProofResultWords.REJECTED, false)]
+    [TestCase(ProofRunWords.DISPUTED, ProofResultWords.NONE, false)]
+    [TestCase(ProofRunWords.DISPUTED, ProofResultWords.REJECTED, false)]
+    public void ARowIsEligibleByItsStatusAndItsVerdictTest(string status, string verdict, bool eligible)
     {
-        var verdicts = new[]
-        {
-            ProofResultWords.REJECTED, ProofResultWords.INCOMPLETE, ProofResultWords.AXIOMS_REFUSED, ProofResultWords.STATEMENT_MISMATCH,
-            ProofResultWords.CHALLENGE_ERROR, ProofResultWords.BUDGET
-        };
-        var rows = new List<ProofPlanRow>();
-        foreach (var verdict in verdicts)
-            rows.Add(Row(rows.Count, ProofRunWords.OK, verdict));
-
-        var eligible = rows.Select(row => row.Index).ToList();
-        rows.Add(Row(rows.Count, ProofRunWords.REFUSED, ""));
-        rows.Add(Row(rows.Count, ProofRunWords.NO_RESULT, ""));
-        rows.Add(Row(rows.Count, ProofRunWords.OK, ProofResultWords.UNDETERMINED));
-        rows.Add(Row(rows.Count, ProofRunWords.OK, ProofResultWords.ACCEPTED, export: true));
-        rows.Add(Row(rows.Count, ProofRunWords.REFUSED, ProofResultWords.REJECTED));
-
-        var plan = ProofPlanChecks.Plan(JOB, Options(recheck: 1), rows);
+        // Beside a row that always is, so that the sample is never empty for another reason.
+        var plan = ProofPlanChecks.Plan(JOB, Options(recheck: 1), [Row(0, ProofRunWords.OK, ProofResultWords.REJECTED), Row(1, status, verdict)]);
 
         Assert.Multiple(() =>
         {
-            Assert.That(plan.Eligible, Is.EqualTo(verdicts.Length));
-            Assert.That(plan.Rechecks, Is.EqualTo(eligible), "a refused row, an unanswered one, one without a verdict and an accepted one never");
+            Assert.That(plan.Eligible, Is.EqualTo(eligible ? 2 : 1));
+            Assert.That(plan.Rechecks, Is.EqualTo(eligible ? new[] { 0, 1 } : [0]));
         });
     }
 

@@ -12,7 +12,7 @@ internal sealed class ProofPlanRow
     /// <summary>The row's index in the item set, from 0.</summary>
     public required int Index { get; init; }
 
-    /// <summary>The row's status: <c>ok</c> (a node answered), <c>refused</c> (no node saw it), <c>no_result</c>.</summary>
+    /// <summary>The row's status: <c>ok</c> (a node answered), <c>refused</c> (no node saw it), <c>no_result</c>, <c>disputed</c>.</summary>
     public required string Status { get; init; }
 
     /// <summary>The first answer's verdict; empty when there is none.</summary>

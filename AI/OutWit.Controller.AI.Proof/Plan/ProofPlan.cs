@@ -23,7 +23,7 @@ internal sealed class ProofPlan
     /// <summary>The accepted rows chosen for a confirmation that returned no export: their confirmation is <c>unavailable</c>.</summary>
     public required IReadOnlyList<int> Unavailable { get; init; }
 
-    /// <summary>How many rows a re-check could sample: the settled rows with a verdict other than <c>accepted</c>.</summary>
+    /// <summary>How many rows a re-check could sample: the settled rows of one of the verdicts of <see cref="ProofPlanChecks.ELIGIBLE"/>.</summary>
     public required int Eligible { get; init; }
 
     /// <summary>The rows sampled for a re-check: the indices the report records.</summary>

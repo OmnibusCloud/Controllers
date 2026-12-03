@@ -9,8 +9,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Confirm;
 
 /// <summary>
 /// A challenge's export per axiom policy: the model's challenge export key is the challenge key and
-/// the policy (a set: its order and repeats do not count, <c>sorryAx</c> never does, whether native
-/// axioms are allowed does), pinned to its encoding and apart from every other key; a set of
+/// the policy (a set: its order and repeats do not count, <c>sorryAx</c> never does, nor do the axioms
+/// of a native evaluation, which no comparator is told of; whether the job allows those does), pinned
+/// to its encoding and apart from every other key; a set of
 /// challenges is exported once for each challenge and policy, so two policies give two exports and
 /// one policy one; the export's targets and the comparator's configuration name the policy's axioms
 /// in one order, the standard three first.
@@ -83,18 +84,45 @@ public sealed class ProofChallengeExportPolicyTests
     [Test]
     public void ThePolicyLeavesSorryOutAndOrdersItsAxiomsTest()
     {
-        var policy = ProofConfirmPolicy.Of(["Lean.ofReduceBool", "Quot.sound", "sorryAx", "propext", "Classical.choice", "propext", "Acme.ax"], allowNative: true);
+        var policy = ProofConfirmPolicy.Of(["Zeta.ax", "Quot.sound", "sorryAx", "propext", "Classical.choice", "propext", "Acme.ax"], allowNative: true);
 
         Assert.Multiple(() =>
         {
-            Assert.That(policy.Axioms, Is.EqualTo(new[] { "Acme.ax", "Classical.choice", "Lean.ofReduceBool", "Quot.sound", "propext" }), "a set, by its bytes, without sorryAx");
-            Assert.That(policy.Ordered, Is.EqualTo(new[] { "propext", "Quot.sound", "Classical.choice", "Acme.ax", "Lean.ofReduceBool" }), "the standard three in the comparator's order, then by name");
+            Assert.That(policy.Axioms, Is.EqualTo(new[] { "Acme.ax", "Classical.choice", "Quot.sound", "Zeta.ax", "propext" }), "a set, by its bytes, without sorryAx");
+            Assert.That(policy.Ordered, Is.EqualTo(new[] { "propext", "Quot.sound", "Classical.choice", "Acme.ax", "Zeta.ax" }), "the standard three in the comparator's order, then by name");
             Assert.That(policy.AllowNative, Is.True);
             Assert.That(ProofConfirmPolicy.Of([.. STANDARD, ProofAxioms.SORRY], false).ChallengeExportKey(CHALLENGE_KEY), Is.EqualTo(ProofConfirmPolicy.STANDARD.ChallengeExportKey(CHALLENGE_KEY)),
                 "sorryAx is permitted by no policy, so naming it makes no other export");
             Assert.That(ProofConfirmPolicy.STANDARD.ChallengeExportKey(CHALLENGE_KEY), Is.EqualTo(ProofKeys.ChallengeExport(CHALLENGE_KEY, STANDARD, false)));
             Assert.That(() => ProofConfirmPolicy.Of([null!], false), Throws.ArgumentNullException);
         });
+    }
+
+    [TestCase("Lean.ofReduceBool")]
+    [TestCase("Lean.ofReduceNat")]
+    [TestCase("Lean.trustCompiler")]
+    [TestCase("my_fact._native.native_decide.ax_1")]
+    public void AnAxiomOfANativeEvaluationIsNeverPassedToTheComparatorTest(string axiom)
+    {
+        var named = ProofConfirmPolicy.Of([.. STANDARD, axiom], allowNative: false);
+        var allowed = ProofConfirmPolicy.Of([.. STANDARD, axiom], allowNative: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofConfirmPolicy.IsNative(axiom), Is.True);
+            Assert.That(named.Axioms, Is.EqualTo(ProofConfirmPolicy.STANDARD.Axioms), "naming it permits nothing");
+            Assert.That(allowed.Axioms, Is.EqualTo(ProofConfirmPolicy.STANDARD.Axioms), "the job's leave is not the comparator's");
+            Assert.That(ProofConfirmRun.Configuration(Request(allowed)), Does.Not.Contain(axiom));
+            Assert.That(ProofCheckExports.Targets("t", allowed.Set), Does.Not.Contain(axiom));
+        });
+    }
+
+    [TestCase("propext")]
+    [TestCase("Acme.native")]
+    [TestCase("Acme._native_like.ax")]
+    public void AnotherAxiomIsNotANativeOneTest(string axiom)
+    {
+        Assert.That(ProofConfirmPolicy.IsNative(axiom), Is.False);
     }
 
     [Test]

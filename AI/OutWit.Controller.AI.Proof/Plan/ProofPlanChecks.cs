@@ -14,9 +14,10 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// export is <c>unavailable</c>. Rows that returned the same export for the same challenge share one
 /// confirmation: one for each confirmation key (the challenge key, the export's SHA-256, the job's
 /// effective axiom policy, the verifier).</item>
-/// <item><b>Re-checks.</b> The eligible rows are the settled ones whose verdict is not
-/// <c>accepted</c>: a row the set refused, a row no node answered and a row without a verdict
-/// (<c>undetermined</c>) are not. <c>recheckRate</c> 0 samples nothing; any other rate samples
+/// <item><b>Re-checks.</b> The eligible rows are the settled ones of a verdict other than
+/// <c>accepted</c> (<see cref="ELIGIBLE"/>). A row the set refused, a row no node answered and a
+/// disputed one are not, nor is a row whose verdict is <c>undetermined</c>: a copy that did not
+/// complete is no answer, and the repair round sends it again. <c>recheckRate</c> 0 samples nothing; any other rate samples
 /// <c>min(eligible, max(50, ceil(rate * eligible)))</c> rows by the seeded sample of the job's id and
 /// the row's index, and the plan records the indices.</item>
 /// <item><b>Packages</b> of at most the package size (256, the size of a <c>check</c> package):
@@ -34,6 +35,13 @@ internal static class ProofPlanChecks
 
     /// <summary>The least re-checks a job samples when its rate is above 0 (all, when fewer are eligible).</summary>
     public const int LEAST_RECHECKS = 50;
+
+    /// <summary>The verdicts of a settled row a re-check may sample.</summary>
+    public static readonly IReadOnlyList<string> ELIGIBLE =
+    [
+        ProofResultWords.REJECTED, ProofResultWords.INCOMPLETE, ProofResultWords.AXIOMS_REFUSED, ProofResultWords.STATEMENT_MISMATCH,
+        ProofResultWords.CHALLENGE_ERROR, ProofResultWords.BUDGET
+    ];
 
     private static readonly Regex SHA256 = new("^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
 
@@ -116,8 +124,7 @@ internal static class ProofPlanChecks
     /// <summary>A settled row with a verdict other than an acceptance: what a re-check may sample.</summary>
     private static bool IsEligible(ProofPlanRow row)
     {
-        return row.Status == ProofRunWords.OK && row.Verdict is { Length: > 0 }
-            && row.Verdict is not (ProofResultWords.ACCEPTED or ProofResultWords.UNDETERMINED or ProofResultWords.NONE);
+        return row.Status == ProofRunWords.OK && ELIGIBLE.Contains(row.Verdict, StringComparer.Ordinal);
     }
 
     /// <summary>An accepted row that returned an export a confirmation can judge.</summary>
