@@ -4,6 +4,7 @@ using OutWit.Controller.AI.Proof.Benchmark;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
+using OutWit.Controller.AI.Proof.Plan;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 using OutWit.Controller.AI.Proof.Tests.Profile;
@@ -111,7 +112,7 @@ public sealed class ProofNodeGoldenTests
     }
 
     [Test]
-    public void AnExportTravelsSeveralTimesSmallerTest()
+    public void AnExportTravelsAsMuchSmallerAsThePreflightReckonsTest()
     {
         var items = m_rows.Select(row => row.Export).OfType<ProofExportBlobData>().ToList();
         var challenges = m_challenges.Select(row => row.Export).OfType<ProofExportBlobData>().ToList();
@@ -119,8 +120,11 @@ public sealed class ProofNodeGoldenTests
         TestContext.Out.WriteLine(Packed("challenges' exports", challenges));
         TestContext.Out.WriteLine(Packed("all exports", [.. items, .. challenges]));
 
-        Assert.That(items, Is.Not.Empty);
-        Assert.That(items.Concat(challenges).Where(export => export.BlobBytes >= export.Bytes), Is.Empty);
+        Assert.Multiple(() =>
+        {
+            foreach (var exports in new[] { items, challenges })
+                Assert.That((double)exports.Sum(export => export.Bytes) / exports.Sum(export => export.BlobBytes), Is.EqualTo(ProofPlanTraffic.PACKED).Within(5).Percent);
+        });
     }
 
     [Test]

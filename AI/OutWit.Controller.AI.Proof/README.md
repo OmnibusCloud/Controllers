@@ -504,7 +504,9 @@ reader, as a run reads it, and asks no machine.
 - **What a run moves** (`ProofPlanTraffic`) is nearly all exports, and how many items will be accepted is
   not known before it. The figures are for a run in which every taken item is, made of typical sizes and
   marked as such: 44 MB an accepted item's export and 20 MB a challenge's, the medians over the golden
-  set, each about six times smaller as it travels.
+  set, which travel as 6.8 and 3.2 MB. A node packs an export with zstd at level 5, which makes it 6.4 times
+  smaller: measured on forty golden items by the node's job of the workflow, on Linux and on Windows, which
+  states the figures and holds the factor.
 
 ### The packages of a set
 

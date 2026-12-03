@@ -9,8 +9,9 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// confirm it, with the export of its challenge, which three machines make. How many items will be accepted
 /// is not known before the run, so the figures are for a run in which every taken item is.
 /// <para>
-/// The sizes are typical ones and no bound: the medians over the 646 items the controller is measured with
-/// (333 accepted items' exports, 497 challenges'), and the factor their packed form is smaller by.
+/// The sizes are typical ones and no bound. They are the medians over the 646 items the controller is measured
+/// with (333 accepted items' exports, 497 challenges'), made smaller by the factor a node's packing gives
+/// (<see cref="PACKED"/>): as it travels and is kept, an export is one zstd frame.
 /// </para>
 /// </summary>
 internal sealed class ProofPlanTraffic
@@ -26,8 +27,20 @@ internal sealed class ProofPlanTraffic
     /// <summary>A challenge's export at the median, in megabytes (20.3), before it is packed.</summary>
     public const int CHALLENGE_EXPORT_MEGABYTES = 20;
 
-    /// <summary>How many times smaller an export is as it travels and is kept.</summary>
-    public const int PACKED = 6;
+    /// <summary>
+    /// How many times smaller an export is as it travels and is kept. Measured by the node's own job on forty of
+    /// the 646 items, with zstd at the level a node packs with (5): the 19 accepted items' exports 6.38 times,
+    /// the 39 challenges' 6.40, 1,455 MB to 228 MB in all, and about the same at the median and at the largest; the
+    /// same bytes on Linux and on Windows. The job states its figures on every run and fails when they leave
+    /// this one.
+    /// </summary>
+    public const double PACKED = 6.4;
+
+    /// <summary>An accepted item's export as it travels, in kilobytes: the median (43.6 MB) by the factor.</summary>
+    public const int ITEM_PACKED_KILOBYTES = 6_800;
+
+    /// <summary>A challenge's export as it travels, in kilobytes: the median (20.3 MB) by the factor.</summary>
+    public const int CHALLENGE_PACKED_KILOBYTES = 3_200;
 
     /// <summary>The machines that export a challenge.</summary>
     public const int CHALLENGE_COPIES = 3;
@@ -36,9 +49,11 @@ internal sealed class ProofPlanTraffic
     public const int CONFIRMATION_COPIES = 2;
 
     /// <summary>The sentence about the sizes the figures are made of.</summary>
-    public static readonly string FIGURES = $"The sizes are typical figures and not a bound: an accepted item's export is {ITEM_EXPORT_MEGABYTES} MB at the median (the largest measured {LARGEST_ITEM_EXPORT_MEGABYTES} MB), "
-                                            + $"a challenge's {CHALLENGE_EXPORT_MEGABYTES} MB, each about {PACKED} times smaller as it travels and is kept; work that is sent again adds to them.";
+    public static readonly string FIGURES = string.Create(CultureInfo.InvariantCulture,
+        $"The sizes are typical figures and not a bound: an accepted item's export is {ITEM_EXPORT_MEGABYTES} MB at the median (the largest measured {LARGEST_ITEM_EXPORT_MEGABYTES} MB) and travels as {ITEM_PACKED_KILOBYTES / 1_000.0:F1} MB, "
+        + $"a challenge's is {CHALLENGE_EXPORT_MEGABYTES} MB and travels as {CHALLENGE_PACKED_KILOBYTES / 1_000.0:F1} MB; work that is sent again adds to them.");
 
+    private const int KILOBYTES_PER_MEGABYTE = 1_000;
     private const int MEGABYTES_PER_GIGABYTE = 1_000;
     private const int WHOLE_GIGABYTES = 10 * MEGABYTES_PER_GIGABYTE;
 
@@ -59,8 +74,8 @@ internal sealed class ProofPlanTraffic
         var exported = Math.Min(confirmed, challenges);
         return new ProofPlanTraffic
         {
-            SentMegabytes = ((long)items * ITEM_EXPORT_MEGABYTES + (long)exported * CHALLENGE_COPIES * CHALLENGE_EXPORT_MEGABYTES) / PACKED,
-            FetchedMegabytes = CONFIRMATION_COPIES * ((long)confirmed * ITEM_EXPORT_MEGABYTES + (long)exported * CHALLENGE_EXPORT_MEGABYTES) / PACKED
+            SentMegabytes = ((long)items * ITEM_PACKED_KILOBYTES + (long)exported * CHALLENGE_COPIES * CHALLENGE_PACKED_KILOBYTES) / KILOBYTES_PER_MEGABYTE,
+            FetchedMegabytes = CONFIRMATION_COPIES * ((long)confirmed * ITEM_PACKED_KILOBYTES + (long)exported * CHALLENGE_PACKED_KILOBYTES) / KILOBYTES_PER_MEGABYTE
         };
     }
 

@@ -46,7 +46,7 @@ public sealed class ProofPreflightGoldenTests
             Assert.Multiple(() =>
             {
                 Assert.That((preflight.Runnable, preflight.Rows, preflight.Accepted, preflight.Refused), Is.EqualTo((true, 646, 636, 10)));
-                Assert.That((preflight.Challenges, preflight.Packages, preflight.ItemsPerPackage), Is.EqualTo((512, 10, 64)));
+                Assert.That((preflight.Challenges, preflight.Packages, preflight.ItemsPerPackage), Is.EqualTo((512, 9, 71)));
                 Assert.That(preflight.NominalCheckBoundSeconds, Is.EqualTo(636 * 60));
             });
         }
