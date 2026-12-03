@@ -149,6 +149,7 @@ internal sealed class ProofProfilePreparation
     /// <summary>Makes one part in a folder of its own and puts it into its place.</summary>
     private async Task<ProofProfileHeld> MakeAsync(ProofProfilePart part, ProofLeanSetup? toolchain, ProofProfileReport report, IProofProfileProgress? progress, CancellationToken token)
     {
+        report.At = part.Kind;
         var staged = m_store.Stage();
         try
         {

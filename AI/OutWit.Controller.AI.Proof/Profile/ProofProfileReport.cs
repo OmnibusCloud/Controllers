@@ -54,6 +54,9 @@ internal sealed class ProofProfileReport
 
     #region Properties
 
+    /// <summary>The part being made, or the last one that was: where a preparation that failed had come to; null when none was begun.</summary>
+    public ProofProfilePartKind? At { get; set; }
+
     /// <summary>The steps, in their order.</summary>
     public IReadOnlyList<ProofProfileStepReport> Steps => m_steps;
 

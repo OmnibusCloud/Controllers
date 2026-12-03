@@ -28,6 +28,12 @@ internal sealed class ProofCheckResult
     /// <summary>The first error that decided the verdict, cut to a bound; empty when none.</summary>
     public string FirstError { get; init; } = "";
 
+    /// <summary>The line of the item's text the first error stands on (the first line is 1); 0 when none.</summary>
+    public int FirstErrorLine { get; init; }
+
+    /// <summary>The column the first error stands at (the first column is 0).</summary>
+    public int FirstErrorColumn { get; init; }
+
     /// <summary>The errors about the solution.</summary>
     public int SolutionErrors { get; init; }
 

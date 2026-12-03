@@ -50,7 +50,7 @@ internal static class ProofLeanExport
         if (!File.Exists(Path.Combine(request.Folder, request.Module + ".olean")))
             return Failed(roots, $"there is no compiled module {request.Module} to export from");
 
-        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(token);
+        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(request.Share, token);
         if (!share.IsAdmitted)
         {
             return share.Outcome == ProofDegreeShareOutcome.Cancelled

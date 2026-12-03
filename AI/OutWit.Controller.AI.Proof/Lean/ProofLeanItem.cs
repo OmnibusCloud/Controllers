@@ -47,5 +47,8 @@ internal sealed class ProofLeanItem
     /// <summary>The axioms a solution may rest on.</summary>
     public IReadOnlySet<string> PermittedAxioms { get; init; } = STANDARD_AXIOMS;
 
+    /// <summary>Whether a solution may rest on the axioms of native evaluations too, whatever their names (the report says which they are).</summary>
+    public bool AllowNative { get; init; }
+
     #endregion
 }

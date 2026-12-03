@@ -52,5 +52,8 @@ internal sealed class ProofLeanExportRequest
     /// <summary>The memory cap of the exporter's process tree, in bytes; 0: none.</summary>
     public long MemoryCap { get; init; }
 
+    /// <summary>The share of the machine the exporter takes, in bytes; 0: that of a process of the profile, which a module that imports it needs.</summary>
+    public long Share { get; init; }
+
     #endregion
 }
