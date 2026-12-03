@@ -110,8 +110,8 @@ A row says three things that must be read apart:
 
 - **`status`**: `ok` (a settled answer), `refused` (the set's reader or the sanitizer refused the
   item; no node saw it), `no_result` (no node answered, after the repair round either), `disputed`
-  (a re-check's copies disagreed and three more machines did not settle it). Only an `ok` row has a
-  verdict, an execution, a path, an error and axioms.
+  (the machines' answers contradict each other and three more did not settle it). Only an `ok` row
+  has a verdict, an execution, a path, an error and axioms.
 - **`verdict`**, the elaborator's: `accepted`, `rejected`, `incomplete` (`sorryAx`),
   `axioms_refused`, `statement_mismatch`, `challenge_error` (the challenge does not elaborate on the
   profile), `budget` (`maxHeartbeats` reached: deterministic, within a few counts), `undetermined`
@@ -119,16 +119,33 @@ A row says three things that must be read apart:
 - **`counted`**, what a metric reads (section 1).
 
 **`assurance`** is `complete` for an accepted item confirmed by two bound copies, a non-accepted
-item whose re-check two machines agreed on, or a refused row (complete means the refusal policy ran
+item whose verdict two machines gave, or a refused row (complete means the refusal policy ran
 in full, not that a proof was verified); `partial` for a verdict on one machine's word; `disputed`.
 By default most rejections are `partial`: a share of the settled non-accepted rows (2 %, at least
 50 a job, unless `recheckRate` is 0) is checked again, and the report lists the indices the sample
 chose in `sampled`.
 
-**`heartbeats`** are comparable only between rows of one `path` (`pool` or `fresh`); the report
-gives each path's least, median, 90th percentile and largest by the nearest rank, with the budget.
-Two answers on either side of the budget are a flip: the re-check settles the row, the report
-lists it under `flips`, and it is never counted as a disagreement.
+**`sample_seed`** is what the samples were drawn with: 32 random bytes the server makes when every
+item has its answer, so that no machine can tell beforehand which of its answers will be looked at
+again. Anybody can make the samples again from it: a row's rank is the SHA-256 of one byte of 1, the
+sample's purpose (`proof.plan.recheck`, or `proof.plan.confirm` with `confirm: sample`) and the
+seed's 64 digits, each as its length in four bytes, big-endian, and its bytes, and the row's index in
+eight bytes, big-endian; a sample is the rows of the lowest ranks among those it can choose.
+
+**An accepted row nobody could confirm** has the confirmation `unavailable` and is counted
+`unverified`: two machines did not say the same of it, its export could not be made, the machines did
+not agree on the challenge's export, or the proof rests on a native evaluation. The last kind
+(`allow_native`) is never verified: no kernel checks those steps, so no machine is asked, and the
+report says so in its `messages`.
+
+**`heartbeats`** are in the unit of the option `maxHeartbeats` and comparable only between rows of
+one `path` (`pool` or `fresh`); the report gives each path's least, median, 90th percentile and
+largest by the nearest rank, with the budget. A row of which some answers reached the budget and
+others did not is a flip: the machines that said the same settle it, the report lists it under
+`flips`, and it is never counted as a disagreement.
+
+**`bytes_moved`** is what the run moved, as the server knows it: its packages, the machines' answers,
+and the exports of accepted items, which are most of it.
 
 **A set cut at a limit** (the item after the 1,000,000th, or the line that passes the set's size)
 ends with the refused row that crossed it, and no row follows it; the report says `truncated`, and
@@ -259,7 +276,7 @@ resolved them.
 |---|---|
 | [`items.jsonl`](examples/items.jsonl) | a small check item set of five items |
 | [`preflight-check.json`](examples/preflight-check.json) | its preflight, as a document of the platform carries it (`proof.checkPreflight@1`) |
-| [`results.jsonl`](examples/results.jsonl) | its results: an accepted, confirmed item; a refused one; a rejection its re-check agreed with; a budget reached; an axiom refused |
+| [`results.jsonl`](examples/results.jsonl) | its results: an accepted, confirmed item; a refused one; a rejection, a budget reached and an axiom refused, which their re-checks agreed with |
 | [`report-check.json`](examples/report-check.json) | its report |
 | [`certificate-pfr.json`](examples/certificate-pfr.json) | the certificate of the PFR kit (its main theorem, the export form, the full stage) in short |
 | [`profile.json`](examples/profile.json) | the check profile, its cache in short |

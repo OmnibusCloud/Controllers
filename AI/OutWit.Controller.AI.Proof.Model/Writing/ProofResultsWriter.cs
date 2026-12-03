@@ -69,7 +69,7 @@ public static class ProofResultsWriter
             ProofJsonOut.Texts(writer, "axioms", axioms);
             ProofJsonOut.Number(writer, "heartbeats", heartbeats);
             writer.WriteString("path", settled.Path);
-            ProofJsonOut.Text(writer, "export_sha256", settled.Verdict == ProofResultWords.ACCEPTED ? answer?.ExportSha256 : null);
+            ProofJsonOut.Text(writer, "export_sha256", settled.Verdict == ProofResultWords.ACCEPTED && !string.IsNullOrEmpty(answer?.ExportSha256) ? answer.ExportSha256 : null);
 
             WriteConfirmation(writer, settled);
             writer.WriteString("counted", settled.Counted);
@@ -117,8 +117,10 @@ public static class ProofResultsWriter
         if (answered && !string.IsNullOrEmpty(row.Answer?.ErrorKind) && !ProofResultWords.ERROR_KINDS.Contains(row.Answer.ErrorKind, StringComparer.Ordinal))
             problems.Add($"error_kind '{Token(row.Answer.ErrorKind)}' is no class of a first error");
 
-        if (settled.Verdict == ProofResultWords.ACCEPTED && !ProofJsonOut.IsDigest(row.Answer?.ExportSha256))
-            problems.Add("export_sha256 of an accepted row is not 64 lower-case hexadecimal digits");
+        // A machine that could not make the export of what it accepted leaves the row without one, and then nobody confirmed it.
+        if (settled.Verdict == ProofResultWords.ACCEPTED && !ProofJsonOut.IsDigest(row.Answer?.ExportSha256)
+            && (!string.IsNullOrEmpty(row.Answer?.ExportSha256) || settled.ConfirmationResult != ProofRunWords.UNAVAILABLE))
+            problems.Add("export_sha256 of an accepted row is not 64 lower-case hexadecimal digits, or it is missing from a row that was to be confirmed");
 
         if (settled.Status == ProofRunWords.REFUSED)
         {

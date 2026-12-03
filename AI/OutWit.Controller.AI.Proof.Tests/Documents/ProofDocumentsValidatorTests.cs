@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Model.Writing;
 
 namespace OutWit.Controller.AI.Proof.Tests.Documents;
@@ -39,6 +40,19 @@ public sealed class ProofDocumentsValidatorTests
     [TestCase("a re-checked row not sampled", ProofDocumentsValidator.REPORT_COUNTS)]
     [TestCase("a message that names a path", ProofDocumentsValidator.MESSAGE_PATH)]
     [TestCase("a count missing", ProofDocumentsValidator.UNREADABLE)]
+    [TestCase("a seed that is none", ProofDocumentsValidator.UNREADABLE)]
+    [TestCase("a sample the seed does not choose", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("another rate than the sample's", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("not asked in a run that confirms all", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("a sample of confirmations the seed does not choose", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("a dispute of no row", ProofDocumentsValidator.INTEGRITY_ROWS)]
+    [TestCase("a dispute the row does not know of", ProofDocumentsValidator.INTEGRITY_ROWS)]
+    [TestCase("a dispute that is not counted", ProofDocumentsValidator.INTEGRITY_ROWS)]
+    [TestCase("a row three machines settled that is not listed", ProofDocumentsValidator.INTEGRITY_ROWS)]
+    [TestCase("a row on one machine's word not counted", ProofDocumentsValidator.INTEGRITY_ROWS)]
+    [TestCase("a native row confirmed", ProofDocumentsValidator.VERIFIED_UNCONFIRMED)]
+    [TestCase("a native row without its sentence", ProofDocumentsValidator.SENTENCES)]
+    [TestCase("a confirmation of one machine without its alarm", ProofDocumentsValidator.ALARMS_ROWS)]
     public void ABrokenCheckRunIsFoundByItsRuleTest(string broken, string rule)
     {
         var run = Check();
@@ -92,6 +106,44 @@ public sealed class ProofDocumentsValidatorTests
                 break;
             case "a count missing":
                 report["check"]!.AsObject().Remove("verdicts");
+                break;
+            case "a seed that is none":
+                report["check"]!["sample_seed"] = "0042";
+                break;
+            case "a sample the seed does not choose":
+                report["check"]!["sampled"] = new JsonArray(3, 2, 4);
+                break;
+            case "another rate than the sample's":
+                report["run"]!["options"]!["recheck_rate"] = 0;
+                break;
+            case "not asked in a run that confirms all":
+                rows[0]["confirmation"]!["result"] = "not_asked";
+                break;
+            case "a sample of confirmations the seed does not choose":
+                report["run"]!["options"]!["confirm"] = "sample";
+                report["run"]!["options"]!["confirm_rate"] = 0;
+                break;
+            case "a dispute of no row":
+                integrity["disputes"] = new JsonArray(Dispute(7, "resolved"));
+                break;
+            case "a dispute the row does not know of":
+                integrity["disputes"] = new JsonArray(Dispute(3, "resolved"));
+                break;
+            case "a dispute that is not counted":
+                integrity["disputes"] = new JsonArray(Dispute(3, "no_majority"));
+                break;
+            case "a row three machines settled that is not listed":
+                rows[2]["settled_by"] = "dispute";
+                break;
+            case "a row on one machine's word not counted":
+                rows[2]["settled_by"] = "one_copy";
+                break;
+            case "a native row confirmed":
+            case "a native row without its sentence":
+                rows[0]["axioms"] = new JsonArray("Lean.ofReduceBool");
+                break;
+            case "a confirmation of one machine without its alarm":
+                rows[0]["confirmation"]!["machines"] = 1;
                 break;
         }
 
@@ -176,6 +228,31 @@ public sealed class ProofDocumentsValidatorTests
     }
 
     [Test]
+    public void ADisputeThatLeftItsRowItsAnswerIsNoViolationTest()
+    {
+        // Row 3 rests on one machine after three more were short: the row says nothing of it but the integrity document does.
+        var rows = ProofDocumentSamples.CheckRows();
+        rows[3].State.Recheck = new ProofRowAnswerData { Verdict = ProofResultWords.BUDGET, Execution = ProofResultWords.COMPLETED, Path = ProofResultWords.POOL, Copies = 1 };
+        rows[3].State.Dispute = new ProofRowAnswerData { Dispute = ProofRunWords.TOO_FEW_COPIES };
+        var ledger = ProofDocumentSamples.CheckLedger();
+        ledger.Disputes = [new ProofDisputeData { Index = 3, Cause = ProofRunWords.COPIES_SHORT, Outcome = ProofRunWords.TOO_FEW_COPIES, Copies = 2 }];
+        ledger.DisputeCauses = [ProofCountData.Of(ProofRunWords.COPIES_SHORT, 1)];
+
+        var run = ProofDocumentRun.Check(rows, ProofDocumentSamples.CheckProvenance(), ledger, ProofDocumentSamples.CheckOptions(), ProofDocumentSamples.CheckProfile());
+        Assert.That(run.Violations().Select(violation => violation.Detail), Is.Empty);
+        Assert.That(run.Rows[3].GetProperty("settled_by").GetString(), Is.EqualTo(ProofRunWords.ONE_COPY));
+    }
+
+    [Test]
+    public void AThousandViolationsAreListedAndNoMoreTest()
+    {
+        var run = Check();
+        var rows = Enumerable.Repeat(run.Rows[2], 3_000);
+        Assert.That(ProofDocumentsValidator.CheckRun(rows, ProofDocumentRun.Parse(run.Report), ProofDocumentRun.Parse(run.Integrity), ProofDocumentRun.Parse(run.Provenance)),
+            Has.Count.EqualTo(ProofDocumentsValidator.MAX_VIOLATIONS));
+    }
+
+    [Test]
     public void DocumentsOfAnyShapeAreReadWithoutAnExceptionTest()
     {
         var shapes = new[] { "null", "5", "\"text\"", "[]", "{}", "{\"messages\": 7, \"stages\": []}", "{\"check\": {\"statuses\": [1]}}" };
@@ -205,6 +282,11 @@ public sealed class ProofDocumentsValidatorTests
     {
         return ProofDocumentRun.Check(ProofDocumentSamples.CheckRows(), ProofDocumentSamples.CheckProvenance(), ProofDocumentSamples.CheckLedger(),
             ProofDocumentSamples.CheckOptions(), ProofDocumentSamples.CheckProfile());
+    }
+
+    private static JsonObject Dispute(int index, string outcome)
+    {
+        return new JsonObject { ["index"] = index, ["cause"] = "outcomes_differ", ["outcome"] = outcome, ["copies"] = 6 };
     }
 
     private static JsonElement Element(JsonNode node)
