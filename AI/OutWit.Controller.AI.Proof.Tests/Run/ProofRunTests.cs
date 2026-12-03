@@ -162,8 +162,13 @@ public sealed class ProofRunTests
         host.Lose([ProofFanOut.ITEMS, ProofFanOut.RECHECKS, ProofFanOut.CONFIRMATIONS]);
 
         // The job ends on the host when it is cancelled there; a machine ends its programs and removes its files a moment later.
+        // A package that was on its way begins after its machine was told of the cancel, so it is told until every one has ended.
         var (status, variables) = await host.CancelAsync(ITEMS, ProofFanOut.Of(word)!, SOON);
-        SpinWait.SpinUntil(() => host.Machine.Lean.Running == 0 && !host.Engine.Temp.Left.Any(), SOON);
+        SpinWait.SpinUntil(() =>
+        {
+            host.Engine.Cancel();
+            return host.Engine.Nodes.Ended.Count == host.Engine.Nodes.Given.Count && host.Machine.Lean.Running == 0 && !host.Engine.Temp.Left.Any();
+        }, SOON);
 
         Assert.Multiple(() =>
         {
