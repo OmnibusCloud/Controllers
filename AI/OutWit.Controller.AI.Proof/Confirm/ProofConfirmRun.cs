@@ -81,7 +81,7 @@ internal static class ProofConfirmRun
                     inputs.SolutionSha256, inputs.ChallengeSha256);
         }
 
-        var (process, output) = Judge(setup, request, token);
+        var (process, output) = Judge(setup, request, token: token);
         var (execution, outcome, message) = ProofConfirmEndings.Classify(process, output.Lines, output.Unreadable);
         return new ProofConfirmResult
         {
@@ -105,18 +105,19 @@ internal static class ProofConfirmRun
     /// </summary>
     /// <param name="setup">The toolchain, and the folders of the programs the comparator asks for.</param>
     /// <param name="request">The exports, the theorem, the policy, the folder, the caps.</param>
+    /// <param name="configuration">The comparator's configuration; null: the request's (<see cref="Configuration"/>), which is what a confirmation runs with.</param>
     /// <param name="token">Cancels the run.</param>
     /// <returns>How the process ended, and what it printed on its standard output.</returns>
     /// <exception cref="ArgumentNullException">The setup or the request is null.</exception>
     /// <exception cref="IOException">The comparator's configuration could not be written to the folder.</exception>
-    public static (ProofProcessResult Process, ProofConfirmOutput Output) Judge(ProofLeanSetup setup, ProofConfirmRequest request, CancellationToken token = default)
+    public static (ProofProcessResult Process, ProofConfirmOutput Output) Judge(ProofLeanSetup setup, ProofConfirmRequest request, string? configuration = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(request);
 
         Directory.CreateDirectory(request.Folder);
         var config = Path.Combine(request.Folder, CONFIG);
-        File.WriteAllText(config, Configuration(request), UTF8);
+        File.WriteAllText(config, configuration ?? Configuration(request), UTF8);
 
         var output = new ProofConfirmOutput();
         var process = ProofProcessRunner.Run(new ProofProcessRequest

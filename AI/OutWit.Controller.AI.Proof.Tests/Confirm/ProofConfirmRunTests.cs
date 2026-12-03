@@ -45,7 +45,10 @@ public sealed class ProofConfirmRunTests
     }
 
     [TestCase("statement", ProofResultWords.STATEMENT_MISMATCH)]
+    [TestCase("constant", ProofResultWords.STATEMENT_MISMATCH)]
+    [TestCase("missing", ProofResultWords.STATEMENT_MISMATCH)]
     [TestCase("axiom", ProofResultWords.AXIOMS_REFUSED)]
+    [TestCase("native", ProofResultWords.AXIOMS_REFUSED)]
     [TestCase("kernel", ProofResultWords.KERNEL_REJECTED)]
     public void TheComparatorsRefusalIsARefusedConfirmationWithItsReasonTest(string fixture, string code)
     {
@@ -63,7 +66,14 @@ public sealed class ProofConfirmRunTests
     }
 
     [TestCase("truncated", ProofResultWords.CRASHED)]
+    [TestCase("kind", ProofResultWords.CRASHED)]
+    [TestCase("no-theorem", ProofResultWords.CRASHED)]
+    [TestCase("dependency", ProofResultWords.CRASHED)]
+    [TestCase("part", ProofResultWords.CRASHED)]
     [TestCase("policy", ProofResultWords.UNSUPPORTED)]
+    [TestCase("native-named", ProofResultWords.UNSUPPORTED)]
+    [TestCase("primitive", ProofResultWords.UNSUPPORTED)]
+    [TestCase("tools", ProofResultWords.UNSUPPORTED)]
     public void AnEndingWithoutAVerdictIsNoAnswerTest(string fixture, string execution)
     {
         using var fake = new ProofConfirmFake();

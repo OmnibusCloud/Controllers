@@ -15,8 +15,19 @@ internal sealed class ProofConfirmFixture
 {
     #region Constants
 
-    /// <summary>The drills whose endings are fixtures: an acceptance, a changed statement, an axiom outside the policy, a term the kernel refuses, a cut export, a challenge's export of another policy.</summary>
-    public static readonly IReadOnlyList<string> NAMES = ["accepted", "statement", "axiom", "kernel", "truncated", "policy"];
+    /// <summary>
+    /// The drills whose endings are fixtures. Of the table's rows: an acceptance; another statement,
+    /// another definition under a primitive's name, the theorem missing; an axiom outside the policy,
+    /// a native evaluation's axiom; a proof the kernel rejects; a challenge's export without an axiom
+    /// the policy names, without a native axiom named to the comparator, without a primitive; no tools
+    /// on the path. Of no row: a cut export; the theorem an axiom in the candidate's export, and in
+    /// both; a constant only the proof uses missing, and one the statement uses.
+    /// </summary>
+    public static readonly IReadOnlyList<string> NAMES =
+    [
+        "accepted", "statement", "constant", "missing", "axiom", "native", "kernel", "policy", "native-named", "primitive", "tools",
+        "truncated", "kind", "no-theorem", "dependency", "part"
+    ];
 
     private const string EXIT = "exit ";
     private const string STDOUT = "stdout ";

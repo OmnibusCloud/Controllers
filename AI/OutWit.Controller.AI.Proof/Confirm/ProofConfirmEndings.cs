@@ -51,7 +51,7 @@ internal static class ProofConfirmEndings
     private const char QUOTE = '\'';
 
     /// <summary>The error lines of a refusal before any kernel ran, by their opening (a name in quotes follows), and the outcome of each.</summary>
-    private static readonly (string Opening, string Outcome)[] REFUSALS =
+    public static readonly IReadOnlyList<(string Opening, string Outcome)> REFUSALS =
     [
         ("error: Const does not match between challenge and target '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Challenge and solution theorem statement do not match: '", ProofResultWords.STATEMENT_MISMATCH),
@@ -64,7 +64,7 @@ internal static class ProofConfirmEndings
     /// permitted axiom or a primitive of the kernel), with and without the colon the two places
     /// of the comparator write: the package's matter, not the proof's.
     /// </summary>
-    private static readonly string[] CHALLENGE_LACKS = ["error: Const not found in challenge: '", "error: Const not found in challenge '"];
+    public static readonly IReadOnlyList<string> CHALLENGE_LACKS = ["error: Const not found in challenge: '", "error: Const not found in challenge '"];
 
     #endregion
 

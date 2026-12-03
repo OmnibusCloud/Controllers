@@ -25,10 +25,20 @@ public sealed class ProofConfirmEndingsTests
 
     [TestCase("accepted", ProofResultWords.COMPLETED, ProofResultWords.ACCEPTED)]
     [TestCase("statement", ProofResultWords.COMPLETED, ProofResultWords.STATEMENT_MISMATCH)]
+    [TestCase("constant", ProofResultWords.COMPLETED, ProofResultWords.STATEMENT_MISMATCH)]
+    [TestCase("missing", ProofResultWords.COMPLETED, ProofResultWords.STATEMENT_MISMATCH)]
     [TestCase("axiom", ProofResultWords.COMPLETED, ProofResultWords.AXIOMS_REFUSED)]
+    [TestCase("native", ProofResultWords.COMPLETED, ProofResultWords.AXIOMS_REFUSED)]
     [TestCase("kernel", ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED)]
-    [TestCase("truncated", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
     [TestCase("policy", ProofResultWords.UNSUPPORTED, ProofResultWords.UNDETERMINED)]
+    [TestCase("native-named", ProofResultWords.UNSUPPORTED, ProofResultWords.UNDETERMINED)]
+    [TestCase("primitive", ProofResultWords.UNSUPPORTED, ProofResultWords.UNDETERMINED)]
+    [TestCase("tools", ProofResultWords.UNSUPPORTED, ProofResultWords.UNDETERMINED)]
+    [TestCase("truncated", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    [TestCase("kind", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    [TestCase("no-theorem", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    [TestCase("dependency", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    [TestCase("part", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
     public void EveryRealEndingIsReadAsItsDrillSaysTest(string name, string execution, string outcome)
     {
         var fixture = ProofConfirmFixture.Read(name);
@@ -44,12 +54,26 @@ public sealed class ProofConfirmEndingsTests
     }
 
     [Test]
-    public void EveryDrillHasItsFixtureTest()
+    public void EveryRowOfTheTableIsARealEndingTest()
     {
+        // Every message the table reads is one the comparator wrote in a drill: the opening of a
+        // refusal, of a challenge's export that lacks a constant, the kernel's, the acceptance's.
+        var said = ProofConfirmFixture.NAMES.Select(ProofConfirmFixture.Read).SelectMany(fixture => fixture.Output.Concat(fixture.Errors.Split('\n'))).ToList();
+        string[] lines =
+        [
+            ProofConfirmEndings.NO_SANDBOX, ProofConfirmEndings.KERNEL_RUNNING, ProofConfirmEndings.KERNEL_ACCEPTS, ProofConfirmEndings.KERNEL_REJECTS,
+            ProofConfirmEndings.KERNEL_EXITED, ProofConfirmEndings.OKAY
+        ];
+
         Assert.Multiple(() =>
         {
-            foreach (var name in ProofConfirmFixture.NAMES)
-                Assert.That(File.Exists(ProofConfirmFixture.Path(name)), Is.True, name);
+            foreach (var line in lines)
+                Assert.That(said, Does.Contain(line));
+
+            foreach (var opening in ProofConfirmEndings.REFUSALS.Select(row => row.Opening).Concat(ProofConfirmEndings.CHALLENGE_LACKS))
+                Assert.That(said, Has.Some.StartsWith(opening));
+
+            Assert.That(ProofConfirmFixture.Read("tools").ExitCode, Is.EqualTo(2), "a program that could not start its work");
         });
     }
 
