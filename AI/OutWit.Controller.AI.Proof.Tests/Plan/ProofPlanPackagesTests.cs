@@ -4,38 +4,49 @@ using OutWit.Controller.AI.Proof.Plan;
 namespace OutWit.Controller.AI.Proof.Tests.Plan;
 
 /// <summary>
-/// The cut of a run's items into packages: every item in exactly one, a challenge key in one unless it is
-/// larger than a package, none above what a node takes, one at most below the least and none too small for
-/// a pool while another has room, and the same cut each time, from the items alone.
+/// The cut of a run's items into packages: dealt in the set's order, every item in exactly one package, the
+/// packages within one item of each other, none above what a node takes and none below the least while there
+/// are that many, and the same cut each time, from the number of items alone.
 /// </summary>
 [TestFixture]
 public sealed class ProofPlanPackagesTests
 {
     #region Constants
 
+    /// <summary>Every number of items up to this one is looked at: past it every package is full.</summary>
+    private const int EVERY = 70_000;
+
     private const int SEED = 20261203;
-    private const int ROUNDS = 4_000;
-
-    /// <summary>The shapes a fuzzed run's keys are drawn from: the most items of a key, and how often one is drawn near the edges of a package.</summary>
-    private static readonly (int Most, int Edges)[] SHAPES = [(1, 0), (3, 0), (40, 0), (200, 3), (300, 2), (900, 2)];
-
-    private static readonly int[] EDGES = [1, 63, 64, 65, 128, 191, 192, 193, 255, 256, 257, 511, 512, 513];
+    private const int ROUNDS = 400;
 
     #endregion
 
     #region Rule Tests
 
-    [TestCase(0, 64)]
-    [TestCase(1, 64)]
-    [TestCase(1_000, 64)]
-    [TestCase(8_192, 64)]
-    [TestCase(8_193, 65)]
-    [TestCase(10_000, 79)]
-    [TestCase(32_768, 256)]
-    [TestCase(1_000_000, 256)]
-    public void APackageIsFilledWithMoreItemsWhenThereWouldBeTooManyPackagesTest(int items, int fill)
+    [TestCase(0, 0, 0)]
+    [TestCase(1, 1, 1)]
+    [TestCase(64, 1, 64)]
+    [TestCase(127, 1, 127)]
+    [TestCase(128, 2, 64)]
+    [TestCase(150, 2, 75)]
+    [TestCase(191, 2, 96)]
+    [TestCase(192, 3, 64)]
+    [TestCase(636, 9, 71)]
+    [TestCase(1_000, 15, 67)]
+    [TestCase(8_192, 128, 64)]
+    [TestCase(8_193, 126, 66)]
+    [TestCase(10_000, 126, 80)]
+    [TestCase(32_640, 128, 255)]
+    [TestCase(32_641, 128, 256)]
+    [TestCase(32_768, 128, 256)]
+    [TestCase(32_769, 129, 255)]
+    [TestCase(100_000, 391, 256)]
+    [TestCase(1_000_000, 3_907, 256)]
+    public void TheNumberOfItemsSaysThePackagesTest(int items, int packages, int largest)
     {
-        Assert.That(ProofPlanPackages.Fill(items), Is.EqualTo(fill));
+        var plan = ProofPlanPackages.Of(items);
+
+        Assert.That((plan.Items, plan.Count, plan.Largest), Is.EqualTo((items, packages, largest)));
     }
 
     [Test]
@@ -43,129 +54,97 @@ public sealed class ProofPlanPackagesTests
     {
         // A node checks a package through pooled processes when it has more than two items for each process,
         // and runs at most sixteen of them.
-        Assert.That(ProofPlanPackages.UNPOOLED_ITEMS, Is.EqualTo(2 * 16));
-        Assert.That(ProofPlanPackages.LEAST_ITEMS, Is.GreaterThan(ProofPlanPackages.UNPOOLED_ITEMS));
-        Assert.That(ProofPlanPackages.MAX_ITEMS - ProofPlanPackages.LEAST_ITEMS, Is.GreaterThanOrEqualTo(ProofPlanPackages.LEAST_ITEMS), "a key that finds no room beside less than the least has the least itself");
-        Assert.That(ProofPlanPackages.MAX_ITEMS, Is.EqualTo(256));
-    }
-
-    [TestCase("", "")]
-    [TestCase("1", "1")]
-    [TestCase("64", "64")]
-    [TestCase("256", "256")]
-    [TestCase("257", "256,1")]
-    [TestCase("100,100,100", "100,100,100")]
-    [TestCase("10,60,30,40", "70,70")]
-    [TestCase("10,250,60", "70,250")]
-    [TestCase("10,246", "256")]
-    [TestCase("10,247", "10,247")]
-    [TestCase("63,193,2", "256,2")]
-    [TestCase("70,5", "75")]
-    [TestCase("64,32", "96")]
-    [TestCase("64,33", "64,33")]
-    [TestCase("20", "20")]
-    [TestCase("600,40,30", "256,256,88,70")]
-    public void KeysFillPackagesInOrderTest(string keys, string packages)
-    {
-        Assert.That(string.Join(',', ProofPlanPackages.Of(Numbers(keys)).Sizes), Is.EqualTo(packages));
+        Assert.That(ProofPlanPackages.LEAST_ITEMS, Is.GreaterThan(Proof.Node.ProofPackageTaskCheck.POOL_ITEMS * Proof.Degree.ProofDegree.CEILING));
+        Assert.That(ProofPlanPackages.MAX_ITEMS, Is.EqualTo(Proof.Delivery.ProofPackageCodec.MAX_ENTRIES));
     }
 
     [Test]
-    public void AKeyIsInOnePackageUnlessItIsLargerThanOneTest()
+    public void ItemsAreDealtInTheSetsOrderTest()
     {
-        var plan = ProofPlanPackages.Of([40, 256, 700, 30]);
+        var plan = ProofPlanPackages.Of(200);
 
         Assert.Multiple(() =>
         {
-            Assert.That(plan.Pieces.Where(piece => piece.Group == 1).Select(piece => piece.Items), Is.EqualTo(new[] { 256 }));
-            Assert.That(plan.Pieces.Where(piece => piece.Group == 2).Select(piece => piece.Items), Is.EqualTo(new[] { 256, 256, 188 }), "cut at what a package takes");
-            Assert.That(plan.Pieces.Where(piece => piece.Group == 0).Select(piece => piece.Package), Is.EqualTo(plan.Pieces.Where(piece => piece.Group == 2).Select(piece => piece.Package).TakeLast(1)), "what is left of the large one goes on beside others");
-            Assert.That(plan.Largest, Is.EqualTo(256));
+            Assert.That(plan.Count, Is.EqualTo(3));
+            Assert.That(plan.ItemsOf(0).Take(4), Is.EqualTo(new[] { 0, 3, 6, 9 }));
+            Assert.That(plan.ItemsOf(2).Take(4), Is.EqualTo(new[] { 2, 5, 8, 11 }));
+            Assert.That(Enumerable.Range(0, 3).Select(package => plan.ItemsOf(package).Count), Is.EqualTo(new[] { 67, 67, 66 }));
+            Assert.That(plan.ItemsOf(1)[^1], Is.EqualTo(199));
         });
     }
 
     [Test]
-    public void AKeyWithoutAnItemIsNoPlanTest()
+    public void APackageThereIsNotHasNoItemsTest()
     {
-        Assert.That(() => ProofPlanPackages.Of([3, 0, 1]), Throws.InstanceOf<ArgumentOutOfRangeException>());
-        Assert.That(() => ProofPlanPackages.Of(null!), Throws.ArgumentNullException);
-        Assert.That(ProofPlanPackages.Of([]).Largest, Is.Zero);
+        Assert.That(() => ProofPlanPackages.Of(-1), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => ProofPlanPackages.Of(0).ItemsOf(0), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => ProofPlanPackages.Of(200).ItemsOf(3), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => ProofPlanPackages.Of(200).ItemsOf(-1), Throws.InstanceOf<ArgumentOutOfRangeException>());
     }
 
     #endregion
 
-    #region Fuzz Tests
+    #region Property Tests
 
     [Test]
-    public void EveryItemIsInOnePackageAndEveryPackageWithinItsBoundsTest()
+    public void EveryNumberOfItemsMakesPackagesWithinTheBoundsTest()
+    {
+        for (var items = 1; items <= EVERY; items++)
+        {
+            var plan = ProofPlanPackages.Of(items);
+            var smallest = items / plan.Count;
+            if (plan.Largest > ProofPlanPackages.MAX_ITEMS || plan.Largest - smallest > 1 || smallest < Math.Min(items, ProofPlanPackages.LEAST_ITEMS))
+                Assert.Fail($"{items} items in {plan.Count} packages of {smallest} to {plan.Largest}");
+        }
+    }
+
+    [Test]
+    public void EveryItemIsInExactlyOnePackageTest()
     {
         var random = new Random(SEED);
-        var (packages, items, small) = (0L, 0L, 0);
-        for (var round = 0; round < ROUNDS; round++)
+        foreach (var items in Enumerable.Range(1, 300).Concat(Enumerable.Range(0, ROUNDS).Select(_ => 1 + random.Next(EVERY))))
         {
-            var groups = Groups(random);
-            var plan = ProofPlanPackages.Of(groups);
-            Hold(groups, plan);
+            var plan = ProofPlanPackages.Of(items);
+            var packages = Enumerable.Range(0, plan.Count).Select(plan.ItemsOf).ToList();
+            var times = new int[items];
+            foreach (var item in packages.SelectMany(package => package))
+                times[item]++;
 
-            Assert.That(ProofPlanPackages.Of([.. groups]).Pieces, Is.EqualTo(plan.Pieces), "the same items, the same packages");
-            packages += plan.Sizes.Count;
-            items += groups.Sum();
-            small += plan.Sizes.Count(size => size < ProofPlanPackages.LEAST_ITEMS);
+            Assert.That(times, Is.All.EqualTo(1), $"{items} items");
+            Assert.That(packages.Max(package => package.Count) - packages.Min(package => package.Count), Is.LessThanOrEqualTo(1), $"{items} items");
+            Assert.That(packages.Max(package => package.Count), Is.EqualTo(plan.Largest), $"{items} items");
         }
-
-        TestContext.Out.WriteLine($"{ROUNDS} runs, {items:N0} items in {packages:N0} packages, {small} of them below the least of {ProofPlanPackages.LEAST_ITEMS}");
-        Assert.That(small, Is.GreaterThan(0).And.LessThan(ROUNDS));
     }
 
     [Test]
-    public void AMillionKeysAreCutInAMomentTest()
+    public void ItemsThatStandTogetherAreApartTest()
+    {
+        // As many neighbours as there are packages: each of them is in another.
+        foreach (var items in new[] { 150, 636, 10_000, 100_000 })
+        {
+            var plan = ProofPlanPackages.Of(items);
+            var packageOf = new int[items];
+            for (var package = 0; package < plan.Count; package++)
+            {
+                foreach (var item in plan.ItemsOf(package))
+                    packageOf[item] = package;
+            }
+
+            for (var first = 0; first + plan.Count <= items; first += 97)
+                Assert.That(packageOf.Skip(first).Take(plan.Count).Distinct().Count(), Is.EqualTo(plan.Count), $"{items} items, from {first}");
+        }
+    }
+
+    [Test]
+    public void TheLargestSetIsCutInAMomentTest()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var plan = ProofPlanPackages.Of([.. Enumerable.Repeat(1, ProofInputLimits.ITEMS)]);
-        TestContext.Out.WriteLine($"{ProofInputLimits.ITEMS:N0} keys of one item in {plan.Sizes.Count:N0} packages in {watch.ElapsedMilliseconds} ms");
+        var plan = ProofPlanPackages.Of(ProofInputLimits.ITEMS);
+        var items = Enumerable.Range(0, plan.Count).Sum(package => plan.ItemsOf(package).Count);
+        TestContext.Out.WriteLine($"{items:N0} items in {plan.Count:N0} packages in {watch.ElapsedMilliseconds} ms");
 
-        Assert.That(plan.Sizes, Has.Count.EqualTo(3_907), "256 in each but the last, which has what is left");
+        Assert.That(items, Is.EqualTo(ProofInputLimits.ITEMS));
         Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(20)));
-    }
-
-    #endregion
-
-    #region Tools
-
-    private static void Hold(IReadOnlyList<int> groups, ProofPlanPackages plan)
-    {
-        Assert.That(plan.Pieces.Select(piece => piece.Group), Is.Ordered, "the keys in the set's order");
-
-        var (inGroups, inPackages) = (new int[groups.Count], new int[plan.Sizes.Count]);
-        var pieces = new int[groups.Count];
-        foreach (var piece in plan.Pieces)
-        {
-            inGroups[piece.Group] += piece.Items;
-            inPackages[piece.Package] += piece.Items;
-            pieces[piece.Group]++;
-        }
-
-        Assert.That(inGroups, Is.EqualTo(groups), "every item of a key is in a package, and in one only");
-        Assert.That(inPackages, Is.EqualTo(plan.Sizes));
-        Assert.That(plan.Sizes, Is.All.InRange(1, ProofPlanPackages.MAX_ITEMS));
-        for (var group = 0; group < groups.Count; group++)
-            Assert.That(pieces[group], Is.EqualTo((groups[group] + ProofPlanPackages.MAX_ITEMS - 1) / ProofPlanPackages.MAX_ITEMS), $"a key of {groups[group]} items is cut no more than it must be");
-
-        var small = plan.Sizes.Where(size => size < ProofPlanPackages.LEAST_ITEMS).ToList();
-        Assert.That(small, Has.Count.LessThanOrEqualTo(1), "one package at most is below the least");
-        if (small.Count == 1 && small[0] <= ProofPlanPackages.UNPOOLED_ITEMS)
-            Assert.That(plan.Sizes.Where(size => size >= ProofPlanPackages.LEAST_ITEMS), Is.All.GreaterThan(ProofPlanPackages.MAX_ITEMS - small[0]), "one too small for a pool is there only when no other had room for it");
-    }
-
-    private static List<int> Groups(Random random)
-    {
-        var (most, edges) = SHAPES[random.Next(SHAPES.Length)];
-        return [.. Enumerable.Range(0, random.Next(1, 120)).Select(_ => edges > 0 && random.Next(edges) == 0 ? EDGES[random.Next(EDGES.Length)] : 1 + random.Next(most))];
-    }
-
-    private static List<int> Numbers(string list)
-    {
-        return [.. list.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)];
     }
 
     #endregion

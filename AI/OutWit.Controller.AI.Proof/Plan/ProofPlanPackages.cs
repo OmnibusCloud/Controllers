@@ -1,20 +1,20 @@
 namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
-/// How a run's items are cut into packages: one pure function of how many items each challenge key has,
-/// in the order the set first names the keys. The cut depends on the items alone, never on the pool, and
-/// is made once: the preflight counts the packages with it and the run sends them.
-/// <list type="bullet">
-/// <item><b>Whole keys.</b> The items of one challenge key are in one package, but for a key of more items
-/// than a package takes (<see cref="MAX_ITEMS"/>): that one is cut there, and what is left of it goes on
-/// as a key of its own.</item>
-/// <item><b>Filled in order.</b> Keys go into the package being filled until it holds
-/// <see cref="Fill"/> items. One that does not fit closes the package, when that has its least
-/// (<see cref="LEAST_ITEMS"/>); when it has not, the key is so large that it is a package by itself.</item>
-/// <item><b>A least.</b> Every package but the last is closed with <see cref="LEAST_ITEMS"/> items or more.
-/// What is left at the end is a package too, unless it is too few for a pool everywhere
-/// (<see cref="UNPOOLED_ITEMS"/>): so few join the last package that has room for them.</item>
-/// </list>
+/// How a run's items are cut into packages: one pure function of how many items the set's reader took. The
+/// items are dealt, item <c>i</c> of the taken ones into package <c>i mod P</c>, so the packages differ by one
+/// item at the most, and none holds the hard end of a set or all the attempts at one theorem when they stand
+/// together in it. How many packages there are depends on the number of items alone, never on the pool, and is
+/// said once: the preflight counts the packages with it and the run sends them.
+/// <para>
+/// With <c>F</c> = <c>n / 128</c> rounded up, but 64 at the least and 256 at the most, <c>n</c> items make
+/// <c>n / F</c> packages rounded down, and never fewer than it takes to have 256 items at the most in each.
+/// </para>
+/// <para>
+/// Why the items of one challenge are not kept together: a machine shares nothing between them, so a
+/// challenge spread over machines costs nothing, while one kept whole would have all the attempts at one hard
+/// theorem wait for one machine as the others have nothing to do.
+/// </para>
 /// <para>
 /// The least comes from what a package costs a machine before its first item. The pooled processes a
 /// machine checks with live as long as a package: every package starts its own, and each imports the
@@ -34,143 +34,79 @@ internal sealed class ProofPlanPackages
     /// <summary>The most items of a package: what a node takes.</summary>
     public const int MAX_ITEMS = ProofPlanChecks.MAX_PACKAGE;
 
-    /// <summary>The fewest items a package is closed with, while there are that many.</summary>
+    /// <summary>The fewest items of a package, while there are that many.</summary>
     public const int LEAST_ITEMS = 64;
-
-    /// <summary>The most items of a package the largest machine checks without a pool: two for each of sixteen processes.</summary>
-    public const int UNPOOLED_ITEMS = 32;
 
     /// <summary>The number of packages from which they grow rather than multiply, until they are full.</summary>
     public const int TARGET_PACKAGES = 128;
 
     #endregion
 
-    #region Fields
-
-    private readonly List<int> m_sizes = [];
-    private readonly List<ProofPlanPiece> m_pieces;
-
-    #endregion
-
     #region Constructors
 
-    private ProofPlanPackages(int groups)
+    private ProofPlanPackages(int items, int count)
     {
-        m_pieces = new List<ProofPlanPiece>(groups);
+        Items = items;
+        Count = count;
     }
 
     #endregion
 
     #region Functions
 
-    /// <summary>How many items a package is filled with, its last key whole.</summary>
-    /// <param name="items">The items of the run.</param>
-    /// <returns>From <see cref="LEAST_ITEMS"/> to <see cref="MAX_ITEMS"/>.</returns>
-    public static int Fill(long items)
+    /// <summary>
+    /// Says the packages of a run.
+    /// </summary>
+    /// <param name="items">How many items were taken.</param>
+    /// <returns>The packages; none without an item.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The number is below 0.</exception>
+    public static ProofPlanPackages Of(int items)
     {
-        return (int)Math.Clamp((Math.Max(0, items) + TARGET_PACKAGES - 1) / TARGET_PACKAGES, LEAST_ITEMS, MAX_ITEMS);
+        ArgumentOutOfRangeException.ThrowIfNegative(items);
+        if (items == 0)
+            return new ProofPlanPackages(0, 0);
+
+        var fill = Math.Clamp(RoundedUp(items, TARGET_PACKAGES), LEAST_ITEMS, MAX_ITEMS);
+        return new ProofPlanPackages(items, Math.Max(Math.Max(1, items / fill), RoundedUp(items, MAX_ITEMS)));
     }
 
-    /// <summary>
-    /// Cuts the items of a run into packages.
-    /// </summary>
-    /// <param name="groups">How many items each challenge key has, in the order the set first names the keys.</param>
-    /// <returns>The packages.</returns>
-    /// <exception cref="ArgumentNullException">There are no groups.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A key has no item.</exception>
-    public static ProofPlanPackages Of(IReadOnlyList<int> groups)
+    /// <summary>The items of a package.</summary>
+    /// <param name="package">The package, from 0.</param>
+    /// <returns>Their places among the taken items, in order.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such package.</exception>
+    public IReadOnlyList<int> ItemsOf(int package)
     {
-        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentOutOfRangeException.ThrowIfNegative(package);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(package, Count);
 
-        var fill = Fill(groups.Sum(items => (long)items));
-        var plan = new ProofPlanPackages(groups.Count);
-        var open = -1;
-        for (var group = 0; group < groups.Count; group++)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(groups[group], 1, nameof(groups));
+        var items = new int[(Items - package + Count - 1) / Count];
+        for (var at = 0; at < items.Length; at++)
+            items[at] = package + at * Count;
 
-            var left = groups[group];
-            for (; left > MAX_ITEMS; left -= MAX_ITEMS)
-                plan.Add(group, plan.Open(), MAX_ITEMS);
-
-            if (open >= 0 && plan.m_sizes[open] + left > MAX_ITEMS)
-            {
-                // A key that finds no room beside less than the least is nearly a whole package itself.
-                if (plan.m_sizes[open] < LEAST_ITEMS)
-                {
-                    plan.Add(group, plan.Open(), left);
-                    continue;
-                }
-
-                open = -1;
-            }
-
-            if (open < 0)
-                open = plan.Open();
-
-            plan.Add(group, open, left);
-            if (plan.m_sizes[open] >= fill)
-                open = -1;
-        }
-
-        if (open >= 0 && plan.m_sizes[open] <= UNPOOLED_ITEMS)
-            plan.Join(open);
-
-        return plan;
+        return items;
     }
 
     #endregion
 
     #region Tools
 
-    private int Open()
+    private static int RoundedUp(int items, int each)
     {
-        m_sizes.Add(0);
-        return m_sizes.Count - 1;
-    }
-
-    private void Add(int group, int package, int items)
-    {
-        m_pieces.Add(new ProofPlanPiece(group, package, items));
-        m_sizes[package] += items;
-    }
-
-    /// <summary>Puts the items of a small package into the last other one that has room for them all; leaves it when none has.</summary>
-    private void Join(int small)
-    {
-        var into = m_sizes.Count - 1;
-        while (into >= 0 && (into == small || m_sizes[into] + m_sizes[small] > MAX_ITEMS))
-            into--;
-
-        if (into < 0)
-            return;
-
-        m_sizes[into] += m_sizes[small];
-        m_sizes.RemoveAt(small);
-
-        // The packages behind the one that is gone move up by one.
-        for (var at = 0; at < m_pieces.Count; at++)
-        {
-            var package = m_pieces[at].Package == small ? into : m_pieces[at].Package;
-            m_pieces[at] = m_pieces[at] with { Package = package > small ? package - 1 : package };
-        }
+        return (int)(((long)items + each - 1) / each);
     }
 
     #endregion
 
     #region Properties
 
-    /// <summary>The items of each package.</summary>
-    public IReadOnlyList<int> Sizes => m_sizes;
+    /// <summary>The items of the run.</summary>
+    public int Items { get; }
+
+    /// <summary>The packages.</summary>
+    public int Count { get; }
 
     /// <summary>The items of the largest package; 0 without one.</summary>
-    public int Largest => m_sizes.Count == 0 ? 0 : m_sizes.Max();
-
-    /// <summary>
-    /// Which items are in which package: a key's pieces stand in the order of its items, and the keys in the
-    /// order the set first names them. All but a key of more than <see cref="MAX_ITEMS"/> items has one.
-    /// </summary>
-    public IReadOnlyList<ProofPlanPiece> Pieces => m_pieces;
+    public int Largest => Count == 0 ? 0 : RoundedUp(Items, Count);
 
     #endregion
 }

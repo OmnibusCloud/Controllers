@@ -65,7 +65,7 @@ internal static class ProofPreflightReport
         var summary = scan.Summary;
         var problems = ProofPlanOptions.Problems(options);
         var readable = ProofCheckOptionsRules.Resolve(ProofCheckOptionsRules.Readable(options));
-        var packages = ProofPlanPackages.Of(scan.Groups);
+        var packages = ProofPlanPackages.Of(summary.Accepted);
 
         return new ProofCheckPreflightData
         {
@@ -75,7 +75,7 @@ internal static class ProofPreflightReport
             Refused = summary.Refused,
             BytesRead = summary.BytesRead,
             BytesReadSha256 = summary.BytesReadSha256,
-            Challenges = scan.Groups.Count,
+            Challenges = scan.Challenges,
             RefusalCodes = [.. summary.RefusalCodes.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => ProofCountData.Of(pair.Key, pair.Value))],
             Refusals = [.. summary.Refusals.Select(refusal => refusal.Clone())],
             OptionProblems = [.. problems],
@@ -88,7 +88,7 @@ internal static class ProofPreflightReport
             ConfirmRate = readable.ConfirmRate,
             RecheckRate = readable.RecheckRate,
             NominalCheckBoundSeconds = (long)summary.Accepted * readable.HardCapSeconds,
-            Packages = packages.Sizes.Count,
+            Packages = packages.Count,
             ItemsPerPackage = packages.Largest,
             Messages = [.. Messages(scan, readable)]
         };
@@ -122,7 +122,7 @@ internal static class ProofPreflightReport
         if (scan.Summary.Accepted == 0)
             yield break;
 
-        yield return ProofPlanTraffic.Of(scan.Summary.Accepted, scan.Groups.Count, options).Describe();
+        yield return ProofPlanTraffic.Of(scan.Summary.Accepted, scan.Challenges, options).Describe();
         yield return ProofPlanTraffic.FIGURES;
     }
 

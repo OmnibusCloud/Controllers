@@ -105,11 +105,11 @@ public sealed class ProofPreflightReportTests
     [Test]
     public void ThePackagesAreTheRunsTest()
     {
-        // 150 items of 70 keys, the first of which has 81: packages of 81 and of 69.
+        // 150 items of 70 keys, the first of which has 81: the keys have no part in the cut.
         var lines = Enumerable.Range(0, 150).Select(at => Item($"i{at}", $"theorem t{Math.Max(0, at - 80)} : True := sorry"));
         var preflight = Of(string.Join('\n', lines));
 
-        Assert.That((preflight.Accepted, preflight.Challenges, preflight.Packages, preflight.ItemsPerPackage), Is.EqualTo((150, 70, 2, 81)));
+        Assert.That((preflight.Accepted, preflight.Challenges, preflight.Packages, preflight.ItemsPerPackage), Is.EqualTo((150, 70, 2, 75)));
     }
 
     [Test]
