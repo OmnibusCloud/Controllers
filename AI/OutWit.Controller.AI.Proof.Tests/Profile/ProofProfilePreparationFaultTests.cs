@@ -201,6 +201,7 @@ public sealed class ProofProfilePreparationFaultTests : ProofProfilePreparationT
     [TestCase("Unpack", "the library could not be unpacked: it fails")]
     [TestCase("BuildModule", "the controller's Lean module could not be built: it fails")]
     [TestCase("BuildLoop", "the read-eval-print loop could not be built: it fails")]
+    [TestCase("BuildWhich", "the program the comparator asks could not be built: it fails")]
     public async Task AFailingProgramIsAFailureInWordsAndIsTriedAgainByTheNextTest(string program, string words)
     {
         m_tools.Before = (running, _) => running == program ? "it fails" : null;

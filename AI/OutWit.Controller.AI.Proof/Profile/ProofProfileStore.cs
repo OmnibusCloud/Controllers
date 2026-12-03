@@ -198,11 +198,13 @@ internal sealed class ProofProfileStore
     /// next sweep.
     /// </summary>
     /// <param name="keep">The parts to keep.</param>
+    /// <param name="spare">More parts to keep when they are there, whole or not: those a preparation did not look at.</param>
     /// <returns>The names of the parts removed.</returns>
-    public IReadOnlyList<string> Sweep(IReadOnlyCollection<ProofProfileHeld> keep)
+    public IReadOnlyList<string> Sweep(IReadOnlyCollection<ProofProfileHeld> keep, IEnumerable<ProofProfilePart>? spare = null)
     {
         var kept = keep.Select(held => held.Folder).ToHashSet(StringComparer.Ordinal);
-        return RemoveUnused(Entries(PARTS).Where(folder => !kept.Contains(folder)));
+        var spared = (spare ?? []).Select(NameOf).ToList();
+        return RemoveUnused(Entries(PARTS).Where(folder => !kept.Contains(folder) && !spared.Any(name => Path.GetFileName(folder).StartsWith(name, StringComparison.Ordinal))));
     }
 
     /// <summary>
@@ -338,6 +340,7 @@ internal sealed class ProofProfileStore
             ProofProfilePartKind.Toolchain => "lean",
             ProofProfilePartKind.Library => "mathlib",
             ProofProfilePartKind.Module => "witproof",
+            ProofProfilePartKind.Which => "which",
             _ => "repl"
         };
         return kind + "-" + part.Key[..KEY_SHOWN];

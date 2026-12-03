@@ -16,5 +16,8 @@ internal enum ProofProfilePartKind
     Module,
 
     /// <summary>The read-eval-print loop a pooled process runs, built with the toolchain.</summary>
-    Loop
+    Loop,
+
+    /// <summary>The program <c>which</c> the toolchain's comparator asks, built with the toolchain.</summary>
+    Which
 }

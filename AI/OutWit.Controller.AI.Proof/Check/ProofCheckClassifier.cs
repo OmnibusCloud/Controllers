@@ -180,7 +180,7 @@ internal static class ProofCheckClassifier
         if (report.Axioms.Contains(SORRY, StringComparer.Ordinal))
             return Result(item, process, ProofCheckExecution.Completed, ProofCheckVerdict.Incomplete, ProofCheckCause.None, counts, report);
 
-        var refused = report.Axioms.Where(axiom => !item.PermittedAxioms.Contains(axiom)).ToList();
+        var refused = report.Axioms.Where(axiom => !item.PermittedAxioms.Contains(axiom) && !(item.AllowNative && report.NativeAxioms.Contains(axiom, StringComparer.Ordinal))).ToList();
         if (refused.Count > 0)
         {
             var native = refused.All(axiom => report.NativeAxioms.Contains(axiom, StringComparer.Ordinal));
@@ -204,6 +204,8 @@ internal static class ProofCheckClassifier
             AxiomClass = axioms,
             ErrorKind = first == null ? ProofCheckErrorKind.None : ProofCheckErrorKinds.Of(first.Text),
             FirstError = first?.Text ?? "",
+            FirstErrorLine = first?.Line ?? 0,
+            FirstErrorColumn = first?.Column ?? 0,
             SolutionErrors = counts.Solution,
             ChallengeErrors = counts.Challenge,
             Axioms = report?.Axioms ?? [],

@@ -8,17 +8,39 @@
     <RunSettingsFilePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'proof.runsettings'))</RunSettingsFilePath>
   </PropertyGroup>
 
-  <!-- The assembly is a program too: one preparation of a profile in a process of its own, for the tests
-       that end such a process in the middle (Profile/ProofProfileHost.cs). Its entry is its own, not the
-       empty one a test project is given. -->
+  <!-- The assembly is a program too, for what a test must see in a process of its own: a preparation of a
+       profile, which tests end in the middle, and a host that loads the controller's module
+       (ProofTestProgram.cs). Its entry is its own, not the empty one a test project is given. -->
   <PropertyGroup>
     <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
+
+  <!-- Writes a copy of the engine's interfaces with the one interface this version of them does not have yet
+       (Loading/ProofEngineInterfaces.cs). -->
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
 
   <!-- The controller, and its model package with it. -->
   <ItemGroup>
     <ProjectReference Include="..\OutWit.Controller.AI.Proof\OutWit.Controller.AI.Proof.csproj" />
     <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
+  </ItemGroup>
+
+  <!-- Build-only references: these projects must be built (so that their builds stage
+       @Controllers/<Cfg>/<name>.module/) but their assemblies are not the tests'. Variables is the
+       Proof module's dependency; Grid runs a package on the in-process nodes of the engine tests
+       (Grid.ForEach). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Variables\OutWit.Controller.Variables\OutWit.Controller.Variables.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\Grid\OutWit.Controller.Grid\OutWit.Controller.Grid.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ExcludedControllerModule Include="render.module" />
+    <ExcludedControllerModule Include="renderdcc.module" />
   </ItemGroup>
 
   <!-- The real exports the tests of the category Exports read are never committed: Export/Real/get.sh

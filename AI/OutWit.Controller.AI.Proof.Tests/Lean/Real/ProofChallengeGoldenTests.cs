@@ -7,6 +7,7 @@ using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model.Lang;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
+using OutWit.Controller.AI.Proof.Tests.Node.Real;
 
 namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 
@@ -87,6 +88,11 @@ public sealed class ProofChallengeGoldenTests
                 differences.Add($"{key[..16]} ({ids}): {ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}, {result.Cause}, "
                     + $"export {result.Export?.Outcome.ToString() ?? "none"}: {result.Export?.Reason ?? ""} {Shown(result.FirstError)}");
         }
+
+        // The package a node is tested with states the same exports: two lists of them would be two truths.
+        var listed = ProofNodeGolden.Exports().ToDictionary(row => row.Id, row => row.Challenge, StringComparer.Ordinal);
+        differences.AddRange(byKey.SelectMany(pair => pair.Value.Where(item => listed.ContainsKey(item.Id) && listed[item.Id] != (results[pair.Key].Export?.Sha256 ?? ProofNodeGolden.NONE))
+            .Select(item => $"{pair.Key[..16]} ({item.Id}): its export is not the one the node's package states")));
 
         var exports = results.Values.Where(result => result.Export != null).Select(result => result.Export!).ToList();
         var elaborations = results.Values.Select(result => result.Seconds).Order().ToList();

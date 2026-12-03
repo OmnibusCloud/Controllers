@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 namespace OutWit.Controller.AI.Proof.Profile;
 
 /// <summary>
@@ -32,16 +30,7 @@ internal static class ProofProfileLoopSource
 
     #region Fields
 
-    // The machine that built the assembly set the folders apart its own way.
-    private static readonly SortedDictionary<string, string> RESOURCE_NAMES = new(typeof(ProofProfileLoopSource).Assembly.GetManifestResourceNames()
-        .Where(name => name.StartsWith(RESOURCES, StringComparison.Ordinal))
-        .ToDictionary(name => name[RESOURCES.Length..].Replace('\\', '/'), name => name), StringComparer.Ordinal);
-
-    private static readonly Lazy<ProofProfileList> LIST = new(() => new ProofProfileList(Names().Select(name =>
-    {
-        var bytes = Read(name);
-        return new ProofProfileEntry(name, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
-    })));
+    private static readonly ProofProfileSource SOURCE = new(RESOURCES);
 
     #endregion
 
@@ -51,7 +40,7 @@ internal static class ProofProfileLoopSource
     /// <returns>The names.</returns>
     public static IReadOnlyList<string> Names()
     {
-        return [.. RESOURCE_NAMES.Keys];
+        return SOURCE.Names();
     }
 
     /// <summary>A file's bytes.</summary>
@@ -60,13 +49,7 @@ internal static class ProofProfileLoopSource
     /// <exception cref="InvalidOperationException">The assembly carries no such file.</exception>
     public static byte[] Read(string name)
     {
-        using var stream = RESOURCE_NAMES.TryGetValue(name, out var resource) ? typeof(ProofProfileLoopSource).Assembly.GetManifestResourceStream(resource) : null;
-        if (stream == null)
-            throw new InvalidOperationException("The assembly does not carry the source " + name);
-
-        var bytes = new byte[stream.Length];
-        stream.ReadExactly(bytes);
-        return bytes;
+        return SOURCE.Read(name);
     }
 
     /// <summary>Writes the sources into a folder.</summary>
@@ -75,20 +58,18 @@ internal static class ProofProfileLoopSource
     /// <exception cref="UnauthorizedAccessException">The folder may not be written.</exception>
     public static void Write(string folder)
     {
-        foreach (var name in Names())
-        {
-            var path = ProofProfilePaths.Of(folder, name);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, Read(name));
-        }
+        SOURCE.Write(folder);
     }
 
     #endregion
 
     #region Properties
 
+    /// <summary>The sources.</summary>
+    public static ProofProfileSource Source => SOURCE;
+
     /// <summary>The list of the files; its SHA-256 stands for the sources.</summary>
-    public static ProofProfileList List => LIST.Value;
+    public static ProofProfileList List => SOURCE.List;
 
     #endregion
 }

@@ -1,0 +1,203 @@
+using System.Collections;
+using Microsoft.Extensions.DependencyInjection;
+using OutWit.Controller.AI.Proof.Delivery;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Node;
+using OutWit.Controller.AI.Proof.Tests.Mock;
+using OutWit.Engine.Interfaces;
+using OutWit.Engine.Sdk;
+
+namespace OutWit.Controller.AI.Proof.Tests.Node;
+
+/// <summary>
+/// The engine with in-process nodes: the modules a package needs (<see cref="ProofRigModules.ENGINE"/>)
+/// loaded by the engine's own plugin loader, nodes of their own ids, a blob store of files and a temp
+/// storage shared by the host and the nodes, and the nodes' log, which is kept. Packages are sent by a
+/// script, as a run sends them: references go out, references come back.
+/// </summary>
+internal sealed class ProofEngineRig : IDisposable
+{
+    #region Constants
+
+    /// <summary>The in-process nodes of the rig.</summary>
+    public const int NODES = 2;
+
+    private const string CHECK = "Job:ProofCheckShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package); }";
+    private const string EXPORT = "Job:ProofExportShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.ChallengeExport(package); }";
+    private const string CONFIRM = "Job:ProofConfirmShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.ConfirmBatch(package); }";
+    private const string PREPARE = "Job:ProofPrepare(String:profile) { ProofPreparation:result = Proof.PrepareProfile(profile); }";
+    private const string DIAGNOSTICS = "Job:ProofDiagnostics() { ProofRuntimeDiagnostics:result = Proof.RuntimeDiagnostics(); }";
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>Starts the engine and its nodes.</summary>
+    /// <param name="root">The folder of everything the host has: the blobs, and the temp storage, where the store of profiles lies.</param>
+    public ProofEngineRig(string root)
+    {
+        Root = root;
+        Modules = ProofRigModules.Stage("engine", ProofRigModules.ENGINE);
+        Temp = new ProofTestTempStorage(TempOf(root));
+        Blobs = new ProofTestBlobService(Path.Combine(root, "blobs"));
+        Node.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: Configure);
+        Nodes = new ProofTestNodesManager(Node, NODES);
+        Engine.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: services =>
+        {
+            Configure(services);
+            services.AddSingleton<IWitNodesManager>(Nodes);
+        });
+    }
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>The root of the host's temp storage, where the store of profiles lies.</summary>
+    /// <param name="root">The folder of everything the host has.</param>
+    /// <returns>The folder.</returns>
+    public static string TempOf(string root)
+    {
+        return Path.Combine(root, "temp");
+    }
+
+    /// <summary>Checks packages of items on the nodes.</summary>
+    /// <param name="packages">Their references.</param>
+    /// <returns>An answer for each.</returns>
+    public Task<List<ProofResultBatchData>> CheckAsync(params ProofBatchData[] packages)
+    {
+        return ShareAsync(CHECK, packages);
+    }
+
+    /// <summary>Exports packages of challenges on the nodes.</summary>
+    /// <param name="packages">Their references.</param>
+    /// <returns>An answer for each.</returns>
+    public Task<List<ProofResultBatchData>> ExportAsync(params ProofBatchData[] packages)
+    {
+        return ShareAsync(EXPORT, packages);
+    }
+
+    /// <summary>Confirms packages of exports on the nodes.</summary>
+    /// <param name="packages">Their references.</param>
+    /// <returns>An answer for each.</returns>
+    public Task<List<ProofResultBatchData>> ConfirmAsync(params ProofBatchData[] packages)
+    {
+        return ShareAsync(CONFIRM, packages);
+    }
+
+    /// <summary>
+    /// Hands one package to a node as a server does: an activity, its variables, and the name of what comes
+    /// back. The engine's local host stops a job after 300 seconds, which a server's host does not do, and a
+    /// node takes longer for a package of real proofs.
+    /// </summary>
+    /// <param name="activity">The activity's name.</param>
+    /// <param name="package">The package's reference.</param>
+    /// <returns>The node's answer.</returns>
+    public async Task<ProofResultBatchData> HandAsync(string activity, ProofBatchData package)
+    {
+        var job = Engine.Compile($"Job:ProofPackage(ProofBatch:package) {{ ProofResultBatch:result = {activity}(package); }}");
+        job.UpdateParameters(package);
+        var (status, variables) = await Node.Process(Guid.NewGuid(), job.Activities.Single(), job.Variables, ["result"]);
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        return (ProofResultBatchData)variables.Single().Value!;
+    }
+
+    /// <summary>Makes the profile ready.</summary>
+    /// <param name="profile">The profile's id.</param>
+    /// <returns>What it took.</returns>
+    public Task<ProofPreparationData> PrepareAsync(string profile)
+    {
+        return RunAsync<ProofPreparationData>(PREPARE, "result", profile);
+    }
+
+    /// <summary>Asks what the controller carries.</summary>
+    /// <returns>The diagnostics.</returns>
+    public Task<ProofRuntimeDiagnosticsData> DiagnosticsAsync()
+    {
+        return RunAsync<ProofRuntimeDiagnosticsData>(DIAGNOSTICS, "result");
+    }
+
+    /// <summary>Starts a job of packages of items whose end is the caller's to wait for.</summary>
+    /// <param name="packages">Their references.</param>
+    /// <returns>How the job ended.</returns>
+    public Task<IWitProcessingStatus> StartAsync(params ProofBatchData[] packages)
+    {
+        return Engine.ScheduleAndWaitAsync(Engine.Compile(CHECK), packages.ToList());
+    }
+
+    /// <summary>Cancels every job a node was given work of, as a host does.</summary>
+    public void Cancel()
+    {
+        foreach (var job in Nodes.Jobs.Keys)
+            Node.Cancel(job);
+    }
+
+    /// <summary>Holds what came back, and everything the nodes logged, to naming no folder, no user and no machine.</summary>
+    /// <param name="texts">What came back.</param>
+    public void AssertNoLeak(IEnumerable<string?> texts)
+    {
+        ProofNodeLeaks.AssertNone(Root, texts.Concat(Log.Lines.Select(line => line.Text).Where(line => line.Contains("Proof", StringComparison.Ordinal))));
+    }
+
+    private void Configure(IServiceCollection services)
+    {
+        services.AddSingleton<IWitBlobService>(Blobs);
+        services.AddSingleton<IWitTempStorage>(Temp);
+    }
+
+    private async Task<List<ProofResultBatchData>> ShareAsync(string script, ProofBatchData[] packages)
+    {
+        var results = await RunAsync<object>(script, "results", packages.ToList());
+        var answers = ((IEnumerable)results).OfType<ProofResultBatchData>().ToList();
+        Assert.That(answers.Select(answer => answer.Ticket), Is.EquivalentTo(packages.Select(package => ProofTickets.IsWellFormed(package.Ticket) ? package.Ticket : "")), "one answer for each package, with its ticket");
+        return answers;
+    }
+
+    private async Task<T> RunAsync<T>(string script, string variable, params object[] parameters)
+    {
+        var job = Engine.Compile(script);
+        var status = await Engine.ScheduleAndWaitAsync(job, parameters);
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        return (T)job.Variables[variable].Value!;
+    }
+
+    #endregion
+
+    #region IDisposable
+
+    /// <summary>The next node asked for is the machine's own again.</summary>
+    public void Dispose()
+    {
+        ProofNode.Give(null);
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>The node every in-process node runs on.</summary>
+    public IWitEngineNode Node { get; } = WitEngineNodeSdk.Instance;
+
+    /// <summary>The engine host.</summary>
+    public IWitEngine Engine { get; } = WitEngineSdk.Instance;
+
+    /// <summary>The nodes, as the host sees them.</summary>
+    public ProofTestNodesManager Nodes { get; }
+
+    /// <summary>The blobs.</summary>
+    public ProofTestBlobService Blobs { get; }
+
+    /// <summary>The temp storage.</summary>
+    public ProofTestTempStorage Temp { get; }
+
+    /// <summary>What the host and the nodes logged.</summary>
+    public ProofTestLogger Log { get; } = new();
+
+    /// <summary>The folder the modules were loaded from.</summary>
+    public string Modules { get; }
+
+    /// <summary>The folder of everything the host has.</summary>
+    public string Root { get; }
+
+    #endregion
+}

@@ -65,6 +65,9 @@ internal static class ProofDegree
     /// <summary>macOS: the least memory a Mac must have in all: 15 GiB, which a machine sold as 16 GB has.</summary>
     public static readonly long MACOS_LEAST = Gibibytes(15);
 
+    /// <summary>What a machine must have in all beside a process that does not hold the profile: 1 GiB, its system's own.</summary>
+    public static readonly long SYSTEM = Gibibytes(1);
+
     #endregion
 
     #region Functions
@@ -75,36 +78,84 @@ internal static class ProofDegree
     /// <param name="machine">Its figures.</param>
     /// <param name="growth">How far above its import a pooled process may grow before it is recycled, in bytes.</param>
     /// <param name="reserved">Processes of the profile already let start whose memory the figures are taken not to show: each is counted before the figures say how many more fit.</param>
+    /// <param name="beside">The memory of other processes already let start, taken not to show either, in bytes.</param>
     /// <returns>The degree, what decided it, and why: how many more processes fit beside the reserved ones.</returns>
     /// <exception cref="ArgumentNullException">The machine is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The growth or the reserved processes are negative.</exception>
-    public static ProofDegreeAnswer Of(ProofDegreeMachine machine, long growth = ProofPoolOptions.DEFAULT_RECYCLE_GROWTH, int reserved = 0)
+    /// <exception cref="ArgumentOutOfRangeException">The growth, the reserved processes or the memory beside them are negative.</exception>
+    public static ProofDegreeAnswer Of(ProofDegreeMachine machine, long growth = ProofPoolOptions.DEFAULT_RECYCLE_GROWTH, int reserved = 0, long beside = 0)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentOutOfRangeException.ThrowIfNegative(growth);
         ArgumentOutOfRangeException.ThrowIfNegative(reserved);
+        ArgumentOutOfRangeException.ThrowIfNegative(beside);
 
         var cores = Math.Max(1, machine.Cores);
         return machine.Platform switch
         {
-            ProofDegreePlatform.Windows => Windows(machine, cores, growth, reserved),
-            ProofDegreePlatform.MacOS => ByMemory(machine, cores, reserved, MACOS_MAPPED, MACOS_PROCESS + growth, MACOS_LEAST,
+            ProofDegreePlatform.Windows => Windows(machine, cores, growth, reserved, beside),
+            ProofDegreePlatform.MacOS => ByMemory(machine, cores, reserved, beside, MACOS_MAPPED, MACOS_PROCESS + growth, MACOS_LEAST,
                 $"below 16 GB macOS holds the profile only by paging (an import takes minutes)"),
-            _ => ByMemory(machine, cores, reserved, LINUX_MAPPED, LINUX_PROCESS + growth, LINUX_MAPPED + LINUX_PROCESS + growth,
+            _ => ByMemory(machine, cores, reserved, beside, LINUX_MAPPED, LINUX_PROCESS + growth, LINUX_MAPPED + LINUX_PROCESS + growth,
                 $"one Lean process of the profile needs {Shown(LINUX_MAPPED + LINUX_PROCESS + growth)} GiB")
         };
+    }
+
+    /// <summary>
+    /// How many processes that do not hold the profile a machine runs at once: the toolchain's
+    /// comparator, which reads two exports and imports nothing. Counted by their own memory alone, on
+    /// Windows by their commit too, beside the processes of the profile that are out.
+    /// </summary>
+    /// <param name="machine">The machine's figures.</param>
+    /// <param name="bytes">What one of them may hold.</param>
+    /// <param name="growth">How far above its import a pooled process of the profile may grow.</param>
+    /// <param name="reserved">Processes of the profile already let start, whose memory the figures are taken not to show.</param>
+    /// <param name="beside">The memory of the others already let start, taken not to show either.</param>
+    /// <returns>How many more fit, what decided it, and why.</returns>
+    /// <exception cref="ArgumentNullException">The machine is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The bytes are not positive, or another figure is negative.</exception>
+    public static ProofDegreeAnswer Small(ProofDegreeMachine machine, long bytes, long growth = ProofPoolOptions.DEFAULT_RECYCLE_GROWTH, int reserved = 0, long beside = 0)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+        ArgumentOutOfRangeException.ThrowIfNegative(growth);
+        ArgumentOutOfRangeException.ThrowIfNegative(reserved);
+        ArgumentOutOfRangeException.ThrowIfNegative(beside);
+
+        if (machine.TotalMemory < bytes + SYSTEM)
+            return Zero(ProofDegreeLimit.Machine, $"this machine cannot run it: it has {Shown(machine.TotalMemory)} GiB of memory, and the process may hold {Shown(bytes)} GiB");
+
+        var (mapped, own) = machine.Platform switch
+        {
+            ProofDegreePlatform.Windows => (WINDOWS_MAPPED, WINDOWS_PROCESS_OWN + growth),
+            ProofDegreePlatform.MacOS => (MACOS_MAPPED, MACOS_PROCESS + growth),
+            _ => (LINUX_MAPPED, LINUX_PROCESS + growth)
+        };
+        var memory = machine.AvailableMemory - beside - (reserved > 0 ? mapped + reserved * own : 0);
+        var limit = ProofDegreeLimit.Memory;
+        if (machine.Platform == ProofDegreePlatform.Windows)
+        {
+            var commit = machine.CommitLimit + machine.PageFileGrowth - machine.CommitCharge - beside - reserved * (WINDOWS_PROCESS + growth);
+            limit = commit < memory ? ProofDegreeLimit.Commit : limit;
+            memory = Math.Min(memory, commit);
+        }
+
+        var fit = memory <= 0 ? 0 : memory / bytes;
+        var figures = $"{Shown(Math.Max(0, memory))} GiB are left for processes of {Shown(bytes)} GiB each" + Reserved(reserved);
+        return fit < 1
+            ? Zero(limit, "this machine cannot run it now: " + figures)
+            : Bound(Math.Max(1, machine.Cores), fit, limit, figures);
     }
 
     #endregion
 
     #region Tools
 
-    private static ProofDegreeAnswer ByMemory(ProofDegreeMachine machine, int cores, int reserved, long mapped, long process, long least, string why)
+    private static ProofDegreeAnswer ByMemory(ProofDegreeMachine machine, int cores, int reserved, long beside, long mapped, long process, long least, string why)
     {
         if (machine.TotalMemory < least)
             return Zero(ProofDegreeLimit.Machine, $"this machine cannot run check: it has {Shown(machine.TotalMemory)} GiB of memory, and {why}");
 
-        var room = machine.AvailableMemory - mapped - reserved * process;
+        var room = machine.AvailableMemory - beside - mapped - reserved * process;
         var fit = room <= 0 ? 0 : room / process;
         var figures = $"{Shown(machine.AvailableMemory)} GiB of memory are available, of which the profile's files take {Shown(mapped)} GiB once "
             + $"and each Lean process {Shown(process)} GiB of its own (with the growth it may reach before it is recycled)" + Reserved(reserved);
@@ -114,7 +165,7 @@ internal static class ProofDegree
     }
 
     /// <summary>Windows: the lower of what the commit that can be charged holds and what the memory available holds.</summary>
-    private static ProofDegreeAnswer Windows(ProofDegreeMachine machine, int cores, long growth, int reserved)
+    private static ProofDegreeAnswer Windows(ProofDegreeMachine machine, int cores, long growth, int reserved, long beside)
     {
         var own = WINDOWS_PROCESS_OWN + growth;
         if (machine.TotalMemory < WINDOWS_MAPPED + own)
@@ -123,9 +174,9 @@ internal static class ProofDegree
 
         var charge = WINDOWS_PROCESS + growth;
         var chargeable = machine.CommitLimit + machine.PageFileGrowth - machine.CommitCharge;
-        var free = chargeable - reserved * charge;
+        var free = chargeable - beside - reserved * charge;
         var byCommit = free <= 0 ? 0 : free / charge;
-        var room = machine.AvailableMemory - WINDOWS_MAPPED - reserved * own;
+        var room = machine.AvailableMemory - beside - WINDOWS_MAPPED - reserved * own;
         var byMemory = room <= 0 ? 0 : room / own;
 
         var commit = $"{Shown(chargeable)} GiB of the machine's commit can be charged (the limit {Shown(machine.CommitLimit)} GiB, "

@@ -6,7 +6,11 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # sanitizer of the texts that reach a machine, the assembler of the text an item becomes). The
 # same code runs in the application, on the host and on the node, so it is tested where each of
 # them runs: every rule with its refusal and its honest shape, the crafted exports, the
-# adversarial corpus of texts, the fuzzes with their fixed seeds, the wire layouts.
+# adversarial corpus of texts, the fuzzes with their fixed seeds, the wire layouts. So is what a
+# node does, with stand-ins of Lean's programs: packages through the engine's own plugin loader
+# and in-process nodes, and the controller's module loaded in a host's process of its own, with
+# the engine's interfaces of this repository and with a copy of them that has a cache storage.
+# The same activities with Lean itself are the jobs "activities" of "AI Proof profile".
 #
 # One job more reads real exports, which are never committed: the compact export of the
 # shorter RH/GRH formalization (5.2 GB) is downloaded from where its verification report
@@ -74,6 +78,8 @@ on:
   pull_request:
     paths:
       - 'AI/OutWit.Controller.AI.Proof*/**'
+      - 'Grid/**'
+      - 'Variables/**'
       - 'Build/**'
       - 'nuget.config'
       - 'global.json'
@@ -82,6 +88,8 @@ on:
     branches: [main]
     paths:
       - 'AI/OutWit.Controller.AI.Proof*/**'
+      - 'Grid/**'
+      - 'Variables/**'
       - 'Build/**'
       - 'nuget.config'
       - 'global.json'
@@ -151,7 +159,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true

@@ -1,3 +1,5 @@
 # The read-eval-print loop's sources: the files of its repository at the pinned commit, byte for byte on
 # every checkout (a test holds each to the commit).
 Repl/** -text
+# The sources of the program the comparator asks: built on the node, the same bytes on every checkout.
+Which/** text eol=lf

@@ -1,0 +1,6 @@
+name = "which"
+defaultTargets = ["which"]
+
+[[lean_exe]]
+name = "which"
+root = "Which"

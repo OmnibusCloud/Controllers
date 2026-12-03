@@ -7,9 +7,9 @@ namespace OutWit.Controller.AI.Proof.Model;
 
 /// <summary>
 /// What one node activity of a <c>check</c> run, or of a <c>replay</c>'s fast stage, is given: a
-/// reference to a blob that holds the package's entries (its items, or the modules it replays, in the
-/// controller's package format), never the entries themselves; the profile they run on; and for
-/// <c>check</c> the run's options. The message that assigns work to a node stays small however large
+/// reference to a blob that holds the package's entries (its items, its challenges, its confirmations, or
+/// the modules it replays, in the controller's package format), never the entries themselves; the profile
+/// they run on; and for <c>check</c> the run's options. The message that assigns work to a node stays small however large
 /// the set.
 /// <para>
 /// A node refuses the whole package before it reads an entry when it was made for another controller
@@ -79,7 +79,7 @@ public sealed partial class ProofBatchData : ModelBase
 
     #region Properties
 
-    /// <summary>What the package asks: <c>check</c>, <c>recheck</c> or <c>fast</c>.</summary>
+    /// <summary>What the package asks: <c>check</c>, <c>recheck</c>, <c>challenge_export</c>, <c>confirm</c> or <c>fast</c>.</summary>
     [ToString]
     [MemoryPackOrder(0)]
     public string Verification { get; set; } = "";

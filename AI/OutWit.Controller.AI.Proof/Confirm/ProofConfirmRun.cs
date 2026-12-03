@@ -15,7 +15,8 @@ namespace OutWit.Controller.AI.Proof.Confirm;
 /// kernel but Lean's own (<c>enable_nanoda</c> false); its own sandbox is off (on a trusted machine
 /// it would wrap only the kernel, and nothing of the candidate runs: it reads two data files). The
 /// inputs are held to their records first (<see cref="ProofConfirmInputs"/>): a difference refuses
-/// them and the comparator does not run. It then takes its share of the machine from the admission,
+/// them and the comparator does not run. It then takes its share of the machine from the admission (its
+/// own size, <see cref="ProofConfirmRequest.Share"/>: it holds two exports and no profile),
 /// runs under the caps on its whole process tree with a cleared environment, and its ending is read
 /// by the pinned table (<see cref="ProofConfirmEndings"/>), its message normalised.
 /// </summary>
@@ -72,7 +73,7 @@ internal static class ProofConfirmRun
         if (inputs.Code.Length > 0)
             return NotRun(request, ProofResultWords.NONE, inputs.Code, inputs.Reason, roots, inputs.SolutionSha256, inputs.ChallengeSha256);
 
-        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(token);
+        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(request.Share, token);
         if (!share.IsAdmitted)
         {
             return share.Outcome == ProofDegreeShareOutcome.Cancelled

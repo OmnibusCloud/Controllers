@@ -4,21 +4,121 @@ Lean 4 proofs checked on the machines of one trust domain.
 
 **Status: 0.2.0, not on nuget.org, off by default.** The controller's manifest says
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
-version holds the Lean side of a check, as internal code, and no activity yet: the controller's
-own Lean module, one assembled item run through a fresh Lean process under caps on its whole
-process tree, a pool of long-lived Lean processes that import the profile once and take item
-after item, the number of processes a machine's memory holds and one admission that every Lean
-process takes its share of the machine from, the verdict read from what Lean said on either
-path with Lean's messages kept without the machine's folders, the exports of accepted items
-and of challenges by the toolchain's exporter, the confirmation of an accepted item's export by
-the toolchain's comparator, and the plan of what is confirmed and checked again. The data side (the reader of a Lean
-export with its pre-check, and the language layer that sanitizes the texts and assembles the
-text an item becomes) is
+version holds what a node does for a `check`, as five activities (below): a package of proofs
+checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
+profile made ready ahead of a run, and what a machine holds and can do. The host's side of a
+check (the split of a set into packages, the plan of what is checked again, the settlement) has no
+activity yet, and there is no script. The data side (the reader of a Lean export with its
+pre-check, and the language layer that sanitizes the texts and assembles the text an item becomes)
+is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
 
 A check runs the code it is given: a candidate proof is elaborated by Lean with the rights of the
 process that runs it, on every platform, without a sandbox. The controller is for machines whose
 owner would let them run the team's own Lean code.
+
+## The activities
+
+| Activity | Given | Returns | A machine needs |
+|---|---|---|---|
+| `Proof.CheckBatch(package)` | a `ProofBatch` whose `Verification` is `check` or `recheck`: the reference to a blob of items, and the options | a `ProofResultBatch`: the reference to a blob of rows, one an item, in the package's order; the export of every accepted item a blob of its own, which its row names | 15,360 MiB of memory (what a machine sold as 16 GB reports) |
+| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own | the same |
+| `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
+| `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
+| `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox` is `none` | nothing |
+
+```
+ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package);
+```
+
+Each is a function of its input: a retry, or a copy on another machine, is safe. The messages that
+assign the work and report it carry references alone; items, rows and exports travel as blobs.
+Nothing an activity returns, reports or logs holds a folder, a user's name or a machine's.
+
+### A package and its rows
+
+A package's blob is a header of eight bytes (`WPRF`, the kind, the format's version, two zeros) and
+a Brotli stream of frames, each the length of a MemoryPack image and the image
+(`ProofPackageCodec`); rows come back in the same form. A package holds at most 256 entries. Nothing
+is read without a bound. An export's blob is one zstd frame; its record holds the size and the
+SHA-256 of the blob and of what it unpacks to, and a reader holds it to both.
+
+A node holds a package to its reference before it works on an entry: the controller's version, the
+ticket, the options within their ranges, the blob's size and SHA-256, the count and the digest of
+the indices, every key by making it again. A package it does not work on comes back with a code, a
+sentence of fixed words and no blob:
+
+| Code | When |
+|---|---|
+| `version_mismatch` | the package was made for another version of the controller |
+| `package_invalid`, `ticket_invalid`, `package_too_large` | the reference is not one a node takes |
+| `package_hash_mismatch`, `package_unreadable`, `package_mismatch` | the blob is not the one the reference names, cannot be read, or holds other entries than it says |
+| `memory_insufficient` | the machine can never hold a process of the work, or has had no room for one for ten minutes while nothing of the controller's ran. A machine that can never is asked first: nothing is fetched |
+| `disk_insufficient` | the volume has not the free disk |
+| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, or the package is for another profile than the controller's |
+| `download_failed`, `upload_failed` | a blob could not be moved, retries included |
+
+An item that fails on its own is a row with its execution, never a fault. An item Lean could not be
+had for (no room, a process that did not start, a profile that did not load) while others of its
+package had an answer is a row with the execution `unavailable`: no answer about the item, which
+belongs to another machine. A cancel ends every process of the package and gives no result.
+
+### How a node works on a package of proofs
+
+1. Every item's text is sanitized and assembled again by the code the host uses; an item the layer
+   refuses is a row and never reaches Lean.
+2. With more than two items for each process the machine runs at once, the items go through the
+   pool; with fewer, each through a fresh process.
+3. An accepted item is exported (from a fresh run that writes its module, see the exports below),
+   packed and sent. An accepted item whose export could not be made keeps its verdict and names
+   none, so nobody can confirm it.
+
+A node starts every package of its share together, so that blobs arrive ahead of the work; all its
+processes take their shares of one admission. Progress is one picture of the share: the preparation
+first, when something has to be made ("preparing Lean and Mathlib: fetching Mathlib, 120 of 475 MB"),
+then the work ("51/256 proofs checked, 12/40 exported").
+
+### The benchmark
+
+A client measures every activity of a controller it accepted. The unit is `proof-bench@v1`: entries
+of a fixed set a second, at the machine's own degree.
+
+- `Proof.CheckBatch` and `Proof.ChallengeExport`: twelve small proofs, two of which must be refused,
+  once for each process the machine holds, as a package goes: through the pool, and then two of the
+  accepted ones once more in a fresh process, and exported. Two activities, one measurement: the
+  second is given what the first came to a moment ago.
+- `Proof.ConfirmBatch`: a small pair of exports, made with the toolchain alone, confirmed several
+  times.
+- `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not measured: the engine's own result.
+
+The machine is asked before anything is fetched. One that cannot hold a process of the profile
+fetches no library; one that cannot hold a comparator fetches nothing. A machine that was not
+measured, or judged the fixed set wrongly, gives the engine's unmeasured result with the reason:
+the planner ranks it last. What keeps an activity from a machine for good is the memory it requires
+(the table above), so a machine of 5 GB is sent confirmations and no proofs.
+
+## The profile on a node
+
+A check needs Lean's toolchain and Mathlib compiled, and neither is in this package.
+`ProofProfilePreparation` fetches what a node lacks, unpacks it, holds every file to the pinned lists
+(`Profile/ProofProfilePins.cs`) and builds the controller's own programs with the toolchain. It takes
+what is whole and makes what is not.
+
+| Part | From | Needed by |
+|---|---|---|
+| the toolchain | Lean's own release, 608-638 MB; 3.2-3.4 GB on the disk | everything |
+| the library | this repository's release of Mathlib's compiled files, 475 MB; 6.2 GB on the disk | checks and challenges |
+| the controller's Lean module | `Lean/WitProof.lean`, in the assembly | checks and challenges |
+| the read-eval-print loop a pooled process runs | its sources, in the assembly (`Profile/Repl`) | checks |
+| the program the comparator asks | `Profile/Which/Which.lean`, in the assembly | confirmations |
+
+The store is in the host's cache storage, which outlives the client's process, where the host has one
+(`ProofProfileRootCache`: the engine's `IWitCacheStorage`, looked up by its name, so the controller
+loads on a host that does not know it); otherwise in the host's temp storage, which a client clears at
+its start. It is a cache either way: a part is whole or is not there, is checked when it is taken, and
+is made again when it is gone. One preparation works in a store at a time, others wait for it. One that
+is ended at any point leaves what was whole and the bytes that were fetched, and the next goes on from
+there. A part in use is never removed; one no longer pinned is removed when nobody uses it.
 
 ## The controller's Lean module
 
@@ -206,9 +306,9 @@ batch fast: a pooled process imports it once.
 - **Heartbeats** of the two paths are not comparable: a pooled process has initialised what
   earlier items touched, so its counts are a little lower and depend on its history.
 
-The loop itself is not in the module. Its licence (Apache-2.0) is in `THIRD-PARTY-NOTICES.txt`;
-the build server builds it from its sources at the pinned commit (the tag `v4.36.0`) with the
-toolchain's `lake`.
+The assembly carries the loop's sources at the pinned commit (the tag `v4.36.0`), and a node builds
+them with the toolchain's `lake` when it prepares the profile. Its licence (Apache-2.0) is in
+`THIRD-PARTY-NOTICES.txt`.
 
 ## The degree
 
@@ -227,18 +327,23 @@ A process is counted with the 1 GiB its own memory may grow by before it is recy
 
 The client runs several packages at once, so a degree read when a batch starts reserves nothing.
 One admission in the process (`ProofDegreeAdmission.Shared`) gives a share of the machine to every
-Lean process of the profile the controller starts (a pooled process, a fresh run, an export, a
-challenge's elaboration and its export), before it starts, and takes it back when its process
-tree has ended; no more shares are out at once than the degree of the machine's figures. A
-reading taken while no share is out sets the budget; one taken while shares are out may only
+process of the toolchain the controller runs on an entry, before it starts, and takes it back when
+its process tree has ended. A process of the profile (a pooled process, a fresh run, an export, a
+challenge's elaboration and its export) takes a share of the profile's size, and no more of those are
+out at once than the degree of the machine's figures. A comparator holds two exports and no profile:
+it takes a share of its own size, 1.1 GiB, or more when its two exports are past 450 MB together. The two kinds are
+counted together, against the same memory and the same cores.
+
+A reading taken while no share is out sets the budget; one taken while shares are out may only
 raise it, every share out counted as a process whose memory the figures do not show yet. The
 figures are read when the admission is first asked, again when a request would otherwise wait or
 be refused (so a machine that gives its memory back late after other work admits as soon as it
 has), and again when no share is out and the last reading is older than a minute. A request that
 can never fit (the machine's whole memory is below one process) is refused with the reason in
 words; one that can fit later waits, for a share given back or the next reading, until it is
-cancelled. A place of the pool holds one share at a time: before it runs an item in a fresh
-process it ends its pooled process.
+cancelled, or until nothing of the controller's has run for ten minutes and there was still no
+room: then the memory is another program's, and the request is refused. A place of the pool holds
+one share at a time: before it runs an item in a fresh process it ends its pooled process.
 
 ## The exports
 
@@ -302,9 +407,15 @@ configuration of the theorem, the policy's axioms and no kernel but Lean's own. 
 theorem is the challenge's, that every constant the statement uses is the same in both exports,
 that no axiom outside the policy is used, and then Lean's kernel replays the export. It runs no
 code of the candidate: it reads two data files, so its own sandbox, which would wrap only the
-kernel, is off. It runs in a folder of its own, with a cleared environment whose path holds the
-toolchain and the folders of `which`, `git` and `env`, which it asks for before it judges anything,
-under caps on its whole process tree, and takes its share of the machine from the admission.
+kernel, is off. It runs in a folder of its own, with a cleared environment, under caps on its whole
+process tree, and takes its share of the machine from the admission.
+
+Its path holds the toolchain's programs and one of the controller's, and nothing of the machine's.
+Judging two exports the comparator runs one program from its path, `which`: for `git` and for `env`,
+before it reads anything, and it runs neither of them; and for its own kernel by its full path, which it
+runs as it is when there is no answer. The controller's `which` (`Profile/Which/Which.lean`) answers
+the first two with the bare name and the rest not at all. So a confirmation depends on nothing a
+machine's user installed, and works where there is no `which` (Windows).
 
 Before it runs, both exports are held to their records (`ProofConfirmInputs`), and a difference
 is a refusal of the input, never a verdict: the challenge's export must be the one of this
@@ -322,18 +433,17 @@ wrong on purpose, the same bytes on Linux and Windows (`Confirm/Fixtures` of the
 | our wall cap, our memory cap, a cancel | `timeout`, `memory_cap`, `cancelled` | `undetermined` |
 | a signal, an exception code, any exit but 0, 1, 2 | `crashed` | `undetermined` |
 | exit 0: the kernel accepts, "Your solution is okay!" | `completed` | `accepted` (`confirmed`) |
-| exit 1, nothing printed, "Const does not match between challenge and target '...'", "Challenge and solution theorem statement do not match: '...'", "Const not found in solution: '...'" | `completed` | `statement_mismatch` |
+| exit 1, nothing printed, "Const does not match between challenge and target '...'", "Challenge and solution theorem statement do not match: '...'", "Const not found in solution: '...'" (the theorem), "Const not found in solution '...'" (a constant its statement uses) | `completed` | `statement_mismatch` |
 | exit 1, nothing printed, "Illegal axiom detected: '...'" | `completed` | `axioms_refused` |
 | exit 1, "Lean default kernel rejected the solution", "Lean default exited with 1" | `completed` | `kernel_rejected` |
-| exit 2 (it could not start: no `git` or `env` on its path, a configuration it cannot read), or exit 1, nothing printed, "Const not found in challenge: '...'" (a permitted axiom) or "Const not found in challenge '...'" (a primitive of the kernel): the challenge's export lacks a constant | `unsupported` | `undetermined` |
+| exit 2 (it could not start: no answer for `git` or `env`, a configuration it cannot read), or exit 1, nothing printed, "Const not found in challenge: '...'" (a permitted axiom) or "Const not found in challenge '...'" (a primitive of the kernel): the challenge's export lacks a constant | `unsupported` | `undetermined` |
 | a program that could not be started | `unsupported` | `undetermined` |
 | anything else, one line more or less among them | `crashed` | `undetermined` |
 
-Five endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
+Four endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
 JSON: ..."), a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
 constant kind don't match: '...'", "Solution constant is not a theorem: '...'"), and an export that
-lacks a constant only its proof uses ("Constant not found in solution '...'") or one its statement
-uses ("Const not found in solution '...'", without the colon of the row above). The first three never
+lacks a constant only its proof uses ("Constant not found in solution '...'"). The first three never
 reach the comparator in a confirmation: the pre-check refuses them.
 
 The comparator runs Lean's kernel silent: a rejection has no words of the kernel's, only the
@@ -376,7 +486,11 @@ the admission over a machine whose figures a test sets; the challenge key agains
 made apart from it; the table of the comparator's endings against its real endings
 (`Confirm/Fixtures`) and against every shape it does not name; a confirmation with a stand-in of
 the comparator (`Confirm/fake_comparator.py`), every refusal of its inputs among it; the plan of
-checks. On the build server the tests of the category `Lean` run Lean 4.36.0 with
+checks; the preparation of a profile made of small archives. The activities run through the engine's
+real plugin loader and a node of its own, with stand-ins for Lean: from items to confirmations, every
+refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
+of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
+cache storage and by one whose engine has not. On the build server the tests of the category `Lean` run Lean 4.36.0 with
 Mathlib v4.36.0 on Linux and Windows, in four parts on each, each a job of its own: the 646 items
 of the golden set through this code on the fresh path, each held to its verdict and every accepted
 item exported and its export held to the pre-check, and a message that names the machine's folders
@@ -397,3 +511,11 @@ what Lean does with the constructs the language layer refuses; the lexer of the 
 against Lean's own reading of texts, with no spelling the layer refuses read by Lean as a token
 where the lexer read something else; and the layer's tables against the profile's token table,
 with no gap.
+
+Beside these, the module as it is shipped runs in the engine on a profile it prepared itself, with Lean:
+on Linux and Windows a package of 40 items of the golden set through `Proof.CheckBatch`, held to the
+list's verdicts and to the digests of the exports the parts above make; its challenges through
+`Proof.ChallengeExport`, held to theirs; every accepted item's export confirmed through
+`Proof.ConfirmBatch`; a package cancelled while Lean runs; the benchmark. On those and on macOS: a
+confirmation with nothing on the machine's path, the same one without the controller's `which`, the
+confirmations' rate, and a machine too small for the library.

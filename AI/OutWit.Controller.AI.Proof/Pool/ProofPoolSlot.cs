@@ -227,7 +227,8 @@ internal sealed class ProofPoolSlot
             ImportLines = item.ImportLines,
             HardCap = item.HardCap,
             MemoryCap = memoryCap,
-            PermittedAxioms = item.PermittedAxioms
+            PermittedAxioms = item.PermittedAxioms,
+            AllowNative = item.AllowNative
         };
     }
 

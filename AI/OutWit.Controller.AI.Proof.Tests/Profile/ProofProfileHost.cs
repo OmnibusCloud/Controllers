@@ -9,11 +9,12 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 /// node's client runs it. Two can run at once, and one can end itself in the middle of a step as a
 /// client that is killed does: at once, with nothing cleaned up.
 /// <code>
-/// dotnet OutWit.Controller.AI.Proof.Tests.dll prepare --root FOLDER [--library FILE] [--kill PART:STAGE:WHEN]
+/// dotnet OutWit.Controller.AI.Proof.Tests.dll prepare --root FOLDER [--library FILE] [--use Check|Confirm] [--kill PART:STAGE:WHEN]
 /// dotnet OutWit.Controller.AI.Proof.Tests.dll prepare --root FOLDER --sample ADDRESS [--kill PART:STAGE:WHEN]
 /// </code>
 /// The first form prepares the <c>check</c> profile; with a file, the library's archive comes from it
-/// through a server on the loopback address, held to the same pins. The second prepares the small
+/// through a server on the loopback address, held to the same pins; for confirmations alone it needs no
+/// library. The second prepares the small
 /// profile of the tests, from a test's server, with stand-ins of the toolchain's programs. WHEN is a
 /// share of the step's bytes (<c>50%</c>) or a time after the step began (<c>3s</c>). It writes the
 /// report, and ends with 0 when the profile is held.
@@ -29,14 +30,14 @@ internal static class ProofProfileHost
 
     #region Functions
 
-    /// <summary>The program's entry.</summary>
-    /// <param name="arguments">The arguments.</param>
+    /// <summary>Runs a preparation.</summary>
+    /// <param name="arguments">The arguments, the program's name first.</param>
     /// <returns>0: the profile is held; 1: it is not; 64: the arguments were not understood.</returns>
-    public static async Task<int> Main(string[] arguments)
+    public static async Task<int> RunAsync(string[] arguments)
     {
-        if (arguments.Length < 3 || arguments[0] != "prepare")
+        if (arguments.Length < 3)
         {
-            Console.Error.WriteLine("prepare --root FOLDER [--library FILE | --sample ADDRESS] [--kill PART:STAGE:WHEN]");
+            Console.Error.WriteLine("prepare --root FOLDER [--library FILE | --sample ADDRESS] [--use Check|Confirm] [--kill PART:STAGE:WHEN]");
             return 64;
         }
 
@@ -49,7 +50,8 @@ internal static class ProofProfileHost
         var preparation = new ProofProfilePreparation(set, store, fetcher, sample == null ? null : new ProofProfileToolsFake(sample));
 
         var watch = Stopwatch.StartNew();
-        using var answer = await preparation.RunAsync(Progress(options.GetValueOrDefault("--kill")), CancellationToken.None);
+        var use = Enum.Parse<ProofProfileUse>(options.GetValueOrDefault("--use", nameof(ProofProfileUse.Check)));
+        using var answer = await preparation.RunAsync(Progress(options.GetValueOrDefault("--kill")), CancellationToken.None, use);
         foreach (var line in answer.Report.Lines())
             Console.WriteLine(line);
 
@@ -64,8 +66,19 @@ internal static class ProofProfileHost
     /// <returns>The process; its output is the caller's to read.</returns>
     public static Process Start(params string[] arguments)
     {
+        return Start(typeof(ProofProfileHost).Assembly.Location, arguments);
+    }
+
+    /// <summary>
+    /// Starts a copy of the program from a test.
+    /// </summary>
+    /// <param name="assembly">The copy of the test assembly.</param>
+    /// <param name="arguments">Its arguments.</param>
+    /// <returns>The process; its output is the caller's to read.</returns>
+    public static Process Start(string assembly, string[] arguments)
+    {
         var dotnet = Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-        return Process.Start(new ProcessStartInfo(File.Exists(dotnet) ? Path.GetFullPath(dotnet) : "dotnet", [typeof(ProofProfileHost).Assembly.Location, .. arguments])
+        return Process.Start(new ProcessStartInfo(File.Exists(dotnet) ? Path.GetFullPath(dotnet) : "dotnet", [assembly, .. arguments])
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
         })!;

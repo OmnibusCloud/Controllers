@@ -1,25 +1,47 @@
 using Microsoft.Extensions.DependencyInjection;
 using OutWit.Common.Plugins.Abstractions;
 using OutWit.Common.Plugins.Abstractions.Attributes;
+using OutWit.Controller.AI.Proof.Activities;
+using OutWit.Controller.AI.Proof.Adapters;
+using OutWit.Controller.AI.Proof.Variables;
+using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof;
 
 /// <summary>
-/// The Proof controller: Lean 4 proofs checked on the machines of one trust domain. This version
-/// holds the Lean side of a check (the controller's own Lean module, one assembled item run by a
-/// fresh Lean process under caps on its whole process tree, and the verdict read from what Lean
-/// said) as internal code. It registers no activity yet.
+/// The Proof controller: Lean 4 proofs checked on the machines of one trust domain. On a node it checks
+/// packages of items against their challenges (<c>Proof.CheckBatch</c>: a reference to a blob of items in, a
+/// reference to a blob of rows out, the accepted ones' exports as blobs of their own), exports the
+/// challenges alone (<c>Proof.ChallengeExport</c>), confirms exports made by other machines with the
+/// toolchain's comparator (<c>Proof.ConfirmBatch</c>), makes the pinned profile ready ahead of a run
+/// (<c>Proof.PrepareProfile</c>), says what it carries (<c>Proof.RuntimeDiagnostics</c>), and measures the
+/// node for the allocator. What puts a whole run together is not in this version.
 /// </summary>
 [WitPluginManifest(ControllerBuildInfo.NAME, Version = ControllerBuildInfo.VERSION)]
+[WitPluginDependency("Variables", MinimumVersion = "1.0.0")]
 public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode, IWitControllerHost
 {
     #region WitPluginBase
 
-    /// <summary>Registers nothing: the controller has no activity yet.</summary>
+    /// <summary>Registers the Proof variables, collections and activity adapters.</summary>
     /// <param name="services">The service collection of the engine host or node.</param>
     public override void Initialize(IServiceCollection services)
     {
+        services.AddVariable<WitVariableProofBatch>();
+        services.AddVariable<WitVariableProofResultBatch>();
+        services.AddVariable<WitVariableProofPreparation>();
+        services.AddVariable<WitVariableProofRuntimeDiagnostics>();
+
+        services.AddCollection<WitVariableProofBatchCollection>();
+        services.AddCollection<WitVariableProofResultBatchCollection>();
+        services.AddCollection<WitVariableProofPreparationCollection>();
+
+        services.AddActivityAdapter<WitActivityProofCheckBatch, WitActivityAdapterProofCheckBatch>();
+        services.AddActivityAdapter<WitActivityProofChallengeExport, WitActivityAdapterProofChallengeExport>();
+        services.AddActivityAdapter<WitActivityProofConfirmBatch, WitActivityAdapterProofConfirmBatch>();
+        services.AddActivityAdapter<WitActivityProofPrepareProfile, WitActivityAdapterProofPrepareProfile>();
+        services.AddActivityAdapter<WitActivityProofRuntimeDiagnostics, WitActivityAdapterProofRuntimeDiagnostics>();
     }
 
     #endregion

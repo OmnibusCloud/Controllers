@@ -70,14 +70,15 @@ internal sealed class ProofProfilePreparation
     /// </summary>
     /// <param name="progress">Hears how it goes; null: nobody does.</param>
     /// <param name="token">Cancels the preparation.</param>
+    /// <param name="use">What the profile is for: only the parts it needs are made.</param>
     /// <returns>The profile with a hold on it, or why there is none; it never throws for what the network, the disk or an archive does.</returns>
-    public async Task<ProofProfileAnswer> RunAsync(IProofProfileProgress? progress, CancellationToken token)
+    public async Task<ProofProfileAnswer> RunAsync(IProofProfileProgress? progress, CancellationToken token, ProofProfileUse use = ProofProfileUse.Check)
     {
         var report = new ProofProfileReport();
         try
         {
             // On a thread of its own: most of it is reading, writing and waiting for programs.
-            return await Task.Run(() => PrepareAsync(report, progress, token), CancellationToken.None).ConfigureAwait(false);
+            return await Task.Run(() => PrepareAsync(use, report, progress, token), CancellationToken.None).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -98,12 +99,12 @@ internal sealed class ProofProfilePreparation
 
     #region Tools
 
-    private async Task<ProofProfileAnswer> PrepareAsync(ProofProfileReport report, IProofProfileProgress? progress, CancellationToken token)
+    private async Task<ProofProfileAnswer> PrepareAsync(ProofProfileUse use, ProofProfileReport report, IProofProfileProgress? progress, CancellationToken token)
     {
         if (m_set == null)
             throw new ProofProfileException(ProofProfileFault.Platform, $"no Lean toolchain is pinned for {ProofProfilePlatforms.Current}");
 
-        var parts = m_set.Parts();
+        var parts = m_set.Parts(use);
         Depth(parts);
         using var entered = await m_store.EnterAsync(() => progress?.Step(ProofProfilePartKind.Toolchain, ProofProfileStage.Wait), token).ConfigureAwait(false);
         progress?.Step(ProofProfilePartKind.Toolchain, ProofProfileStage.Look);
@@ -125,7 +126,9 @@ internal sealed class ProofProfilePreparation
 
         // What ended preparations left goes too before the disk is asked for; an archive stays when its part is still to be made.
         var missing = parts.Where(part => !held.ContainsKey(part.Kind)).ToList();
-        m_store.Tidy(missing.Select(part => part.Archive).OfType<ProofProfileArchive>());
+        // What this use has no need of and another one may have is left as it is.
+        var others = m_set.Parts().Where(part => parts.All(needed => needed.Kind != part.Kind)).ToList();
+        m_store.Tidy(missing.Concat(others).Select(part => part.Archive).OfType<ProofProfileArchive>());
         var planned = Room(missing);
         progress?.Planned(planned);
         foreach (var part in missing)
@@ -136,16 +139,17 @@ internal sealed class ProofProfilePreparation
 
         // A program of a client that was killed may have outlived it (Linux, macOS) and written on meanwhile.
         if (missing.Count > 0)
-            m_store.Tidy([]);
+            m_store.Tidy(others.Select(part => part.Archive).OfType<ProofProfileArchive>());
 
         var holds = Hold(held.Values);
-        Removed(m_store.Sweep(held.Values), report);
+        Removed(m_store.Sweep(held.Values, others), report);
         return new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Setup(held), Report = report };
     }
 
     /// <summary>Makes one part in a folder of its own and puts it into its place.</summary>
     private async Task<ProofProfileHeld> MakeAsync(ProofProfilePart part, ProofLeanSetup? toolchain, ProofProfileReport report, IProofProfileProgress? progress, CancellationToken token)
     {
+        report.At = part.Kind;
         var staged = m_store.Stage();
         try
         {
@@ -221,13 +225,17 @@ internal sealed class ProofProfilePreparation
     /// <summary>The Lean items run with, from the parts in their places.</summary>
     private static ProofLeanSetup Setup(IReadOnlyDictionary<ProofProfilePartKind, ProofProfileHeld> held)
     {
-        var library = held[ProofProfilePartKind.Library];
+        IReadOnlyList<string> tools = [held[ProofProfilePartKind.Which].Files];
+        if (!held.TryGetValue(ProofProfilePartKind.Library, out var library))
+            return new ProofLeanSetup { Root = held[ProofProfilePartKind.Toolchain].Files, Tools = tools };
+
         return new ProofLeanSetup
         {
             Root = held[ProofProfilePartKind.Toolchain].Files,
             SearchPath = [.. Modules(library), held[ProofProfilePartKind.Module].Files],
             Profile = library.Files,
-            Repl = Path.Combine(held[ProofProfilePartKind.Loop].Files, ProofProfilePartLoop.Program)
+            Repl = Path.Combine(held[ProofProfilePartKind.Loop].Files, ProofProfilePartLoop.Program),
+            Tools = tools
         };
     }
 

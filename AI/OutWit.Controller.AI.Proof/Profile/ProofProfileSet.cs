@@ -2,8 +2,8 @@ namespace OutWit.Controller.AI.Proof.Profile;
 
 /// <summary>
 /// What one profile is made of on one platform, pinned: the toolchain, the library, and the
-/// controller's compiled module; the read-eval-print loop is built from the sources the assembly
-/// carries.
+/// controller's compiled module; the read-eval-print loop and the program the comparator asks are built
+/// from the sources the assembly carries.
 /// </summary>
 internal sealed class ProofProfileSet
 {
@@ -22,16 +22,20 @@ internal sealed class ProofProfileSet
     }
 
     /// <summary>The parts, in the order they are made.</summary>
+    /// <param name="use">What they are needed for.</param>
     /// <returns>The parts.</returns>
-    public IReadOnlyList<ProofProfilePart> Parts()
+    public IReadOnlyList<ProofProfilePart> Parts(ProofProfileUse use = ProofProfileUse.Check)
     {
-        return
-        [
-            new ProofProfilePartToolchain(Toolchain),
-            new ProofProfilePartLibrary(Library),
-            new ProofProfilePartModule(ModuleSha256, ModuleBytes),
-            new ProofProfilePartLoop(Toolchain)
-        ];
+        return use == ProofProfileUse.Confirm
+            ? [new ProofProfilePartToolchain(Toolchain), new ProofProfilePartWhich(Toolchain)]
+            :
+            [
+                new ProofProfilePartToolchain(Toolchain),
+                new ProofProfilePartLibrary(Library),
+                new ProofProfilePartModule(ModuleSha256, ModuleBytes),
+                new ProofProfilePartLoop(Toolchain),
+                new ProofProfilePartWhich(Toolchain)
+            ];
     }
 
     #endregion

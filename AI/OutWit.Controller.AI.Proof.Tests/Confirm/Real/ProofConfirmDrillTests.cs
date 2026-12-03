@@ -179,14 +179,14 @@ public sealed class ProofConfirmDrillTests
 
     #region No Answer Tests
 
-    [TestCase("Classical.em", Description = "a constant only the proof uses")]
-    [TestCase("Or", Description = "a constant the statement uses")]
-    public void AnExportThatLacksAConstantItUsesIsNeverConfirmedTest(string constant)
+    [TestCase("Classical.em", "", ProofResultWords.UNDETERMINED, Description = "a constant only the proof uses")]
+    [TestCase("Or", ProofRunWords.REFUSED, ProofResultWords.STATEMENT_MISMATCH, Description = "a constant the statement uses")]
+    public void AnExportThatLacksAConstantItUsesIsNeverConfirmedTest(string constant, string expected, string outcome)
     {
         var result = Run("without-" + constant, m_set.Wrong("without-" + constant, export => ProofConfirmMutation.Without(export, constant)));
 
         TestContext.Out.WriteLine($"without {constant}: refusal '{result.Refusal}', {result.Execution}, {result.Outcome}: {result.Message}");
-        Assert.That((result.Result, result.Outcome), Is.EqualTo(("", ProofResultWords.UNDETERMINED)), result.Message);
+        Assert.That((result.Result, result.Outcome), Is.EqualTo((expected, outcome)), result.Message);
     }
 
     [Test]
