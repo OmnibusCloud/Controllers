@@ -5,7 +5,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 
 /// <summary>
 /// The real <c>check</c> profile for the tests of the build server: the controller's own pins; the
-/// library's archive, while its release does not exist, from a file the same run built, through a
+/// library's archive, when a file of it is given, from that file, which the same run built, through a
 /// server on the loopback address. Only the address and the hosts are others then: the SHA-256, the
 /// size and the manifest are the controller's, and the file must match them as a node's would.
 /// </summary>
