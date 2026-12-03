@@ -67,10 +67,15 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
         IWitProcessingStatus? lastStatus = null;
 
         Interlocked.Increment(ref m_shares);
-        foreach (var _ in requests)
+        foreach (var request in requests)
+        {
             Given.Enqueue(nodeId);
+            foreach (var package in request.Pool.Select(variable => variable.Value).OfType<ProofBatchData>())
+                Packages.Enqueue(package);
+        }
 
-        if (Leaves?.Invoke(Place(nodeId)) == true)
+        Asked?.Invoke(FanOuts);
+        if (Leaves?.Invoke(Place(nodeId), FanOuts) == true)
             throw new IOException("the connection to the node was closed");
 
         if (canRunInParallelOnClient)
@@ -149,8 +154,11 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
     /// <summary>What a node returns for a package it worked on; null: what the work gave. Given null the package's answer is lost.</summary>
     public Func<ProofTestNodeWork, Task<ProofResultBatchData?>>? Returned { get; set; }
 
-    /// <summary>Whether a node, by its place, leaves with the share it was just given; null: none does.</summary>
-    public Func<int, bool>? Leaves { get; set; }
+    /// <summary>Told of every share a node is given, by its fan-out, before the node starts on it.</summary>
+    public Action<int>? Asked { get; set; }
+
+    /// <summary>Whether a node, by its place, leaves with the share it was just given of a fan-out; null: none does.</summary>
+    public Func<int, int, bool>? Leaves { get; set; }
 
     /// <summary>The fan-outs a script started since the manager was made.</summary>
     public int FanOuts => Volatile.Read(ref m_fanOuts);
@@ -160,6 +168,9 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
     /// <summary>The node each activity was given to, in order.</summary>
     public ConcurrentQueue<Guid> Given { get; } = new();
+
+    /// <summary>The packages given to a node, each as often as it was.</summary>
+    public ConcurrentQueue<ProofBatchData> Packages { get; } = new();
 
     /// <summary>The jobs a node was given work of: what a host cancels on it.</summary>
     public ConcurrentDictionary<Guid, bool> Jobs { get; } = new();
