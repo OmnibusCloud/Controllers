@@ -159,7 +159,7 @@ internal abstract class WitActivityAdapterProofPackage<TActivity> : WitActivityA
     /// <returns>The activity.</returns>
     protected sealed override TActivity CreateActivity(IWitParameter[] parameters)
     {
-        return CreateActivity(ProofAdapterTools.Reference(parameters, "Package", Logger));
+        return CreateActivity(ProofAdapterTools.References(parameters, Logger, "Package")[0]);
     }
 
     /// <summary>Makes the activity over its package.</summary>

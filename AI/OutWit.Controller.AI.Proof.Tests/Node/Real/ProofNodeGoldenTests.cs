@@ -233,7 +233,7 @@ public sealed class ProofNodeGoldenTests
 
     private async Task<ProofBatchData> PackageAsync<T>(ProofPackageKind kind, string verification, IReadOnlyCollection<T> entries, Func<T, int> index) where T : class
     {
-        var package = await ProofNodeRig.PackageAsync(m_engine.Blobs, Path.Combine(m_engine.Root, $"package-{Guid.NewGuid():N}.bin"), kind, verification, entries, index);
+        var package = await ProofNodeRig.PackageAsync(m_engine.Blobs, m_engine.Root, kind, verification, entries, index);
         package.Options!.MaxHeartbeats = BUDGET;
         package.Options.HardCapSeconds = (int)ProofLeanData.DEFAULT_HARD_CAP.TotalSeconds;
         return package;

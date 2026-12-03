@@ -80,38 +80,24 @@ internal sealed class ProofNodeRig : IDisposable
     /// <param name="entries">The entries.</param>
     /// <param name="index">An entry's index.</param>
     /// <returns>The reference.</returns>
-    public async Task<ProofBatchData> PackageAsync<T>(ProofPackageKind kind, string verification, IReadOnlyCollection<T> entries, Func<T, int> index) where T : class
+    public Task<ProofBatchData> PackageAsync<T>(ProofPackageKind kind, string verification, IReadOnlyCollection<T> entries, Func<T, int> index) where T : class
     {
-        return await PackageAsync(Blobs, m_folder.In($"package-{Interlocked.Increment(ref m_works)}.bin"), kind, verification, entries, index);
+        return PackageAsync(Blobs, m_folder.Path, kind, verification, entries, index);
     }
 
-    /// <summary>Writes entries into a file, sends it and makes the reference a host gives a node.</summary>
+    /// <summary>Makes a package as a host does, under the default options.</summary>
     /// <typeparam name="T">What an entry is.</typeparam>
     /// <param name="blobs">The host's blobs.</param>
-    /// <param name="path">The file.</param>
+    /// <param name="folder">A folder for the file that is sent.</param>
     /// <param name="kind">What the blob's entries are.</param>
     /// <param name="verification">What is asked.</param>
     /// <param name="entries">The entries.</param>
     /// <param name="index">An entry's index.</param>
     /// <returns>The reference.</returns>
-    public static async Task<ProofBatchData> PackageAsync<T>(ProofTestBlobService blobs, string path, ProofPackageKind kind, string verification, IReadOnlyCollection<T> entries, Func<T, int> index)
+    public static Task<ProofBatchData> PackageAsync<T>(ProofTestBlobService blobs, string folder, ProofPackageKind kind, string verification, IReadOnlyCollection<T> entries, Func<T, int> index)
         where T : class
     {
-        ProofPackageWriter.Write(path, kind, entries);
-        return new ProofBatchData
-        {
-            Verification = verification,
-            EntriesBlobId = await blobs.UploadFileAsync(path),
-            EntriesSha256 = ProofPackageCodec.HashFile(path),
-            EntriesBytes = new FileInfo(path).Length,
-            EntryCount = entries.Count,
-            IndexDigest = ProofTickets.IndexDigest(entries.Select(index)),
-            Ticket = ProofTickets.New(),
-            RequiredControllerVersion = ControllerBuildInfo.VERSION,
-            ProfileId = ProofProfilePins.ID,
-            ProfileManifestSha256 = ProofProfilePins.MANIFEST_SHA256,
-            Options = ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData())
-        };
+        return ProofPackages.PublishAsync(blobs, folder, kind, verification, entries, index, ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData()));
     }
 
     /// <summary>A package of items to check.</summary>

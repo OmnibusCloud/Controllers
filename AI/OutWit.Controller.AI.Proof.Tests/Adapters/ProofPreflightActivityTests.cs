@@ -27,8 +27,9 @@ public sealed class ProofPreflightActivityTests
 
     #region Fields
 
-    private ProofHostJobs m_jobs = null!;
-    private ProofHostBlobs m_blobs = null!;
+    private ProofTestProcessingManager m_jobs = null!;
+    private ProofTestBlobService m_blobs = null!;
+    private string m_folder = null!;
     private string m_path = null!;
 
     #endregion
@@ -38,16 +39,17 @@ public sealed class ProofPreflightActivityTests
     [SetUp]
     public void Setup()
     {
-        m_jobs = new ProofHostJobs();
-        m_blobs = new ProofHostBlobs();
-        m_path = Path.Combine(Path.GetTempPath(), $"proof-preflight-{Guid.NewGuid():N}.jsonl");
+        m_folder = Path.Combine(Path.GetTempPath(), $"proof-preflight-{Guid.NewGuid():N}");
+        m_jobs = new ProofTestProcessingManager();
+        m_blobs = new ProofTestBlobService(m_folder);
+        m_path = Path.Combine(m_folder, "items.jsonl");
         File.WriteAllText(m_path, ProofItemSets.Line("a") + "\n{\n");
     }
 
     [TearDown]
     public void TearDown()
     {
-        File.Delete(m_path);
+        Directory.Delete(m_folder, recursive: true);
     }
 
     #endregion
@@ -58,7 +60,7 @@ public sealed class ProofPreflightActivityTests
     public async Task TheReportOfTheSetAndTheOptionsIsReturnedTest()
     {
         var options = new ProofCheckOptionsData { HardCapSeconds = 30, Confirm = ProofConfirm.Sample, ConfirmRate = 0.5 };
-        var variables = new ProofHostVariables().With(ITEMS, m_blobs.Add(m_path)).With(OPTIONS, options);
+        var variables = new ProofHostVariables().With(ITEMS, await m_blobs.UploadFileAsync(m_path)).With(OPTIONS, options);
 
         var status = await RunAsync(variables);
 
@@ -71,7 +73,7 @@ public sealed class ProofPreflightActivityTests
     [Test]
     public async Task WithoutOptionsTheDefaultsAreReportedTest()
     {
-        var variables = new ProofHostVariables().With(ITEMS, m_blobs.Add(m_path)).With(OPTIONS, null);
+        var variables = new ProofHostVariables().With(ITEMS, await m_blobs.UploadFileAsync(m_path)).With(OPTIONS, null);
 
         var status = await RunAsync(variables);
 
@@ -95,7 +97,7 @@ public sealed class ProofPreflightActivityTests
     [Test]
     public async Task ACancelledJobReturnsNothingTest()
     {
-        var variables = new ProofHostVariables().With(ITEMS, m_blobs.Add(m_path));
+        var variables = new ProofHostVariables().With(ITEMS, await m_blobs.UploadFileAsync(m_path));
         m_jobs.Cancel();
 
         var status = await RunAsync(variables);
@@ -107,8 +109,8 @@ public sealed class ProofPreflightActivityTests
     [Test]
     public void ACallThatIsNoneIsRefusedByNameTest()
     {
-        Assert.That(() => ProofHostTools.References([(WitReference)ITEMS], "Items", "Options"), Throws.ArgumentException.With.Message.EqualTo("Expected 2 parameter(s), got 1."));
-        Assert.That(ProofHostTools.References([(WitReference)ITEMS, (WitReference)OPTIONS], "Items", "Options").Select(reference => reference.ToString()), Is.EqualTo(new[] { ITEMS, OPTIONS }));
+        Assert.That(() => ProofAdapterTools.References([(WitReference)ITEMS], NullLogger.Instance, "Items", "Options"), Throws.ArgumentException.With.Message.EqualTo("Expected 2 parameter(s), got 1."));
+        Assert.That(ProofAdapterTools.References([(WitReference)ITEMS, (WitReference)OPTIONS], NullLogger.Instance, "Items", "Options").Select(reference => reference.ToString()), Is.EqualTo(new[] { ITEMS, OPTIONS }));
     }
 
     #endregion

@@ -8,8 +8,9 @@ export in two kernels. This page says what each document of a run means, what a 
 and where the guarantees end; [`capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md)
 states the limits and the words, and the schemas beside it are the contract of the documents.
 
-The documents' contracts, their writers, the job document types and the preflight of a check run
-(the activity `Proof.Preflight`) exist; what runs a job does not yet. The examples under [`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples)
+The documents' contracts, their writers, the job document types and what comes before a run exist: the
+scripts `ProofPreflight`, `ProofPrepareProfile` and `ProofRuntimeDiagnostics`, the last of which gives the
+capabilities document. What runs a job does not yet. The examples under [`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples)
 are written by the controller's own writers from the model's data, and a test holds the files to
 what the writers write.
 
@@ -236,7 +237,7 @@ A check run's preflight reads the item set as the run will and asks no machine. 
 whether a run would start: every option in its range, the controller's profile, no permitted axiom
 that the profile lacks (no challenge could be exported under such a policy, so nothing could be
 confirmed), and a row in the set, be it refused. `packages` and `itemsPerPackage` are the packages the
-run would send: the cut depends on the items alone. `nominalCheckBoundSeconds` is the taken items times
+run would send: the cut depends on how many items were taken and on nothing else. `nominalCheckBoundSeconds` is the taken items times
 the hard cap, a bound of the items' own budgets and never an estimate of the job's time. What a run
 moves is in the `messages`, in typical figures: nearly all of it is the exports of accepted items,
 and how many are accepted is not known before the run.

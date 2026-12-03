@@ -7,9 +7,11 @@ Lean 4 proofs checked on the machines of one trust domain.
 version holds what a node does for a `check`, as five activities (below): a package of proofs
 checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
 profile made ready ahead of a run, and what a machine holds and can do. Of the host's side it has
-the preflight of an item set (`Proof.Preflight`, below); what sends a set, the settlement and the
-scripts are not in it. The data side (the reader of a Lean export with its pre-check, and the
-language layer that sanitizes the texts and assembles the text an item becomes) is
+what comes before a run (below): the preflight of an item set, the packages of one, the preparation of
+the machines, the capabilities document, and three scripts. The script of a run, the settlement of what
+comes back and the writing of a run's documents are not in it. The data side (the reader of a Lean
+export with its pre-check, and the language layer that sanitizes the texts and assembles the text an
+item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
 
 A check runs the code it is given: a candidate proof is elaborated by Lean with the rights of the
@@ -30,7 +32,8 @@ owner would let them run the team's own Lean code.
 ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package);
 ```
 
-Each is a function of its input: a retry, or a copy on another machine, is safe. The messages that
+Each is a function of its input: a retry, or a copy on another machine, is safe. The host has activities
+of its own, which no machine is sent: they are [below](#the-host-before-a-run). The messages that
 assign the work and report it carry references alone; items, rows and exports travel as blobs.
 Nothing an activity returns, reports or logs holds a folder, a user's name or a machine's.
 
@@ -452,7 +455,28 @@ The message kept is the line that decided, normalised as Lean's messages are. A 
 (`ProofConfirmPolicy.ConfirmationKey`) holds the challenge key, the candidate export's SHA-256, the
 policy and the verifier, `lake comparator 4.36.0`.
 
-## The preflight and the packages
+## The host before a run
+
+| Activity | Given | Returns |
+|---|---|---|
+| `Proof.Preflight(items, options)` | a `Blob`: an item set of JSON lines; a `ProofCheckOptions` | a `ProofCheckPreflight`: what the two come to |
+| `Proof.Split(items, options)` | the same | a `ProofBatchCollection`: the packages of the taken items, each a blob in the host's store and its reference |
+| `Proof.PlanPreparations(profile)` | a `String`: the profile's id, or empty for the controller's own | a `StringCollection`: the profile's id, once for each machine that can take `Proof.PrepareProfile` |
+| `Proof.Capabilities()` | nothing | a `Blob`: the capabilities document, `proof-capabilities/1` |
+
+`Proof.RuntimeDiagnostics()` in a job describes the process that runs the job: the host.
+
+Three scripts come with the controller, in the package
+[`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md),
+and run on a server that has the Grid module:
+
+```
+ProofPreflight(Blob:items, ProofCheckOptions:opts)
+ProofPrepareProfile(String:profile)
+ProofRuntimeDiagnostics()
+```
+
+### The preflight
 
 `Proof.Preflight(items, options)` says on the host what an item set (a `Blob` of JSON lines) and a run's
 options (a `ProofCheckOptions`) come to before anything is sent to a machine, as a
@@ -467,17 +491,52 @@ reader, as a run reads it, and asks no machine.
   (`ProofProfilePins.Axioms`: the standard three and `sorryAx`); a test reads them from Lean with the
   profile imported. To name `sorryAx` or an axiom of a native evaluation is no problem and permits
   nothing; the preflight says so.
-- **Packages** (`ProofPlanPackages`): one pure function of how many items each challenge key has, in the
-  order the set first names the keys; the pool has no part in it. The items of a key are in one package,
-  and a key of more than 256 items is cut there. Keys fill a package until it holds 64 items, or as many
-  as make 128 packages of the run (up to 256). The least of 64 comes from what a package costs a machine
-  before its first item: the pooled processes live as long as a package and each imports the profile
-  again, and a machine of sixteen processes pools only a package of more than 32 items. What is left at
-  the end and is too little for a pool joins the last package with room.
+- **Packages** (`ProofPlanPackages`): one pure function of how many items were taken; neither the pool nor
+  the challenges have a part in it. The items are dealt in the set's order, item `i` of the taken ones into
+  package `i mod P`, so the packages differ by one item at the most and none holds the hard end of a set or
+  all the attempts at one theorem when they stand together in it. With `F` = `n / 128` rounded up, but 64 at
+  the least and 256 at the most, `n` items make `P` = `n / F` packages, rounded down, and never fewer than it
+  takes to have 256 at the most in each. A machine shares nothing between the items of one challenge, so to
+  spread them costs nothing; kept together, all the attempts at one hard theorem would wait for one machine.
+  The least of 64 comes from what a package costs a machine before its first item: the pooled processes live
+  as long as a package and each imports the profile again, and a machine of sixteen processes pools only a
+  package of more than 32 items.
 - **What a run moves** (`ProofPlanTraffic`) is nearly all exports, and how many items will be accepted is
   not known before it. The figures are for a run in which every taken item is, made of typical sizes and
   marked as such: 44 MB an accepted item's export and 20 MB a challenge's, the medians over the golden
   set, each about six times smaller as it travels.
+
+### The packages of a set
+
+`Proof.Split(items, options)` (`ProofSplit`) reads the set once more, as the preflight read it. Each taken
+item goes into a working file of the host's as it is read (`ProofItemSpool`), since how many were taken is
+known at the end alone and decides the packages; then each package is put together, written, stored and
+forgotten (`ProofPackages`). The host holds one package in memory, never the set. Options no run starts
+under end the job before the set is read, and a set without a row ends it too; a set whose every row is refused has no
+package, and its run is one of refusals. The same set gives the same packages, byte for byte; their tickets
+and blobs are others each time. A cancel ends the split at the next row or package, and the working files go
+however it ends.
+
+### A profile ahead of a run
+
+A machine makes the profile ready with the first package it is given, which takes some minutes of that
+package. `ProofPrepareProfile` does it ahead: the host counts the machines that can take the preparation
+(`Proof.PlanPreparations`), and Grid's fan-out gives each an entry. No machine is chosen or named: the entries
+are alike, and machines that are not measured for an activity, as none is for this one, get one each. That is
+a plan and no promise. A machine that comes or goes between the count and the fan-out, or an entry that is
+sent again, leaves a machine with two entries, the second of which finds everything held, and another with
+none; that one makes the profile ready with its first package. At most 1,024 entries are planned. A host that
+cannot count its machines, a pool without one, and a profile that is not the controller's each end the job in
+words. What comes back for each entry is what is held now, what it took, or why it is not held.
+
+### The capabilities document
+
+`Proof.Capabilities()` writes what a form needs without a run: the versions, the profile, the options with
+their defaults and ceilings, the limits, every list of words, the caps' figures, what each activity needs of a
+machine (read from the activities themselves), and the pool in totals when the host can say them
+(`ProofPool`): the machines that can confirm, and those that measured themselves on the profile and so hold
+it. How much of a machine is free the host does not know, and the document says null. Nothing in it tells
+one machine from another.
 
 ## The plan of checks
 
@@ -512,12 +571,15 @@ the admission over a machine whose figures a test sets; the challenge key agains
 made apart from it; the table of the comparator's endings against its real endings
 (`Confirm/Fixtures`) and against every shape it does not name; a confirmation with a stand-in of
 the comparator (`Confirm/fake_comparator.py`), every refusal of its inputs among it; the plan of
-checks; the cut of a run into packages, over runs drawn at random, and the preflight of a set; the
-preparation of a profile made of small archives. The activities run through the engine's
+checks; the cut of a run into packages, for every number of items up to 70,000, the packages of a set read as
+a node reads them, and the preflight of a set; the capabilities document against its schema and the
+activities; the preparation of a profile made of small archives. The activities run through the engine's
 real plugin loader and a node of its own, with stand-ins for Lean: from items to confirmations, every
 refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
 of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
-cache storage and by one whose engine has not. On the build server the tests of the category `Lean` run Lean 4.36.0 with
+cache storage and by one whose engine has not. The three scripts run from their files through the same loader
+with Grid's fan-out, a preparation reaching each of one and of five machines once; and a set goes through the
+host's packages to the machines and back. On the build server the tests of the category `Lean` run Lean 4.36.0 with
 Mathlib v4.36.0 on Linux and Windows, in four parts on each, each a job of its own: the 646 items
 of the golden set through this code on the fresh path, each held to its verdict and every accepted
 item exported and its export held to the pre-check, and a message that names the machine's folders

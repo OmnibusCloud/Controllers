@@ -7,7 +7,7 @@ namespace OutWit.Controller.AI.Proof.Model.Writing;
 
 /// <summary>
 /// The pool as the server can say it, in totals: the nodes that run the controller, those that hold
-/// each profile, and those with each class of cap free. Never a node.
+/// each profile, and those with each class of cap free, when it knows how much of them is free. Never a node.
 /// </summary>
 public sealed class ProofPoolData : ModelBase
 {
@@ -35,7 +35,7 @@ public sealed class ProofPoolData : ModelBase
         {
             Nodes = Nodes,
             WithProfile = [.. WithProfile.Select(item => item.Clone())],
-            WithCapFree = [.. WithCapFree.Select(item => item.Clone())]
+            WithCapFree = WithCapFree?.Select(item => item.Clone()).ToList()
         };
     }
 
@@ -50,8 +50,11 @@ public sealed class ProofPoolData : ModelBase
     /// <summary><c>with_profile</c>: the nodes by the profile they hold.</summary>
     public List<ProofCountData> WithProfile { get; set; } = [];
 
-    /// <summary><c>with_cap_free</c>: the nodes by the class of cap they have free (<c>kit</c>, <c>large</c>).</summary>
-    public List<ProofCountData> WithCapFree { get; set; } = [];
+    /// <summary>
+    /// <c>with_cap_free</c>: the nodes by the class of cap they have free (<c>kit</c>, <c>large</c>); null when the
+    /// server does not know, which is not the same as none.
+    /// </summary>
+    public List<ProofCountData>? WithCapFree { get; set; }
 
     #endregion
 }

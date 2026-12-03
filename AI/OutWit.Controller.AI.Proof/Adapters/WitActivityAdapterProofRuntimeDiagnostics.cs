@@ -51,9 +51,7 @@ internal sealed class WitActivityAdapterProofRuntimeDiagnostics : WitActivityAda
     /// <returns>The activity.</returns>
     protected override WitActivityProofRuntimeDiagnostics CreateActivity(IWitParameter[] parameters)
     {
-        if (parameters.Length != 0)
-            throw new ArgumentException($"Expected 0 parameter(s), got {parameters.Length}.");
-
+        ProofAdapterTools.References(parameters, Logger);
         return new WitActivityProofRuntimeDiagnostics();
     }
 

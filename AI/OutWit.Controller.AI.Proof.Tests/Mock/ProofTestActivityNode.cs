@@ -3,16 +3,27 @@ using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
-/// <summary>A node of the in-process rig: an id of its own and the default (unmeasured) score.</summary>
+/// <summary>A node as a host sees it: an id of its own and what it measured, by default the engine's unmeasured result.</summary>
 internal sealed class ProofTestActivityNode : IWitEngineActivityNode
 {
+    #region Constructors
+
+    /// <summary>Makes a node.</summary>
+    /// <param name="measured">What it measured; null: nothing.</param>
+    public ProofTestActivityNode(IWitBenchmarkResult? measured = null)
+    {
+        BenchmarkResult = measured ?? WitBenchmarkResult.Default;
+    }
+
+    #endregion
+
     #region Properties
 
     /// <inheritdoc />
     public Guid NodeId { get; } = Guid.NewGuid();
 
     /// <inheritdoc />
-    public IWitBenchmarkResult BenchmarkResult => WitBenchmarkResult.Default;
+    public IWitBenchmarkResult BenchmarkResult { get; }
 
     #endregion
 }

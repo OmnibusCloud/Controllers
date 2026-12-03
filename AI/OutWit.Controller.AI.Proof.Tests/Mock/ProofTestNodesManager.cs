@@ -49,6 +49,7 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
     /// <inheritdoc />
     public Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> Process(Guid nodeId, Guid jobId, IWitActivity activity, IWitVariablesCollection pool, IReadOnlyList<string> returnVariables)
     {
+        Given.Enqueue(nodeId);
         return RunAsync(jobId, activity, pool, returnVariables);
     }
 
@@ -59,6 +60,8 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
         IWitProcessingStatus? lastStatus = null;
 
         Interlocked.Increment(ref m_shares);
+        foreach (var _ in requests)
+            Given.Enqueue(nodeId);
 
         if (canRunInParallelOnClient)
         {
@@ -109,6 +112,9 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
     /// <summary>Shares given to a node since the manager was made.</summary>
     public int Shares => Volatile.Read(ref m_shares);
+
+    /// <summary>The node each activity was given to, in order.</summary>
+    public ConcurrentQueue<Guid> Given { get; } = new();
 
     /// <summary>The jobs a node was given work of: what a host cancels on it.</summary>
     public ConcurrentDictionary<Guid, bool> Jobs { get; } = new();

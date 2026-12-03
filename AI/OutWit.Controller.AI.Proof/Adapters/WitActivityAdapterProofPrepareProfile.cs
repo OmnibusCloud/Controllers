@@ -67,7 +67,7 @@ internal sealed class WitActivityAdapterProofPrepareProfile : WitActivityAdapter
     /// <returns>The activity.</returns>
     protected override WitActivityProofPrepareProfile CreateActivity(IWitParameter[] parameters)
     {
-        return new WitActivityProofPrepareProfile { Profile = ProofAdapterTools.Reference(parameters, "Profile", Logger) };
+        return new WitActivityProofPrepareProfile { Profile = ProofAdapterTools.References(parameters, Logger, "Profile")[0] };
     }
 
     #endregion

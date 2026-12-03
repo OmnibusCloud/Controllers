@@ -22,7 +22,7 @@ internal sealed class WitActivityAdapterProofPreflight : WitActivityAdapterFunct
     /// <param name="blobService">The host's blob service.</param>
     /// <param name="logger">The host's logger.</param>
     public WitActivityAdapterProofPreflight(IWitProcessingManager processingManager, IWitBlobService blobService, ILogger logger)
-        : base(processingManager, logger)
+        : base(processingManager, ProofLoggerGuarded.Wrap(logger))
     {
         BlobService = blobService;
     }
@@ -39,8 +39,8 @@ internal sealed class WitActivityAdapterProofPreflight : WitActivityAdapterFunct
     /// <returns>A task that ends when the preflight is set.</returns>
     protected override async Task Process(WitActivityProofPreflight activity, IWitVariablesCollection pool, IWitActivityStatus? activityStatus, WitProcessingStatus status)
     {
-        var path = await BlobService.GetLocalPathAsync(ProofHostTools.Blob(pool, activity.Items, "Items"));
-        var options = ProofHostTools.Options(pool, activity.Options);
+        var path = await BlobService.GetLocalPathAsync(ProofAdapterTools.Blob(pool, activity.Items, "Items"));
+        var options = ProofAdapterTools.Options(pool, activity.Options);
 
         // A cancelled job ends the reading at the next row.
         var cancellation = ProcessingManager.CancellationToken(status.JobId);
@@ -59,16 +59,8 @@ internal sealed class WitActivityAdapterProofPreflight : WitActivityAdapterFunct
     /// <returns>The activity.</returns>
     protected override WitActivityProofPreflight CreateActivity(IWitParameter[] parameters)
     {
-        try
-        {
-            var references = ProofHostTools.References(parameters, "Items", "Options");
-            return new WitActivityProofPreflight { Items = references[0], Options = references[1] };
-        }
-        catch (Exception e)
-        {
-            Logger.LogError(e, "Failed to parse activity parameters.");
-            throw;
-        }
+        var references = ProofAdapterTools.References(parameters, Logger, "Items", "Options");
+        return new WitActivityProofPreflight { Items = references[0], Options = references[1] };
     }
 
     #endregion

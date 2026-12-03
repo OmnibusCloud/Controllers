@@ -1,0 +1,5 @@
+Job:ProofRuntimeDiagnostics()
+{
+    ProofRuntimeDiagnostics:result = Proof.RuntimeDiagnostics();
+    Blob:capabilities = Proof.Capabilities();
+}

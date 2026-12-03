@@ -33,7 +33,7 @@ public sealed class ProofEngineTests
     private static readonly string[] NODE = [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS];
 
     /// <summary>The activities of the host, which no node is given.</summary>
-    private static readonly string[] HOST = ["Proof.Preflight"];
+    private static readonly string[] HOST = ["Proof.Capabilities", "Proof.PlanPreparations", "Proof.Preflight", "Proof.Split"];
 
     /// <summary>A cancelled job ends within this.</summary>
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(10);
@@ -350,7 +350,7 @@ public sealed class ProofEngineTests
 
     private Task<ProofBatchData> PackageAsync<T>(ProofPackageKind kind, string verification, IReadOnlyCollection<T> entries, Func<T, int> index) where T : class
     {
-        return ProofNodeRig.PackageAsync(m_engine.Blobs, m_node.In($"package-{Guid.NewGuid():N}.bin"), kind, verification, entries, index);
+        return ProofNodeRig.PackageAsync(m_engine.Blobs, m_node.Root, kind, verification, entries, index);
     }
 
     private ProofResultBatchData Of<T>(ProofBatchData package, List<ProofResultBatchData> answers, ProofPackageKind kind, out List<T> rows) where T : class

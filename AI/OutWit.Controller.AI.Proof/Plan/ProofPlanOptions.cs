@@ -50,6 +50,18 @@ internal static class ProofPlanOptions
         return problems;
     }
 
+    /// <summary>
+    /// Holds the options of a run that is to start to what <see cref="Problems"/> looks at.
+    /// </summary>
+    /// <param name="options">The options, as given.</param>
+    /// <exception cref="InvalidOperationException">A run with these options does not start: the words say why.</exception>
+    public static void EnsureRunnable(ProofCheckOptionsData options)
+    {
+        var problems = Problems(options);
+        if (problems.Count > 0)
+            throw new InvalidOperationException($"The run's options are refused: {string.Join("; ", problems)}.");
+    }
+
     #endregion
 
     #region Tools

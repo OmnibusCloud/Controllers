@@ -5,7 +5,7 @@
   <PropertyGroup>
     <ControllerName>Proof</ControllerName>
     <Version>0.2.0</Version>
-    <Description>Lean 4 proofs checked on the machines of one trust domain. This version holds what a node does: a package of proofs elaborated by a pinned Lean against a pinned Mathlib under a budget that is the same on every machine, each compared with its challenge and the accepted ones exported (Proof.CheckBatch), the challenges exported on their own (Proof.ChallengeExport), exports of other machines confirmed against their challenges by the toolchain's comparator (Proof.ConfirmBatch), the toolchain and the library fetched, checked and kept ahead of a run (Proof.PrepareProfile), and what the node carries and can do (Proof.RuntimeDiagnostics). Every Lean process runs under caps and takes its share of the machine from one admission; a machine too small for the library confirms with the toolchain alone. On the host it says what an item set and a run's options come to before anything is sent (Proof.Preflight). What puts a whole run together is not in this version.</Description>
+    <Description>Lean 4 proofs checked on the machines of one trust domain. This version holds what a node does: a package of proofs elaborated by a pinned Lean against a pinned Mathlib under a budget that is the same on every machine, each compared with its challenge and the accepted ones exported (Proof.CheckBatch), the challenges exported on their own (Proof.ChallengeExport), exports of other machines confirmed against their challenges by the toolchain's comparator (Proof.ConfirmBatch), the toolchain and the library fetched, checked and kept ahead of a run (Proof.PrepareProfile), and what the node carries and can do (Proof.RuntimeDiagnostics). Every Lean process runs under caps and takes its share of the machine from one admission; a machine too small for the library confirms with the toolchain alone. On the host it says what an item set and a run's options come to before anything is sent (Proof.Preflight), makes the packages a run sends first (Proof.Split), plans the preparation of a pool ahead of a run (Proof.PlanPreparations) and writes what the controller can do as a document (Proof.Capabilities). What settles a run is not in this version.</Description>
     <PackageTags>lean;lean4;proof;mathlib;check;witengine;witcloud;controller</PackageTags>
     <ControllerFeatures>proof-check</ControllerFeatures>
     <ControllerUseCases>Checking Lean 4 proofs against a pinned Mathlib on the machines of one trust domain</ControllerUseCases>
@@ -19,9 +19,12 @@
     <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
   </ItemGroup>
 
-  <!-- The text variables of a script come from Variables. -->
+  <!-- The text and blob variables of a script come from Variables; Grid sends the preparations of a pool
+       (Grid.ForEach). 1.4.0 is the first Grid that says which package a result was returned for, which is how
+       the results of a run are bound to what was sent. -->
   <ItemGroup>
     <ControllerDependency Include="Variables" MinimumVersion="1.0.0" />
+    <ControllerDependency Include="Grid" MinimumVersion="1.4.0" />
   </ItemGroup>
 
   <!-- The controller's own Lean module travels inside the assembly as its source: a node builds it
