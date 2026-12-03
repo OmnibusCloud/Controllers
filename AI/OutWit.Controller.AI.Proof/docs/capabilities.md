@@ -83,6 +83,7 @@ sandbox.
 | What | Limit |
 |---|---|
 | Items of a check set | 1,000,000 |
+| A check set | 4 GiB |
 | A line of a check set | 16 MiB |
 | An item's id | 1 to 64 of `A-Z a-z 0-9 . _ -` |
 | An item's challenge | 16 KiB of UTF-8 |

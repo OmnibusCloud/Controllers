@@ -627,6 +627,48 @@ What it does not know:
 - **What a text means.** Nothing here elaborates. A text that passes can still fail in Lean,
   prove something else, or rest on an axiom: that is for Lean and for the checks behind it.
 
+## The item set
+
+A `check` run is given its items as one blob of JSON lines, one item a line
+(`docs/proof-items.schema.json`). `ProofItemSetReader` (under `ItemSet`) reads it: a row at a time,
+each an item with its challenge key or one refusal with a fixed code and a fixed sentence. One code
+reads a set wherever one is read, so the same bytes give the same rows each time.
+
+```csharp
+using OutWit.Controller.AI.Proof.Model.ItemSet;
+
+using var set = File.OpenRead("items.jsonl");
+using var reader = new ProofItemSetReader(set, profileManifestSha256);
+while (reader.TryRead(out var row))
+    Console.WriteLine(row.IsAccepted ? $"{row.Id}: key {row.Key}" : $"line {row.Line}: {row.Refusal.Code}: {row.Refusal.Reason}");
+
+Console.WriteLine($"{reader.Summary.Accepted} of {reader.Summary.Rows} taken, {reader.Summary.BytesRead} bytes, sha256 {reader.Summary.BytesReadSha256}");
+```
+
+**The limits.** A set has at most 1,000,000 items and 4 GiB, a line at most 16 MiB (its line end not
+counted), and a blank line is no item. The line inside which the set passes 4 GiB, or the item behind
+the 1,000,000th, is the set's last row: refused, with nothing of it or behind it read, and the summary
+says `Truncated`. `BytesRead` and `BytesReadSha256` are then those of the part before that row;
+otherwise they are the file's own, a byte order mark, the line ends and the blank lines with it.
+
+**The order of the refusals.** Of several faults a row is refused for the first one here, wherever in
+the line its members stand:
+
+1. the set: `set_too_large`, then `too_many_items`;
+2. the line: `row_too_long`, then `row_malformed` (no valid UTF-8, not one JSON object; then a field
+   given twice);
+3. the id: `id_invalid` (a value of another type too), then `id_duplicate`; every row whose id reads
+   takes it, a refused row too;
+4. the fields: `field_missing`, then `field_invalid`, then `field_not_allowed`; of two fields with one
+   fault the earlier of `id`, `challenge`, `solution`, `open`, `expected`, `tags`;
+5. the texts, as the language layer refuses them: the challenge, the solution against it, then the
+   entries of `open` in their order (the sentence says which entry it is).
+
+**What it costs.** One pass, without recursion. Held are one line, the texts of one row, 128 bits of an
+id and its line for each row (some 70 MB for a million of them) and a summary of bounded size. A text
+longer than its kind may be is refused without being made. Nothing a set holds makes the reader throw;
+an exception of the stream is the caller's.
+
 ## The model of a run
 
 The types a run is made of, its words, its keys and its settlement. Every type is a

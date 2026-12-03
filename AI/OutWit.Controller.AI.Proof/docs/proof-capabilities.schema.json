@@ -98,11 +98,12 @@
       "properties": {
         "items": {
           "type": "object",
-          "description": "A check item set: its rows, a line's bytes, an item's id, texts (bytes of UTF-8), opened namespaces and tags.",
-          "required": ["rows", "line_bytes", "id_characters", "challenge_bytes", "solution_bytes", "open_entries", "open_bytes", "tags_characters"],
+          "description": "A check item set: its rows, its bytes, a line's bytes, an item's id, texts (bytes of UTF-8), opened namespaces and tags.",
+          "required": ["rows", "set_bytes", "line_bytes", "id_characters", "challenge_bytes", "solution_bytes", "open_entries", "open_bytes", "tags_characters"],
           "additionalProperties": false,
           "properties": {
             "rows": { "$ref": "#/$defs/count" },
+            "set_bytes": { "$ref": "#/$defs/count" },
             "line_bytes": { "$ref": "#/$defs/count" },
             "id_characters": { "$ref": "#/$defs/count" },
             "challenge_bytes": { "$ref": "#/$defs/count" },

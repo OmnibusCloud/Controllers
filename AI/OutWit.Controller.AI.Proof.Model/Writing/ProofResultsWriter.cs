@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OutWit.Controller.AI.Proof.Model.ItemSet;
 using OutWit.Controller.AI.Proof.Model.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Model.Writing;
@@ -103,8 +104,8 @@ public static class ProofResultsWriter
         if (row.Id is null || row.Id.Length > 64 || !row.Id.All(IsIdCharacter))
             problems.Add("id is not 1 to 64 of A-Z a-z 0-9 . _ -, nor empty");
 
-        if (row.Tags is null || row.Tags.Length > 256)
-            problems.Add("tags is longer than 256 characters");
+        if (row.Tags is null || ProofItemSetText.Characters(row.Tags) > ProofInputLimits.TAGS_CHARACTERS)
+            problems.Add($"tags is longer than {ProofInputLimits.TAGS_CHARACTERS} characters");
 
         var answered = settled.Status is ProofRunWords.OK;
         if (answered && row.Answer is null)

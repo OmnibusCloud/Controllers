@@ -186,7 +186,11 @@ internal static class ProofExportText
                || scalar is >= 0xE0000 and <= 0xE007F;
     }
 
-    private static bool TrySimple(byte escaped, out byte value)
+    /// <summary>The character a two-character escape stands for.</summary>
+    /// <param name="escaped">The character behind the backslash.</param>
+    /// <param name="value">The character it stands for.</param>
+    /// <returns>False when JSON has no such escape.</returns>
+    internal static bool TrySimple(byte escaped, out byte value)
     {
         value = escaped switch
         {
@@ -205,7 +209,10 @@ internal static class ProofExportText
     }
 
     /// <summary>Reads the four hexadecimal digits of an escape that starts at the backslash.</summary>
-    private static bool TryUnit(ReadOnlySpan<byte> escape, out ushort unit)
+    /// <param name="escape">The text from the backslash on.</param>
+    /// <param name="unit">The unit of UTF-16 they name.</param>
+    /// <returns>False when four digits do not stand there.</returns>
+    internal static bool TryUnit(ReadOnlySpan<byte> escape, out ushort unit)
     {
         unit = 0;
         if (escape.Length < ESCAPED_UNIT_BYTES)

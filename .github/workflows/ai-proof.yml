@@ -25,8 +25,8 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 #
 # The job "texts" reads Lean texts that are never committed, without running Lean: the 646
 # golden check items, rebuilt from the pinned file of a public dataset to the hashes of a
-# committed list, each sanitized and assembled; every .lean file of Mathlib at the commit of
-# the pins, read by the lexer and cut by the splitter; and the sources Mathlib is built from
+# committed list, each sanitized and assembled, and read together as the item set a lab would
+# send; every .lean file of Mathlib at the commit of the pins, read by the lexer and cut by the splitter; and the sources Mathlib is built from
 # (Lean's own and every package of Mathlib's manifest, each at its pinned commit), read for the
 # hash commands they declare and the files that start a process or reach the network. The log
 # states what each reading counted.
@@ -165,7 +165,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest TheReaderSaysOfEveryGoldenItemWhatTheLanguageLayerSaysTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -297,8 +297,8 @@ jobs:
           dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Golden|Category=Sources" --logger "console;verbosity=detailed" | tee "$log"
           total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
-          if [ "${total:-0}" -ne 3 ] || [ "${passed:-0}" != "$total" ]; then
-            echo "::error::the filter Category=Golden|Category=Sources ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the three, and run every one"
+          if [ "${total:-0}" -ne 4 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=Golden|Category=Sources ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the four, and run every one"
             exit 1
           fi
 
