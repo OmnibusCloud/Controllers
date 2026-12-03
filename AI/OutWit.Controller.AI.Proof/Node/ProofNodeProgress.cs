@@ -10,7 +10,7 @@ namespace OutWit.Controller.AI.Proof.Node;
 /// profile's preparation goes, how many entries are done. A node starts every package of its share
 /// together, so the totals are known at once; each package then reports through here, and the host
 /// receives one picture of the share: the preparation first, when something has to be fetched or built
-/// ("preparing Lean and Mathlib: fetching the library, 120 of 560 MB"), then the work ("51/256 proofs
+/// ("preparing Lean and Mathlib: fetching Mathlib, 120 of 475 MB"), then the work ("51/256 proofs
 /// checked, 12/40 exported"). The fraction is the share's, and never goes back: a preparation that makes
 /// something has three tenths of it, the work the rest; a profile that is held has no part of it. A
 /// package the node could not work on counts its entries as done: nothing more will come of them here.

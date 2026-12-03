@@ -7,9 +7,9 @@ namespace OutWit.Controller.AI.Proof.Model;
 
 /// <summary>
 /// What one <c>check</c> node activity returns: a reference to a blob that holds a row of every item of
-/// the package (<see cref="ProofResultData"/>) and the exports of the accepted ones, in the
-/// controller's package format, never the rows themselves; and what the batch cost the node: its
-/// degree, the processes a cap ended, the pooled processes that died.
+/// the package (<see cref="ProofResultData"/> for an item's), in the controller's package format, never
+/// the rows themselves; every export the node made is a blob of its own, which its row names; and what the
+/// batch cost the node: its degree, the processes a cap ended, the pooled processes that died.
 /// <para>
 /// When the node could not work on the package at all, <see cref="FaultCode"/> says why and there is no
 /// blob: the package's items have no answer from this node, and the work goes elsewhere. An item that
@@ -72,7 +72,7 @@ public sealed partial class ProofResultBatchData : ModelBase
 
     #region Properties
 
-    /// <summary>The blob with the rows and the exports; empty when the node could not work on the package.</summary>
+    /// <summary>The blob with the rows, which name the exports' blobs; empty when the node could not work on the package.</summary>
     [ToString]
     [MemoryPackOrder(0)]
     public Guid ResultsBlobId { get; set; }
