@@ -28,6 +28,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     /// <summary>The seconds every program is said to take.</summary>
     public const double SECONDS = 2;
 
+    /// <summary>How long a held program waits to be ended: a cancel that never reaches it is a failure, not a test that never ends.</summary>
+    private static readonly TimeSpan HELD = TimeSpan.FromMinutes(1);
+
     #endregion
 
     #region Fields
@@ -242,8 +245,8 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
         try
         {
             Started.Release();
-            if (Hold)
-                token.WaitHandle.WaitOne();
+            if (Hold && !token.WaitHandle.WaitOne(HELD))
+                throw new TimeoutException("nobody ended a held program");
 
             return token.IsCancellationRequested ? Result(ProofCheckVerdict.Undetermined, ProofCheckExecution.Cancelled) : judge?.Invoke()!;
         }
