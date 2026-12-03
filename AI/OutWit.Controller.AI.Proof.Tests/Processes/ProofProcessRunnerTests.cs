@@ -227,10 +227,22 @@ public sealed class ProofProcessRunnerTests
     public void TheMemoryCapEndsTheTreeTest()
     {
         // The program would hold its memory far past the wall cap: only the memory cap ends it
-        // before that. (PowerShell on a build runner may take half a minute to start.)
+        // before that.
         var (result, _) = Run(With(Hold(1024, 600, CAP), memoryCap: 256L << 20));
 
         Assert.That(result.Ending, Is.EqualTo(ProofProcessEnding.MemoryCapped));
+    }
+
+    [Test]
+    public void AProgramWithinItsMemoryCapEndsByItselfTest()
+    {
+        var (result, _) = Run(With(Hold(100, 1, CAP), memoryCap: 256L << 20));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Ending, Is.EqualTo(ProofProcessEnding.Exited));
+            Assert.That(result.ExitCode, Is.Zero);
+        });
     }
 
     [Test]
