@@ -36,13 +36,12 @@ internal static class ProofPackageReader
                 if (frames.Count == count)
                     throw new ProofPackageException(ProofResultWords.PACKAGE_MISMATCH, "the package's blob holds more entries than its reference names");
 
-                frames.Add(MemoryPackSerializer.Deserialize<T>(image) ?? throw new InvalidDataException("a frame of the package is empty"));
+                frames.Add(Decode<T>(image));
             }
         }
-        catch (Exception exception) when (exception is InvalidDataException or MemoryPackSerializationException)
+        catch (InvalidDataException exception)
         {
-            var words = exception is InvalidDataException ? exception.Message : "a frame of the package is not of its kind";
-            throw new ProofPackageException(ProofResultWords.PACKAGE_UNREADABLE, words);
+            throw new ProofPackageException(ProofResultWords.PACKAGE_UNREADABLE, exception.Message);
         }
 
         if (frames.Count != count)
@@ -61,6 +60,23 @@ internal static class ProofPackageReader
     {
         if (indices.Any(index => index < 0) || indices.Distinct().Count() != indices.Count || !string.Equals(ProofTickets.IndexDigest(indices), digest, StringComparison.Ordinal))
             throw new ProofPackageException(ProofResultWords.PACKAGE_MISMATCH, "the package's blob does not hold the entries its reference names");
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static T Decode<T>(byte[] image) where T : class
+    {
+        try
+        {
+            return MemoryPackSerializer.Deserialize<T>(image) ?? throw new InvalidDataException("a frame of the package is empty");
+        }
+        catch (Exception exception) when (exception is not (InvalidDataException or OutOfMemoryException))
+        {
+            // Beside its own exception the serializer throws what the bytes led it into: a list of a length below nothing, a date of no day.
+            throw new InvalidDataException("a frame of the package is not of its kind");
+        }
     }
 
     #endregion

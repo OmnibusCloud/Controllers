@@ -186,7 +186,7 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
 
         Directory.CreateDirectory(folder);
         var challenge = Export(folder, "challenge", null);
-        File.Move(challenge.Path, Path.Combine(folder, "challenge.ndjson"));
+        File.Move(challenge.Path, Path.Combine(folder, "challenge.ndjson"), overwrite: true);
         var solution = Export(folder, "solution", null);
         return new ProofBenchmarkPair
         {
