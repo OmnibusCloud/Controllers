@@ -47,6 +47,7 @@ public sealed class ProofConfirmRunTests
     [TestCase("statement", ProofResultWords.STATEMENT_MISMATCH)]
     [TestCase("constant", ProofResultWords.STATEMENT_MISMATCH)]
     [TestCase("missing", ProofResultWords.STATEMENT_MISMATCH)]
+    [TestCase("part", ProofResultWords.STATEMENT_MISMATCH)]
     [TestCase("axiom", ProofResultWords.AXIOMS_REFUSED)]
     [TestCase("native", ProofResultWords.AXIOMS_REFUSED)]
     [TestCase("kernel", ProofResultWords.KERNEL_REJECTED)]
@@ -69,7 +70,6 @@ public sealed class ProofConfirmRunTests
     [TestCase("kind", ProofResultWords.CRASHED)]
     [TestCase("no-theorem", ProofResultWords.CRASHED)]
     [TestCase("dependency", ProofResultWords.CRASHED)]
-    [TestCase("part", ProofResultWords.CRASHED)]
     [TestCase("policy", ProofResultWords.UNSUPPORTED)]
     [TestCase("native-named", ProofResultWords.UNSUPPORTED)]
     [TestCase("primitive", ProofResultWords.UNSUPPORTED)]
@@ -265,12 +265,37 @@ public sealed class ProofConfirmRunTests
     {
         using var fake = new ProofConfirmFake();
         fake.Orders("accepted");
-        var small = new ProofDegreeFake(ProofDegreeFake.Linux(cores: 4, total: 5, available: 4)).Admission();
+        var small = new ProofDegreeFake(ProofDegreeFake.Linux(cores: 4, total: 2, available: 1.9)).Admission();
 
         var result = ProofConfirmRun.Run(fake.Setup, fake.Request(), small);
 
         AssertRefused(fake, result, ProofResultWords.MEMORY_INSUFFICIENT);
         Assert.That(result.Message, Does.StartWith("the machine cannot hold the comparator"));
+    }
+
+    [Test]
+    public void AMachineTooSmallForTheProfileConfirmsTest()
+    {
+        using var fake = new ProofConfirmFake();
+        fake.Orders("accepted");
+        var small = new ProofDegreeFake(ProofDegreeFake.Linux(cores: 4, total: 5, available: 4)).Admission();
+
+        var result = ProofConfirmRun.Run(fake.Setup, fake.Request(), small);
+
+        Assert.That((result.Refusal, result.Result), Is.EqualTo(("", ProofRunWords.CONFIRMED)), "a confirmation holds two exports and no profile");
+        Assert.That(small.Held, Is.Zero);
+    }
+
+    [TestCase(44_000_000L, 2_000_000L, 1.1, 2.0)]
+    [TestCase(255_000_000L, 255_000_000L, 1.25, 2.0)]
+    [TestCase(1L << 30, 1L << 30, 5.26, 5.2)]
+    public void TheShareAndTheCapGrowWithTheExportsTest(long solution, long challenge, double share, double cap)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofConfirmRequest.ShareOf(solution + challenge) / (double)(1L << 30), Is.EqualTo(share).Within(0.2));
+            Assert.That(ProofConfirmRequest.CapOf(solution + challenge) / (double)(1L << 30), Is.GreaterThanOrEqualTo(cap));
+        });
     }
 
     #endregion

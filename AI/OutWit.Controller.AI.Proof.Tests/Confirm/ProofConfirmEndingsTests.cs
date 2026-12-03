@@ -38,7 +38,7 @@ public sealed class ProofConfirmEndingsTests
     [TestCase("kind", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
     [TestCase("no-theorem", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
     [TestCase("dependency", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
-    [TestCase("part", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    [TestCase("part", ProofResultWords.COMPLETED, ProofResultWords.STATEMENT_MISMATCH)]
     public void EveryRealEndingIsReadAsItsDrillSaysTest(string name, string execution, string outcome)
     {
         var fixture = ProofConfirmFixture.Read(name);
@@ -136,6 +136,7 @@ public sealed class ProofConfirmEndingsTests
             Assert.That(Words(Exit(1, "error: Const does not match between challenge and target 'Nat.card'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH));
             Assert.That(Words(Exit(1, "error: Challenge and solution theorem statement do not match: 't'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH));
             Assert.That(Words(Exit(1, "error: Const not found in solution: 't'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH));
+            Assert.That(Words(Exit(1, "error: Const not found in solution 't'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH), "its other form, without the colon");
             Assert.That(Words(Exit(1, "error: Illegal axiom detected: 'sorryAx'"), []).Outcome, Is.EqualTo(ProofResultWords.AXIOMS_REFUSED));
         });
     }

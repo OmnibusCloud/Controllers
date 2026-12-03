@@ -50,12 +50,18 @@ internal static class ProofConfirmEndings
     private const int EXIT_NOT_STARTED = 2;
     private const char QUOTE = '\'';
 
-    /// <summary>The error lines of a refusal before any kernel ran, by their opening (a name in quotes follows), and the outcome of each.</summary>
+    /// <summary>
+    /// The error lines of a refusal before any kernel ran, by their opening (a name in quotes follows), and the
+    /// outcome of each. A constant the solution's export lacks is named with a colon when it is a theorem or
+    /// an axiom that is compared, and without one when a compared statement uses it: the statements are not
+    /// the same either way.
+    /// </summary>
     public static readonly IReadOnlyList<(string Opening, string Outcome)> REFUSALS =
     [
         ("error: Const does not match between challenge and target '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Challenge and solution theorem statement do not match: '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Const not found in solution: '", ProofResultWords.STATEMENT_MISMATCH),
+        ("error: Const not found in solution '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Illegal axiom detected: '", ProofResultWords.AXIOMS_REFUSED)
     ];
 

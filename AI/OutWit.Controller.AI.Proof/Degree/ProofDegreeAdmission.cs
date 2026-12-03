@@ -4,29 +4,34 @@ using OutWit.Controller.AI.Proof.Pool;
 namespace OutWit.Controller.AI.Proof.Degree;
 
 /// <summary>
-/// One admission for every Lean process of the profile the controller starts in a process: a
-/// pooled process, a fresh run of an item, an export, a challenge's elaboration and export. The
-/// client runs several packages at once, so a degree read when a batch starts reserves nothing;
-/// this does. Every such process takes a share before it starts and gives it back when its tree
-/// has ended, and no more shares are out at once than the machine's figures hold
-/// (<see cref="ProofDegree"/>).
+/// One admission for every program of the toolchain the controller runs on an item, a challenge or a
+/// confirmation in a process: a pooled process, a fresh run of an item, an export, a challenge's
+/// elaboration and export, each of which holds the profile, and the comparator, which holds two
+/// exports and no profile. The client runs several packages at once, so a degree read when a batch
+/// starts reserves nothing; this does. Every such process takes a share before it starts and gives it
+/// back when its tree has ended, and no more shares are out at once than the machine's figures hold
+/// (<see cref="ProofDegree"/>): a share of the profile's size, or a share of a size of its own.
 /// <para>
-/// The budget of shares is read from the machine's figures. A reading taken while the admission
-/// holds no share sees none of the controller's processes and sets the budget, up or down. A
-/// reading taken while shares are out may only raise it, and counts every share out as a process
-/// whose memory the figures do not show yet (<see cref="ProofDegree.Of"/> with the shares held
-/// reserved): a process that has started shows its memory, so it is counted twice, and the raise
-/// errs low. The figures are read when the admission is first asked; again whenever a request
-/// would otherwise wait or be refused, so a machine that gives memory back late after other work
-/// (Windows returns commit as processes are torn down) admits as soon as it has; and again when
-/// no share is out and the last reading is older than <see cref="DEFAULT_STALE"/>, so that a
-/// machine that changed between two batches is seen as it is now. A share given back and asked
-/// for again at once is not read for: right after a process ends its memory may not be back yet.
+/// What the machine holds is read from its figures. A reading taken while the admission holds no
+/// share sees none of the controller's processes and is the only one that counts, up or down. A
+/// reading taken while shares are out may only raise what is held: every share out is counted in it
+/// as a process whose memory the figures do not show yet, so a process that has started and shows
+/// its memory is counted twice, and the raise errs low. The figures are read when the admission is
+/// first asked; again whenever a request would otherwise wait or be refused, so a machine that gives
+/// memory back late after other work (Windows returns commit as processes are torn down) admits as
+/// soon as it has; and again when no share is out and the last reading is older than
+/// <see cref="DEFAULT_STALE"/>, so that a machine that changed between two batches is seen as it is
+/// now. A share given back and asked for again at once is not read for: right after a process ends
+/// its memory may not be back yet. Whatever the memory holds, no more shares are out than the
+/// machine has cores, or than the ceiling of a node.
 /// </para>
 /// <para>
-/// A request that can never fit (the machine's memory in all is below one process) is refused
+/// A request that can never fit (the machine's memory in all is below one such process) is refused
 /// with the reason in words. One that can fit later waits, for a share given back or the next
-/// reading, until it is cancelled.
+/// reading, until it is cancelled; but not for ever while nothing of the controller's runs: when no
+/// share was out for as long as <see cref="DEFAULT_PATIENCE"/> and the machine still had no room, its
+/// memory is another program's, and the request is refused, as is every further one until a share
+/// fits again.
 /// </para>
 /// </summary>
 internal sealed class ProofDegreeAdmission
@@ -36,8 +41,11 @@ internal sealed class ProofDegreeAdmission
     /// <summary>How long a waiting request waits for a share given back before the figures are read again.</summary>
     public static readonly TimeSpan DEFAULT_REREAD = TimeSpan.FromSeconds(5);
 
-    /// <summary>How old a reading may be and still set the budget of a request made while no share is out.</summary>
+    /// <summary>How old a reading may be and still serve a request made while no share is out.</summary>
     public static readonly TimeSpan DEFAULT_STALE = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long a request waits on a machine where no share is out before it is refused.</summary>
+    public static readonly TimeSpan DEFAULT_PATIENCE = TimeSpan.FromMinutes(10);
 
     #endregion
 
@@ -48,11 +56,17 @@ internal sealed class ProofDegreeAdmission
     private readonly long m_growth;
     private readonly TimeSpan m_reread;
     private readonly TimeSpan m_stale;
+    private readonly TimeSpan m_patience;
     private readonly Stopwatch m_clock = Stopwatch.StartNew();
+
+    // The reading taken while no share was out, and those after it that hold more.
+    private readonly List<ProofDegreeMachine> m_readings = [];
     private TimeSpan m_readAt;
+    private TimeSpan m_idleSince;
     private int m_held;
-    private int m_budget = -1;
-    private ProofDegreeAnswer? m_answer;
+    private int m_small;
+    private long m_beside;
+    private bool m_exhausted;
 
     #endregion
 
@@ -65,16 +79,19 @@ internal sealed class ProofDegreeAdmission
     /// <param name="growth">How far above its import a pooled process may grow before it is recycled, in bytes: each process is counted with it.</param>
     /// <param name="reread">How long a waiting request waits before the figures are read again; null: <see cref="DEFAULT_REREAD"/>.</param>
     /// <param name="stale">How old a reading may be and still serve a request made while no share is out; null: <see cref="DEFAULT_STALE"/>.</param>
+    /// <param name="patience">How long a request waits while no share is out; null: <see cref="DEFAULT_PATIENCE"/>.</param>
     /// <exception cref="ArgumentNullException">The reader is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The growth or the age is negative, or the wait is not positive.</exception>
-    public ProofDegreeAdmission(Func<ProofDegreeMachine> machine, long growth = ProofPoolOptions.DEFAULT_RECYCLE_GROWTH, TimeSpan? reread = null, TimeSpan? stale = null)
+    /// <exception cref="ArgumentOutOfRangeException">The growth or the age is negative, or a wait is not positive.</exception>
+    public ProofDegreeAdmission(Func<ProofDegreeMachine> machine, long growth = ProofPoolOptions.DEFAULT_RECYCLE_GROWTH, TimeSpan? reread = null, TimeSpan? stale = null, TimeSpan? patience = null)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentOutOfRangeException.ThrowIfNegative(growth);
         m_reread = reread ?? DEFAULT_REREAD;
         m_stale = stale ?? DEFAULT_STALE;
+        m_patience = patience ?? DEFAULT_PATIENCE;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(m_reread, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThan(m_stale, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(m_patience, TimeSpan.Zero);
 
         m_machine = machine;
         m_growth = growth;
@@ -85,48 +102,93 @@ internal sealed class ProofDegreeAdmission
     #region Functions
 
     /// <summary>
-    /// Asks for a share for one Lean process, and waits for one when the machine holds no more now.
+    /// Asks for a share for one Lean process of the profile, and waits for one when the machine holds no more now.
     /// </summary>
     /// <param name="token">Cancels the wait.</param>
     /// <returns>A share to dispose when the process's tree has ended; or a refusal, or a cancel, with the reason.</returns>
     public ProofDegreeShare Enter(CancellationToken token = default)
     {
+        return Enter(0, token);
+    }
+
+    /// <summary>
+    /// Asks for a share for one process that does not hold the profile, of a size of its own, and waits
+    /// for one when the machine holds no more now.
+    /// </summary>
+    /// <param name="bytes">What the process may hold; 0: it is one of the profile.</param>
+    /// <param name="token">Cancels the wait.</param>
+    /// <returns>A share to dispose when the process's tree has ended; or a refusal, or a cancel, with the reason.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The bytes are negative.</exception>
+    public ProofDegreeShare Enter(long bytes, CancellationToken token = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+
         using var wake = token.Register(Wake);
         lock (m_lock)
         {
-            if (m_budget < 0 || (m_held == 0 && m_clock.Elapsed - m_readAt > m_stale))
+            if (m_readings.Count == 0 || (Out == 0 && m_clock.Elapsed - m_readAt > m_stale))
                 Read();
 
+            var asked = m_clock.Elapsed;
             while (true)
             {
-                if (m_held < m_budget)
-                    return Give();
+                if (Fits(bytes))
+                    return Give(bytes);
 
                 // It would wait or be refused: the figures are read again first.
-                Read();
-                if (m_held < m_budget)
-                    return Give();
+                var now = Read();
+                if (Fits(bytes))
+                    return Give(bytes);
 
-                if (m_held == 0 && m_answer!.Limit == ProofDegreeLimit.Machine)
-                    return ProofDegreeShare.Refused(m_answer.Reason);
+                var answer = Answer(now, bytes);
+                if (answer.Limit == ProofDegreeLimit.Machine)
+                    return ProofDegreeShare.Refused(answer.Reason);
 
                 if (token.IsCancellationRequested)
-                    return ProofDegreeShare.Cancelled(m_answer!.Reason);
+                    return ProofDegreeShare.Cancelled(answer.Reason);
+
+                if (Out == 0 && (m_exhausted || m_clock.Elapsed - (asked > m_idleSince ? asked : m_idleSince) >= m_patience))
+                {
+                    m_exhausted = true;
+                    return ProofDegreeShare.Refused(answer.Reason);
+                }
 
                 Monitor.Wait(m_lock, m_reread);
                 if (token.IsCancellationRequested)
-                    return ProofDegreeShare.Cancelled(m_answer!.Reason);
+                    return ProofDegreeShare.Cancelled(answer.Reason);
             }
         }
     }
 
+    /// <summary>How many processes of a kind the machine holds now beside the shares that are out, and why.</summary>
+    /// <param name="bytes">What a process may hold; 0: one of the profile.</param>
+    /// <returns>The answer, by the figures read now.</returns>
+    public ProofDegreeAnswer Ask(long bytes = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+
+        lock (m_lock)
+            return Answer(m_machine(), bytes);
+    }
+
     /// <summary>Gives a share back and wakes the requests that wait. Called by a share when it is disposed.</summary>
-    internal void Release()
+    /// <param name="bytes">What the share was given for; 0: a process of the profile.</param>
+    internal void Release(long bytes)
     {
         lock (m_lock)
         {
-            Debug.Assert(m_held > 0, "a share was given back that was not out");
-            m_held = Math.Max(0, m_held - 1);
+            Debug.Assert(bytes == 0 ? m_held > 0 : m_small > 0, "a share was given back that was not out");
+            if (bytes == 0)
+                m_held = Math.Max(0, m_held - 1);
+            else
+            {
+                m_small = Math.Max(0, m_small - 1);
+                m_beside = Math.Max(0, m_beside - bytes);
+            }
+
+            if (Out == 0)
+                m_idleSince = m_clock.Elapsed;
+
             Monitor.PulseAll(m_lock);
         }
     }
@@ -135,19 +197,54 @@ internal sealed class ProofDegreeAdmission
 
     #region Tools
 
-    /// <summary>Reads the figures: while no share is out they set the budget; while shares are out they may only raise it.</summary>
-    private void Read()
+    /// <summary>Reads the figures: while no share is out they are what counts; while shares are out they only add to it.</summary>
+    private ProofDegreeMachine Read()
     {
-        var answer = ProofDegree.Of(m_machine(), m_growth, m_held);
-        m_answer = answer;
+        var machine = m_machine();
         m_readAt = m_clock.Elapsed;
-        m_budget = m_held == 0 ? answer.Degree : Math.Max(m_budget, m_held + answer.Degree);
+        if (Out == 0)
+            m_readings.Clear();
+
+        if (!m_readings.Any(reading => Holds(reading, machine)))
+        {
+            m_readings.RemoveAll(reading => Holds(machine, reading));
+            m_readings.Add(machine);
+        }
+
+        return machine;
     }
 
-    private ProofDegreeShare Give()
+    /// <summary>Whether a reading holds at least what another one does.</summary>
+    private static bool Holds(ProofDegreeMachine one, ProofDegreeMachine other)
     {
-        m_held++;
-        return ProofDegreeShare.Given(this, m_answer?.Reason ?? "");
+        return one.AvailableMemory >= other.AvailableMemory && one.CommitLimit + one.PageFileGrowth - one.CommitCharge >= other.CommitLimit + other.PageFileGrowth - other.CommitCharge;
+    }
+
+    /// <summary>Whether one more process fits beside the shares that are out, by any reading that counts.</summary>
+    private bool Fits(long bytes)
+    {
+        return m_readings.Any(reading => Out < Math.Min(Math.Max(1, reading.Cores), ProofDegree.CEILING) && Answer(reading, bytes).Degree > 0);
+    }
+
+    /// <summary>What a reading says of one kind of process, with every share that is out counted as if the reading did not show it.</summary>
+    private ProofDegreeAnswer Answer(ProofDegreeMachine reading, long bytes)
+    {
+        return bytes == 0 ? ProofDegree.Of(reading, m_growth, m_held, m_beside) : ProofDegree.Small(reading, bytes, m_growth, m_held, m_beside);
+    }
+
+    private ProofDegreeShare Give(long bytes)
+    {
+        var reason = Answer(m_readings[^1], bytes).Reason;
+        m_exhausted = false;
+        if (bytes == 0)
+            m_held++;
+        else
+        {
+            m_small++;
+            m_beside += bytes;
+        }
+
+        return ProofDegreeShare.Given(this, bytes, reason);
     }
 
     private void Wake()
@@ -160,28 +257,30 @@ internal sealed class ProofDegreeAdmission
 
     #region Properties
 
-    /// <summary>The admission of the process: every Lean process of the controller takes its share here.</summary>
+    /// <summary>The admission of the process: every program the controller runs on a package's work takes its share here.</summary>
     public static ProofDegreeAdmission Shared { get; } = new(ProofDegreeMachine.Current);
 
-    /// <summary>How many shares are out now.</summary>
+    /// <summary>How many shares are out now, of either kind.</summary>
     public int Held
     {
         get
         {
             lock (m_lock)
-                return m_held;
+                return Out;
         }
     }
 
-    /// <summary>How many shares the machine held at the last reading; -1 before the first.</summary>
+    /// <summary>How many processes of the profile the machine holds at once by the readings that count; -1 before the first.</summary>
     public int Budget
     {
         get
         {
             lock (m_lock)
-                return m_budget;
+                return m_readings.Count == 0 ? -1 : m_readings.Max(reading => ProofDegree.Of(reading, m_growth).Degree);
         }
     }
+
+    private int Out => m_held + m_small;
 
     #endregion
 }

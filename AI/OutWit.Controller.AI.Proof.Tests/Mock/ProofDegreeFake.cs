@@ -51,10 +51,11 @@ internal sealed class ProofDegreeFake
 
     /// <summary>An admission over this machine that reads its figures again after a short wait.</summary>
     /// <param name="reread">How long a waiting request waits before the figures are read again; null: 50 ms.</param>
+    /// <param name="patience">How long a request waits while no share is out; null: longer than any test.</param>
     /// <returns>The admission.</returns>
-    public ProofDegreeAdmission Admission(TimeSpan? reread = null)
+    public ProofDegreeAdmission Admission(TimeSpan? reread = null, TimeSpan? patience = null)
     {
-        return new ProofDegreeAdmission(Read, reread: reread ?? TimeSpan.FromMilliseconds(50));
+        return new ProofDegreeAdmission(Read, reread: reread ?? TimeSpan.FromMilliseconds(50), patience: patience);
     }
 
     /// <summary>An admission that never makes a process wait: a machine far larger than any test needs.</summary>
