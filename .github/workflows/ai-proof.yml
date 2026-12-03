@@ -48,6 +48,16 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # profile only by paging, so a job somebody starts by hand runs a few items there on the fresh
 # path (the pool needs 16 GB).
 #
+# The confirmations part (on Windows in two jobs, each every other item): every golden item the
+# list holds to accepted checked and exported, its challenge exported once for its key, and the
+# item's export judged against the challenge's by the toolchain's comparator through the
+# controller's code; then the drills: a changed statement, an axiom outside the policy, a proof of
+# another type, a cut export, a challenge's export of another policy and another valid proof in
+# place of an item's, each judged by the comparator alone (its ending held to the committed
+# fixtures the table of endings is pinned to) and by a confirmation. The job "lean-confirmations"
+# counts the parts' rows: every such item confirmed on Linux and on Windows, flips at the budget
+# aside.
+#
 # A job that runs tests by a filter fails when the filter ran none, or skipped one.
 
 on:
@@ -141,7 +151,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -359,12 +369,13 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # Lean itself, in three parts on each platform, each a job of its own. The profile is fetched and
+  # Lean itself, in four parts on each platform, each a job of its own. The profile is fetched and
   # made ready by its pins (Lean/Real/get.sh: the release, Mathlib's commit, Mathlib's own cache, the
   # read-eval-print loop built from its sources), the controller's module is built by the
   # controller's code, and the tests of the part's category run the items through the controller's
   # code: the fresh path (LeanFresh), the pool (LeanPool, after the measurement of LeanMemory), the
-  # challenges (LeanChallenges). The log states the counts by verdict and by execution, the flips,
+  # challenges (LeanChallenges), the confirmations (LeanConfirm, with the drills of
+  # LeanConfirmDrills in one job of each platform). The log states the counts by verdict and by execution, the flips,
   # the time, the pool's rate, imports, recycles and memory, what the exports cost, what the
   # module's build and the loop's build gave; the rows of every item and every challenge key are
   # kept for the comparison of the paths and the platforms, the loop's answers for its fixtures.
@@ -385,6 +396,9 @@ jobs:
           - { os: windows-2022, platform: win-x64, degree: 4, part: fresh, category: LeanFresh, shard: '2/2', suffix: '.2' }
           - { os: windows-2022, platform: win-x64, degree: 4, part: pool, category: LeanPool, pool_exports: 200 }
           - { os: windows-2022, platform: win-x64, degree: 4, part: challenges, category: LeanChallenges }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: confirm, category: LeanConfirm, drills: true }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: confirm, category: LeanConfirm, shard: '1/2', suffix: '.1', drills: true }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: confirm, category: LeanConfirm, shard: '2/2', suffix: '.2' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -445,6 +459,8 @@ jobs:
             echo "PROOF_LEAN_CHALLENGE_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-challenges.jsonl"
             echo "PROOF_LEAN_POOL_EXPORTS=${{ matrix.pool_exports || 0 }}"
             echo "PROOF_LEAN_REPL_ANSWERS=$RUNNER_TEMP/repl-answers/${{ matrix.platform }}"
+            echo "PROOF_LEAN_CONFIRM_ROWS=$RUNNER_TEMP/confirm-rows/${{ matrix.platform }}${{ matrix.suffix }}.jsonl"
+            echo "PROOF_LEAN_CONFIRM_ENDINGS=$RUNNER_TEMP/confirm-endings/${{ matrix.platform }}"
           } >> "$GITHUB_ENV"
 
       - name: Build
@@ -464,7 +480,34 @@ jobs:
             exit 1
           fi
 
+      # The drills of a confirmation, before the long part: the comparator's endings on inputs made
+      # wrong on purpose, held to the committed fixtures, and the words a confirmation gives them. The
+      # endings as the comparator wrote them are kept at once, for the fixtures.
+      - name: Drills of the confirmation
+        id: drills
+        if: matrix.drills
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/drills.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanConfirmDrills" --logger "console;verbosity=detailed" | tee "$log"
+          total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          if [ "${total:-0}" -eq 0 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=LeanConfirmDrills ran ${total:-no} test(s), ${passed:-none} of them passed: it must select at least one, and run every one it selects"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.drills }}
+        with:
+          name: confirm-endings-${{ matrix.platform }}
+          path: ${{ runner.temp }}/confirm-endings
+          retention-days: 14
+          if-no-files-found: warn
+
+      # Also after drills that failed: the golden part says what it says on its own.
       - name: Test
+        if: ${{ success() || (failure() && steps.drills.outcome == 'failure') }}
         run: |
           set -o pipefail
           started=$(date +%s)
@@ -479,7 +522,15 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'confirm' }}
+        with:
+          name: lean-confirm-rows-${{ matrix.platform }}${{ matrix.suffix }}
+          path: ${{ runner.temp }}/confirm-rows
+          retention-days: 14
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.part != 'confirm' }}
         with:
           name: lean-rows-${{ matrix.platform }}-${{ matrix.part }}${{ matrix.suffix }}
           path: ${{ runner.temp }}/rows
@@ -519,6 +570,32 @@ jobs:
           shopt -s nullglob
           rows=("$RUNNER_TEMP"/rows/*.jsonl)
           python3 -I "$TESTS/Lean/Real/compare.py" --platforms linux-x64,win-x64 --items 646 "${rows[@]}"
+
+  # The golden confirmations of every part, counted per platform: every item the list holds to
+  # accepted has one row on Linux and one on Windows, and is confirmed, flips at the budget aside.
+  # A part whose rows are missing fails.
+  lean-confirmations:
+    needs: lean
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: lean-confirm-rows-*
+          path: ${{ runner.temp }}/confirm-rows
+          merge-multiple: true
+
+      - name: Count
+        shell: bash
+        run: |
+          shopt -s nullglob
+          rows=("$RUNNER_TEMP"/confirm-rows/*.jsonl)
+          python3 -I "$TESTS/Confirm/Real/confirmations.py" --platforms linux-x64,win-x64 --accepted 333 "${rows[@]}"
 
   # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
   # process takes minutes to import it), so a few golden items run here, in the same mixed order as

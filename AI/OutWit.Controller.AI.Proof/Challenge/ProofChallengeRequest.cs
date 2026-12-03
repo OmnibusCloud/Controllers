@@ -1,12 +1,12 @@
-using OutWit.Controller.AI.Proof.Lean;
+using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Model.Lang;
 
 namespace OutWit.Controller.AI.Proof.Challenge;
 
 /// <summary>
 /// One challenge to elaborate alone and export: its key, the profile's header, the challenge and
-/// its item's <c>open</c> entries as the sanitizer accepted them, where it is written, and the
-/// bounds of the run.
+/// its item's <c>open</c> entries as the sanitizer accepted them, the axiom policy its export
+/// carries, where it is written, and the bounds of the run.
 /// </summary>
 internal sealed class ProofChallengeRequest
 {
@@ -43,8 +43,14 @@ internal sealed class ProofChallengeRequest
     /// <summary>The memory cap of each process's tree, in bytes; 0: none.</summary>
     public long MemoryCap { get; init; }
 
-    /// <summary>The axioms exported beside the theorem: the comparator compares each in both exports.</summary>
-    public IReadOnlySet<string> PermittedAxioms { get; init; } = ProofLeanItem.STANDARD_AXIOMS;
+    /// <summary>
+    /// The axiom policy of the confirmations the export serves: its axioms are exported beside the
+    /// theorem, since the comparator compares each in both exports.
+    /// </summary>
+    public ProofConfirmPolicy Policy { get; init; } = ProofConfirmPolicy.STANDARD;
+
+    /// <summary>The key the export is made and reused by: the challenge key and the policy (<see cref="ProofConfirmPolicy.ChallengeExportKey"/>).</summary>
+    public string ExportKey => Policy.ChallengeExportKey(Key);
 
     #endregion
 }

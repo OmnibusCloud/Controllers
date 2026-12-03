@@ -34,4 +34,11 @@
     <None Update="Lean\fake_export.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The tests of a confirmation read the comparator's real endings (Confirm/Fixtures), and run a
+       stand-in of the comparator with the machine's Python (Confirm/fake_comparator.py). -->
+  <ItemGroup>
+    <None Update="Confirm\Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Confirm\fake_comparator.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

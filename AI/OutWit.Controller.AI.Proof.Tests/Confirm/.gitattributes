@@ -1,0 +1,5 @@
+# The comparator's endings as the drills of the build server saw them, and the stand-in of the
+# comparator Python runs: the same bytes on every checkout.
+Fixtures/*.txt text eol=lf
+*.py text eol=lf
+Real/*.py text eol=lf

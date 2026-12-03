@@ -38,7 +38,7 @@ public sealed class ProofKeysTests
             Assert.That(Challenge(), Is.EqualTo(key), "a pure function");
             Assert.That(ProofKeys.ChallengeEncoding(PROFILE, ASSEMBLER, CHALLENGE, OPEN, ProofLangHeader.CHALLENGE_MAX_HEARTBEATS).Bytes()[0], Is.EqualTo(ProofKeys.ENCODING_VERSION));
             Assert.That(ProofKeys.ENCODING_VERSION, Is.EqualTo(1));
-            Assert.That(ProofLangAssembler.VERSION, Is.EqualTo(1), "the assembled text's form");
+            Assert.That(ProofLangAssembler.VERSION, Is.EqualTo(2), "the assembled text's form, and the challenge's own");
         });
     }
 

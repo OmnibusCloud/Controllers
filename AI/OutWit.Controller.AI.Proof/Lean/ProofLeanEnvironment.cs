@@ -32,6 +32,7 @@ internal static class ProofLeanEnvironment
     public const string LEAN_SYSROOT = "LEAN_SYSROOT";
 
     private const string SYSTEM_ROOT = "SystemRoot";
+    private const string PATH = "PATH";
 
     #endregion
 
@@ -84,6 +85,24 @@ internal static class ProofLeanEnvironment
         return variables;
     }
 
+    /// <summary>
+    /// The environment of the toolchain's comparator: that of one process, without a nonce and
+    /// without a search path (it judges two exports and imports nothing), with the toolchain's root,
+    /// and with the folders of <c>which</c>, <c>git</c> and <c>env</c> behind the toolchain's programs
+    /// on the path (<see cref="ProofLeanSetup.Tools"/>).
+    /// </summary>
+    /// <param name="setup">The toolchain and the tools' folders.</param>
+    /// <param name="folder">The confirmation's own folder: its home and its temporary folder.</param>
+    /// <returns>The variables, and nothing else.</returns>
+    public static IReadOnlyDictionary<string, string> ForComparator(ProofLeanSetup setup, string folder)
+    {
+        var variables = Base(setup, folder);
+        variables.Remove(LEAN_PATH);
+        variables[PATH] = string.Join(Path.PathSeparator, [setup.Bin, .. setup.Tools]);
+        variables[LEAN_SYSROOT] = setup.Root;
+        return variables;
+    }
+
     #endregion
 
     #region Tools
@@ -93,7 +112,7 @@ internal static class ProofLeanEnvironment
         var variables = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [LEAN_PATH] = string.Join(Path.PathSeparator, setup.SearchPath),
-            ["PATH"] = setup.Bin,
+            [PATH] = setup.Bin,
             ["HOME"] = folder,
             ["LEAN_ABORT_ON_PANIC"] = "1"
         };

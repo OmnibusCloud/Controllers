@@ -1,0 +1,5 @@
+exit 0
+stdout Running Lean default kernel on solution
+stdout Lean default kernel accepts the solution
+stdout Your solution is okay!
+stderr WARNING: Sandbox disabled, this run is not trustworthy.

@@ -4,7 +4,9 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// The Lean a node runs an item with: the toolchain's root folder and the folders Lean searches
 /// for compiled modules (the profile's library, and the controller's own module). The toolchain
 /// finds its own core library by itself. For the pool: the read-eval-print loop built against
-/// the toolchain, which a pooled process runs.
+/// the toolchain, which a pooled process runs. For a confirmation: the folders the toolchain's
+/// comparator finds <c>which</c>, <c>git</c> and <c>env</c> in, which it asks for before it judges
+/// anything (it runs none of them when it judges two exports).
 /// </summary>
 internal sealed class ProofLeanSetup
 {
@@ -23,7 +25,10 @@ internal sealed class ProofLeanSetup
             Repl = Repl,
             ReplArguments = ReplArguments,
             Exporter = Exporter,
-            ExporterArguments = ExporterArguments
+            ExporterArguments = ExporterArguments,
+            Comparator = Comparator,
+            ComparatorArguments = ComparatorArguments,
+            Tools = Tools
         };
     }
 
@@ -64,11 +69,30 @@ internal sealed class ProofLeanSetup
     /// <summary>The arguments the program in the exporter's place is started with, before the exporter's own.</summary>
     public IReadOnlyList<string> ExporterArguments { get; init; } = [];
 
+    /// <summary>
+    /// The program that judges two exports, by its full path; empty: the toolchain's own
+    /// <c>lake</c> (<see cref="Lake"/>), which is what a node runs. A program in its place is given
+    /// lake's arguments behind its own (<see cref="ComparatorArguments"/>).
+    /// </summary>
+    public string Comparator { get; init; } = "";
+
+    /// <summary>The arguments the program in lake's place is started with, before lake's own.</summary>
+    public IReadOnlyList<string> ComparatorArguments { get; init; } = [];
+
+    /// <summary>
+    /// The folders that hold <c>which</c>, <c>git</c> and <c>env</c>, put behind the toolchain's
+    /// programs on the comparator's path: it will not judge without them. None: it cannot start.
+    /// </summary>
+    public IReadOnlyList<string> Tools { get; init; } = [];
+
     /// <summary>The toolchain's folder of programs.</summary>
     public string Bin => Path.Combine(Root, "bin");
 
     /// <summary>The <c>lean</c> program of the toolchain.</summary>
     public string Lean => Path.Combine(Bin, OperatingSystem.IsWindows() ? "lean.exe" : "lean");
+
+    /// <summary>The toolchain's <c>lake</c>, whose <c>lake comparator</c> judges two exports.</summary>
+    public string Lake => Path.Combine(Bin, OperatingSystem.IsWindows() ? "lake.exe" : "lake");
 
     /// <summary>The toolchain's exporter, <c>leanexport</c>, which writes a module's declarations as NDJSON.</summary>
     public string LeanExport => Path.Combine(Bin, OperatingSystem.IsWindows() ? "leanexport.exe" : "leanexport");

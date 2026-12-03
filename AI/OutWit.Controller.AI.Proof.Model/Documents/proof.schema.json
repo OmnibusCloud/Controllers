@@ -18,7 +18,7 @@
     ],
     "source": {
       "assembly": "OutWit.Controller.AI.Proof.Model",
-      "version": "0.1.0"
+      "version": "0.2.0"
     },
     "generator": "OutWit.Cloud.Documents.Generator 1.0.0"
   },

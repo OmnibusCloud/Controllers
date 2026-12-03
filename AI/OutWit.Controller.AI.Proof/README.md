@@ -2,15 +2,16 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 0.1.1, not on nuget.org, off by default.** The controller's manifest says
+**Status: 0.2.0, not on nuget.org, off by default.** The controller's manifest says
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds the Lean side of a check, as internal code, and no activity yet: the controller's
 own Lean module, one assembled item run through a fresh Lean process under caps on its whole
 process tree, a pool of long-lived Lean processes that import the profile once and take item
 after item, the number of processes a machine's memory holds and one admission that every Lean
 process takes its share of the machine from, the verdict read from what Lean said on either
-path with Lean's messages kept without the machine's folders, and the exports of accepted items
-and of challenges by the toolchain's exporter. The data side (the reader of a Lean
+path with Lean's messages kept without the machine's folders, the exports of accepted items
+and of challenges by the toolchain's exporter, the confirmation of an accepted item's export by
+the toolchain's comparator, and the plan of what is confirmed and checked again. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the
 text an item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -268,12 +269,100 @@ Items are grouped by their challenge's key, not by its text: the model's `ProofK
 (`ProofChallengeExport.Key`) over the profile's manifest digest, the assembler's version
 (`ProofLangAssembler.VERSION`, of which the text a challenge is elaborated alone in is a part),
 the challenge's text, the item's `open` entries in order, and the challenge's budget (the
-profile's 200,000 heartbeats, never the item's). Each key's challenge is elaborated once, alone (`ProofChallengeText`: the profile's imports, the
-profile's budget, the profile's namespaces and the item's entries, the challenge at the top level,
-nothing of the controller's own), by a fresh `lean` that writes its module, and exported as a
-solution's export is (`ProofChallengeExport`). A challenge that gives an error does not elaborate
+profile's 200,000 heartbeats, never the item's). Each key's challenge is elaborated once, alone
+(`ProofChallengeText`: the profile's imports, the profile's budget, the profile's namespaces and the
+item's entries, the challenge inside the controller's namespace as an item's text has it, then the
+challenge at the top level), by a fresh `lean` that writes its module, and exported as a solution's
+export is (`ProofChallengeExport`). The copy in the namespace gives the theorem the context a
+solution has: a pattern in a statement (`{(x, y) | ...}`, a `match`) becomes a matcher, a constant
+named after the declaration Lean first met it in and used again by the next, and the comparator
+compares two statements to the term. A challenge that gives an error does not elaborate
 on the profile: it is a `challenge_error` for every item of its key, with Lean's first error
 normalised, and has no export.
+
+The comparator compares every permitted axiom in both exports, so a challenge's export carries the
+axioms of one policy (`ProofConfirmPolicy`: the axioms a job permits as a set, `sorryAx` and the
+axioms of a native evaluation left out, and whether the job allows native evaluations), named as a
+solution's export names them: the standard three first, then the others by name. An export is made,
+and reused, by the model's `ProofKeys.ChallengeExport`: the challenge key and the policy. One
+challenge under two policies is two exports; under one policy, one. A policy that names an axiom
+the profile does not have has no challenge export: the exporter finds no such constant.
+
+No comparator is ever told of an axiom of a native evaluation (`Lean.ofReduceBool`,
+`Lean.ofReduceNat`, `Lean.trustCompiler`, or a name with the part `_native`), whether the job names
+it or allows native evaluations: the axiom belongs to the solution's own declaration, the comparator
+asks the challenge's export for every axiom it permits, and no kernel checks the computation. So a
+proof that rests on one is refused by every confirmation (`axioms_refused`), and never confirmed.
+
+## The confirmations
+
+An accepted item's export is judged against its challenge's export by the toolchain's comparator
+(`ProofConfirmRun`): `lake comparator --challenge-from-export --solution-from-export` with a
+configuration of the theorem, the policy's axioms and no kernel but Lean's own. It checks that the
+theorem is the challenge's, that every constant the statement uses is the same in both exports,
+that no axiom outside the policy is used, and then Lean's kernel replays the export. It runs no
+code of the candidate: it reads two data files, so its own sandbox, which would wrap only the
+kernel, is off. It runs in a folder of its own, with a cleared environment whose path holds the
+toolchain and the folders of `which`, `git` and `env`, which it asks for before it judges anything,
+under caps on its whole process tree, and takes its share of the machine from the admission.
+
+Before it runs, both exports are held to their records (`ProofConfirmInputs`), and a difference
+is a refusal of the input, never a verdict: the challenge's export must be the one of this
+challenge under this policy (`package_mismatch`), there (`package_unreadable`), of the size and
+SHA-256 its maker stated (`package_hash_mismatch`); the candidate's export there, of the size and
+SHA-256 its row states (`export_size_mismatch`, `export_digest_mismatch`), and accepted by the
+structural pre-check with the theorem declared (the pre-check's code).
+
+The comparator's ending is read by a table pinned to the messages of Lean 4.36.0's comparator line
+for line (`ProofConfirmEndings`). Every message in it is one the comparator wrote on exports made
+wrong on purpose, the same bytes on Linux and Windows (`Confirm/Fixtures` of the tests):
+
+| Ending | Execution | Outcome |
+|---|---|---|
+| our wall cap, our memory cap, a cancel | `timeout`, `memory_cap`, `cancelled` | `undetermined` |
+| a signal, an exception code, any exit but 0, 1, 2 | `crashed` | `undetermined` |
+| exit 0: the kernel accepts, "Your solution is okay!" | `completed` | `accepted` (`confirmed`) |
+| exit 1, nothing printed, "Const does not match between challenge and target '...'", "Challenge and solution theorem statement do not match: '...'", "Const not found in solution: '...'" | `completed` | `statement_mismatch` |
+| exit 1, nothing printed, "Illegal axiom detected: '...'" | `completed` | `axioms_refused` |
+| exit 1, "Lean default kernel rejected the solution", "Lean default exited with 1" | `completed` | `kernel_rejected` |
+| exit 2 (it could not start: no `git` or `env` on its path, a configuration it cannot read), or exit 1, nothing printed, "Const not found in challenge: '...'" (a permitted axiom) or "Const not found in challenge '...'" (a primitive of the kernel): the challenge's export lacks a constant | `unsupported` | `undetermined` |
+| a program that could not be started | `unsupported` | `undetermined` |
+| anything else, one line more or less among them | `crashed` | `undetermined` |
+
+Five endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
+JSON: ..."), a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
+constant kind don't match: '...'", "Solution constant is not a theorem: '...'"), and an export that
+lacks a constant only its proof uses ("Constant not found in solution '...'") or one its statement
+uses ("Const not found in solution '...'", without the colon of the row above). The first three never
+reach the comparator in a confirmation: the pre-check refuses them.
+
+The comparator runs Lean's kernel silent: a rejection has no words of the kernel's, only the
+comparator's two lines.
+
+The message kept is the line that decided, normalised as Lean's messages are. A confirmation key
+(`ProofConfirmPolicy.ConfirmationKey`) holds the challenge key, the candidate export's SHA-256, the
+policy and the verifier, `lake comparator 4.36.0`.
+
+## The plan of checks
+
+`ProofPlanChecks` is one pure function from the rows whose first answers settled and the job's
+options to the checks, planned once:
+
+- **confirmations**: every accepted row with `confirm: all`; with `confirm: sample` the share
+  `confirmRate` of them, rounded up, and the rest are `not_asked`; an accepted row without an export
+  is `unavailable`. Rows that returned the same export for the same challenge share one
+  confirmation, one for each confirmation key;
+- **re-checks**: the settled rows of the verdicts `rejected`, `incomplete`, `axioms_refused`,
+  `statement_mismatch`, `challenge_error` and `budget` are eligible; a row that is `refused`,
+  `no_result` or `disputed` is not, nor is an `undetermined` one, whose copy did not complete and
+  belongs to the repair round; `recheckRate` 0 samples nothing, any other rate `min(eligible, max(50, ceil(rate * eligible)))` rows; the indices are
+  recorded;
+- **the samples** take the rows of the lowest SHA-256 of their purpose, the job's id and the row's
+  index (`ProofPlanSample`): the same job samples the same rows, another job others, and the two
+  samples are drawn apart; a share is reckoned in decimal, so a rate written with few digits gives
+  its exact count;
+- **packages** of at most 256: the confirmations of one challenge's export, and the re-checks of
+  one challenge key, together where they fit.
 
 ## Tests
 
@@ -284,14 +373,22 @@ and Windows without Lean: the pool with a stand-in of the loop (`Pool/fake_repl.
 Python), every way a pooled process can fail among it, and the loop's forms with its answers as it
 writes them (`Pool/Fixtures`); the export with a stand-in of the exporter (`Lean/fake_export.py`);
 the admission over a machine whose figures a test sets; the challenge key against an encoding
-made apart from it. On the build server the tests of the category `Lean` run Lean 4.36.0 with
-Mathlib v4.36.0 on Linux and Windows, in three parts on each, each a job of its own: the 646 items
+made apart from it; the table of the comparator's endings against its real endings
+(`Confirm/Fixtures`) and against every shape it does not name; a confirmation with a stand-in of
+the comparator (`Confirm/fake_comparator.py`), every refusal of its inputs among it; the plan of
+checks. On the build server the tests of the category `Lean` run Lean 4.36.0 with
+Mathlib v4.36.0 on Linux and Windows, in four parts on each, each a job of its own: the 646 items
 of the golden set through this code on the fresh path, each held to its verdict and every accepted
 item exported and its export held to the pre-check, and a message that names the machine's folders
 kept without them; the same items through the pool, each held to its verdict, the accepted ones
 exported as the pool path exports them, after a measurement of what one, two and three pooled
 processes hold of the machine; the challenge of every key of the set elaborated alone and
-exported once; no kept message of any of them naming the machine. The rows of every part are
+exported once; every item the list holds to `accepted` checked, exported and confirmed against its
+challenge's export, after the drills of a confirmation: sixteen endings provoked from the comparator
+alone and held to the fixtures, and the same kinds of pairs confirmed (a changed statement, another
+definition under a primitive's name, an axiom outside the policy, a native evaluation the job allows,
+a proof of another type, a cut export, a challenge's export of another policy, a constant missing,
+another valid proof in place of an item's); no kept message of any of them naming the machine. The rows of every part are
 compared afterwards: the pool against the fresh path, Linux against Windows, every export's
 digest on both paths and both platforms, any difference a failure. Beside them: a pooled process
 ended from outside in the middle of a part of the set; items of one pooled process that must not
