@@ -7,9 +7,9 @@ Lean 4 proofs checked on the machines of one trust domain.
 version holds what a node does for a `check`, as five activities (below): a package of proofs
 checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
 profile made ready ahead of a run, and what a machine holds and can do. Of the host's side it has
-what comes before a run (below): the preflight of an item set, the packages of one, the preparation of
-the machines, the capabilities document, and three scripts. The script of a run, the settlement of what
-comes back and the writing of a run's documents are not in it. The data side (the reader of a Lean
+what comes before a run (the preflight of an item set, the preparation of the machines, the
+capabilities document) and the run of `check` itself, from the set to its documents; and four scripts.
+`replay` is not in it. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the text an
 item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -33,7 +33,7 @@ ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.
 ```
 
 Each is a function of its input: a retry, or a copy on another machine, is safe. The host has activities
-of its own, which no machine is sent: they are [below](#the-host-before-a-run). The messages that
+of its own, which no machine is sent: they are below, [before a run](#the-host-before-a-run) and [in one](#a-run). The messages that
 assign the work and report it carry references alone; items, rows and exports travel as blobs.
 Nothing an activity returns, reports or logs holds a folder, a user's name or a machine's.
 
@@ -466,7 +466,7 @@ policy and the verifier, `lake comparator 4.36.0`.
 
 `Proof.RuntimeDiagnostics()` in a job describes the process that runs the job: the host.
 
-Three scripts come with the controller, in the package
+Three scripts stand around a run, and a fourth is the run (below). They come with the controller, in the package
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md),
 and run on a server that has the Grid module:
 
@@ -540,26 +540,89 @@ machine (read from the activities themselves), and the pool in totals when the h
 it. How much of a machine is free the host does not know, and the document says null. Nothing in it tells
 one machine from another.
 
-## The plan of checks
+## A run
 
-`ProofPlanChecks` is one pure function from the rows whose first answers settled and the job's
-options to the checks, planned once:
+`ProofRun(Blob:items, ProofCheckOptions:opts)` checks a set and gives four documents: `results`, `report`,
+`integrity` and `provenance`, each a `Blob`. The script is seven fan-outs, one after another; one with nothing
+to send is empty and costs nothing.
 
-- **confirmations**: every accepted row with `confirm: all`; with `confirm: sample` the share
-  `confirmRate` of them, rounded up, and the rest are `not_asked`; an accepted row without an export
-  is `unavailable`. Rows that returned the same export for the same challenge share one
-  confirmation, one for each confirmation key;
-- **re-checks**: the settled rows of the verdicts `rejected`, `incomplete`, `axioms_refused`,
-  `statement_mismatch`, `challenge_error` and `budget` are eligible; a row that is `refused`,
-  `no_result` or `disputed` is not, nor is an `undetermined` one, whose copy did not complete and
-  belongs to the repair round; `recheckRate` 0 samples nothing, any other rate `min(eligible, max(50, ceil(rate * eligible)))` rows; the indices are
-  recorded;
-- **the samples** take the rows of the lowest SHA-256 of their purpose, the job's id and the row's
-  index (`ProofPlanSample`): the same job samples the same rows, another job others, and the two
-  samples are drawn apart; a share is reckoned in decimal, so a rate written with few digits gives
-  its exact count;
-- **packages** of at most 256: the confirmations of one challenge's export, and the re-checks of
-  one challenge key, together where they fit.
+| | Fan-out | Sent | Machines each | What it holds |
+|---|---|---|---|---|
+| 1 | `items` | `Proof.CheckBatch` | 1 | every taken item |
+| 2 | `repairs` | `Proof.CheckBatch` | 2 | the items without an answer: a package lost, a node's fault, a program that did not end by itself |
+| 3 | `rechecks` | `Proof.CheckBatch` | 2 | the sample of the settled answers that are no acceptance and rest on one machine |
+| 4 | `disputes` | `Proof.CheckBatch` | 3 | the items whose copies of 2 or 3 differ or are too few, and those a re-check accepts and the first answer did not |
+| 5 | `challenges` | `Proof.ChallengeExport` | 3 | one for each challenge key with an accepted item to confirm |
+| 6 | `confirmations` | `Proof.ConfirmBatch` | 2 | one for each confirmation key: the items that returned one export for one challenge share it |
+| 7 | `reconfirmations` | `Proof.ConfirmBatch` | 3 | the confirmations of 6 whose copies differ or are too few |
+
+The activities between them run on the host and are sent to no machine:
+
+| Activity | Given | Returns |
+|---|---|---|
+| `Proof.Begin(items, options)` | the set and the options | a `Blob`: the run's ledger, with nothing in it yet |
+| `Proof.Take(run, fanOut, packages, results)` | the ledger, the fan-out's word, what was sent and what came back | the ledger with it |
+| `Proof.Plan(run, fanOut)` | the ledger and the next fan-out's word | a `ProofBatchCollection`: its packages, none when there is nothing to send |
+| `Proof.Settle(run)` | the ledger with every fan-out | a ledger that names the documents and holds no answer any more |
+| `Proof.Collect(run, document)` | the settled ledger and `results`, `report`, `integrity` or `provenance` | a `Blob`: the document |
+| `Proof.Forget(results)` | the collection of what the machines returned | the same collection, empty |
+
+An activity called out of the run's order, or with collections of another fan-out, ends the job and says so.
+
+### What comes back
+
+A machine's word is a claim. `Proof.Take` reads every result once and holds it to what was asked: the ticket and
+the package the platform says the result came back for, the reference's form, the blob's size and digest, exactly
+the package's entries, and each row to one the controller's own node could have written of its entry (its words
+from the vocabulary, an export only beside `accepted`, the axioms sorted, the heartbeats and the seconds within
+what the options allow, a message within its bound and normalised). What does not hold is counted by its reason
+and is no answer; nothing a machine returns ends the run. A failure of the host's own files does, and the activity
+can be run again over the same ledger. Two things end a run before its end: every machine that was given the items
+and then the repairs said it could not work on them (another version of the controller, no Lean), which is said with
+the machines' codes instead of as a thousand rows without a result; and Grid's own failure, when a fan-out finds
+no machine at all.
+
+What a machine can make the host hold is bounded (`ProofIntakeBounds`): at most one answer more than was asked for
+is read of a package; the rows of a package are at most 256 KiB and 8 KiB an entry; a fan-out keeps at most 1 GiB
+of result blobs, and what is over it is no answer. An export is never read by the host: it is a blob's id, a digest
+and a size that travel on to the machines that confirm it, which hold the blob to all three.
+
+### The ledger
+
+The ledger is a small blob, written anew by every `Take`: the set, the options, the samples' seed, what each
+fan-out came to in numbers, and the blob of each fan-out's records, which is written once. A record is one entry
+with its answers in the order of their content. Nothing in a ledger follows from when an answer came or from where:
+the same answers in any order give the same ledger and the same documents, byte for byte.
+
+### What settles an item
+
+Two answers are the same when their verdicts are, their axioms as a set are, and for `accepted` the SHA-256 of
+the exports is (`ProofAnswerKey`). Two equal answers of two machines in one round settle an item. What two do not
+settle goes to three more, and two equal ones of those with no tie do; an item that they leave open keeps its
+one answer when nothing contradicts it (`one_copy`) and is `disputed` otherwise. Two answers on either side of the
+budget are a flip: both can be honest, and the report lists them apart. A lie is an answer that contradicts the
+one two machines settled, and is no flip.
+
+The re-checks and, with `confirm: sample`, the confirmations are samples (`ProofSample`): the rows of the
+lowest SHA-256 of the sample's purpose, the run's seed and the row's index. The seed is 32 bytes of the system's
+generator, drawn when the repairs are in and not before, so that no machine can tell while it answers which of its
+answers will be looked at again; the report names it, and a reader makes the samples again from it.
+
+An accepted item is confirmed on the export its settled answer gave, against the export of its challenge that two
+of three machines made alike. Without two such, or without an export of its own, its confirmation is
+`unavailable`, and so is that of every item whose proof rests on a native evaluation, which the comparator
+does not take: such a row is never `verified`, and the report says it.
+
+### The documents
+
+`Proof.Settle` reads the set once more beside the ledger, writes the four documents, reads them back and holds
+them to each other with the model's validator, and stores them only when they hold. Documents that do not are a
+failure in words. A document is one blob, which can be 2 GB at the most; a set whose results are larger fails by
+name, and is checked in two parts. What each document says is in
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md).
+
+Between the fan-outs the person who started the run reads which step it is at, what is sent and how many items have
+an answer, and at the end what the run came to and the alarms its integrity document raises.
 
 ## Tests
 
