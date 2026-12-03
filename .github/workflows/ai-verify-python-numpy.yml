@@ -20,7 +20,10 @@ run-name: "AI Verify python-numpy: ${{ github.ref_name }}"
 
 on:
   workflow_dispatch:
+  # On main alone: a tag has no changed paths, so without a branch every tag of the repository starts the
+  # workflow, and a branch with a pull request would run it twice.
   push:
+    branches: [main]
     paths:
       - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
       - 'AI/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/**'
