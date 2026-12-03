@@ -13,7 +13,9 @@ manifest; their commits are those of Mathlib's lake-manifest.json; their licence
 files LICENSE of their checkouts. The npm packages are those the lock file of ProofWidgets4's
 checkout gives for use and not for development; each is fetched at the address the lock gives,
 held to the SHA-512 the lock gives, and the licence and notice files at its top are taken from
-it. (A bundle holds what of those packages its widget uses: the list errs to the long side.) A
+it. (A bundle holds what of those packages its widget uses: the list errs to the long side.) Some
+packages of the widgets the archive holds leave their licence's text out: it is taken from the
+project's own repository, at a commit and held to a SHA-256 named here (ELSEWHERE). Any other
 package without such a file is named with the licence its own description states.
 
 The output is a function of the checkout and of this file: LF line ends, every text once.
@@ -37,6 +39,22 @@ RULE = "=" * 80
 TEXT_FILE = re.compile(r"^(licen[cs]e|copying|notice|copyright)([.\-_].*)?$", re.IGNORECASE)
 PACKAGES = ".lake/packages/"
 WIDGETS = "proofwidgets"
+APACHE = "Apache-2.0"
+
+# The packages whose text is taken from their project: the file, its SHA-256, and what it is.
+PENROSE = ("https://raw.githubusercontent.com/penrose/penrose/fd4aae0b95ad6f7b35863de87b16e796e2c3bfda/LICENSE",
+           "afb11426e09da40a1ae4f8fa17ddcc6b6a52d14df04c29bc5bcd06eb8730624d",
+           "the project's LICENSE at the commit the package was made from")
+ELSEWHERE = {
+    "@penrose/core 3.2.0": PENROSE,
+    "@penrose/optimizer 3.2.0": PENROSE,
+    "consola 2.15.3": ("https://raw.githubusercontent.com/unjs/consola/cf93d42ab7ac4469846f438e04d1bc2951fba357/LICENSE",
+                       "7fb74e24e11e179a3374df27d7551ce6dfcc67b3e611be99f8f2acaaed6fe259",
+                       "the project's LICENSE, which it added after this version"),
+    "seedrandom 3.0.5": ("https://raw.githubusercontent.com/davidbau/seedrandom/4460ad325a0a15273a211e509f03ae0beb99511a/README.md",
+                         "4f42a296eee4f5ae3a8dadba94c2b0b5fb57662b96b8749f4d5288d4629b6240",
+                         "the project's README at the commit the package was made from, which holds the licence"),
+}
 
 
 class Texts:
@@ -82,6 +100,17 @@ def npm_texts(package):
     return path.split("node_modules/")[-1], entry["version"], entry.get("license", ""), entry["resolved"], [found[name] for name in sorted(found)]
 
 
+def elsewhere(name):
+    """A package's licence text from its project's repository, held to its digest; None when none is named."""
+    if name not in ELSEWHERE:
+        return None
+    url, digest, what = ELSEWHERE[name]
+    raw = fetch(url)
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise SystemExit(f"{url} is not the file named for {name}")
+    return raw, f"the package carries no licence file; {what}: {url}"
+
+
 def main():
     if len(sys.argv) != 4:
         print(__doc__, file=sys.stderr)
@@ -90,7 +119,10 @@ def main():
     with open(os.path.join(checkout, "lake-manifest.json"), encoding="utf-8") as handle:
         pinned = {package["name"]: package for package in json.load(handle)["packages"]}
     with open(manifest, encoding="utf-8") as handle:
-        held = sorted({line[len(PACKAGES):].split("/")[0] for line in handle if line.startswith(PACKAGES)}, key=str.lower)
+        files = [line.split("	")[0] for line in handle if line.startswith(PACKAGES)]
+    held = sorted({path[len(PACKAGES):].split("/")[0] for path in files}, key=str.lower)
+    modules = sorted({path.split("/lib/lean/")[1][:-len(".olean")].replace("/", ".") for path in files
+                      if path.startswith(PACKAGES + WIDGETS + "/") and path.endswith(".olean") and "/lib/lean/" in path})
     commit = subprocess.run(["git", "-C", checkout, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     texts = Texts()
@@ -128,13 +160,24 @@ def main():
             "",
             "JavaScript inside the compiled files of proofwidgets",
             "----------------------------------------------------",
-            "The widgets' scripts, as ProofWidgets4 bundles them, are texts inside its compiled modules. They",
-            "are bundled from these packages of the npm registry (what its lock file gives for use; a bundle",
-            "holds what of them its widget uses):",
+            "The widgets' scripts, as ProofWidgets4 bundles them, are texts inside its compiled modules. Of",
+            "ProofWidgets4 the folder holds these modules, and the scripts of no other:",
+        ]
+        lines += [f"  {module}" for module in modules]
+        lines += [
+            "The scripts of all of ProofWidgets4 are bundled from these packages of the npm registry (what its",
+            "lock file gives for use; a bundle holds what of them its widget uses):",
         ]
         for name, version, licence, url, found in packages:
             stated = licence or "no licence stated in its description"
-            given = "text " + ", ".join(str(texts.number(raw)) for raw in found) if found else "the package carries no licence file"
+            if found:
+                given = "text " + ", ".join(str(texts.number(raw)) for raw in found)
+            elif (other := elsewhere(f"{name} {version}")) is not None:
+                given = f"text {texts.number(other[0])} ({other[1]})"
+            elif licence == APACHE:
+                given = f"text {own} (the package carries no licence file)"
+            else:
+                given = "the package carries no licence file"
             lines += [f"{name} {version}  {url}", f"  {stated}: {given}"]
 
     lines += ["", "Texts", "-----"]
