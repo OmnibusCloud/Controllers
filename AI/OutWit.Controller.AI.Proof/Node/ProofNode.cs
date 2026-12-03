@@ -1,0 +1,197 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OutWit.Controller.AI.Proof.Degree;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Engine.Data.Benchmark;
+using OutWit.Engine.Interfaces;
+
+namespace OutWit.Controller.AI.Proof.Node;
+
+/// <summary>
+/// What the controller has of the machine it runs on, one for the process: the store of toolchains and
+/// profiles, the admission every program takes its share from, and the turns of packages. Every
+/// activity and the benchmark go through it, so two packages never prepare a profile beside each other
+/// or hold more of the machine than it has.
+/// <para>
+/// The store lies in the host's cache storage when it has one, which outlives the client, and in its
+/// temp storage otherwise (<see cref="ProofProfileRootCache"/>, <see cref="ProofProfileRootTemp"/>); in the
+/// system's temporary folder on a host that has neither.
+/// </para>
+/// </summary>
+internal sealed class ProofNode
+{
+    #region Constants
+
+    /// <summary>
+    /// How many packages are at work at once: one, and the next, whose items take the shares the first one's
+    /// last items leave. More would only wait beside them.
+    /// </summary>
+    public const int TURNS = 2;
+
+    /// <summary>Why there is no sandbox, as the diagnostics say it.</summary>
+    public const string NO_SANDBOX = "this version of the controller runs Lean without a sandbox";
+
+    private const string FALLBACK_FOLDER = "witai_proof";
+
+    private static readonly ConcurrentDictionary<string, ProofNode> NODES = new(StringComparer.Ordinal);
+
+    #endregion
+
+    #region Fields
+
+    private static ProofNodeSettings? m_given;
+
+    private readonly ProofProfilePreparation m_preparation;
+    private readonly SemaphoreSlim m_turns = new(TURNS, TURNS);
+    private Tuple<WitBenchmarkResult, long>? m_measured;
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Makes a node over a store's folder.
+    /// </summary>
+    /// <param name="root">Gives the folder.</param>
+    /// <param name="settings">What stands in for the machine's and the controller's own; null: nothing does.</param>
+    public ProofNode(IProofProfileRoot root, ProofNodeSettings? settings = null)
+    {
+        Store = new ProofProfileStore(root);
+        Admission = settings?.Admission ?? ProofDegreeAdmission.Shared;
+        Lean = settings?.Lean ?? new ProofNodeLean(Admission);
+        Machine = settings?.Machine ?? ProofDegreeMachine.Current;
+        m_preparation = new ProofProfilePreparation(settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current), Store, new ProofProfileFetcher(), settings?.Tools);
+    }
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>
+    /// The node of a host: the same one for every activity of a process whose host gives the same folder.
+    /// </summary>
+    /// <param name="services">The host's services; null: none.</param>
+    /// <param name="logger">Told when the host's cache storage gave no folder.</param>
+    /// <returns>The node.</returns>
+    public static ProofNode Of(IServiceProvider? services, ILogger logger)
+    {
+        var root = RootOf(services, logger);
+        var settings = Volatile.Read(ref m_given);
+        return settings == null
+            ? NODES.GetOrAdd(root.Folder, _ => new ProofNode(root))
+            : settings.Nodes.GetOrAdd(root.Folder, _ => new ProofNode(root, settings));
+    }
+
+    /// <summary>
+    /// Puts something in the place of the machine's figures, the pins or the toolchain's programs for every
+    /// node asked for from now on: what a test of the activities through the engine does, whose adapters
+    /// the engine makes.
+    /// </summary>
+    /// <param name="settings">What stands in; null: nothing does any more.</param>
+    internal static void Give(ProofNodeSettings? settings)
+    {
+        Volatile.Write(ref m_given, settings);
+    }
+
+    /// <summary>
+    /// Waits for a package's turn to work. Packages are fetched ahead of it and take their turns in the
+    /// order they asked.
+    /// </summary>
+    /// <param name="token">The job's token.</param>
+    /// <returns>The turn, to be disposed when the package's work is over.</returns>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    public async Task<IDisposable> TurnAsync(CancellationToken token)
+    {
+        await m_turns.WaitAsync(token).ConfigureAwait(false);
+        return new ProofNodeTurn(m_turns);
+    }
+
+    /// <summary>
+    /// Makes a profile ready for a use, or finds it held, and says in the node's log what it did.
+    /// </summary>
+    /// <param name="use">What it is for.</param>
+    /// <param name="progress">Hears how it goes; null: nobody does.</param>
+    /// <param name="logger">The node's log.</param>
+    /// <param name="token">Cancels it.</param>
+    /// <returns>The profile with a hold on it, or why there is none.</returns>
+    public async Task<ProofProfileAnswer> PrepareAsync(ProofProfileUse use, IProofProfileProgress? progress, ILogger logger, CancellationToken token)
+    {
+        var answer = await m_preparation.RunAsync(progress, token, use).ConfigureAwait(false);
+        foreach (var line in answer.Report.Lines())
+            logger.LogInformation("Proof: the profile: {Line}", line);
+
+        if (!answer.IsReady && answer.Fault != ProofProfileFault.Cancelled)
+            logger.LogWarning("Proof: the profile is not held: {Fault}: {Reason}", answer.Fault, answer.Reason);
+
+        return answer;
+    }
+
+    /// <summary>
+    /// Keeps what the machine was measured at for the next activity of the same work.
+    /// </summary>
+    /// <param name="result">The rate.</param>
+    internal void Remember(WitBenchmarkResult result)
+    {
+        Volatile.Write(ref m_measured, Tuple.Create(result, Stopwatch.GetTimestamp()));
+    }
+
+    /// <summary>
+    /// What the machine was measured at, when that is not long ago.
+    /// </summary>
+    /// <param name="within">How long ago at most.</param>
+    /// <returns>The rate; null: it was not measured, or too long ago.</returns>
+    internal WitBenchmarkResult? Measured(TimeSpan within)
+    {
+        var measured = Volatile.Read(ref m_measured);
+        return measured != null && Stopwatch.GetElapsedTime(measured.Item2) <= within ? measured.Item1 : null;
+    }
+
+    /// <summary>
+    /// What the controller of this process carries and can do now, without a path or a name.
+    /// </summary>
+    /// <returns>The diagnostics.</returns>
+    public ProofRuntimeDiagnosticsData Diagnostics()
+    {
+        var diagnostics = ProofProfileFacts.Read(Store, Machine());
+        diagnostics.Sandbox = ProofResultWords.NONE;
+        diagnostics.SandboxProblem = NO_SANDBOX;
+        return diagnostics;
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static IProofProfileRoot RootOf(IServiceProvider? services, ILogger logger)
+    {
+        var problem = "";
+        if (services != null && ProofProfileRootCache.Of(services, out problem) is { } cache)
+            return cache;
+
+        if (problem.Length > 0)
+            logger.LogWarning("Proof: the host's cache storage gave no folder ({Problem}); the temp storage is used, and the profile is fetched again in every life of the client", problem);
+
+        return new ProofProfileRootTemp(services?.GetService<IWitTempStorage>()?.RootPath ?? Path.Combine(Path.GetTempPath(), FALLBACK_FOLDER));
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>The store of toolchains and profiles.</summary>
+    public ProofProfileStore Store { get; }
+
+    /// <summary>What every program of the controller takes its share of the machine from.</summary>
+    public ProofDegreeAdmission Admission { get; }
+
+    /// <summary>Reads the machine's figures now.</summary>
+    public Func<ProofDegreeMachine> Machine { get; }
+
+    /// <summary>What the node runs of the toolchain on a package's entries.</summary>
+    public IProofNodeLean Lean { get; }
+
+    #endregion
+}
