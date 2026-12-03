@@ -43,7 +43,8 @@ internal static class ProofDocumentRun
     #region Functions
 
     /// <summary>Writes the documents of a check run.</summary>
-    public static CheckDocuments Check(IEnumerable<ProofResultsRowData> rows, ProofProvenanceData provenance, ProofIntegrityData ledger, ProofCheckOptionsData options, ProofProfileData profile)
+    public static CheckDocuments Check(IEnumerable<ProofResultsRowData> rows, ProofProvenanceData provenance, ProofIntegrityData ledger, ProofCheckOptionsData options, ProofProfileData profile,
+        ProofCheckRunData? run = null)
     {
         var tally = new ProofCheckTally();
         using var results = new MemoryStream();
@@ -53,7 +54,7 @@ internal static class ProofDocumentRun
         var lines = Encoding.UTF8.GetString(results.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         return new CheckDocuments(
             [.. lines],
-            Text(stream => ProofReportWriter.WriteCheck(stream, provenance, options, tally)),
+            Text(stream => ProofReportWriter.WriteCheck(stream, provenance, options, run ?? ProofDocumentSamples.CheckRun(), tally)),
             Text(stream => ProofIntegrityWriter.WriteCheck(stream, ledger, provenance, tally)),
             Text(stream => ProofProvenanceWriter.WriteCheck(stream, provenance, options, profile)));
     }

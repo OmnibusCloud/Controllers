@@ -41,12 +41,63 @@ public sealed class ProofRunDocumentsTests
             Assert.That(report.GetProperty("items").GetProperty("refused_by_code").GetProperty("command_not_allowed").GetInt32(), Is.EqualTo(1));
             Assert.That(report.GetProperty("counted").GetProperty("verified").GetInt32(), Is.EqualTo(1));
             Assert.That(report.GetProperty("verdicts").GetProperty("budget").GetInt32(), Is.EqualTo(1));
-            Assert.That(report.GetProperty("rechecks").GetProperty("agree").GetInt32(), Is.EqualTo(1));
-            Assert.That(report.GetProperty("sampled").EnumerateArray().Select(index => index.GetInt32()), Is.EqualTo(new[] { 2 }));
+            Assert.That(report.GetProperty("rechecks").GetProperty("agree").GetInt32(), Is.EqualTo(3));
+            Assert.That(report.GetProperty("sampled").EnumerateArray().Select(index => index.GetInt32()), Is.EqualTo(new[] { 2, 3, 4 }));
+            Assert.That(report.GetProperty("sample_seed").GetString(), Is.EqualTo(ProofDocumentSamples.CheckRun().SampleSeed));
+            Assert.That(report.GetProperty("bytes_moved").GetProperty("exports_downloaded").GetInt64(), Is.EqualTo(ProofDocumentSamples.CheckRun().DownloadedBytes));
             Assert.That(report.GetProperty("heartbeats").GetProperty("pool").GetProperty("rows").GetInt32(), Is.EqualTo(3));
             Assert.That(report.GetProperty("heartbeats").GetProperty("fresh").GetProperty("max").GetInt64(), Is.EqualTo(121_044));
             Assert.That(report.GetProperty("axiom_sets")[0].GetProperty("axioms").GetArrayLength(), Is.EqualTo(3));
         });
+    }
+
+    [Test]
+    public void AReportWithoutTheSeedOfItsSamplesIsNotWrittenTest()
+    {
+        var run = ProofDocumentSamples.CheckRun();
+        run.SampleSeed = "none";
+        Assert.That(() => ProofDocumentRun.Check(ProofDocumentSamples.CheckRows(), ProofDocumentSamples.CheckProvenance(), ProofDocumentSamples.CheckLedger(), ProofDocumentSamples.CheckOptions(),
+            ProofDocumentSamples.CheckProfile(), run), Throws.TypeOf<ProofDocumentException>().With.Message.Contains("sample_seed"));
+    }
+
+    [Test]
+    public void ARowOnANativeEvaluationIsSaidNeverToBeVerifiedAndRaisesNoAlarmTest()
+    {
+        var rows = ProofDocumentSamples.CheckRows();
+        rows[0].State.Confirmation = new ProofRowConfirmationData { Result = ProofRunWords.UNAVAILABLE };
+        rows[0].Answer!.Axioms = ["Lean.ofReduceBool", "Lean.trustCompiler", "propext"];
+
+        var run = Check(rows);
+        var report = ProofDocumentRun.Parse(run.Report);
+        Assert.Multiple(() =>
+        {
+            Assert.That(report.GetProperty("messages").EnumerateArray().Select(message => message.GetString()), Is.EqualTo(new[] { ProofSentences.CONFIRMATION_SCOPE, ProofSentences.NATIVE_ROWS }));
+            Assert.That(report.GetProperty("run").GetProperty("confirm").GetProperty("fully_confirmed").GetBoolean(), Is.False);
+            Assert.That(report.GetProperty("check").GetProperty("counted").GetProperty("verified").GetInt32(), Is.Zero);
+            Assert.That(ProofDocumentRun.Parse(run.Integrity).GetProperty("alarms").GetArrayLength(), Is.Zero, "its run allowed it");
+            Assert.That(run.Violations(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void AnAcceptedRowWithoutAnExportIsWrittenWithoutOneTest()
+    {
+        var rows = ProofDocumentSamples.CheckRows();
+        rows[0].State.Confirmation = new ProofRowConfirmationData { Result = ProofRunWords.UNAVAILABLE };
+        rows[0].Answer!.ExportSha256 = null;
+
+        var run = Check(rows);
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows[0].GetProperty("export_sha256").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(ProofDocumentRun.Schema(ProofDocumentWords.RESULTS).IsValid(run.Rows[0]), Is.True);
+            Assert.That(ProofDocumentRun.Parse(run.Integrity).GetProperty("alarms").EnumerateArray().Select(alarm => alarm.GetString()), Is.EqualTo(new[] { ProofRunWords.MACHINES_BELOW_TWO }));
+            Assert.That(run.Violations(), Is.Empty);
+        });
+
+        // One that was to be confirmed has one.
+        rows[0].State.Confirmation = new ProofRowConfirmationData { Result = ProofRunWords.NOT_ASKED };
+        Assert.That(() => Check(rows), Throws.TypeOf<ProofDocumentException>().With.Message.Contains("export_sha256"));
     }
 
     #endregion
@@ -58,6 +109,7 @@ public sealed class ProofRunDocumentsTests
     [TestCase("confirmation refused", "accepted_confirmation_refused")]
     [TestCase("confirmation unavailable", "machines_below_two")]
     [TestCase("disputed", "disputed")]
+    [TestCase("challenge exports differ", "challenge_export_disagree")]
     [TestCase("a row short", "counts_mismatch")]
     public void TheIntegritysAlarmsAreTheRowsTest(string change, string alarm)
     {
@@ -83,6 +135,11 @@ public sealed class ProofRunDocumentsTests
                 rows[2].State.Recheck!.Verdict = "";
                 rows[2].State.Dispute = new ProofRowAnswerData { Execution = ProofResultWords.COMPLETED, Path = ProofResultWords.FRESH, Dispute = ProofRunWords.NO_MAJORITY };
                 rows[2].Answer = null;
+                ledger.Disputes = [new ProofDisputeData { Index = 2, Cause = ProofRunWords.OUTCOMES_DIFFER, Outcome = ProofRunWords.NO_MAJORITY, Copies = 6 }];
+                ledger.DisputeCauses = [ProofCountData.Of(ProofRunWords.OUTCOMES_DIFFER, 1)];
+                break;
+            case "challenge exports differ":
+                ledger.ChallengeExportsDisagree = true;
                 break;
             case "a row short":
                 provenance.Rows = 6;

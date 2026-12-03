@@ -49,6 +49,9 @@ public static class ProofSentences
     /// <summary>Always in a <c>check</c> report: what a confirmation judges (<c>confirmation.scope: artifact</c>).</summary>
     public const string CONFIRMATION_SCOPE = "A confirmation judged the returned export against the challenge's export on machines other than the one that checked the item; it did not elaborate the submitted text again, so it does not show that the export was made from that text.";
 
+    /// <summary>In a <c>check</c> report with an accepted row that rests on a native evaluation.</summary>
+    public const string NATIVE_ROWS = "An accepted row that rests on a native evaluation is never verified: it trusts Lean's compiler for those steps, which no kernel checks, so no machine was asked to confirm it.";
+
     /// <summary>What the full stage trusts.</summary>
     public const string FULL_TRUSTED = "The kernels named; comparator's statement check and plumbing; the challenge's text and its elaboration in Mathlib's official build of the revision, pinned by the profile; Lean's exporter. Not the submitter's build or files.";
 

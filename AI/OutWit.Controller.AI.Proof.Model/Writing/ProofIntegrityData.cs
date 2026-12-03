@@ -38,6 +38,7 @@ public sealed class ProofIntegrityData : ModelBase
                && ResultsBound.Is(other.ResultsBound)
                && ResultsUnbound.Is(other.ResultsUnbound)
                && PrecheckDisagreements.Is(other.PrecheckDisagreements)
+               && ChallengeExportsDisagree.Is(other.ChallengeExportsDisagree)
                && FanOuts.Is(other.FanOuts)
                && Disputes.Is(other.Disputes);
     }
@@ -62,6 +63,7 @@ public sealed class ProofIntegrityData : ModelBase
             ResultsBound = ResultsBound,
             ResultsUnbound = ResultsUnbound,
             PrecheckDisagreements = PrecheckDisagreements,
+            ChallengeExportsDisagree = ChallengeExportsDisagree,
             FanOuts = [.. FanOuts.Select(item => item.Clone())],
             Disputes = [.. Disputes.Select(item => item.Clone())]
         };
@@ -121,6 +123,10 @@ public sealed class ProofIntegrityData : ModelBase
     /// <summary><c>replay</c>: copies whose pre-check verdict or counts differ from the settled ones.</summary>
     [ToString]
     public int PrecheckDisagreements { get; set; }
+
+    /// <summary><c>check</c>: whether the machines that made one challenge's export gave different ones; a <c>replay</c>'s steps say it.</summary>
+    [ToString]
+    public bool ChallengeExportsDisagree { get; set; }
 
     /// <summary><c>fan_outs</c>: every fan-out, in the order it ran.</summary>
     public List<ProofFanOutData> FanOuts { get; set; } = [];
