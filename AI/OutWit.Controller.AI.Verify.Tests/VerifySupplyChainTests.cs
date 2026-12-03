@@ -114,6 +114,15 @@ public sealed class VerifySupplyChainTests
         });
     }
 
+    [TestCase(TOOLCHAIN_WORKFLOW)]
+    [TestCase(NUMPY_WORKFLOW)]
+    [TestCase(ARCHIVES_WORKFLOW)]
+    public void M8ATagStartsNoBuildOfTheAssetsTest(string name)
+    {
+        // A tag has no changed paths: a push that names no branch takes every tag of the repository.
+        Assert.That(Workflow(name), Does.Contain("\n  push:\n    branches: [main]\n    paths:\n"));
+    }
+
     [Test]
     public void M8TheNumpyArchiveIsHeldToThePinOfTheProjectFileTest()
     {
@@ -258,10 +267,10 @@ public sealed class VerifySupplyChainTests
 
     #region Tools
 
-    /// <summary>The paths a workflow's trigger is limited to, in the order written; empty when the trigger is not there.</summary>
+    /// <summary>The paths a workflow's trigger is limited to, in the order written, whatever branches it names; empty when the trigger is not there.</summary>
     private static List<string> Paths(string workflow, string trigger)
     {
-        var block = Regex.Match(workflow, $@"^  {Regex.Escape(trigger)}:\n    paths:\n(?<lines>(?:      .*\n)+)", RegexOptions.Multiline);
+        var block = Regex.Match(workflow, $@"^  {Regex.Escape(trigger)}:\n(?:    branches: .*\n)?    paths:\n(?<lines>(?:      .*\n)+)", RegexOptions.Multiline);
         if (!block.Success)
             return [];
 
