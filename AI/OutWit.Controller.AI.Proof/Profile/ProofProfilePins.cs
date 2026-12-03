@@ -102,7 +102,7 @@ internal static class ProofProfilePins
     public static ProofProfileLibrary Library { get; } = new()
     {
         Id = ID,
-        Archive = new ProofProfileArchive { Url = ASSET_URL, Sha256 = "4ac9e49ec36b73c6d21853a6f244184f6bb2e115067b160c7191dad96ae0b8c4", Bytes = 474_761_216 },
+        Archive = new ProofProfileArchive { Url = ASSET_URL, Sha256 = "e8cdabdc9cbedc4143a05a3f0fa89e0eac840cd5ab2f70cce60a4d1537bf24e5", Bytes = 474_778_624 },
         Tree = new ProofProfileTree { Files = 45_585, Bytes = 6_213_035_400, Longest = 125, Sha256 = MANIFEST_SHA256 },
         Packed = 9_117,
         UnpackedBytes = 7_032_216_931
