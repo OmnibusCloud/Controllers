@@ -635,16 +635,27 @@ writes them (`Pool/Fixtures`); the export with a stand-in of the exporter (`Lean
 the admission over a machine whose figures a test sets; the challenge key against an encoding
 made apart from it; the table of the comparator's endings against its real endings
 (`Confirm/Fixtures`) and against every shape it does not name; a confirmation with a stand-in of
-the comparator (`Confirm/fake_comparator.py`), every refusal of its inputs among it; the plan of
-checks; the cut of a run into packages, for every number of items up to 70,000, the packages of a set read as
+the comparator (`Confirm/fake_comparator.py`), every refusal of its inputs among it;
+the cut of a run into packages, for every number of items up to 70,000, the packages of a set read as
 a node reads them, and the preflight of a set; the capabilities document against its schema and the
 activities; the preparation of a profile made of small archives. The activities run through the engine's
 real plugin loader and a node of its own, with stand-ins for Lean: from items to confirmations, every
 refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
 of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
-cache storage and by one whose engine has not. The three scripts run from their files through the same loader
+cache storage and by one whose engine has not. The scripts run from their files through the same loader
 with Grid's fan-out, a preparation reaching each of one and of five machines once; and a set goes through the
-host's packages to the machines and back. On the build server the tests of the category `Lean` run Lean 4.36.0 with
+host's packages to the machines and back.
+
+A run is held in three ways. Its rules are tables of short words, an item's answers round by round beside what its
+row says, each with the case beside it that goes the other way; and forty random runs, in which no item is in two
+packages of one fan-out, nothing settled is sent again, every accepted item ends with a word on its confirmation,
+and the same answers in another order give the same documents, byte for byte. `ProofRun` runs from its file on one, two, three and
+seven in-process machines with stand-ins for Lean: an answer lost, a machine that leaves and a cancel in each
+fan-out, and one lie at a time, each test saying what a lab reads afterwards, the lies a run cannot see among them.
+And its cost: every activity of the server over ten thousand items, with its time and its memory in the log, and in
+a job of its own over the largest set there can be, a million items and four gigabytes.
+
+On the build server the tests of the category `Lean` run Lean 4.36.0 with
 Mathlib v4.36.0 on Linux and Windows, in four parts on each, each a job of its own: the 646 items
 of the golden set through this code on the fresh path, each held to its verdict and every accepted
 item exported and its export held to the pre-check, and a message that names the machine's folders
@@ -670,6 +681,8 @@ Beside these, the module as it is shipped runs in the engine on a profile it pre
 on Linux and Windows a package of 40 items of the golden set through `Proof.CheckBatch`, held to the
 list's verdicts and to the digests of the exports the parts above make; its challenges through
 `Proof.ChallengeExport`, held to theirs; every accepted item's export confirmed through
-`Proof.ConfirmBatch`; a package cancelled while Lean runs; the benchmark. On those and on macOS: a
+`Proof.ConfirmBatch`; a package cancelled while Lean runs; the benchmark. On Linux nine of those items go
+through `ProofRun` on three nodes of the machine, every ending of an item among them but a cap's, and the four
+documents, held to the same lists, are kept as the artifact `proof-run-documents`. On the first two and on macOS: a
 confirmation with nothing on the machine's path, the same one without the controller's `which`, the
 confirmations' rate, and a machine too small for the library.
