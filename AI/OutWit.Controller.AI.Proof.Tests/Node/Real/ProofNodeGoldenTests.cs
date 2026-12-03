@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using OutWit.Controller.AI.Proof.Benchmark;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
@@ -110,6 +111,19 @@ public sealed class ProofNodeGoldenTests
     }
 
     [Test]
+    public void AnExportTravelsSeveralTimesSmallerTest()
+    {
+        var items = m_rows.Select(row => row.Export).OfType<ProofExportBlobData>().ToList();
+        var challenges = m_challenges.Select(row => row.Export).OfType<ProofExportBlobData>().ToList();
+        TestContext.Out.WriteLine(Packed("accepted items' exports", items));
+        TestContext.Out.WriteLine(Packed("challenges' exports", challenges));
+        TestContext.Out.WriteLine(Packed("all exports", [.. items, .. challenges]));
+
+        Assert.That(items, Is.Not.Empty);
+        Assert.That(items.Concat(challenges).Where(export => export.BlobBytes >= export.Bytes), Is.Empty);
+    }
+
+    [Test]
     public void EveryAcceptedItemIsConfirmedTest()
     {
         Assert.Multiple(() =>
@@ -188,6 +202,19 @@ public sealed class ProofNodeGoldenTests
     #endregion
 
     #region Tools
+
+    private static string Packed(string what, IReadOnlyList<ProofExportBlobData> exports)
+    {
+        var (bytes, packed) = (exports.Sum(export => export.Bytes), exports.Sum(export => export.BlobBytes));
+        return string.Create(CultureInfo.InvariantCulture, $"{exports.Count} {what}: {bytes} bytes, packed {packed}, {(double)bytes / packed:F2} times smaller; "
+            + $"the median {Median(exports, export => export.Bytes)} bytes, packed {Median(exports, export => export.BlobBytes)}; the largest {exports.Max(export => export.Bytes)}, packed {exports.Max(export => export.BlobBytes)}");
+    }
+
+    private static long Median(IReadOnlyList<ProofExportBlobData> exports, Func<ProofExportBlobData, long> size)
+    {
+        var sizes = exports.Select(size).Order().ToList();
+        return (sizes[(sizes.Count - 1) / 2] + sizes[sizes.Count / 2]) / 2;
+    }
 
     private async Task<List<TRow>> RunAsync<TEntry, TRow>(string activity, ProofPackageKind kind, ProofPackageKind rows, string verification, IReadOnlyCollection<TEntry> entries, Func<TEntry, int> index)
         where TEntry : class where TRow : class

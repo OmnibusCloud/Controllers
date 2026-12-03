@@ -29,6 +29,12 @@ public sealed class ProofEngineTests
     private const string PREPARE = "Proof.PrepareProfile";
     private const string DIAGNOSTICS = "Proof.RuntimeDiagnostics";
 
+    /// <summary>The activities of a node.</summary>
+    private static readonly string[] NODE = [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS];
+
+    /// <summary>The activities of the host, which no node is given.</summary>
+    private static readonly string[] HOST = ["Proof.Preflight"];
+
     /// <summary>A cancelled job ends within this.</summary>
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(10);
 
@@ -82,9 +88,9 @@ public sealed class ProofEngineTests
     #region Package Tests
 
     [Test]
-    public void TheActivitiesAreTheFiveOfANodeTest()
+    public void TheActivitiesAreTheNodesAndTheHostsTest()
     {
-        Assert.That(m_engine.Node.RegisteredActivities.Where(name => name.StartsWith("Proof.", StringComparison.Ordinal)), Is.EquivalentTo(new[] { CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS }));
+        Assert.That(m_engine.Node.RegisteredActivities.Where(name => name.StartsWith("Proof.", StringComparison.Ordinal)), Is.EquivalentTo(NODE.Concat(HOST)));
     }
 
     [Test]

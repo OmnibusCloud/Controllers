@@ -35,7 +35,7 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # have; a cancel in the middle must leave no process. On those and on macOS, where the runner cannot hold
 # the library, the toolchain's comparator judges two exports with nothing on its path but the toolchain and
 # the controller's own small program, and the machine's benchmark gives its rate. The log states how long
-# each activity took on each platform.
+# each activity took on each platform, and how much smaller the exports are as they travel.
 #
 # The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
 # is not a required check.
@@ -575,4 +575,4 @@ jobs:
             [ "${passed:-0}" = "$2" ] || { echo "::error::the filter $1 passed ${passed:-no} test(s), not $2"; exit 1; }
           }
           run LeanNodeSmall 3
-          if [ "$GOLDEN" = true ]; then run LeanNodeGolden 6; fi
+          if [ "$GOLDEN" = true ]; then run LeanNodeGolden 7; fi
