@@ -269,19 +269,30 @@ Items are grouped by their challenge's key, not by its text: the model's `ProofK
 (`ProofChallengeExport.Key`) over the profile's manifest digest, the assembler's version
 (`ProofLangAssembler.VERSION`, of which the text a challenge is elaborated alone in is a part),
 the challenge's text, the item's `open` entries in order, and the challenge's budget (the
-profile's 200,000 heartbeats, never the item's). Each key's challenge is elaborated once, alone (`ProofChallengeText`: the profile's imports, the
-profile's budget, the profile's namespaces and the item's entries, the challenge at the top level,
-nothing of the controller's own), by a fresh `lean` that writes its module, and exported as a
-solution's export is (`ProofChallengeExport`). A challenge that gives an error does not elaborate
+profile's 200,000 heartbeats, never the item's). Each key's challenge is elaborated once, alone
+(`ProofChallengeText`: the profile's imports, the profile's budget, the profile's namespaces and the
+item's entries, the challenge inside the controller's namespace as an item's text has it, then the
+challenge at the top level), by a fresh `lean` that writes its module, and exported as a solution's
+export is (`ProofChallengeExport`). The copy in the namespace gives the theorem the context a
+solution has: a pattern in a statement (`{(x, y) | ...}`, a `match`) becomes a matcher, a constant
+named after the declaration Lean first met it in and used again by the next, and the comparator
+compares two statements to the term. A challenge that gives an error does not elaborate
 on the profile: it is a `challenge_error` for every item of its key, with Lean's first error
 normalised, and has no export.
 
 The comparator compares every permitted axiom in both exports, so a challenge's export carries the
-axioms of one policy (`ProofConfirmPolicy`: the axioms a job permits as a set, `sorryAx` left out,
-and whether native axioms are allowed), named as a solution's export names them: the standard
-three first, then the others by name. An export is made, and reused, by the model's
-`ProofKeys.ChallengeExport`: the challenge key and the policy. One challenge under two policies is
-two exports; under one policy, one.
+axioms of one policy (`ProofConfirmPolicy`: the axioms a job permits as a set, `sorryAx` and the
+axioms of a native evaluation left out, and whether the job allows native evaluations), named as a
+solution's export names them: the standard three first, then the others by name. An export is made,
+and reused, by the model's `ProofKeys.ChallengeExport`: the challenge key and the policy. One
+challenge under two policies is two exports; under one policy, one. A policy that names an axiom
+the profile does not have has no challenge export: the exporter finds no such constant.
+
+No comparator is ever told of an axiom of a native evaluation (`Lean.ofReduceBool`,
+`Lean.ofReduceNat`, `Lean.trustCompiler`, or a name with the part `_native`), whether the job names
+it or allows native evaluations: the axiom belongs to the solution's own declaration, the comparator
+asks the challenge's export for every axiom it permits, and no kernel checks the computation. So a
+proof that rests on one is refused by every confirmation (`axioms_refused`), and never confirmed.
 
 ## The confirmations
 
@@ -303,7 +314,8 @@ SHA-256 its row states (`export_size_mismatch`, `export_digest_mismatch`), and a
 structural pre-check with the theorem declared (the pre-check's code).
 
 The comparator's ending is read by a table pinned to the messages of Lean 4.36.0's comparator line
-for line (`ProofConfirmEndings`), held by fixtures of its real endings:
+for line (`ProofConfirmEndings`). Every message in it is one the comparator wrote on exports made
+wrong on purpose, the same bytes on Linux and Windows (`Confirm/Fixtures` of the tests):
 
 | Ending | Execution | Outcome |
 |---|---|---|
@@ -313,9 +325,19 @@ for line (`ProofConfirmEndings`), held by fixtures of its real endings:
 | exit 1, nothing printed, "Const does not match between challenge and target '...'", "Challenge and solution theorem statement do not match: '...'", "Const not found in solution: '...'" | `completed` | `statement_mismatch` |
 | exit 1, nothing printed, "Illegal axiom detected: '...'" | `completed` | `axioms_refused` |
 | exit 1, "Lean default kernel rejected the solution", "Lean default exited with 1" | `completed` | `kernel_rejected` |
-| exit 2 (it could not start), or "Const not found in challenge: '...'" (the challenge's export lacks a constant) | `unsupported` | `undetermined` |
+| exit 2 (it could not start: no `git` or `env` on its path, a configuration it cannot read), or exit 1, nothing printed, "Const not found in challenge: '...'" (a permitted axiom) or "Const not found in challenge '...'" (a primitive of the kernel): the challenge's export lacks a constant | `unsupported` | `undetermined` |
 | a program that could not be started | `unsupported` | `undetermined` |
 | anything else, one line more or less among them | `crashed` | `undetermined` |
+
+Five endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
+JSON: ..."), a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
+constant kind don't match: '...'", "Solution constant is not a theorem: '...'"), and an export that
+lacks a constant only its proof uses ("Constant not found in solution '...'") or one its statement
+uses ("Const not found in solution '...'", without the colon of the row above). The first three never
+reach the comparator in a confirmation: the pre-check refuses them.
+
+The comparator runs Lean's kernel silent: a rejection has no words of the kernel's, only the
+comparator's two lines.
 
 The message kept is the line that decided, normalised as Lean's messages are. A confirmation key
 (`ProofConfirmPolicy.ConfirmationKey`) holds the challenge key, the candidate export's SHA-256, the
@@ -330,9 +352,10 @@ options to the checks, planned once:
   `confirmRate` of them, rounded up, and the rest are `not_asked`; an accepted row without an export
   is `unavailable`. Rows that returned the same export for the same challenge share one
   confirmation, one for each confirmation key;
-- **re-checks**: the settled rows whose verdict is not `accepted` are eligible (a row the set
-  refused, one no node answered and one without a verdict are not); `recheckRate` 0 samples
-  nothing, any other rate `min(eligible, max(50, ceil(rate * eligible)))` rows; the indices are
+- **re-checks**: the settled rows of the verdicts `rejected`, `incomplete`, `axioms_refused`,
+  `statement_mismatch`, `challenge_error` and `budget` are eligible; a row that is `refused`,
+  `no_result` or `disputed` is not, nor is an `undetermined` one, whose copy did not complete and
+  belongs to the repair round; `recheckRate` 0 samples nothing, any other rate `min(eligible, max(50, ceil(rate * eligible)))` rows; the indices are
   recorded;
 - **the samples** take the rows of the lowest SHA-256 of their purpose, the job's id and the row's
   index (`ProofPlanSample`): the same job samples the same rows, another job others, and the two
@@ -361,10 +384,11 @@ kept without them; the same items through the pool, each held to its verdict, th
 exported as the pool path exports them, after a measurement of what one, two and three pooled
 processes hold of the machine; the challenge of every key of the set elaborated alone and
 exported once; every item the list holds to `accepted` checked, exported and confirmed against its
-challenge's export, with the drills of a confirmation (a changed statement, an axiom outside the
-policy, a proof of another type, a cut export, a challenge's export of another policy, another
-valid proof in place of an item's), each judged by the comparator alone, its ending held to the
-fixtures, and by a confirmation; no kept message of any of them naming the machine. The rows of every part are
+challenge's export, after the drills of a confirmation: sixteen endings provoked from the comparator
+alone and held to the fixtures, and the same kinds of pairs confirmed (a changed statement, another
+definition under a primitive's name, an axiom outside the policy, a native evaluation the job allows,
+a proof of another type, a cut export, a challenge's export of another policy, a constant missing,
+another valid proof in place of an item's); no kept message of any of them naming the machine. The rows of every part are
 compared afterwards: the pool against the fresh path, Linux against Windows, every export's
 digest on both paths and both platforms, any difference a failure. Beside them: a pooled process
 ended from outside in the middle of a part of the set; items of one pooled process that must not

@@ -65,6 +65,20 @@ public sealed class ProofConfirmDrillTests
         });
     }
 
+    [Test]
+    public void AProofOfAStatementWithAPatternIsConfirmedAndAnotherPatternIsNotTest()
+    {
+        // Lean makes a constant of a pattern, named after the declaration it first met it in: the
+        // challenge is elaborated alone in the context a solution has, so both name the same one.
+        var proof = ProofConfirmDrillSet.Of(m_set.Pattern);
+
+        var own = ProofConfirmRun.Run(m_set.Setup, m_set.Request("pattern", proof, m_set.PatternChallenge, ProofConfirmPolicy.STANDARD, ProofConfirmDrillSet.PATTERN_THEOREM));
+        var other = ProofConfirmRun.Run(m_set.Setup, m_set.Request("other-pattern", proof, m_set.OtherPattern, ProofConfirmPolicy.STANDARD, ProofConfirmDrillSet.PATTERN_THEOREM));
+
+        Assert.That(own.Result, Is.EqualTo(ProofRunWords.CONFIRMED), own.Message);
+        AssertRefused(other, ProofResultWords.STATEMENT_MISMATCH);
+    }
+
     #endregion
 
     #region Refused Tests

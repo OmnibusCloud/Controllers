@@ -11,8 +11,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Confirm.Real;
 /// <summary>
 /// What the drills of a confirmation judge, made once a test run by Lean itself: a statement with
 /// two proofs of it, each checked and exported; the statement's export under the standard policy and
-/// under one without <c>Classical.choice</c>; another statement under the theorem's name; and a
-/// statement proved by a native evaluation, checked and exported with its axiom permitted.
+/// under one without <c>Classical.choice</c>; another statement under the theorem's name; a
+/// statement proved by a native evaluation, checked and exported with its axiom permitted; and a
+/// statement with a pattern, its export and another such statement's.
 /// </summary>
 internal sealed class ProofConfirmDrillSet
 {
@@ -24,12 +25,18 @@ internal sealed class ProofConfirmDrillSet
     /// <summary>The theorem proved by a native evaluation.</summary>
     public const string NATIVE_THEOREM = "confirm_native";
 
+    /// <summary>The theorem whose statement holds a pattern, of which Lean makes a constant of its own.</summary>
+    public const string PATTERN_THEOREM = "confirm_pattern";
+
     private const string CHALLENGE = "theorem confirm_drill (p : Prop) : Or p (Not p) := by sorry";
     private const string CHANGED = "theorem confirm_drill (p : Prop) : Or (Not p) p := by sorry";
     private const string PROOF = "theorem confirm_drill (p : Prop) : Or p (Not p) := Classical.em p";
     private const string OTHER_PROOF = "theorem confirm_drill (p : Prop) : Or p (Not p) := (Classical.em p).elim Or.inl Or.inr";
     private const string NATIVE_CHALLENGE = "theorem confirm_native : 2 ^ 20 % 7 = 4 := by sorry";
     private const string NATIVE_PROOF = "by native_decide";
+    private const string PATTERN = "theorem confirm_pattern (x : Prod Nat Nat) : (match x with | (a, b) => a + b) = (match x with | (a, b) => a + b) := by sorry";
+    private const string OTHER_PATTERN = "theorem confirm_pattern (x : Prod Nat Nat) : (match x with | (a, b) => b + a) = (match x with | (a, b) => b + a) := by sorry";
+    private const string PATTERN_PROOF = "by rfl";
 
     /// <summary>A policy without <c>Classical.choice</c>, which the drills' proofs rest on.</summary>
     public static readonly ProofConfirmPolicy NARROW = ProofConfirmPolicy.Of(["propext", "Quot.sound"], allowNative: false);
@@ -82,7 +89,11 @@ internal sealed class ProofConfirmDrillSet
         Native = Exported(native, NATIVE_PROOF, "native", new HashSet<string>([.. ProofLeanItem.STANDARD_AXIOMS, .. NativeAxioms], StringComparer.Ordinal), ProofCheckVerdict.Accepted).Export!;
         NativeChallenge = ProofChallengeExport.Run(m_tooled, Challenge(NATIVE_CHALLENGE, ALLOW_NATIVE, "native"));
 
-        foreach (var result in new[] { Standard, Narrow, Changed, NativeChallenge })
+        Pattern = Exported(Sanitized(PATTERN), PATTERN_PROOF, "pattern", ProofLeanItem.STANDARD_AXIOMS, ProofCheckVerdict.Accepted).Export!;
+        PatternChallenge = ProofChallengeExport.Run(m_tooled, Challenge(PATTERN, ProofConfirmPolicy.STANDARD, "pattern"));
+        OtherPattern = ProofChallengeExport.Run(m_tooled, Challenge(OTHER_PATTERN, ProofConfirmPolicy.STANDARD, "other-pattern"));
+
+        foreach (var result in new[] { Standard, Narrow, Changed, NativeChallenge, PatternChallenge, OtherPattern })
             Assert.That(result.Export?.IsExported, Is.True, $"a drill's challenge is exported: {result.Export?.Reason} {result.FirstError}");
     }
 
@@ -244,6 +255,15 @@ internal sealed class ProofConfirmDrillSet
 
     /// <summary>The export of the statement proved by a native evaluation, under the policy that allows it.</summary>
     public ProofChallengeResult NativeChallenge { get; }
+
+    /// <summary>The export of the proof of the statement with a pattern.</summary>
+    public ProofLeanExportResult Pattern { get; }
+
+    /// <summary>The export of the statement with a pattern.</summary>
+    public ProofChallengeResult PatternChallenge { get; }
+
+    /// <summary>The export of another statement with a pattern, under the same theorem's name.</summary>
+    public ProofChallengeResult OtherPattern { get; }
 
     #endregion
 }

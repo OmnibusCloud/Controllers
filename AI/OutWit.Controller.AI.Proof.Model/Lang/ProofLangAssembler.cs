@@ -33,10 +33,12 @@ public static class ProofLangAssembler
 
     /// <summary>
     /// The version of the assembled text's form: it changes whenever the assembler's output for the
-    /// same inputs changes. A challenge key holds it, so that items assembled otherwise never share
-    /// a challenge's export.
+    /// same inputs changes, or the text the controller elaborates a challenge alone in, which must
+    /// give the challenge's theorem the context a solution has here. A challenge key holds it, so that
+    /// items assembled otherwise never share a challenge's export. 2: the challenge alone stands after
+    /// its copy in the controller's namespace, as a solution does.
     /// </summary>
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 
     private const char LINE_FEED = '\n';
     private const char SPACE = ' ';
