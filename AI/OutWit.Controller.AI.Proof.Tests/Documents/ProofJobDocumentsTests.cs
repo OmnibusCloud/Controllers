@@ -285,7 +285,8 @@ public sealed class ProofJobDocumentsTests
         return JsonSerializer.Deserialize<T>(json, DOOR)!;
     }
 
-    private static string ValueDocument(ModelBase value)
+    /// <summary>A value of a published type as a document of the platform carries it.</summary>
+    internal static string ValueDocument(ModelBase value)
     {
         var type = PUBLISHED.Single(published => published.Value == value.GetType()).Key;
         return $"{{\"schemaVersion\":1,\"kind\":\"document\",\"type\":\"{type}\",\"value\":{JsonSerializer.Serialize(value, value.GetType(), DOOR)}}}";
@@ -328,6 +329,7 @@ public sealed class ProofJobDocumentsTests
         [
             CheckOptions(),
             ReplayOptions(),
+            ProofExamplesTests.Preflight(),
             new ProofCheckPreflightData
             {
                 Runnable = true, Rows = 5, Accepted = 4, Refused = 1, BytesRead = 598, BytesReadSha256 = ProofDocumentSamples.Digest("set"), Challenges = 4,

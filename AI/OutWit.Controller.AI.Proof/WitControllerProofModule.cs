@@ -16,7 +16,8 @@ namespace OutWit.Controller.AI.Proof;
 /// challenges alone (<c>Proof.ChallengeExport</c>), confirms exports made by other machines with the
 /// toolchain's comparator (<c>Proof.ConfirmBatch</c>), makes the pinned profile ready ahead of a run
 /// (<c>Proof.PrepareProfile</c>), says what it carries (<c>Proof.RuntimeDiagnostics</c>), and measures the
-/// node for the allocator. What puts a whole run together is not in this version.
+/// node for the allocator. On the host it says what an item set comes to before a run (<c>Proof.Preflight</c>). What
+/// puts a whole run together is not in this version.
 /// </summary>
 [WitPluginManifest(ControllerBuildInfo.NAME, Version = ControllerBuildInfo.VERSION)]
 [WitPluginDependency("Variables", MinimumVersion = "1.0.0")]
@@ -28,6 +29,8 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
     /// <param name="services">The service collection of the engine host or node.</param>
     public override void Initialize(IServiceCollection services)
     {
+        services.AddVariable<WitVariableProofCheckOptions>();
+        services.AddVariable<WitVariableProofCheckPreflight>();
         services.AddVariable<WitVariableProofBatch>();
         services.AddVariable<WitVariableProofResultBatch>();
         services.AddVariable<WitVariableProofPreparation>();
@@ -37,6 +40,7 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddCollection<WitVariableProofResultBatchCollection>();
         services.AddCollection<WitVariableProofPreparationCollection>();
 
+        services.AddActivityAdapter<WitActivityProofPreflight, WitActivityAdapterProofPreflight>();
         services.AddActivityAdapter<WitActivityProofCheckBatch, WitActivityAdapterProofCheckBatch>();
         services.AddActivityAdapter<WitActivityProofChallengeExport, WitActivityAdapterProofChallengeExport>();
         services.AddActivityAdapter<WitActivityProofConfirmBatch, WitActivityAdapterProofConfirmBatch>();

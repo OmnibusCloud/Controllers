@@ -6,11 +6,10 @@ Lean 4 proofs checked on the machines of one trust domain.
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds what a node does for a `check`, as five activities (below): a package of proofs
 checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
-profile made ready ahead of a run, and what a machine holds and can do. The host's side of a
-check (the split of a set into packages, the plan of what is checked again, the settlement) has no
-activity yet, and there is no script. The data side (the reader of a Lean export with its
-pre-check, and the language layer that sanitizes the texts and assembles the text an item becomes)
-is
+profile made ready ahead of a run, and what a machine holds and can do. Of the host's side it has
+the preflight of an item set (`Proof.Preflight`, below); what sends a set, the settlement and the
+scripts are not in it. The data side (the reader of a Lean export with its pre-check, and the
+language layer that sanitizes the texts and assembles the text an item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
 
 A check runs the code it is given: a candidate proof is elaborated by Lean with the rights of the
@@ -453,6 +452,33 @@ The message kept is the line that decided, normalised as Lean's messages are. A 
 (`ProofConfirmPolicy.ConfirmationKey`) holds the challenge key, the candidate export's SHA-256, the
 policy and the verifier, `lake comparator 4.36.0`.
 
+## The preflight and the packages
+
+`Proof.Preflight(items, options)` says on the host what an item set (a `Blob` of JSON lines) and a run's
+options (a `ProofCheckOptions`) come to before anything is sent to a machine, as a
+`ProofCheckPreflight`: the published `proof.checkPreflight@1`. It reads the set once, by the model's
+reader, as a run reads it, and asks no machine.
+
+- **Options** out of range are said by their names, and the set is read all the same with each such
+  option at its default. Two more things keep a run from starting (`ProofPlanOptions`): a profile that is
+  not the controller's, and a permitted axiom the profile lacks. The comparator asks the challenge's
+  export for every axiom a policy permits, and the exporter cannot export one that does not exist, so
+  under such a policy nothing could be confirmed. The axioms of the profile are pinned
+  (`ProofProfilePins.Axioms`: the standard three and `sorryAx`); a test reads them from Lean with the
+  profile imported. To name `sorryAx` or an axiom of a native evaluation is no problem and permits
+  nothing; the preflight says so.
+- **Packages** (`ProofPlanPackages`): one pure function of how many items each challenge key has, in the
+  order the set first names the keys; the pool has no part in it. The items of a key are in one package,
+  and a key of more than 256 items is cut there. Keys fill a package until it holds 64 items, or as many
+  as make 128 packages of the run (up to 256). The least of 64 comes from what a package costs a machine
+  before its first item: the pooled processes live as long as a package and each imports the profile
+  again, and a machine of sixteen processes pools only a package of more than 32 items. What is left at
+  the end and is too little for a pool joins the last package with room.
+- **What a run moves** (`ProofPlanTraffic`) is nearly all exports, and how many items will be accepted is
+  not known before it. The figures are for a run in which every taken item is, made of typical sizes and
+  marked as such: 44 MB an accepted item's export and 20 MB a challenge's, the medians over the golden
+  set, each about six times smaller as it travels.
+
 ## The plan of checks
 
 `ProofPlanChecks` is one pure function from the rows whose first answers settled and the job's
@@ -486,7 +512,8 @@ the admission over a machine whose figures a test sets; the challenge key agains
 made apart from it; the table of the comparator's endings against its real endings
 (`Confirm/Fixtures`) and against every shape it does not name; a confirmation with a stand-in of
 the comparator (`Confirm/fake_comparator.py`), every refusal of its inputs among it; the plan of
-checks; the preparation of a profile made of small archives. The activities run through the engine's
+checks; the cut of a run into packages, over runs drawn at random, and the preflight of a set; the
+preparation of a profile made of small archives. The activities run through the engine's
 real plugin loader and a node of its own, with stand-ins for Lean: from items to confirmations, every
 refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
 of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
@@ -509,8 +536,8 @@ ended from outside in the middle of a part of the set; items of one pooled proce
 see each other; the loop's answers held to the fixtures; items written for the report's form;
 what Lean does with the constructs the language layer refuses; the lexer of the language layer
 against Lean's own reading of texts, with no spelling the layer refuses read by Lean as a token
-where the lexer read something else; and the layer's tables against the profile's token table,
-with no gap.
+where the lexer read something else; the layer's tables against the profile's token table, with no
+gap; and the pinned axioms against the profile's.
 
 Beside these, the module as it is shipped runs in the engine on a profile it prepared itself, with Lean:
 on Linux and Windows a package of 40 items of the golden set through `Proof.CheckBatch`, held to the

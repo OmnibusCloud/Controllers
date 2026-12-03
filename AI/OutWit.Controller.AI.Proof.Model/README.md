@@ -10,8 +10,8 @@ the model of the controller's runs: the wire types of a `check` run and of a `re
 lists of words their documents are written with, the three keys a `check` run groups its work by,
 and the settlement of a certificate and of a `check` row; and the documents a lab reads and
 writes: their writers, a validator that holds one run's documents to each other, the schemas of
-what a lab writes, and the job document types an application that is not .NET sends and reads. No
-activity exists yet, and the package is not published.
+what a lab writes, and the job document types an application that is not .NET sends and reads. The
+package is not published.
 
 ## The pre-check of an export
 

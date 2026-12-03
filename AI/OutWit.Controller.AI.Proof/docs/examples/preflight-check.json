@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "kind": "document",
+  "type": "proof.checkPreflight@1",
+  "value": {
+    "runnable": true,
+    "rows": 5,
+    "accepted": 4,
+    "refused": 1,
+    "bytesRead": 708,
+    "bytesReadSha256": "0983988a1be1b112c4c24324aad2b6f7d54c13c5cc736f9bb687bb3307c15bb7",
+    "challenges": 4,
+    "refusalCodes": [
+      {
+        "name": "command_not_allowed",
+        "count": 1
+      }
+    ],
+    "refusals": [
+      {
+        "row": 2,
+        "id": "evil-eval",
+        "field": "solution",
+        "line": 1,
+        "construct": "#eval",
+        "code": "command_not_allowed",
+        "reason": "This is a command of a hash sign, which runs while Lean reads the text. A text holds none."
+      }
+    ],
+    "optionProblems": [],
+    "profile": "lean-4.36.0-mathlib-fc4f59e5",
+    "maxHeartbeats": 200000,
+    "hardCapSeconds": 60,
+    "permittedAxioms": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "allowNative": false,
+    "confirm": "all",
+    "confirmRate": 1,
+    "recheckRate": 0.02,
+    "nominalCheckBoundSeconds": 240,
+    "packages": 1,
+    "itemsPerPackage": 4,
+    "messages": [
+      "The nominal bound is the taken items times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, work that is sent again, and the confirmations.",
+      "If every taken item were accepted, the run would move about 69 MB of exports to the server, which keeps them until the job's files expire, and about 85 MB from it to the machines that confirm. How many items are accepted is not known before the run.",
+      "The sizes are typical figures and not a bound: an accepted item's export is 44 MB at the median (the largest measured 255 MB), a challenge's 20 MB, each about 6 times smaller as it travels and is kept; work that is sent again adds to them."
+    ]
+  }
+}

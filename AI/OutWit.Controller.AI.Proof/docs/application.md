@@ -8,8 +8,8 @@ export in two kernels. This page says what each document of a run means, what a 
 and where the guarantees end; [`capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md)
 states the limits and the words, and the schemas beside it are the contract of the documents.
 
-The documents' contracts, their writers and the job document types exist; the activities and the
-scripts that run a job do not yet. The examples under [`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples)
+The documents' contracts, their writers, the job document types and the preflight of a check run
+(the activity `Proof.Preflight`) exist; what runs a job does not yet. The examples under [`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples)
 are written by the controller's own writers from the model's data, and a test holds the files to
 what the writers write.
 
@@ -232,6 +232,15 @@ the vocabulary's schema and its bindings for Python and C++ under `documents/` i
 | `proof.refusal@1` (`ProofRefusalData`) | a refusal of a preflight |
 | `proof.cap@1` (`ProofCapData`) | a verification's cap at a replay's preflight |
 
+A check run's preflight reads the item set as the run will and asks no machine. `runnable` says
+whether a run would start: every option in its range, the controller's profile, no permitted axiom
+that the profile lacks (no challenge could be exported under such a policy, so nothing could be
+confirmed), and a row in the set, be it refused. `packages` and `itemsPerPackage` are the packages the
+run would send: the cut depends on the items alone. `nominalCheckBoundSeconds` is the taken items times
+the hard cap, a bound of the items' own budgets and never an estimate of the job's time. What a run
+moves is in the `messages`, in typical figures: nearly all of it is the exports of accepted items,
+and how many are accepted is not known before the run.
+
 Members are written in camel case, enums by their words (`all`, `sample`; `full`, `fast`,
 `both`), and a member left out is its default. A member the options do not have (a document's
 snake-case name, a misspelt one) is refused, never passed over: passed over, it would leave its
@@ -244,6 +253,7 @@ resolved them.
 | File | What it is |
 |---|---|
 | [`items.jsonl`](examples/items.jsonl) | a small check item set of five items |
+| [`preflight-check.json`](examples/preflight-check.json) | its preflight, as a document of the platform carries it (`proof.checkPreflight@1`) |
 | [`results.jsonl`](examples/results.jsonl) | its results: an accepted, confirmed item; a refused one; a rejection its re-check agreed with; a budget reached; an axiom refused |
 | [`report-check.json`](examples/report-check.json) | its report |
 | [`certificate-pfr.json`](examples/certificate-pfr.json) | the certificate of the PFR kit (its main theorem, the export form, the full stage) in short |

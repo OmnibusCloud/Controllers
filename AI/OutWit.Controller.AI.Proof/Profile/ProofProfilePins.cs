@@ -108,5 +108,11 @@ internal static class ProofProfilePins
         UnpackedBytes = 7_032_216_931
     };
 
+    /// <summary>
+    /// The axioms of the profile a theorem can rest on, by name: every axiom of the environment an item is
+    /// elaborated in that is not marked unsafe. A test reads them from Lean.
+    /// </summary>
+    public static IReadOnlyList<string> Axioms { get; } = [ProofAxioms.CHOICE, ProofAxioms.QUOT_SOUND, ProofAxioms.PROPEXT, ProofAxioms.SORRY];
+
     #endregion
 }

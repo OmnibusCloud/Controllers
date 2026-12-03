@@ -8,8 +8,8 @@ what each document means, what a lab can rely on, and when a run is alarming. Th
 this page are the contract of the documents; the capabilities document (`proof-capabilities/1`)
 states the same figures and words for a form that has no run.
 
-The documents' contracts, their writers and the job document types exist; the activities and the
-scripts that run a job do not yet.
+The documents' contracts, their writers, the job document types and the preflight of a check run
+(the activity `Proof.Preflight`) exist; what runs a job does not yet.
 
 ## Contents
 
