@@ -46,5 +46,8 @@ internal sealed class ProofProfileLibrary
     /// <summary>The bytes of everything the packed files unpack to, with what Lean does not read.</summary>
     public required long UnpackedBytes { get; init; }
 
+    /// <summary>How many packed files one run of the toolchain's program unpacks: their names fit the longest command line of Windows.</summary>
+    public int Batch { get; init; } = 512;
+
     #endregion
 }

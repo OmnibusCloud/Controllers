@@ -8,6 +8,13 @@
     <RunSettingsFilePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'proof.runsettings'))</RunSettingsFilePath>
   </PropertyGroup>
 
+  <!-- The assembly is a program too: one preparation of a profile in a process of its own, for the tests
+       that end such a process in the middle (Profile/ProofProfileHost.cs). Its entry is its own, not the
+       empty one a test project is given. -->
+  <PropertyGroup>
+    <GenerateProgramFile>false</GenerateProgramFile>
+  </PropertyGroup>
+
   <!-- The controller, and its model package with it. -->
   <ItemGroup>
     <ProjectReference Include="..\OutWit.Controller.AI.Proof\OutWit.Controller.AI.Proof.csproj" />

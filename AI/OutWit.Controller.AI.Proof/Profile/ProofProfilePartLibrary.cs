@@ -14,9 +14,6 @@ internal sealed class ProofProfilePartLibrary : ProofProfilePart
 {
     #region Constants
 
-    /// <summary>How many packed files one run of <c>leantar</c> unpacks: their names fit the longest command line of Windows.</summary>
-    public const int BATCH = 512;
-
     /// <summary>The folder the archive's own entries are unpacked into, beside the part's files; removed before the part is held.</summary>
     private const string APART = "archive";
 
@@ -115,7 +112,7 @@ internal sealed class ProofProfilePartLibrary : ProofProfilePart
 
                 packed++;
                 batch.Add(name);
-                if (batch.Count == BATCH)
+                if (batch.Count == m_library.Batch)
                     peak = Math.Max(peak, Run(batch, apart, unpacker.Bytes, making, token));
             }
 

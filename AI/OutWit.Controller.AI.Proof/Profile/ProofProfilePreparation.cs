@@ -115,7 +115,8 @@ internal sealed class ProofProfilePreparation
         }
 
         var missing = parts.Where(part => !held.ContainsKey(part.Kind)).ToList();
-        progress?.Planned(Room(missing));
+        var planned = Room(missing);
+        progress?.Planned(planned);
         foreach (var part in missing)
         {
             var toolchain = held.TryGetValue(ProofProfilePartKind.Toolchain, out var lean) ? new ProofLeanSetup { Root = lean.Files } : null;

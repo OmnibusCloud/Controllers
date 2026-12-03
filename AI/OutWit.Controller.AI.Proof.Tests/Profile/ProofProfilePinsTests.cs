@@ -1,0 +1,141 @@
+using System.Globalization;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Tests.Mock;
+
+namespace OutWit.Controller.AI.Proof.Tests.Profile;
+
+/// <summary>
+/// The controller's pins of the profile, held to the recipe's (<c>mathlib/pins.env</c>), which the
+/// workflow holds its builds to, and to the pins the other tests fetch Lean and Mathlib by.
+/// </summary>
+[TestFixture]
+public sealed class ProofProfilePinsTests
+{
+    #region Fields
+
+    private static readonly Dictionary<string, string> RECIPE = Pins("OutWit.Controller.AI.Proof.Assets", "mathlib", "pins.env");
+
+    #endregion
+
+    #region Tests
+
+    [TestCase(ProofProfilePlatforms.LINUX_X64, "LINUX_X64")]
+    [TestCase(ProofProfilePlatforms.WIN_X64, "WIN_X64")]
+    [TestCase(ProofProfilePlatforms.OSX_ARM64, "OSX_ARM64")]
+    public void AToolchainIsPinnedAsTheRecipePinsItTest(string platform, string key)
+    {
+        var toolchain = ProofProfilePins.Toolchain(platform)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(toolchain.Version, Is.EqualTo(RECIPE["LEAN_VERSION"]));
+            Assert.That(toolchain.Archive.Url, Is.EqualTo(RECIPE["LEAN_URL"] + "/" + RECIPE[$"LEAN_{key}_FILE"]));
+            Assert.That(toolchain.Archive.Sha256, Is.EqualTo(RECIPE[$"LEAN_{key}_SHA256"]));
+            Assert.That(toolchain.Archive.Bytes, Is.EqualTo(Number($"LEAN_{key}_BYTES")));
+            Assert.That(toolchain.Archive.Origins, Is.SameAs(ProofProfileOrigins.GitHub));
+            Assert.That(toolchain.Archive.Origins.Refusal(new Uri(toolchain.Archive.Url)), Is.Null);
+            Assert.That(toolchain.Tree.Files, Is.EqualTo(Number($"LEAN_{key}_TREE_FILES")));
+            Assert.That(toolchain.Tree.Bytes, Is.EqualTo(Number($"LEAN_{key}_TREE_BYTES")));
+            Assert.That(toolchain.Tree.Longest, Is.EqualTo(Number($"LEAN_{key}_TREE_LONGEST")));
+            Assert.That(toolchain.Tree.Sha256, Is.EqualTo(RECIPE[$"LEAN_{key}_TREE_SHA256"]));
+        });
+    }
+
+    [Test]
+    public void TheLibraryIsPinnedAsTheRecipePinsItTest()
+    {
+        var library = ProofProfilePins.Library;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(library.Archive.Url, Is.EqualTo($"https://github.com/OmnibusCloud/Controllers/releases/download/{RECIPE["ASSET_RELEASE"]}/{RECIPE["ASSET_FILE"]}"));
+            Assert.That(library.Archive.Sha256, Is.EqualTo(RECIPE["ASSET_SHA256"]));
+            Assert.That(library.Archive.Bytes, Is.EqualTo(Number("ASSET_BYTES")));
+            Assert.That(library.Archive.Origins, Is.SameAs(ProofProfileOrigins.GitHub));
+            Assert.That(library.Archive.Origins.Refusal(new Uri(library.Archive.Url)), Is.Null);
+            Assert.That(library.Tree.Sha256, Is.EqualTo(RECIPE["MANIFEST_SHA256"]).And.EqualTo(ProofProfilePins.MANIFEST_SHA256));
+            Assert.That(library.Tree.Files, Is.EqualTo(Number("MANIFEST_FILES")));
+            Assert.That(library.Tree.Bytes, Is.EqualTo(Number("MANIFEST_BYTES")));
+            Assert.That(library.Tree.Longest, Is.EqualTo(Number("MANIFEST_LONGEST")));
+            Assert.That(library.Packed, Is.EqualTo(Number("LTAR_FILES")));
+            Assert.That(library.UnpackedBytes, Is.EqualTo(Number("UNPACKED_BYTES")));
+            Assert.That(RECIPE["ASSET_RELEASE"], Is.EqualTo(ProofProfilePins.ASSET_RELEASE));
+            Assert.That(RECIPE["MANIFEST_OLEAN_SHA256"], Is.EqualTo(ProofProfilePins.MANIFEST_OLEAN_SHA256));
+            Assert.That(RECIPE["MANIFEST_OLEAN_SERVER_SHA256"], Is.EqualTo(ProofProfilePins.MANIFEST_OLEAN_SERVER_SHA256));
+            Assert.That(RECIPE["MANIFEST_OLEAN_PRIVATE_SHA256"], Is.EqualTo(ProofProfilePins.MANIFEST_OLEAN_PRIVATE_SHA256));
+            Assert.That(RECIPE["MANIFEST_IR_SHA256"], Is.EqualTo(ProofProfilePins.MANIFEST_IR_SHA256));
+        });
+    }
+
+    [Test]
+    public void TheIdNamesTheVersionsOfTheProfileTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That($"lean-{RECIPE["LEAN_VERSION"]}-mathlib-{RECIPE["MATHLIB_COMMIT"][..8]}", Is.EqualTo(ProofProfilePins.ID).And.EqualTo(ProofCheckOptionsRules.DEFAULT_PROFILE));
+            Assert.That(RECIPE["LEAN_VERSION"], Is.EqualTo(ProofProfilePins.LEAN_VERSION));
+            Assert.That(RECIPE["LEAN_GITHASH"], Is.EqualTo(ProofProfilePins.LEAN_GITHASH));
+            Assert.That(RECIPE["MATHLIB_COMMIT"], Is.EqualTo(ProofProfilePins.MATHLIB_COMMIT));
+            Assert.That(RECIPE["MATHLIB_TAG"], Is.EqualTo(ProofProfilePins.MATHLIB_TAG));
+            Assert.That(RECIPE["ASSET_RELEASE"], Does.Contain(RECIPE["MATHLIB_TAG"]).And.EndWith(RECIPE["MATHLIB_COMMIT"][..8]));
+        });
+    }
+
+    [Test]
+    public void TheOtherTestsFetchTheSameLeanAndMathlibTest()
+    {
+        var lean = Pins("OutWit.Controller.AI.Proof.Tests", "Lean", "Real", "pins.env");
+        var exports = Pins("OutWit.Controller.AI.Proof.Tests", "Export", "Real", "pins.env");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lean["LEAN_VERSION"], Is.EqualTo(RECIPE["LEAN_VERSION"]));
+            Assert.That(lean["LEAN_GITHASH"], Is.EqualTo(RECIPE["LEAN_GITHASH"]));
+            foreach (var key in new[] { "LINUX_X64", "WIN_X64", "OSX_ARM64" })
+                Assert.That(lean[$"LEAN_{key}"], Is.EqualTo($"{RECIPE[$"LEAN_{key}_FILE"]} {RECIPE[$"LEAN_{key}_SHA256"]}"));
+
+            Assert.That(exports["MATHLIB_COMMIT"], Is.EqualTo(RECIPE["MATHLIB_COMMIT"]));
+            Assert.That(exports["MATHLIB_REPO"], Is.EqualTo(RECIPE["MATHLIB_REPO"]));
+        });
+    }
+
+    [Test]
+    public void APlatformWithoutAToolchainHasNoSetTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofProfileSet.Check("linux-arm64"), Is.Null);
+            Assert.That(ProofProfileSet.Check("win-arm64"), Is.Null);
+            Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Parts().Select(part => part.Kind), Is.EqualTo(Enum.GetValues<ProofProfilePartKind>()), "every part, in the order they are made");
+            Assert.That(ProofProfilePlatforms.Current, Does.Match("^(win|linux|osx)-(x64|arm64)$"));
+        });
+    }
+
+    [Test]
+    public void ThePoolsProgramIsBuiltAgainForAnotherToolchainTest()
+    {
+        var keys = new[] { ProofProfilePlatforms.LINUX_X64, ProofProfilePlatforms.WIN_X64, ProofProfilePlatforms.OSX_ARM64 }
+            .Select(platform => new ProofProfilePartLoop(ProofProfilePins.Toolchain(platform)!).Key).ToList();
+
+        Assert.That(keys, Is.Unique.And.All.Match("^[0-9a-f]{64}$"));
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static long Number(string name)
+    {
+        return long.Parse(RECIPE[name], CultureInfo.InvariantCulture);
+    }
+
+    private static Dictionary<string, string> Pins(params string[] path)
+    {
+        return File.ReadAllLines(Path.Combine([ProofTestPaths.SolutionRoot(), "AI", .. path]))
+            .Where(line => line.Contains('=') && !line.StartsWith('#'))
+            .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..].Trim(), StringComparer.Ordinal);
+    }
+
+    #endregion
+}

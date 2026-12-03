@@ -19,7 +19,7 @@ internal sealed class ProofProfileSample
     #region Constants
 
     /// <summary>How many packed files the library has: more than one batch.</summary>
-    public const int PACKED = ProofProfilePartLibrary.BATCH + 40;
+    public const int PACKED = 50;
 
     private const string TOP = "lean-sample/";
 
@@ -69,7 +69,8 @@ internal sealed class ProofProfileSample
                 Archive = new ProofProfileArchive { Url = library, Sha256 = Digest(LibraryArchive), Bytes = LibraryArchive.Length, Origins = origins },
                 Tree = new ProofProfileTree { Files = Manifest.Entries.Count, Bytes = Manifest.Bytes, Longest = Manifest.Longest, Sha256 = Manifest.Sha256 },
                 Packed = PACKED,
-                UnpackedBytes = 2 * Manifest.Bytes
+                UnpackedBytes = 2 * Manifest.Bytes,
+                Batch = 30
             },
             ModuleSha256 = Digest(Module),
             ModuleBytes = Module.Length

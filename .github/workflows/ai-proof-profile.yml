@@ -14,6 +14,20 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # with a reader of its own and holds the lists to the pins the controller holds an unpacked
 # toolchain to.
 #
+# The node's part is proven by the jobs "node": on Linux, Windows and macOS the controller's own code
+# prepares the profile from an empty folder, as a node does, and the log states the bytes, the files,
+# the seconds and the memory of each step. Lean comes from its release by the controller's pins. The
+# library's archive comes, while its release does not exist, from this run's own artifact through a
+# server on the loopback address: the address is the only thing that is another, and the bytes are
+# held to the controller's pins of the SHA-256, the size and the manifest as a node's are. Then a
+# second preparation must fetch and build nothing; a file that is cut short must be found and its
+# part made again, once; a process killed in the middle of the fetch, of the unpacking and of the
+# build must leave a store the next one finishes; and nothing may be written outside the folder that
+# was given. On Linux and Windows twenty golden items run on the fresh path and on the pool with the
+# prepared profile, with the verdicts the list states; the macOS runner (7 GB) cannot hold the profile in
+# memory, so Lean's version, the controller's module, the pool's program and an item with one small
+# import run there (and on the others too).
+#
 # The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
 # is not a required check.
 #
@@ -197,6 +211,18 @@ jobs:
           done
           exit $status
 
+      # The sources of the read-eval-print loop the assembly carries are held by a test to the name git
+      # gives the top folder of their commit; that the commit has that folder is git's word, asked here.
+      - name: The commit the loop's sources are from has the folder the test names
+        run: |
+          commit="$(sed -n 's/.*const string COMMIT = "\([0-9a-f]*\)".*/\1/p' AI/OutWit.Controller.AI.Proof/Profile/ProofProfileLoopSource.cs)"
+          tree="$(sed -n 's/.*const string TREE = "\([0-9a-f]*\)".*/\1/p' "$TESTS/Profile/ProofProfileLoopSourceTests.cs")"
+          git init -q "$RUNNER_TEMP/repl"
+          git -C "$RUNNER_TEMP/repl" fetch -q --depth 1 https://github.com/leanprover-community/repl "$commit"
+          seen="$(git -C "$RUNNER_TEMP/repl" rev-parse "$commit^{tree}")"
+          echo "commit $commit has the top folder $seen, the test names $tree"
+          [ -n "$tree" ] && [ "$seen" = "$tree" ]
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -251,3 +277,176 @@ jobs:
           ( cd "$work/environment" && find ../asset/ltar -name '*.ltar' | "$work/lean/bin/leantar" -x - )
           echo "unpacked in $(( $(date +%s) - started )) s"
           python3 -I "$RECIPE/manifest.py" hold "$work/environment" "$work/asset/manifest.tsv"
+
+  # The golden items, rebuilt from the pinned file of the dataset to the hashes of the list.
+  golden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch the golden items
+        run: bash "$TESTS/Lang/Real/get.sh" "$RUNNER_TEMP/lang" golden
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: profile-golden-items
+          path: ${{ runner.temp }}/lang/golden/items.jsonl
+          retention-days: 3
+          if-no-files-found: error
+
+  # The controller's own code on an empty folder, as on a node.
+  node:
+    needs: [compare, golden]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, items: true }
+          - { os: windows-2022, platform: win-x64, items: true }
+          - { os: macos-15, platform: osx-arm64, items: false }
+    name: node (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: proof-mathlib
+          path: ${{ runner.temp }}/asset
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: profile-golden-items
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # As in "AI Proof": the helper's signature is what Apple Silicon runs it by.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # The preparations run as a program of their own (Profile/ProofProfileHost.cs), without the runtime's
+      # own files for debuggers, so that what is written is the controller's and Lean's alone.
+      - name: Where everything is
+        run: |
+          . "$RECIPE/pins.env"
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          temp="$(native "$RUNNER_TEMP")"
+          {
+            echo "PREPARE=dotnet $(native "$GITHUB_WORKSPACE")/$TESTS/bin/Release/net10.0/OutWit.Controller.AI.Proof.Tests.dll prepare"
+            echo "PROOF_PROFILE_LIBRARY=$temp/asset/$ASSET_FILE"
+            echo "PROOF_PROFILE_ROOT=$temp/store"
+            echo "PROOF_LEAN_WORK=$temp/lean-work"
+            echo "DOTNET_EnableDiagnostics=0"
+          } >> "$GITHUB_ENV"
+          [ "$(wc -c < "$temp/asset/$ASSET_FILE" | tr -d ' ')" = "$ASSET_BYTES" ]
+
+      - name: A profile from an empty folder, and what else was written
+        run: |
+          home="$HOME"; tmp="${TMPDIR:-/tmp}"
+          if [ "$RUNNER_OS" = Windows ]; then home="$(cygpath -m "$USERPROFILE")"; tmp="$(cygpath -m "$LOCALAPPDATA")/Temp"; fi
+          echo "home $home, temporary folder $tmp, the store $PROOF_PROFILE_ROOT"
+          python3 -I "$TESTS/Profile/listing.py" take "$RUNNER_TEMP/before.json" "$home" "$tmp"
+          [ ! -e "$PROOF_PROFILE_ROOT" ]
+          started=$(date +%s)
+          $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/first.log"
+          echo "the first preparation: $(( $(date +%s) - started )) s"
+          started=$(date +%s)
+          $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/second.log"
+          echo "the second preparation: $(( $(date +%s) - started )) s"
+          grep -q ', 0 bytes fetched$' "$RUNNER_TEMP/second.log"
+          [ "$(wc -l < "$RUNNER_TEMP/second.log" | tr -d ' ')" = 1 ] || { echo "::error::the second preparation did something"; exit 1; }
+          du -sk "$PROOF_PROFILE_ROOT"/parts/* || true
+          python3 -I "$TESTS/Profile/listing.py" compare "$RUNNER_TEMP/before.json" "$PROOF_PROFILE_ROOT" "$RUNNER_TEMP"
+
+      - name: What the pool's program names of the machine
+        if: ${{ !cancelled() }}
+        run: |
+          program="$(ls -d "$PROOF_PROFILE_ROOT"/parts/repl-*/files/repl*)"
+          for text in "$PROOF_PROFILE_ROOT" "$(echo "$PROOF_PROFILE_ROOT" | tr / '\\')" staging /home/runner runneradmin /Users/runner; do
+            echo "$(grep -a -c -F -- "$text" "$program" || true) lines of the program hold: $text"
+          done
+          if [ "$RUNNER_OS" = macOS ]; then otool -l "$program" | grep -A2 LC_RPATH || true; otool -L "$program" | head -20; fi
+
+      - name: A file of the profile cut short
+        run: |
+          file="$(ls "$PROOF_PROFILE_ROOT"/parts/mathlib-*/files/.lake/build/lib/lean/Mathlib/Logic/Basic.olean)"
+          bytes="$(wc -c < "$file" | tr -d ' ')"
+          python3 -I -c "import os,sys; os.truncate(sys.argv[1], int(sys.argv[2]) - 1)" "$file" "$bytes"
+          $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/repair.log"
+          . "$RECIPE/pins.env"
+          grep -q "^Library: what the store held of it is not whole (.*Mathlib/Logic/Basic.olean)): it is made again" "$RUNNER_TEMP/repair.log"
+          grep -q ", $ASSET_BYTES bytes fetched$" "$RUNNER_TEMP/repair.log"
+          $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
+          [ "$(ls "$PROOF_PROFILE_ROOT/parts" | wc -l | tr -d ' ')" = 4 ]
+
+      - name: Test
+        env:
+          ITEMS: ${{ matrix.items }}
+        run: |
+          set -o pipefail
+          filter="Category=LeanProfileSmall"; expected=2
+          if [ "$ITEMS" = true ]; then filter="$filter|Category=LeanProfileItems"; expected=4; fi
+          log="$RUNNER_TEMP/profile.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "$filter" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = "$expected" ] || { echo "::error::the filter $filter passed ${passed:-no} test(s), not $expected"; exit 1; }
+
+      # Windows takes paths past 259 characters only where a setting of the system and the program both
+      # say so: what Lean's programs do is read with the setting on and off.
+      - name: What Lean's programs do with long paths
+        if: runner.os == 'Windows' && !cancelled()
+        run: |
+          set -o pipefail
+          for setting in 1 0; do
+            MSYS_NO_PATHCONV=1 reg add 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' /v LongPathsEnabled /t REG_DWORD /d $setting /f
+            dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanProfilePaths" --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/paths.log"
+            [ "$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$RUNNER_TEMP/paths.log" | tail -1)" = 2 ]
+          done
+
+      # A store of its own, and a process killed as a client is killed (no word, nothing cleaned up) in
+      # the middle of each kind of step; the last preparation must end whole.
+      - name: A process killed in the middle of the fetch, the unpacking and the build
+        run: |
+          python3 -I -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$PROOF_PROFILE_ROOT"
+          root="$PROOF_PROFILE_ROOT-2"
+          for kill in Toolchain:Fetch:50% Toolchain:Unpack:50% Library:Fetch:50% Library:Unpack:50% Loop:Build:4s; do
+            echo "== killed at $kill"
+            if $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" --kill "$kill" > "$RUNNER_TEMP/killed.log" 2>&1; then
+              cat "$RUNNER_TEMP/killed.log"; echo "::error::the process was not killed at $kill"; exit 1
+            fi
+            cat "$RUNNER_TEMP/killed.log"
+            grep -q "^ending this process now: $kill" "$RUNNER_TEMP/killed.log"
+            ls "$root" "$root/parts" "$root/staging" "$root/fetch" || true
+          done
+          echo "== to the end"
+          $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/last.log"
+          grep -q ', 0 bytes fetched$' "$RUNNER_TEMP/last.log"
+          grep -q '^Loop Build: ' "$RUNNER_TEMP/last.log"
+          [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 4 ]
+          echo "== again"
+          $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'

@@ -1,4 +1,5 @@
 using System.Formats.Tar;
+using System.Runtime.Versioning;
 using System.Text;
 using OutWit.Controller.AI.Proof.Profile;
 
@@ -83,6 +84,7 @@ public sealed class ProofProfileUnpackerTests
 
     [Test]
     [Platform(Exclude = "Win")]
+    [UnsupportedOSPlatform("windows")]
     public void TheModesAndTheLinksAreKeptTest()
     {
         const UnixFileMode WIDE = PROGRAM | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite | UnixFileMode.SetUser;

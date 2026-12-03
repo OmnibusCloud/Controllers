@@ -1,11 +1,11 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Challenge;
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model.Lang;
+using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
@@ -27,11 +27,8 @@ public sealed class ProofChallengeGoldenTests
 {
     #region Constants
 
-    /// <summary>
-    /// What stands for the digest of the profile's manifest, which the profile's asset brings in a
-    /// later stage: the same for every item of the set, so it changes no grouping.
-    /// </summary>
-    private static readonly string PROFILE = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("check profile: Lean 4.36.0, Mathlib v4.36.0")));
+    /// <summary>The digest of the profile's manifest: the profile's identity, which the keys are made with.</summary>
+    private const string PROFILE = ProofProfilePins.MANIFEST_SHA256;
 
     #endregion
 

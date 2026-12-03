@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using OutWit.Controller.AI.Proof.Profile;
@@ -147,6 +148,7 @@ public sealed class ProofProfileListTests
 
     [Test]
     [Platform(Exclude = "Win")]
+    [UnsupportedOSPlatform("windows")]
     public void AProgramAndALinkAreMarkedTest()
     {
         var program = m_folder.Write("bin/lean", "foo");
