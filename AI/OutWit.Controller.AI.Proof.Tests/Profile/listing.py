@@ -4,13 +4,17 @@
     listing.py take <listing.json> <folder>...
     listing.py compare <listing.json> [given=<folder>...] [system=<folder>...]
 
-"take" lists every file below the folders (a home, a temporary folder): its path with its size and
-the time of its last change; a link is listed and not followed. "compare" lists them again and
-prints every file that is new or changed, and fails when there is one. Not compared are the folders
-named "given", which is where the preparation may write, and the folders named "system", which the
-build server's own agent and the system's services write while any job runs (a file may be named as a
-folder is); but a file in a system folder whose path names Lean, lake, elan, Mathlib or the controller's own is never passed over. What
-is left out is printed by its folder and count.
+"take" lists every file below the folders: its path with its size and the time of its last change; a
+link is listed and not followed. "compare" lists them again and prints every file that is new or
+changed, and fails when there is one. Not compared are:
+
+  given    a folder the preparation may write;
+  system   a folder the build server's own agent, the system's services and the programs of its image
+           write while any job runs (the real home and the real temporary folder are such). A file in
+           there whose path names Lean, lake, elan, Mathlib or the controller's own is compared all the
+           same: what the toolchain keeps in a home (.elan, .cache/lake) has such a name.
+
+The longest folder decides. What is left out is printed by its folder and count.
 
 Run with python3 -I.
 """
@@ -32,7 +36,7 @@ def listed(folders):
             with os.scandir(stack.pop()) as entries:
                 for entry in entries:
                     try:
-                        if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                        if entry.is_dir(follow_symlinks=False) and not getattr(entry, "is_junction", bool)():
                             stack.append(entry.path)
                             continue
                         state = entry.stat(follow_symlinks=False)
@@ -44,8 +48,17 @@ def listed(folders):
     return found
 
 
-def whole(folder):
-    return os.path.abspath(folder).replace(os.sep, "/").rstrip("/") + "/"
+def rule(text):
+    """One rule: its folder with a slash at its end, in lower case, and its kind."""
+    kind, _equals, folder = text.partition("=")
+    return os.path.abspath(folder).replace(os.sep, "/").rstrip("/").lower() + "/", kind
+
+
+def passed_over(path, rules):
+    """The folder a path is not compared by; None when it is compared."""
+    seen = path.lower()
+    folder, kind = max(((folder, kind) for folder, kind in rules if seen.startswith(folder)), key=lambda one: len(one[0]), default=(None, ""))
+    return None if kind == "system" and OURS.search(seen[len(folder):]) else folder
 
 
 def main():
@@ -56,19 +69,19 @@ def main():
             json.dump({"folders": folders, "files": found}, handle)
         print(f"{len(found)} files below {', '.join(folders)}")
         return 0
-    if len(sys.argv) < 3 or sys.argv[1] != "compare" or any(not skip.startswith(("given=", "system=")) for skip in sys.argv[3:]):
+    if len(sys.argv) < 3 or sys.argv[1] != "compare" or any(not text.startswith(("given=", "system=")) for text in sys.argv[3:]):
         print(__doc__, file=sys.stderr)
         return 64
 
     with open(sys.argv[2], encoding="utf-8", errors="surrogatepass") as handle:
         before = json.load(handle)
-    skips = [(whole(skip.partition("=")[2]), skip.startswith("given=")) for skip in sys.argv[3:]]
+    rules = [rule(text) for text in sys.argv[3:]]
     after = listed(before["folders"])
     skipped, written = {}, []
     for path, state in sorted(after.items()):
         if before["files"].get(path) == state:
             continue
-        folder = next((folder for folder, given in skips if (path + "/").lower().startswith(folder.lower()) and (given or not OURS.search(path[len(folder):]))), None)
+        folder = passed_over(path, rules)
         if folder is None:
             written.append(path)
         else:
