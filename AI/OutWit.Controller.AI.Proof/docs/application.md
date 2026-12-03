@@ -139,6 +139,21 @@ not agree on the challenge's export, or the proof rests on a native evaluation. 
 (`allow_native`) is never verified: no kernel checks those steps, so no machine is asked, and the
 report says so in its `messages`.
 
+**What `verified` says, and what it does not.** Two machines, at least one of them another than the
+one that checked the item, had Lean's kernel check the export that came back for the item against the
+export of its challenge: the challenge's statement is proved, on the permitted axioms. That the export
+is of the item's own text is the word of the machine that checked it. A machine that lies can return
+the proof of another attempt at the same challenge, and the row is `verified`; two machines that were
+given one confirmation and lie together are believed. So a statement is proved as surely as two
+machines say it, and which of several attempts at it is the proof rests on one.
+
+**What a rejection says.** One on one machine's word (`settled_by: one_copy`, `partial`) is that
+machine's alone. A machine that rejects true proofs is found out by the rows of it the sample takes:
+the others contradict it, the rows become what they should be, `lies` counts it and the alarm of that
+name is raised. The rejections of it that the sample did not take stand, so where that alarm is raised
+the `partial` rejections of the run deserve another one with `recheckRate: 1`, which asks two machines
+about every rejection.
+
 **`heartbeats`** are in the unit of the option `maxHeartbeats` and comparable only between rows of
 one `path` (`pool` or `fresh`); the report gives each path's least, median, 90th percentile and
 largest by the nearest rank, with the budget. A row of which some answers reached the budget and

@@ -142,7 +142,15 @@ internal sealed class ProofEngineRig : IDisposable
     /// <returns>How the job ended, and its variables.</returns>
     public Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> ScriptAsync(string name, params object[] parameters)
     {
-        return TextAsync(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit")), parameters);
+        return TextAsync(ScriptOf(name), parameters);
+    }
+
+    /// <summary>The text of one of the scripts the controller comes with.</summary>
+    /// <param name="name">The script's name, without its ending.</param>
+    /// <returns>The text.</returns>
+    public string ScriptOf(string name)
+    {
+        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit"));
     }
 
     /// <summary>Runs a script to its end.</summary>

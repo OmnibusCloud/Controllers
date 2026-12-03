@@ -1,5 +1,8 @@
 using System.Collections;
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
+using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
@@ -59,9 +62,7 @@ internal sealed class ProofRunHost : IDisposable
     /// <returns>How the job ended, and its variables.</returns>
     public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> StartAsync(IEnumerable<string> lines, ProofCheckOptionsData? options = null)
     {
-        var items = await Engine.Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(string.Concat(lines.Select(line => line + "\n"))), "items.jsonl");
-        FirstFanOut = Engine.Nodes.FanOuts + 1;
-        return await Engine.ScriptAsync(SCRIPT, items, options ?? new ProofCheckOptionsData());
+        return await Engine.ScriptAsync(SCRIPT, await SetAsync(lines), options ?? new ProofCheckOptionsData());
     }
 
     /// <summary>Runs the script to its end and reads its documents.</summary>
@@ -88,12 +89,97 @@ internal sealed class ProofRunHost : IDisposable
         return run;
     }
 
+    /// <summary>
+    /// Starts the script, has every program of one fan-out run until it is ended, and cancels the job once one does:
+    /// on the host and on the machines, as a server does.
+    /// </summary>
+    /// <param name="items">The items.</param>
+    /// <param name="fanOut">The fan-out.</param>
+    /// <param name="patience">How long anything may take.</param>
+    /// <returns>How the job ended, and its variables.</returns>
+    public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> CancelAsync(int items, ProofFanOut fanOut, TimeSpan patience)
+    {
+        var set = await SetAsync(ProofRunDrive.Lines(items));
+        var job = Engine.Engine.Compile(Engine.ScriptOf(SCRIPT));
+        var task = Engine.Engine.ScheduleProcessing(job);
+        var ended = new TaskCompletionSource<IWitProcessingStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        task.ProcessingFinished += (_, _) => ended.SetResult(task.Status!);
+        Engine.Nodes.Asked = asked =>
+        {
+            if (Machine.Lean.Hold || asked - FirstFanOut != fanOut.Place)
+                return;
+
+            while (Machine.Lean.Started.Wait(0))
+            {
+            }
+
+            Machine.Lean.Hold = true;
+        };
+
+        task.Run(set, new ProofCheckOptionsData());
+        Assert.That(SpinWait.SpinUntil(() => Machine.Lean.Hold || ended.Task.IsCompleted, patience), Is.True);
+        Assert.That(await Machine.Lean.Started.WaitAsync(patience), Is.True, "a program of the fan-out runs");
+
+        task.Cancel();
+        Engine.Cancel();
+        return (await ended.Task.WaitAsync(patience), job.Variables);
+    }
+
+    /// <summary>
+    /// Has the programs of every machine tell the truth of a set of <see cref="ProofRunDrive.Lines"/>: the items of
+    /// <see cref="IsFalse"/> are rejected, and a comparator confirms an export when it is a true item's and the
+    /// challenge's it is held to is that item's, and no other.
+    /// </summary>
+    /// <param name="attempts">How many items stand one after another at one challenge.</param>
+    public void TellTheTruth(int attempts = 1)
+    {
+        Machine.Lean.Judge = index => IsFalse(index) ? ProofNodeLeanFake.Result(ProofCheckVerdict.Rejected, error: "linarith failed") : null;
+        Machine.Lean.Confirmation = request =>
+        {
+            var solution = Exported(request.Solution.Path, "item ");
+            var challenge = Exported(request.Challenge.Path, "challenge t");
+            var holds = solution >= 0 && !IsFalse(solution) && solution / attempts == challenge;
+            return ProofNodeLeanFake.Confirmed(request, holds ? ProofResultWords.ACCEPTED : ProofResultWords.STATEMENT_MISMATCH, ProofResultWords.COMPLETED);
+        };
+    }
+
+    /// <summary>Whether an item of a set is no proof.</summary>
+    /// <param name="index">The item.</param>
+    /// <returns>True for every seventh, from the second on.</returns>
+    public static bool IsFalse(int index)
+    {
+        return index % 7 == 1;
+    }
+
+    /// <summary>The rows that say something else than the truth, or less than that all of it is settled.</summary>
+    /// <param name="run">The documents.</param>
+    /// <returns>Each with what it says; none for a run that says it all.</returns>
+    public static IReadOnlyList<string> Untrue(ProofSettledRun run)
+    {
+        return
+        [
+            .. Enumerable.Range(0, run.Rows.Count)
+                .Where(index => IsFalse(index)
+                    ? !run.Row(index).StartsWith("ok rejected ", StringComparison.Ordinal) || !run.Row(index).EndsWith(" none none complete", StringComparison.Ordinal)
+                    : !run.Row(index).StartsWith("ok accepted ", StringComparison.Ordinal) || !run.Row(index).EndsWith(" confirmed verified complete", StringComparison.Ordinal))
+                .Select(index => $"{index}: {run.Row(index)}")
+        ];
+    }
+
     /// <summary>The fan-out a node's work is of.</summary>
     /// <param name="work">The work.</param>
     /// <returns>The fan-out.</returns>
     public ProofFanOut FanOutOf(ProofTestNodeWork work)
     {
         return ProofFanOut.ALL[work.FanOut - FirstFanOut];
+    }
+
+    /// <summary>Loses the first answer that comes back in each of some fan-outs: the machine did its work, and nothing of it arrives.</summary>
+    /// <param name="fanOuts">The fan-outs.</param>
+    public void Lose(IEnumerable<ProofFanOut> fanOuts)
+    {
+        var left = new ConcurrentDictionary<ProofFanOut, bool>(fanOuts.Select(fanOut => KeyValuePair.Create(fanOut, true)));
+        Engine.Nodes.Returned = work => Task.FromResult(left.TryRemove(FanOutOf(work), out _) ? null : work.Result);
     }
 
     /// <summary>Makes what a node returned anew, its rows as the test changes them.</summary>
@@ -145,6 +231,20 @@ internal sealed class ProofRunHost : IDisposable
         Engine.AssertNoLeak(texts);
         var nodes = Engine.Nodes.CompatibleNodes.SelectMany(node => new[] { node.NodeId.ToString("D"), node.NodeId.ToString("N") }).ToList();
         Assert.That(texts.SelectMany(text => nodes.Where(node => text.Contains(node, StringComparison.OrdinalIgnoreCase))), Is.Empty);
+    }
+
+    /// <summary>What an export of the stand-in is of: the number behind its opening; -1 for another export.</summary>
+    private static int Exported(string path, string opening)
+    {
+        var line = File.ReadLines(path).First();
+        var at = line.IndexOf("of " + opening, StringComparison.Ordinal);
+        return at >= 0 && int.TryParse(line[(at + 3 + opening.Length)..].TrimEnd('"', '}'), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : -1;
+    }
+
+    private Task<Guid> SetAsync(IEnumerable<string> lines)
+    {
+        FirstFanOut = Engine.Nodes.FanOuts + 1;
+        return Engine.Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(string.Concat(lines.Select(line => line + "\n"))), "items.jsonl");
     }
 
     #endregion
