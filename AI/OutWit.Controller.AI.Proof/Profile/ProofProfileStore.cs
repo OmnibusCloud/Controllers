@@ -30,7 +30,7 @@ internal sealed class ProofProfileStore
     private const string USE = "use";
     private const string FETCH = "fetch";
     private const string STAGING = "staging";
-    private const int KEY_SHOWN = 12;
+    private const int KEY_SHOWN = 8;
     private const int MOVES = 60;
 
     private static readonly TimeSpan MOVE_AGAIN = TimeSpan.FromMilliseconds(500);
@@ -116,8 +116,8 @@ internal sealed class ProofProfileStore
         return null;
     }
 
-    /// <summary>Removes what ended preparations left: every folder a part was made in, and the archives no part of this preparation is made from.</summary>
-    /// <param name="archives">The archives to keep.</param>
+    /// <summary>Removes what ended preparations left: every folder a part was made in, and every archive, whole or in part, that is not needed any more.</summary>
+    /// <param name="archives">The archives that are: those of the parts still to be made.</param>
     public void Tidy(IEnumerable<ProofProfileArchive> archives)
     {
         foreach (var left in Entries(STAGING))
@@ -236,7 +236,7 @@ internal sealed class ProofProfileStore
     /// <returns>The file's path.</returns>
     public string FileOf(ProofProfileArchive archive)
     {
-        return Path.Combine(Folder, FETCH, archive.Sha256[..(2 * KEY_SHOWN)]);
+        return Path.Combine(Folder, FETCH, archive.Sha256[..(3 * KEY_SHOWN)]);
     }
 
     /// <summary>How long the longest path of a part is in this store.</summary>

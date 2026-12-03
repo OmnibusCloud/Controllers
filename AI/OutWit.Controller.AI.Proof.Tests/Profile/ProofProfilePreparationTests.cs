@@ -162,7 +162,7 @@ public sealed class ProofProfilePreparationTests
             }
         };
 
-        using var second = await Preparation().RunAsync(progress, source.Token);
+        using var second = await Preparation(tools: new ProofProfileToolsFake(SAMPLE)).RunAsync(progress, source.Token);
         go.Set();
         using var whole = await first;
 
@@ -228,6 +228,22 @@ public sealed class ProofProfilePreparationTests
             if (here)
                 source.Cancel();
         }
+    }
+
+    [Test]
+    public async Task AnArchiveLeftBesideItsPartIsRemovedTest()
+    {
+        // A process that ended between the last step of a part and the removal of its archive.
+        using var first = await Preparation().RunAsync(null, CancellationToken.None);
+        File.WriteAllBytes(m_folder.In("store", "fetch", ProofProfileSample.Digest(SAMPLE.LibraryArchive)[..24]), SAMPLE.LibraryArchive);
+
+        using var second = await Preparation().RunAsync(null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.IsReady, Is.True);
+            Assert.That(Directory.GetFileSystemEntries(m_folder.In("store", "fetch")), Is.Empty);
+        });
     }
 
     #endregion

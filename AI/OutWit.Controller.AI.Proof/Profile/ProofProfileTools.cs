@@ -1,3 +1,4 @@
+using System.Globalization;
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Processes;
@@ -23,7 +24,14 @@ internal sealed class ProofProfileTools : IProofProfileTools
     public const long UNPACK_MEMORY = 4L << 30;
 
     /// <summary>The memory cap of the loop's build, of the whole tree.</summary>
-    public const long LOOP_MEMORY = 12L << 30;
+    public const long LOOP_MEMORY = 8L << 30;
+
+    /// <summary>
+    /// How many modules the loop's build compiles at once, whatever the machine's cores: each is a process
+    /// that maps Lean's own library, so the figure bounds the build's memory, and its eleven modules
+    /// take seconds either way.
+    /// </summary>
+    public const int LOOP_THREADS = 2;
 
     private const int SAID = 1024;
 
@@ -54,6 +62,7 @@ internal sealed class ProofProfileTools : IProofProfileTools
             ["LAKE_CACHE_DIR"] = "",
             ["LAKE_NO_CACHE"] = "true",
             ["LAKE_ARTIFACT_CACHE"] = "false",
+            ["LEAN_NUM_THREADS"] = LOOP_THREADS.ToString(CultureInfo.InvariantCulture),
             [ProofLeanEnvironment.LEAN_SYSROOT] = toolchain.Root
         };
         environment.Remove(ProofLeanEnvironment.LEAN_PATH);

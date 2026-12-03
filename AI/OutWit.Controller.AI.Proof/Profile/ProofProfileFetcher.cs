@@ -21,7 +21,7 @@ internal sealed class ProofProfileFetcher : IDisposable
 {
     #region Constants
 
-    private const int BUFFER = 1 << 20;
+    private const int BUFFER = 1 << 18;
     private const int REDIRECTS = 5;
 
     #endregion

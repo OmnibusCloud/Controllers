@@ -9,9 +9,9 @@ using OutWit.Controller.AI.Proof.Tests.Mock;
 namespace OutWit.Controller.AI.Proof.Tests.Profile;
 
 /// <summary>
-/// What Lean's own programs do with paths longer than Windows takes by default (259 characters):
-/// <c>lean</c> imports a compiled module, and <c>leantar</c> unpacks a packed file, at lengths up to
-/// the limit and past it. The preparation refuses a store whose longest path would pass
+/// What Lean's own programs do with paths as long as Windows takes by default (259 characters for a
+/// file, 247 for a folder) and longer: <c>lean</c> imports a compiled module, and <c>leantar</c> unpacks
+/// a packed file. The preparation refuses a store whose longest path would pass
 /// <see cref="ProofProfilePreparation.WINDOWS_LONGEST"/>; this holds that figure to what the programs do.
 /// The workflow runs it with the system's setting for long paths on and off.
 /// </summary>
@@ -22,6 +22,12 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 [Platform("Win")]
 public sealed class ProofProfilePathsRealTests
 {
+    #region Constants
+
+    private static readonly int[] LENGTHS = [200, 240, ProofProfilePreparation.WINDOWS_LONGEST, 248, 252, 256, 258, 259, 260, 300, 400];
+
+    #endregion
+
     #region Fields
 
     private ProofProfileAnswer m_answer = null!;
@@ -54,39 +60,46 @@ public sealed class ProofProfilePathsRealTests
     [Test]
     public void LeanReadsACompiledModuleUpToTheLimitTest()
     {
-        var longest = 0;
-        foreach (var length in new[] { 200, 248, ProofProfilePreparation.WINDOWS_LONGEST, ProofProfilePreparation.WINDOWS_LONGEST + 1, 300, 400 })
+        var done = new List<int>();
+        foreach (var length in LENGTHS)
         {
             var folder = Deep(length, ProofLangPrelude.MODULE + ".olean");
             File.Copy(Path.Combine(m_answer.Setup!.SearchPath[^1], ProofLangPrelude.MODULE + ".olean"), Path.Combine(folder, ProofLangPrelude.MODULE + ".olean"), overwrite: true);
             var (code, said) = Run("lean", ["Probe.lean"], new ProofLeanSetup { Root = m_answer.Setup.Root, SearchPath = [folder] }, "import " + ProofLangPrelude.MODULE + "\n");
             TestContext.Out.WriteLine($"lean, a compiled module at {length} characters: exit {code}; {said}");
-            longest = code == 0 ? length : longest;
+            if (code == 0)
+                done.Add(length);
         }
 
-        Assert.That(longest, Is.GreaterThanOrEqualTo(ProofProfilePreparation.WINDOWS_LONGEST));
+        Enough(done);
     }
 
     [Test]
     public void LeantarUnpacksUpToTheLimitTest()
     {
         var packed = Packed(out var name);
-        var longest = 0;
-        foreach (var length in new[] { 200, 248, ProofProfilePreparation.WINDOWS_LONGEST, ProofProfilePreparation.WINDOWS_LONGEST + 1, 300, 400 })
+        var done = new List<int>();
+        foreach (var length in LENGTHS)
         {
             var folder = Deep(length, name);
             var (code, said) = Run("leantar", ["-x", "-C", folder, packed], new ProofLeanSetup { Root = m_answer.Setup!.Root }, "");
             var there = File.Exists(Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar)));
             TestContext.Out.WriteLine($"leantar, its longest file at {length} characters: exit {code}, {(there ? "unpacked" : "not there")}; {said}");
-            longest = code == 0 && there ? length : longest;
+            if (code == 0 && there)
+                done.Add(length);
         }
 
-        Assert.That(longest, Is.GreaterThanOrEqualTo(ProofProfilePreparation.WINDOWS_LONGEST));
+        Enough(done);
     }
 
     #endregion
 
     #region Tools
+
+    private static void Enough(List<int> done)
+    {
+        Assert.That(LENGTHS.Where(length => length <= ProofProfilePreparation.WINDOWS_LONGEST), Is.SubsetOf(done), "every length the preparation allows");
+    }
 
     /// <summary>A folder in which a file of this name has a path of this length.</summary>
     private string Deep(int length, string name)

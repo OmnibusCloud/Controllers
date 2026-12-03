@@ -181,7 +181,7 @@ jobs:
           name: proof-mathlib
           path: builds/proof-mathlib-build-a
           compression-level: 0
-          retention-days: 30
+          retention-days: ${{ github.ref == 'refs/heads/main' && 30 || 7 }}
           if-no-files-found: error
 
       - name: The archive and the manifest are the ones pins.env pins
@@ -297,9 +297,11 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # The controller's own code on an empty folder, as on a node.
+  # The controller's own code on an empty folder, as on a node. Like the jobs above it runs on the archive
+  # as built also when a pin of the recipe is not yet what was built: its own pins are the code's.
   node:
     needs: [compare, golden]
+    if: ${{ !cancelled() && needs.golden.result == 'success' && needs.compare.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:
@@ -381,7 +383,9 @@ jobs:
           grep -q ', 0 bytes fetched$' "$RUNNER_TEMP/second.log"
           [ "$(wc -l < "$RUNNER_TEMP/second.log" | tr -d ' ')" = 1 ] || { echo "::error::the second preparation did something"; exit 1; }
           du -sk "$PROOF_PROFILE_ROOT"/parts/* || true
-          python3 -I "$TESTS/Profile/listing.py" compare "$RUNNER_TEMP/before.json" "$PROOF_PROFILE_ROOT" "$RUNNER_TEMP"
+          # The job's own temporary folder is below the home folder on Linux and macOS: this step's logs are in it.
+          python3 -I "$TESTS/Profile/listing.py" compare "$RUNNER_TEMP/before.json" "given=$PROOF_PROFILE_ROOT" "system=$RUNNER_TEMP" "system=$home/actions-runner" \
+            "system=$home/Library" "system=$tmp/com.apple.amsengagementd"
 
       - name: What the pool's program names of the machine
         if: ${{ !cancelled() }}
@@ -394,12 +398,12 @@ jobs:
 
       - name: A file of the profile cut short
         run: |
-          file="$(ls "$PROOF_PROFILE_ROOT"/parts/mathlib-*/files/.lake/build/lib/lean/Mathlib/Logic/Basic.olean)"
+          file="$(ls "$PROOF_PROFILE_ROOT"/parts/mathlib-*/files/.lake/build/lib/lean/Mathlib/Logic/Relator.olean)"
           bytes="$(wc -c < "$file" | tr -d ' ')"
           python3 -I -c "import os,sys; os.truncate(sys.argv[1], int(sys.argv[2]) - 1)" "$file" "$bytes"
           $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/repair.log"
           . "$RECIPE/pins.env"
-          grep -q "^Library: what the store held of it is not whole (.*Mathlib/Logic/Basic.olean)): it is made again" "$RUNNER_TEMP/repair.log"
+          grep -q "^Library: what the store held of it is not whole (.*Mathlib/Logic/Relator.olean)): it is made again" "$RUNNER_TEMP/repair.log"
           grep -q ", $ASSET_BYTES bytes fetched$" "$RUNNER_TEMP/repair.log"
           $PREPARE --root "$PROOF_PROFILE_ROOT" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
           [ "$(ls "$PROOF_PROFILE_ROOT/parts" | wc -l | tr -d ' ')" = 4 ]
@@ -450,3 +454,16 @@ jobs:
           [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 4 ]
           echo "== again"
           $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
+          echo "PROOF_PROFILE_ROOT=$root" >> "$GITHUB_ENV"
+
+      # The two small programs are built from the toolchain and the assembly alone: in a network of its own,
+      # which has nothing but a loopback, the build must succeed.
+      - name: The module and the pool's program built without a network
+        if: runner.os == 'Linux'
+        run: |
+          python3 -I -c "import glob,shutil,sys; [shutil.rmtree(part) for part in glob.glob(sys.argv[1] + '/parts/witproof-*') + glob.glob(sys.argv[1] + '/parts/repl-*')]" "$PROOF_PROFILE_ROOT"
+          sudo unshare --net bash -c "ip link set lo up; ! timeout 10 curl -sS https://github.com > /dev/null; exec sudo -u $(id -un) env PATH='$PATH' HOME='$HOME' DOTNET_ROOT='${DOTNET_ROOT:-}' \
+            $PREPARE --root '$PROOF_PROFILE_ROOT' --library '$PROOF_PROFILE_LIBRARY'" | tee "$RUNNER_TEMP/alone.log"
+          grep -q '^Module Build: ' "$RUNNER_TEMP/alone.log"
+          grep -q '^Loop Build: ' "$RUNNER_TEMP/alone.log"
+          grep -q '^held; .*, 0 bytes fetched$' "$RUNNER_TEMP/alone.log"

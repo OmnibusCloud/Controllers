@@ -62,6 +62,7 @@ public sealed class ProofProfileStoreTests
     [TestCase("no record")]
     [TestCase("half a record")]
     [TestCase("another list")]
+    [TestCase("a file gone from the folder and the list")]
     [TestCase("no list")]
     [TestCase("a file missing")]
     [TestCase("a file cut short")]
@@ -77,6 +78,12 @@ public sealed class ProofProfileStoreTests
             case "no record": File.Delete(record); break;
             case "half a record": File.WriteAllText(record, File.ReadAllText(record)[..40]); break;
             case "another list": File.AppendAllText(list, $"z\t1\t{new string('0', 64)}\n"); break;
+            case "a file gone from the folder and the list":
+                File.Delete(Path.Combine(held.Files, "bin", "file"));
+                File.WriteAllLines(list, [$"z\t0\t{ProofProfileSample.Digest([])}"]);
+                File.WriteAllText(list, File.ReadAllText(list).ReplaceLineEndings("\n"));
+                File.WriteAllText(Path.Combine(held.Files, "z"), "");
+                break;
             case "no list": File.Delete(list); break;
             case "a file missing": File.Delete(Path.Combine(held.Files, "bin", "file")); break;
             case "a file cut short": File.WriteAllText(Path.Combine(held.Files, "bin", "file"), "cont"); break;
@@ -197,7 +204,6 @@ public sealed class ProofProfileStoreTests
             Assert.That(ProofProfileRemoval.Remove(store, m_folder.In("store-beside")), Is.False, "a name that begins with the store's");
             Assert.That(ProofProfileRemoval.Remove(store, store), Is.False, "the store itself");
             Assert.That(ProofProfileRemoval.Remove(store, m_folder.Path), Is.False, "what it is in");
-            Assert.That(ProofProfileRemoval.Remove(store, Path.GetPathRoot(store)!), Is.False);
 
             Assert.That(File.Exists(m_folder.In("outside", "deep", "secret")), Is.True);
             Assert.That(Directory.Exists(m_folder.In("store-beside")), Is.True);

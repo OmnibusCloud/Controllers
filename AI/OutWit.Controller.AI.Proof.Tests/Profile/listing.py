@@ -1,37 +1,51 @@
 #!/usr/bin/env python3
 """What a preparation wrote outside the folder it was given.
 
-    listing.py take <listing.json> <folder>...     list every file below the folders
-    listing.py compare <listing.json> [<skip>...]  list them again and compare
+    listing.py take <listing.json> <folder>...
+    listing.py compare <listing.json> [given=<folder>...] [system=<folder>...]
 
-A file is listed by its path with its size and the time of its last change; links are listed and not
-followed. The comparison prints every file that is new or changed, and fails when there is one. A
-<skip> is a path prefix, with forward slashes, that is not compared: the folder that was given, and
-the folders the build server's own agent and system services write while a job runs. What is left
-out is printed too, by its prefix and count, so nothing is passed over in silence.
+"take" lists every file below the folders (a home, a temporary folder): its path with its size and
+the time of its last change; a link is listed and not followed. "compare" lists them again and
+prints every file that is new or changed, and fails when there is one. Not compared are the folders
+named "given", which is where the preparation may write, and the folders named "system", which the
+build server's own agent and the system's services write while any job runs; but a file in a system
+folder whose path names Lean, lake, elan, Mathlib or the controller's own is never passed over. What
+is left out is printed by its folder and count.
 
 Run with python3 -I.
 """
 
 import json
 import os
+import re
 import sys
+
+OURS = re.compile(r"(^|[^a-z])(lean|lake|elan|leantar|mathlib|witproof|repl|proof)([^a-z]|$)", re.IGNORECASE)
 
 
 def listed(folders):
     """Every file below the folders: path with forward slashes -> [size, time]."""
     found = {}
-    for folder in folders:
-        for where, inner, names in os.walk(folder, onerror=None, followlinks=False):
-            inner[:] = [name for name in inner if not os.path.islink(os.path.join(where, name))]
-            for name in names:
-                path = os.path.join(where, name)
-                try:
-                    state = os.lstat(path)
-                except OSError:
-                    continue
-                found[path.replace(os.sep, "/")] = [state.st_size, state.st_mtime_ns]
+    stack = list(folders)
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                            stack.append(entry.path)
+                            continue
+                        state = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    found[entry.path.replace(os.sep, "/")] = [state.st_size, state.st_mtime_ns]
+        except OSError:
+            continue
     return found
+
+
+def whole(folder):
+    return os.path.abspath(folder).replace(os.sep, "/").rstrip("/") + "/"
 
 
 def main():
@@ -42,25 +56,25 @@ def main():
             json.dump({"folders": folders, "files": found}, handle)
         print(f"{len(found)} files below {', '.join(folders)}")
         return 0
-    if len(sys.argv) < 3 or sys.argv[1] != "compare":
+    if len(sys.argv) < 3 or sys.argv[1] != "compare" or any(not skip.startswith(("given=", "system=")) for skip in sys.argv[3:]):
         print(__doc__, file=sys.stderr)
         return 64
 
     with open(sys.argv[2], encoding="utf-8", errors="surrogatepass") as handle:
         before = json.load(handle)
-    skips = [os.path.abspath(skip).replace(os.sep, "/") for skip in sys.argv[3:]]
+    skips = [(whole(skip.partition("=")[2]), skip.startswith("given=")) for skip in sys.argv[3:]]
     after = listed(before["folders"])
     skipped, written = {}, []
     for path, state in sorted(after.items()):
         if before["files"].get(path) == state:
             continue
-        prefix = next((skip for skip in skips if path == skip or path.startswith(skip.rstrip("/") + "/") or (skip.endswith("*") and path.startswith(skip[:-1]))), None)
-        if prefix is None:
+        folder = next((folder for folder, given in skips if path.lower().startswith(folder.lower()) and (given or not OURS.search(path[len(folder):]))), None)
+        if folder is None:
             written.append(path)
         else:
-            skipped[prefix] = skipped.get(prefix, 0) + 1
-    for prefix, count in sorted(skipped.items()):
-        print(f"not compared: {count} files new or changed under {prefix}")
+            skipped[folder] = skipped.get(folder, 0) + 1
+    for folder, count in sorted(skipped.items()):
+        print(f"not compared: {count} files new or changed in {folder}")
     for path in written:
         print(f"::error::written outside the given folder: {path} ({after[path][0]} bytes, {'changed' if path in before['files'] else 'new'})")
     print(f"{len(after)} files; {len(written)} new or changed outside the given folder")

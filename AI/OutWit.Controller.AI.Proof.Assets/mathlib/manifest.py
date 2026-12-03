@@ -65,12 +65,13 @@ def files_of(folder):
 
 
 def lines_of(folder):
-    """The manifest's lines of an unpacked environment, and the bytes of everything in it."""
+    """The manifest's lines of an unpacked environment, and the figures of everything in it."""
     files = files_of(folder)
     read = sorted(((path, size) for path, size in files if kind_of(path)), key=lambda file: file[0].encode("utf-8"))
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 1) as pool:
         digests = list(pool.map(lambda file: digest(os.path.join(folder, *file[0].split("/"))), read))
-    return [f"{path}\t{size}\t{value}\n" for (path, size), value in zip(read, digests)], sum(size for _path, size in files)
+    lines = [f"{path}\t{size}\t{value}\n" for (path, size), value in zip(read, digests)]
+    return lines, {"UNPACKED_BYTES": sum(size for _path, size in files), "UNPACKED_FILES": len(files), "UNPACKED_LONGEST": max((len(path) for path, _size in files), default=0)}
 
 
 def facts(lines):
@@ -107,7 +108,8 @@ def main():
             handle.writelines(lines)
         for name, value in facts(lines).items():
             print(f"{name}={value}")
-        print(f"UNPACKED_BYTES={everything}")
+        for name, value in everything.items():
+            print(f"{name}={value}")
         print(f"hashed in {seconds:.1f} s", file=sys.stderr)
         return 0
 
@@ -118,7 +120,7 @@ def main():
         print("listed, and not so on this machine: " + line.rstrip("\n"))
     for line in other[:20]:
         print("on this machine, and not so listed: " + line.rstrip("\n"))
-    print(f"{len(lines)} files read in {seconds:.1f} s; {len(missing)} listed and not found so, {len(other)} found and not listed so; {everything} bytes unpacked in all")
+    print(f"{len(lines)} files read in {seconds:.1f} s; {len(missing)} listed and not found so, {len(other)} found and not listed so; {everything['UNPACKED_BYTES']} bytes unpacked in all")
     return 0 if listed == lines else 1
 
 

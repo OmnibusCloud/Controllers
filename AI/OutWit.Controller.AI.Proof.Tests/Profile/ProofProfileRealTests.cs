@@ -93,7 +93,7 @@ public sealed class ProofProfileRealTests
         // The profile's files are read and Lean's are: the machine need not hold the profile for it.
         var admission = new ProofDegreeAdmission(() => new ProofDegreeMachine { Platform = ProofDegreePlatform.Linux, Cores = 4, TotalMemory = 64L << 30, AvailableMemory = 64L << 30 });
         var challenge = ProofLangSanitizer.Challenge(CHALLENGE).Value!;
-        var header = new ProofLangHeader { Imports = ["Mathlib.Logic.Basic"], MaxHeartbeats = 200_000 };
+        var header = new ProofLangHeader { Imports = ["Mathlib.Logic.Relator"], MaxHeartbeats = 200_000 };
         var item = new ProofLeanItem
         {
             Folder = Path.Combine(m_work, "small"),

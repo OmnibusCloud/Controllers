@@ -18,8 +18,13 @@ internal sealed class ProofProfilePreparation
 {
     #region Constants
 
-    /// <summary>The longest path, in characters, the programs of a Lean toolchain open on Windows.</summary>
-    public const int WINDOWS_LONGEST = 259;
+    /// <summary>
+    /// The longest path, in characters, a store may have on Windows. The programs of a Lean toolchain do
+    /// not take the system's long paths, whatever its setting: <c>lean</c> opens no file past 259
+    /// characters, and <c>leantar</c>, which writes the library's files and their folders, stops short of
+    /// that. 247 is the longest folder Windows makes without long paths, and what both take.
+    /// </summary>
+    public const int WINDOWS_LONGEST = 247;
 
     #endregion
 
@@ -102,8 +107,6 @@ internal sealed class ProofProfilePreparation
         Depth(parts);
         using var entered = await m_store.EnterAsync(() => progress?.Step(ProofProfilePartKind.Toolchain, ProofProfileStage.Wait), token).ConfigureAwait(false);
         progress?.Step(ProofProfilePartKind.Toolchain, ProofProfileStage.Look);
-        m_store.Tidy(parts.Select(part => part.Archive).OfType<ProofProfileArchive>());
-
         var held = new Dictionary<ProofProfilePartKind, ProofProfileHeld>();
         foreach (var part in parts)
         {
@@ -114,7 +117,9 @@ internal sealed class ProofProfilePreparation
                 report.Say($"{part.Kind}: what the store held of it is not whole ({problem}): it is made again");
         }
 
+        // What ended preparations left goes before the disk is asked for; an archive stays when its part is still to be made.
         var missing = parts.Where(part => !held.ContainsKey(part.Kind)).ToList();
+        m_store.Tidy(missing.Select(part => part.Archive).OfType<ProofProfileArchive>());
         var planned = Room(missing);
         progress?.Planned(planned);
         foreach (var part in missing)
@@ -162,7 +167,7 @@ internal sealed class ProofProfilePreparation
         if (longest > WINDOWS_LONGEST)
         {
             throw new ProofProfileException(ProofProfileFault.PathTooLong,
-                $"the store's folder is too deep: its own path has {m_store.Folder.Length} characters, the longest path in it would have {longest}, and Lean's programs open none past {WINDOWS_LONGEST} on Windows");
+                $"the store's folder is too deep: its own path has {m_store.Folder.Length} characters, the longest path in it would have {longest}, and Lean's programs take none past {WINDOWS_LONGEST} on Windows");
         }
     }
 
