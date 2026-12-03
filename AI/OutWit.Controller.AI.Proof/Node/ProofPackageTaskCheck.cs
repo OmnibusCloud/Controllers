@@ -132,7 +132,8 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
         ProofCheckCause[] causes, CancellationToken token)
     {
         var folder = Path.Combine(run.Folder, "pool");
-        var pool = Node.Lean.Pool(run.Setup, [.. runs.Select(index => items[index].Lean(run.Folder, run.Options, policy, 0))], new ProofPoolOptions
+        IReadOnlyList<ProofLeanItem> given = [.. runs.Select(index => items[index].Lean(run.Folder, run.Options, policy, 0))];
+        var pool = Node.Lean.Pool(run.Setup, given, new ProofPoolOptions
         {
             Degree = run.Degree,
             Folder = folder,
@@ -141,6 +142,10 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
         }, token);
         token.ThrowIfCancellationRequested();
         ProofNodeFolders.Remove(folder);
+
+        // An item the pool ran in a fresh process has written its own.
+        foreach (var item in given)
+            ProofNodeFolders.Remove(item.Folder);
 
         var kills = pool.Rows.Count(row => row.Ending is ProofPoolEnding.TimedOut or ProofPoolEnding.MemoryCapped);
         run.Tally.Killed(kills);
@@ -183,7 +188,7 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
             run.Tally.Ran(export.Check);
 
         run.Tally.Ran("", export.PeakMemory);
-        var sent = export.IsExported ? ProofExportDelivery.Send(Blobs, export, Logger, token) : null;
+        var sent = export.IsExported ? Exports.Send(export, token) : null;
         if (sent == null)
             Logger.LogWarning("Proof: item {Index} was accepted and has no export: {Outcome}: {Reason}", item.Entry.Index, export.Outcome, Why(export));
 

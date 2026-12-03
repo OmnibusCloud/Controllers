@@ -46,6 +46,7 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
         Node = node;
         Blobs = blobs;
         Logger = logger;
+        Exports = new ProofExportDelivery(blobs, logger, node.Retries);
     }
 
     #endregion
@@ -119,7 +120,7 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
         ProofPackageRules.EnsureAcceptable(package, Verifications);
         EnsureMachine();
 
-        var path = await ProofPackageTransfer.DownloadAsync(Blobs, package.EntriesBlobId, package.EntriesBytes, "a package", Logger, token).ConfigureAwait(false);
+        var path = await ProofPackageTransfer.DownloadAsync(Blobs, package.EntriesBlobId, package.EntriesBytes, "a package", Logger, token, Node.Retries).ConfigureAwait(false);
         ProofPackageRules.EnsureBlob(package, path);
         var entries = ProofPackageReader.Read<TEntry>(path, Entries, package.EntryCount, ProofPackageCodec.MAX_ENTRY_FRAME_BYTES);
         ProofPackageReader.EnsureIndices([.. entries.Select(IndexOf)], package.IndexDigest);
@@ -135,7 +136,7 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
                 throw ProofNodeFaults.Of(profile, Use);
 
             progress.Prepared();
-            if (ProofProfileDisk.Free(folder) is >= 0 and < LEAST_DISK)
+            if (Node.Free(folder) is >= 0 and < LEAST_DISK)
                 throw ProofNodeFaults.Disk();
 
             var degree = Node.Admission.Ask(Share);
@@ -144,7 +145,8 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
             run = new ProofPackageRun<TEntry>
             {
                 Package = package,
-                Options = package.Options!,
+                // The host resolved them; one that did not must not give Lean a budget of 0, which is none.
+                Options = ProofCheckOptionsRules.Resolve(package.Options!),
                 Entries = entries,
                 Setup = profile.Setup!,
                 Degree = Math.Max(1, Math.Min(degree.Degree, entries.Count)),
@@ -157,7 +159,7 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
         }
 
         var sha256 = ProofPackageCodec.HashFile(rows);
-        var blobId = await ProofPackageTransfer.UploadAsync(Blobs, rows, $"{entries.Count} rows", Logger, token).ConfigureAwait(false);
+        var blobId = await ProofPackageTransfer.UploadAsync(Blobs, rows, $"{entries.Count} rows", Logger, token, Node.Retries).ConfigureAwait(false);
         return new ProofResultBatchData
         {
             ResultsBlobId = blobId,
@@ -204,8 +206,8 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
     /// <summary>The node.</summary>
     protected ProofNode Node { get; }
 
-    /// <summary>The host's blobs.</summary>
-    protected IWitBlobService Blobs { get; }
+    /// <summary>The exports, to and from the host's blobs.</summary>
+    protected ProofExportDelivery Exports { get; }
 
     /// <summary>The node's log.</summary>
     protected ILogger Logger { get; }
@@ -221,6 +223,8 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
 
     /// <summary>What one process of the work may hold; 0: the profile.</summary>
     protected abstract long Share { get; }
+
+    private IWitBlobService Blobs { get; }
 
     #endregion
 }

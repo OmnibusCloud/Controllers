@@ -15,8 +15,17 @@ internal sealed class ProofNodeSettings
     /// <summary>Reads the machine's figures; null: the system's.</summary>
     public Func<ProofDegreeMachine>? Machine { get; init; }
 
-    /// <summary>The admission; null: the process's own, over the machine's figures.</summary>
+    /// <summary>The admission; null: one over <see cref="Machine"/> when that is given, the process's own otherwise.</summary>
     public ProofDegreeAdmission? Admission { get; init; }
+
+    /// <summary>The free bytes of a folder's disk; null: the system's word.</summary>
+    public Func<string, long>? Free { get; init; }
+
+    /// <summary>How the profile's archives are fetched; null: as a node does.</summary>
+    public ProofProfileFetchPolicy? Fetch { get; init; }
+
+    /// <summary>The waits between the attempts of a blob's transfer; null: a node's, four minutes in all.</summary>
+    public IReadOnlyList<TimeSpan>? Retries { get; init; }
 
     /// <summary>What the profile is made of; null: the pins.</summary>
     public ProofProfileSet? Set { get; init; }

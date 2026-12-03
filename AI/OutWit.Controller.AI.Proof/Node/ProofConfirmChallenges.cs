@@ -1,6 +1,4 @@
-using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Delivery;
-using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Node;
 
@@ -13,9 +11,8 @@ internal sealed class ProofConfirmChallenges
     #region Fields
 
     private readonly Dictionary<string, Held> m_held = new(StringComparer.Ordinal);
-    private readonly IWitBlobService m_blobs;
+    private readonly ProofExportDelivery m_delivery;
     private readonly string m_folder;
-    private readonly ILogger m_logger;
     private int m_files;
 
     #endregion
@@ -26,14 +23,12 @@ internal sealed class ProofConfirmChallenges
     /// Counts what the package's candidates need.
     /// </summary>
     /// <param name="exports">The challenges' exports, one a candidate.</param>
-    /// <param name="blobs">The host's blobs.</param>
+    /// <param name="delivery">Fetches them.</param>
     /// <param name="folder">The package's folder.</param>
-    /// <param name="logger">The node's log.</param>
-    public ProofConfirmChallenges(IEnumerable<ProofExportBlobData> exports, IWitBlobService blobs, string folder, ILogger logger)
+    public ProofConfirmChallenges(IEnumerable<ProofExportBlobData> exports, ProofExportDelivery delivery, string folder)
     {
-        m_blobs = blobs;
+        m_delivery = delivery;
         m_folder = folder;
-        m_logger = logger;
         foreach (var export in exports)
         {
             if (!m_held.TryGetValue(KeyOf(export), out var held))
@@ -69,7 +64,7 @@ internal sealed class ProofConfirmChallenges
             var path = Path.Combine(m_folder, $"challenge-{Interlocked.Increment(ref m_files)}.ndjson");
             try
             {
-                ProofExportDelivery.Fetch(m_blobs, export, path, m_logger, token);
+                m_delivery.Fetch(export, path, token);
             }
             catch (ProofPackageException refused)
             {

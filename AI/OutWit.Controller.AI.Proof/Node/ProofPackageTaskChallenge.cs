@@ -104,7 +104,7 @@ internal sealed class ProofPackageTaskChallenge : ProofPackageTask<ProofChalleng
     {
         var export = result.Export;
         run.Tally.Ran(ProofCheckWords.Of(result.Execution), export?.PeakMemory ?? 0);
-        var sent = export is { IsExported: true } ? ProofExportDelivery.Send(Blobs, export, Logger, token) : null;
+        var sent = export is { IsExported: true } ? Exports.Send(export, token) : null;
         if (export is { IsExported: false })
             Logger.LogWarning("Proof: challenge {Index} elaborated and has no export: {Outcome}: {Reason}", entry.Index, export.Outcome, export.Reason);
 

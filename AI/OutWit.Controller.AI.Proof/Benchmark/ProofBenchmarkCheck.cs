@@ -103,7 +103,7 @@ internal static class ProofBenchmarkCheck
     private static IReadOnlyList<ProofLeanItem> Items(string folder, int rounds)
     {
         var set = ProofBenchmarkItems.ALL;
-        var options = new ProofCheckOptionsData { HardCapSeconds = HARD_CAP_SECONDS };
+        var options = ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData { HardCapSeconds = HARD_CAP_SECONDS });
         return [.. Enumerable.Range(0, set.Count * rounds).Select(index =>
         {
             var item = set[index % set.Count];

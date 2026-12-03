@@ -60,7 +60,7 @@ internal sealed class ProofPackageTaskConfirm : ProofPackageTask<ProofConfirmEnt
     {
         var rows = new ProofConfirmRowData[run.Entries.Count];
         var policy = ProofConfirmPolicy.Of(run.Options.PermittedAxioms, run.Options.AllowNative);
-        var challenges = new ProofConfirmChallenges(run.Entries.Select(entry => entry.Challenge), Blobs, run.Folder, Logger);
+        var challenges = new ProofConfirmChallenges(run.Entries.Select(entry => entry.Challenge), Exports, run.Folder);
         ProofNodePlaces.Run(run.Entries.Count, Places(run), (index, ending) =>
         {
             var entry = run.Entries[index];
@@ -105,7 +105,7 @@ internal sealed class ProofPackageTaskConfirm : ProofPackageTask<ProofConfirmEnt
         var challenge = challenges.Get(entry.Challenge, token);
         Directory.CreateDirectory(folder);
         var solution = Path.Combine(folder, "solution.ndjson");
-        ProofExportDelivery.Fetch(Blobs, entry.Solution, solution, Logger, token);
+        Exports.Fetch(entry.Solution, solution, token);
         var request = new ProofConfirmRequest
         {
             Folder = folder,

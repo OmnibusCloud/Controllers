@@ -15,7 +15,7 @@ internal sealed class ProofPackageRun<TEntry> where TEntry : class
     /// <summary>The package's reference.</summary>
     public required ProofBatchData Package { get; init; }
 
-    /// <summary>The run's options, which the reference carries.</summary>
+    /// <summary>The run's options, which the reference carries, with the defaults in place of what was not set.</summary>
     public required ProofCheckOptionsData Options { get; init; }
 
     /// <summary>The package's entries, in its blob's order.</summary>

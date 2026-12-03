@@ -60,10 +60,12 @@ internal sealed class ProofNode
     public ProofNode(IProofProfileRoot root, ProofNodeSettings? settings = null)
     {
         Store = new ProofProfileStore(root);
-        Admission = settings?.Admission ?? ProofDegreeAdmission.Shared;
+        Admission = settings?.Admission ?? (settings?.Machine is { } machine ? new ProofDegreeAdmission(machine) : ProofDegreeAdmission.Shared);
         Lean = settings?.Lean ?? new ProofNodeLean(Admission);
         Machine = settings?.Machine ?? ProofDegreeMachine.Current;
-        m_preparation = new ProofProfilePreparation(settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current), Store, new ProofProfileFetcher(), settings?.Tools);
+        Free = settings?.Free ?? ProofProfileDisk.Free;
+        Retries = settings?.Retries;
+        m_preparation = new ProofProfilePreparation(settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current), Store, new ProofProfileFetcher(settings?.Fetch), settings?.Tools, settings?.Free);
     }
 
     #endregion
@@ -189,6 +191,12 @@ internal sealed class ProofNode
 
     /// <summary>Reads the machine's figures now.</summary>
     public Func<ProofDegreeMachine> Machine { get; }
+
+    /// <summary>The free bytes of a folder's disk; below 0 when the system does not say.</summary>
+    public Func<string, long> Free { get; }
+
+    /// <summary>The waits between the attempts of a blob's transfer; null: the transfer's own.</summary>
+    public IReadOnlyList<TimeSpan>? Retries { get; }
 
     /// <summary>What the node runs of the toolchain on a package's entries.</summary>
     public IProofNodeLean Lean { get; }

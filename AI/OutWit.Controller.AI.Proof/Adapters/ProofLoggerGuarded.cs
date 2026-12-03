@@ -21,6 +21,9 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// here safe whatever the logger does is that it is caught: a logger that breaks under two
 /// writers loses the line, and never the package.
 /// </para>
+/// <para>
+/// An exception is logged without the folders its words name (<see cref="ProofLoggedException"/>).
+/// </para>
 /// </summary>
 internal sealed class ProofLoggerGuarded : ILogger
 {
@@ -90,7 +93,7 @@ internal sealed class ProofLoggerGuarded : ILogger
         {
             try
             {
-                m_logger.Log(logLevel, eventId, state, exception, formatter);
+                m_logger.Log(logLevel, eventId, state, exception == null ? null : ProofLoggedException.Of(exception), formatter);
             }
             catch (Exception)
             {
