@@ -152,7 +152,7 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     public ProofChallengeResult Challenge(ProofLeanSetup setup, ProofChallengeRequest request, CancellationToken token)
     {
         Challenges.Enqueue(request);
-        var result = Run(0, token, () => Judge?.Invoke(IndexOf(request.Folder)) ?? Result(ProofCheckVerdict.Accepted));
+        var result = Run(0, token, () => (Challenged != null ? Challenged(request) : Judge?.Invoke(IndexOf(request.Folder))) ?? Result(ProofCheckVerdict.Accepted));
         Directory.CreateDirectory(request.Folder);
         return new ProofChallengeResult
         {
@@ -302,6 +302,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
 
     /// <summary>What an item or a challenge comes to, by its index; null: accepted.</summary>
     public Func<int, ProofCheckResult?>? Judge { get; set; }
+
+    /// <summary>What a challenge comes to, when that is not for <see cref="Judge"/> to say: a whole run numbers its challenges anew.</summary>
+    public Func<ProofChallengeRequest, ProofCheckResult?>? Challenged { get; set; }
 
     /// <summary>What a confirmation comes to; null: confirmed.</summary>
     public Func<ProofConfirmRequest, ProofConfirmResult>? Confirmation { get; set; }

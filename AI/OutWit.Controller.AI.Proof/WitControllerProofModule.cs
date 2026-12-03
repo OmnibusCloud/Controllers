@@ -17,9 +17,11 @@ namespace OutWit.Controller.AI.Proof;
 /// toolchain's comparator (<c>Proof.ConfirmBatch</c>), makes the pinned profile ready ahead of a run
 /// (<c>Proof.PrepareProfile</c>), says what it carries (<c>Proof.RuntimeDiagnostics</c>), and measures the
 /// node for the allocator. On the host it says what an item set comes to before a run (<c>Proof.Preflight</c>),
-/// makes the packages a run sends first (<c>Proof.Split</c>), plans the preparation of a pool
-/// (<c>Proof.PlanPreparations</c>) and writes what the controller can do as a document
-/// (<c>Proof.Capabilities</c>). What settles a run is not in this version.
+/// plans the preparation of a pool (<c>Proof.PlanPreparations</c>), writes what the controller can do as a
+/// document (<c>Proof.Capabilities</c>), and runs a <c>check</c>: it makes the packages of each fan-out
+/// (<c>Proof.Split</c>, <c>Proof.Plan</c>), takes in what came back (<c>Proof.Take</c>), settles the run and hands
+/// out its documents (<c>Proof.Settle</c>, <c>Proof.Collect</c>). The <c>replay</c> of a built project is not in
+/// this version.
 /// </summary>
 [WitPluginManifest(ControllerBuildInfo.NAME, Version = ControllerBuildInfo.VERSION)]
 [WitPluginDependency("Variables", MinimumVersion = "1.0.0")]
