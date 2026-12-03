@@ -60,12 +60,12 @@ internal sealed class ProofRunDrive
     /// <returns>The ledger.</returns>
     public async Task<Guid> RunAsync(Guid items, ProofFanOut? last = null)
     {
-        Run = await m_rig.BeginAsync(items);
+        await Step("Begin", async () => Run = await m_rig.BeginAsync(items));
         foreach (var fanOut in ProofFanOut.ALL.Take((last ?? ProofFanOut.ALL[^1]).Place + 1))
         {
-            Sent[fanOut] = fanOut == ProofFanOut.ITEMS
+            await Step(fanOut == ProofFanOut.ITEMS ? "Split" : $"Plan {fanOut.Word}", async () => Sent[fanOut] = fanOut == ProofFanOut.ITEMS
                 ? (await ProofSplit.RunAsync(await m_rig.Blobs.GetLocalPathAsync(items), m_rig.Options, m_rig.Blobs, m_rig.Folder)).Packages
-                : await ProofPlan.RunAsync(Run, fanOut, m_rig.Call);
+                : await ProofPlan.RunAsync(Run, fanOut, m_rig.Call));
             Sections[fanOut] = await AnswerAsync(fanOut, Sent[fanOut]);
         }
 
@@ -143,7 +143,7 @@ internal sealed class ProofRunDrive
                         entry, package.Ticket, m_rig.Options)),
                     ProofPackageKind.Confirmations => await RowsAsync<ProofConfirmEntryData, ProofConfirmRowData>(fanOut, package, entry => ProofRunRecords.Confirm(Confirm(fanOut, entry, copy) ?? "y", entry,
                         package.Ticket)),
-                    _ => await RowsAsync<ProofItemData, ProofCheckRowData>(fanOut, package, item => ProofRunRecords.Check(Item(fanOut, item.Index, copy) ?? $"a{item.Index}", item, package.Ticket))
+                    _ => await RowsAsync<ProofItemData, ProofCheckRowData>(fanOut, package, item => Row(fanOut, item, copy, package.Ticket))
                 };
 
                 results.Add(IsBound ? ProofRunRig.Bound(package, result) : result);
@@ -154,8 +154,18 @@ internal sealed class ProofRunDrive
             results = [.. results.OrderBy(_ => arrival.Next())];
 
         Returned[fanOut] = results;
-        (Run, var section) = await m_rig.TakeAsync(Run, fanOut, packages, results);
+        ProofLedgerSectionData section = null!;
+        await Step($"Take {fanOut.Word}", async () => (Run, section) = await m_rig.TakeAsync(Run, fanOut, packages, results));
         return section;
+    }
+
+    private ProofCheckRowData Row(ProofFanOut fanOut, ProofItemData item, int copy, string ticket)
+    {
+        var row = ProofRunRecords.Check(Item(fanOut, item.Index, copy) ?? $"a{item.Index}", item, ticket);
+        if (Message.Length > 0 && row.Row.Error is { } error)
+            error.Message = Message;
+
+        return row;
     }
 
     private Task<ProofResultBatchData> RowsAsync<TEntry, TRow>(ProofFanOut fanOut, ProofBatchData package, Func<TEntry, TRow> row) where TEntry : class where TRow : class
@@ -166,6 +176,9 @@ internal sealed class ProofRunDrive
     #endregion
 
     #region Properties
+
+    /// <summary>What runs each of the server's activities, told its name: a test can measure them.</summary>
+    public Func<string, Func<Task>, Task> Step { get; set; } = (_, work) => work();
 
     /// <summary>The machines of the pool: a package goes to as many of them as it is asked for, or to all.</summary>
     public int Machines { get; set; } = 3;
@@ -178,6 +191,9 @@ internal sealed class ProofRunDrive
 
     /// <summary>What a machine answers to an item: the fan-out, the index, which of the package's machines it is; null: honest.</summary>
     public Func<ProofFanOut, int, int, string?> Item { get; set; } = (_, _, _) => null;
+
+    /// <summary>The message of every error; empty: a short one.</summary>
+    public string Message { get; set; } = "";
 
     /// <summary>What a machine answers to a challenge.</summary>
     public Func<ProofChallengeEntryData, int, string?> Challenge { get; set; } = (_, _) => null;
