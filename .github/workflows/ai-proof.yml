@@ -25,11 +25,12 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 #
 # The job "texts" reads Lean texts that are never committed, without running Lean: the 646
 # golden check items, rebuilt from the pinned file of a public dataset to the hashes of a
-# committed list, each sanitized and assembled; every .lean file of Mathlib at the commit of
-# the pins, read by the lexer and cut by the splitter; and the sources Mathlib is built from
-# (Lean's own and every package of Mathlib's manifest, each at its pinned commit), read for the
-# hash commands they declare and the files that start a process or reach the network. The log
-# states what each reading counted.
+# committed list, each sanitized and assembled, and read together as the item set a lab would
+# send, whose preflight stands whole in the log; every .lean file of Mathlib at the commit of the
+# pins, read by the lexer and cut by the splitter; and the sources Mathlib is built from (Lean's
+# own and every package of Mathlib's manifest, each at its pinned commit), read for the hash
+# commands they declare and the files that start a process or reach the network. The log states
+# what each reading counted.
 #
 # The jobs "lean" run Lean itself, on Linux and on Windows, in three parts on each, each a job of
 # its own under 90 minutes, on the official Lean release and Mathlib of the check profile
@@ -95,6 +96,12 @@ on:
       - 'global.json'
       - '.github/workflows/ai-proof.yml'
 
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
+# main have a group each and never end one another.
+concurrency:
+  group: ai-proof-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # The jobs read the repository and nothing else: they build and test, and publish nothing.
 permissions:
   contents: read
@@ -140,6 +147,29 @@ jobs:
         shell: bash
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
+      # The scripts package: the bundled scripts and the consumer's targets, nothing else; and a project that
+      # takes the package has the scripts in its @Scripts folder, where a server reads them.
+      - name: The scripts package, and a project that takes it
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          scripts=AI/OutWit.Controller.AI.Proof/Scripts
+          feed="$RUNNER_TEMP/proof-scripts"
+          dotnet pack AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj -c Release -o "$feed"
+          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/ProofPreflight.wit', 'content/scripts/ProofPrepareProfile.wit', 'content/scripts/ProofRuntimeDiagnostics.wit', 'build/OutWit.Controller.AI.Proof.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$feed"/OutWit.Controller.AI.Proof.Scripts.*.nupkg
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj)"
+          consumer="$RUNNER_TEMP/proof-consumer"
+          mkdir -p "$consumer"
+          cat > "$consumer/Consumer.csproj" << EOF
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+            <ItemGroup><PackageReference Include="OutWit.Controller.AI.Proof.Scripts" Version="[$version]" /></ItemGroup>
+          </Project>
+          EOF
+          echo "<configuration><packageSources><clear /><add key=\"local\" value=\"$feed\" /></packageSources></configuration>" > "$consumer/nuget.config"
+          NUGET_PACKAGES="$RUNNER_TEMP/proof-consumer-packages" dotnet build "$consumer/Consumer.csproj" -c Release
+          diff -r "$scripts" "$consumer/bin/Release/net10.0/@Scripts"
+
       # Everything but the real exports, the real texts and Lean, which have jobs of their own below.
       # The log states what the fuzzes reached and how long the measured tests took on this platform.
       - name: Test
@@ -159,7 +189,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest TheReaderSaysOfEveryGoldenItemWhatTheLanguageLayerSaysTest ThePreflightOfTheGoldenItemsIsWhatARunWouldMakeOfThemTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheAxiomsOfTheProfileAreThePinnedOnesTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -291,8 +321,8 @@ jobs:
           dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=Golden|Category=Sources" --logger "console;verbosity=detailed" | tee "$log"
           total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
-          if [ "${total:-0}" -ne 3 ] || [ "${passed:-0}" != "$total" ]; then
-            echo "::error::the filter Category=Golden|Category=Sources ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the three, and run every one"
+          if [ "${total:-0}" -ne 5 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=Golden|Category=Sources ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the five, and run every one"
             exit 1
           fi
 

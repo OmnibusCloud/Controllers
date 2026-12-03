@@ -35,6 +35,9 @@ public sealed class ProofJobDocumentsTests
         Converters = { new JsonStringEnumConverter() }
     };
 
+    /// <summary>The verifications of a check run, none of which has a cap of its own.</summary>
+    private static readonly string[] CHECK_VERIFICATIONS = [ProofResultWords.CHECK, ProofResultWords.CONFIRM, ProofResultWords.RECHECK];
+
     private static readonly IReadOnlyDictionary<string, Type> PUBLISHED = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
         ["proof.checkOptions@1"] = typeof(ProofCheckOptionsData),
@@ -74,9 +77,16 @@ public sealed class ProofJobDocumentsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(definitions.GetProperty(nameof(ProofConfirm)).GetProperty("enum").EnumerateArray().Select(word => word.GetString()), Is.EqualTo(ProofRunWords.CONFIRM));
-            Assert.That(definitions.GetProperty(nameof(ProofStages)).GetProperty("enum").EnumerateArray().Select(word => word.GetString()), Is.EqualTo(ProofRunWords.STAGES));
+            Assert.That(Words(nameof(ProofConfirm)), Is.EqualTo(ProofRunWords.CONFIRM));
+            Assert.That(Words(nameof(ProofStages)), Is.EqualTo(ProofRunWords.STAGES));
+            Assert.That(Words(nameof(ProofForm)), Is.EqualTo(ProofRunWords.FORMS));
+            Assert.That(Words(nameof(ProofProfileState)), Is.EqualTo(ProofRunWords.PROFILE_STATES));
+            Assert.That(Words(nameof(ProofCapState)), Is.EquivalentTo(ProofRunWords.CAP_STATES));
+            Assert.That(Words(nameof(ProofCapVerification)), Is.EqualTo(ProofResultWords.VERIFICATIONS.Except(CHECK_VERIFICATIONS)));
         });
+        return;
+
+        IEnumerable<string?> Words(string type) => definitions.GetProperty(type).GetProperty("enum").EnumerateArray().Select(word => word.GetString());
     }
 
     #endregion
@@ -150,6 +160,20 @@ public sealed class ProofJobDocumentsTests
     #endregion
 
     #region Value Document Tests
+
+    [TestCase("\"form\": \"export\"", true)]
+    [TestCase("\"form\": \"exported\"", false)]
+    [TestCase("\"stages\": \"fast\"", true)]
+    [TestCase("\"stages\": \"\"", false)]
+    [TestCase("\"profileState\": \"to_make\"", true)]
+    [TestCase("\"profileState\": \"made\"", false)]
+    [TestCase("\"caps\": [{\"verification\": \"export_compiled\", \"state\": \"resolved\"}]", true)]
+    [TestCase("\"caps\": [{\"verification\": \"check\"}]", false)]
+    [TestCase("\"caps\": [{\"state\": \"pending\"}]", false)]
+    public void APreflightsWordIsOneOfItsTypeTest(string member, bool isWord)
+    {
+        Assert.That(() => Read<ProofReplayPreflightData>($"{{{member}}}"), isWord ? Throws.Nothing : Throws.InstanceOf<JsonException>());
+    }
 
     [Test]
     public void ThePreflightsAndTheDiagnosticsReadBackWholeTest()
@@ -285,7 +309,8 @@ public sealed class ProofJobDocumentsTests
         return JsonSerializer.Deserialize<T>(json, DOOR)!;
     }
 
-    private static string ValueDocument(ModelBase value)
+    /// <summary>A value of a published type as a document of the platform carries it.</summary>
+    internal static string ValueDocument(ModelBase value)
     {
         var type = PUBLISHED.Single(published => published.Value == value.GetType()).Key;
         return $"{{\"schemaVersion\":1,\"kind\":\"document\",\"type\":\"{type}\",\"value\":{JsonSerializer.Serialize(value, value.GetType(), DOOR)}}}";
@@ -328,6 +353,7 @@ public sealed class ProofJobDocumentsTests
         [
             CheckOptions(),
             ReplayOptions(),
+            ProofExamplesTests.Preflight(),
             new ProofCheckPreflightData
             {
                 Runnable = true, Rows = 5, Accepted = 4, Refused = 1, BytesRead = 598, BytesReadSha256 = ProofDocumentSamples.Digest("set"), Challenges = 4,
@@ -337,12 +363,17 @@ public sealed class ProofJobDocumentsTests
             },
             new ProofReplayPreflightData
             {
-                Runnable = false, Form = "export", Stages = "full", ManifestProblems = ["'lean' must be 4.35.0 or later"], BlobBytes = 80_948_380, BlobSha256Matches = true,
+                Runnable = false, Form = ProofForm.Compiled, Stages = ProofStages.Both, ManifestProblems = ["'lean' must be 4.35.0 or later"], BlobBytes = 80_948_380, BlobSha256Matches = true,
                 MetaLine = "lean4export 3.1.0", ChallengeRefusals = [refusal], OptionProblems = [], Theorems = ["Marton.pfr_conjecture"], PermittedAxioms = ["propext"],
-                AllowNative = false, ProfileId = "lean-4.36.0-mathlib-fc4f59e5", ProfileState = "pinned",
-                Caps = [new ProofCapData { Verification = "compare", State = "resolved", MemoryBytes = 2L << 30, WallSeconds = 725, Machines = 3 }, new ProofCapData { Verification = "kernel", State = "pending_artifacts" }],
+                AllowNative = false, ProfileId = "lean-4.36.0-mathlib-fc4f59e5", ProfileState = ProofProfileState.Pinned,
+                Caps =
+                [
+                    new ProofCapData { Verification = ProofCapVerification.Compare, State = ProofCapState.Resolved, MemoryBytes = 2L << 30, WallSeconds = 725, Machines = 3 },
+                    new ProofCapData { Verification = ProofCapVerification.Kernel, State = ProofCapState.PendingArtifacts }
+                ],
                 Messages = ["A sentence."]
             },
+            new ProofReplayPreflightData { ManifestProblems = ["the manifest is not a JSON object"], PermittedAxioms = ["propext"], Messages = ["A sentence."] },
             new ProofRuntimeDiagnosticsData
             {
                 ControllerVersion = "1.0.0", Platform = "linux-x64", ToolchainsHeld = ["4.36.0"], ProfilesHeld = ["lean-4.36.0-mathlib-fc4f59e5"], FreeDiskBytes = 100L << 30,

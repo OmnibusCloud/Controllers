@@ -22,9 +22,10 @@ the controller's module on Lean's search path, and reads three variables of its 
                      "gaps": [[start, end]], "errors": [[at, message]]}, every place a byte of the
                      text's UTF-8; a gap is what Lean skips between two tokens
   WIT_TOKENS_TABLES  the file it writes the tables to: {"tokens": [...], "commands": [...],
-                     "kinds": {...}}: every token of the environment's table, the first tokens of
-                     the parsers of the category `command`, and the kinds of syntax those parsers
-                     make, by their first token
+                     "kinds": {...}, "axioms": [...]}: every token of the environment's table, the
+                     first tokens of the parsers of the category `command`, the kinds of syntax
+                     those parsers make, by their first token, and the axioms of the environment
+                     a theorem can rest on
 
 A kind is `atom`, `ident`, `str`, `num`, `char`, `name`, `scientific`, `doc` (a documentation
 comment, opening to closing) or `piece` (a piece of an interpolated string).
@@ -153,13 +154,21 @@ def commandStarts (env : Environment) : Array (Prod String (Array String)) := Id
       starts := starts.push (key.toString (escape := false), kinds.toList.toArray.map (fun pair => pair.1.toString))
   return starts
 
-/-- The tables of the environment: every token, and the first tokens of the parsers of commands with their kinds. -/
+/-- The axioms a theorem can rest on: every axiom of the environment that is not marked unsafe. -/
+def axioms (env : Environment) : Array String :=
+  env.constants.fold (fun (acc : Array String) (name : Name) (info : ConstantInfo) =>
+    match info with
+    | Lean.ConstantInfo.axiomInfo value => if value.isUnsafe then acc else acc.push (name.toString (escape := false))
+    | _ => acc) #[]
+
+/-- The tables of the environment: every token, the first tokens of the parsers of commands with their kinds, and the axioms. -/
 def tables (env : Environment) : Json :=
   let all := (getTokenTable env).findPrefix ""
   let starts := commandStarts env
   Json.mkObj [("tokens", Json.arr (all.map Json.str)),
     ("commands", Json.arr (starts.map (fun entry => Json.str entry.1))),
-    ("kinds", Json.mkObj (starts.toList.map (fun entry => (entry.1, Json.arr (entry.2.map Json.str)))))]
+    ("kinds", Json.mkObj (starts.toList.map (fun entry => (entry.1, Json.arr (entry.2.map Json.str))))),
+    ("axioms", Json.arr ((axioms env).map Json.str))]
 
 def run : CoreM Unit := do
   let input := (<- IO.getEnv "WIT_TOKENS_IN").getD ""

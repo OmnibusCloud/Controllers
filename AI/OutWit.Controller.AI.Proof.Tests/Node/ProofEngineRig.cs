@@ -19,8 +19,11 @@ internal sealed class ProofEngineRig : IDisposable
 {
     #region Constants
 
-    /// <summary>The in-process nodes of the rig.</summary>
+    /// <summary>The in-process nodes of a rig that is told no other number.</summary>
     public const int NODES = 2;
+
+    /// <summary>The folder of the scripts the controller comes with.</summary>
+    public const string SCRIPTS = "AI/OutWit.Controller.AI.Proof/Scripts";
 
     private const string CHECK = "Job:ProofCheckShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package); }";
     private const string EXPORT = "Job:ProofExportShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.ChallengeExport(package); }";
@@ -34,14 +37,15 @@ internal sealed class ProofEngineRig : IDisposable
 
     /// <summary>Starts the engine and its nodes.</summary>
     /// <param name="root">The folder of everything the host has: the blobs, and the temp storage, where the store of profiles lies.</param>
-    public ProofEngineRig(string root)
+    /// <param name="nodes">The in-process nodes.</param>
+    public ProofEngineRig(string root, int nodes = NODES)
     {
         Root = root;
         Modules = ProofRigModules.Stage("engine", ProofRigModules.ENGINE);
         Temp = new ProofTestTempStorage(TempOf(root));
         Blobs = new ProofTestBlobService(Path.Combine(root, "blobs"));
         Node.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: Configure);
-        Nodes = new ProofTestNodesManager(Node, NODES);
+        Nodes = new ProofTestNodesManager(Node, nodes);
         Engine.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: services =>
         {
             Configure(services);
@@ -130,6 +134,16 @@ internal sealed class ProofEngineRig : IDisposable
     {
         foreach (var job in Nodes.Jobs.Keys)
             Node.Cancel(job);
+    }
+
+    /// <summary>Runs one of the scripts the controller comes with, read from its folder, to its end.</summary>
+    /// <param name="name">The script's name, without its ending.</param>
+    /// <param name="parameters">The job's parameters.</param>
+    /// <returns>How the job ended, and its variables.</returns>
+    public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> ScriptAsync(string name, params object[] parameters)
+    {
+        var job = Engine.Compile(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit")));
+        return (await Engine.ScheduleAndWaitAsync(job, parameters), job.Variables);
     }
 
     /// <summary>Holds what came back, and everything the nodes logged, to naming no folder, no user and no machine.</summary>

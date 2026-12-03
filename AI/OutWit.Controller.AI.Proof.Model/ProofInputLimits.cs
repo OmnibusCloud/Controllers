@@ -15,8 +15,15 @@ public static class ProofInputLimits
     /// <summary>The most items of a <c>check</c> set: the item after this one is refused, and the set is cut there.</summary>
     public const int ITEMS = 1_000_000;
 
-    /// <summary>The most bytes of one line of a <c>check</c> set: 16 MiB.</summary>
+    /// <summary>The most bytes of one line of a <c>check</c> set, its line end not counted: 16 MiB.</summary>
     public const int ITEM_LINE_BYTES = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// The most bytes of a <c>check</c> set, every byte counted: 4 GiB. The line inside which the set
+    /// passes it is refused, and the set is cut there. A run's host reads the set whole several times and
+    /// holds every text to the language layer each time; 4 GiB is a million items of 4 KiB each.
+    /// </summary>
+    public const long ITEM_SET_BYTES = 4L * 1024 * 1024 * 1024;
 
     /// <summary>The most characters of an item's id.</summary>
     public const int ID_CHARACTERS = 64;

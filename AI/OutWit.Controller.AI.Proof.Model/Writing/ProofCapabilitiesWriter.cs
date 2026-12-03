@@ -195,6 +195,7 @@ public static class ProofCapabilitiesWriter
 
         writer.WriteStartObject("items");
         writer.WriteNumber("rows", ProofInputLimits.ITEMS);
+        writer.WriteNumber("set_bytes", ProofInputLimits.ITEM_SET_BYTES);
         writer.WriteNumber("line_bytes", ProofInputLimits.ITEM_LINE_BYTES);
         writer.WriteNumber("id_characters", ProofInputLimits.ID_CHARACTERS);
         writer.WriteNumber("challenge_bytes", ProofLangLimits.CHALLENGE_BYTES);
@@ -267,7 +268,11 @@ public static class ProofCapabilitiesWriter
             writer.WriteNumber(id, count);
 
         writer.WriteEndObject();
-        ProofJsonOut.Counts(writer, "with_cap_free", CAP_CLASSES, pool.WithCapFree);
+        if (pool.WithCapFree is null)
+            writer.WriteNull("with_cap_free");
+        else
+            ProofJsonOut.Counts(writer, "with_cap_free", CAP_CLASSES, pool.WithCapFree);
+
         writer.WriteEndObject();
     }
 

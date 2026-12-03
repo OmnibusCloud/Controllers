@@ -8,8 +8,9 @@ what each document means, what a lab can rely on, and when a run is alarming. Th
 this page are the contract of the documents; the capabilities document (`proof-capabilities/1`)
 states the same figures and words for a form that has no run.
 
-The documents' contracts, their writers and the job document types exist; the activities and the
-scripts that run a job do not yet.
+The documents' contracts, their writers, the job document types and what comes before a run exist: the
+scripts `ProofPreflight`, `ProofPrepareProfile` and `ProofRuntimeDiagnostics`, the last of which gives the
+capabilities document. What runs a job does not yet.
 
 ## Contents
 
@@ -83,6 +84,7 @@ sandbox.
 | What | Limit |
 |---|---|
 | Items of a check set | 1,000,000 |
+| A check set | 4 GiB |
 | A line of a check set | 16 MiB |
 | An item's id | 1 to 64 of `A-Z a-z 0-9 . _ -` |
 | An item's challenge | 16 KiB of UTF-8 |
@@ -162,5 +164,10 @@ replay takes (4.35.0, its profile made on demand); the kernels with the verifica
 and its threads; the defaults and the ceilings of both options as numbers; the limits of section
 4; the caps' figures; every list of section 6; per activity the least memory a node must report,
 and the priority the controller's processes run at (below normal); the unit of a node's benchmark;
-the platforms; and, when the server can say, the pool in totals: the nodes that run Proof, those
-that hold each profile, and those with each class of cap free. Never a node.
+the platforms; and, when the server can say, the pool in totals (`pool`, null otherwise): the nodes that
+run Proof, which are those that can confirm; those that hold each profile, which are those that measured
+themselves on it; and those with each class of cap free, null when the server does not know how much of
+them is free. Never a node.
+
+`Proof.Capabilities` writes it on the host, for the script `ProofRuntimeDiagnostics`. In this version
+`kernels` names Lean's alone, and `with_cap_free` is null.

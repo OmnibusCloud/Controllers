@@ -88,6 +88,7 @@ on:
           - OutWit.Controller.AI.Verify.Scripts
           - OutWit.Controller.AI.Corpus.Scripts
           - OutWit.Controller.AI.Smt.Scripts
+          - OutWit.Controller.AI.Proof.Scripts
           # Tools
           - OutWit.Controller.Pack
       pushToNuGet:

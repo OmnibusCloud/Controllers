@@ -108,7 +108,7 @@ public sealed partial class ProofRefusalData : ModelBase
     [MemoryPackOrder(4)]
     public string Construct { get; set; } = "";
 
-    /// <summary>The code of the rule (one of <see cref="ProofRefusalCodes.All"/>). Empty on an object nothing has filled.</summary>
+    /// <summary>The code of the rule (one of <see cref="ProofRunRefusals.SANITIZER_CODES"/>). Empty on an object nothing has filled.</summary>
     [ToString]
     [MemoryPackOrder(5)]
     public string Code { get; set; } = "";

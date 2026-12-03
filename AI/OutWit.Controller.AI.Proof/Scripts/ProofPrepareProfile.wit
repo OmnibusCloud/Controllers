@@ -1,0 +1,5 @@
+Job:ProofPrepareProfile(String:profile)
+{
+    StringCollection:machines = Proof.PlanPreparations(profile);
+    ProofPreparationCollection:result = Grid.ForEach(machine in machines) => Proof.PrepareProfile(machine);
+}

@@ -17,10 +17,10 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # The node's part is proven by the jobs "node": on Linux, Windows and macOS the controller's own code
 # prepares the profile from an empty folder, as a node does, and the log states the bytes, the files,
 # the seconds and the memory of each step. Lean comes from its release by the controller's pins. The
-# library's archive comes, while its release does not exist, from this run's own artifact through a
-# server on the loopback address: the address is the only thing that is another, and the bytes are
-# held to the controller's pins of the SHA-256, the size and the manifest as a node's are. Then a
-# second preparation must fetch and build nothing; a file that is cut short must be found and its
+# library's archive comes from this run's own artifact through a server on the loopback address, so
+# that an archive is proven before it is released: the address is the only thing that is another, and
+# the bytes are held to the controller's pins of the SHA-256, the size and the manifest as a node's are.
+# Then a second preparation must fetch and build nothing; a file that is cut short must be found and its
 # part made again, once; a process killed in the middle of the fetch, of the unpacking and of the
 # build must leave a store the next one finishes; and nothing may be written outside the folder that
 # was given. On Linux and Windows twenty golden items run on the fresh path and on the pool with the
@@ -35,7 +35,9 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # have; a cancel in the middle must leave no process. On those and on macOS, where the runner cannot hold
 # the library, the toolchain's comparator judges two exports with nothing on its path but the toolchain and
 # the controller's own small program, and the machine's benchmark gives its rate. The log states how long
-# each activity took on each platform.
+# each activity took on each platform, and how much smaller the exports are as they travel. The one on
+# Linux ends with a profile prepared from an empty folder with nothing given, from the addresses the
+# controller has: the library's archive from its release, when the release of the pinned one exists.
 #
 # The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
 # is not a required check.
@@ -575,4 +577,23 @@ jobs:
             [ "${passed:-0}" = "$2" ] || { echo "::error::the filter $1 passed ${passed:-no} test(s), not $2"; exit 1; }
           }
           run LeanNodeSmall 3
-          if [ "$GOLDEN" = true ]; then run LeanNodeGolden 6; fi
+          if [ "$GOLDEN" = true ]; then run LeanNodeGolden 7; fi
+
+      # Every other preparation is given the library as a file of this run. Here nothing is given: what is
+      # fetched is what a node fetches, from where a node fetches it. A pull request that moves the pins has
+      # no release yet. GitHub answers for a released file with the place it lies at (302) and for one there
+      # is not with 404; another answer says nothing about the release, and fails.
+      - name: A profile from the controller's own addresses alone
+        if: matrix.platform == 'linux-x64'
+        run: |
+          . "$RECIPE/pins.env"
+          address="https://github.com/OmnibusCloud/Controllers/releases/download/$ASSET_RELEASE/$ASSET_FILE"
+          answer="$(curl -sS -I -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 10 --max-time 60 "$address")"
+          case "$answer" in
+            302) ;;
+            404) echo "$ASSET_RELEASE is not released: there is nothing to fetch yet"; exit 0 ;;
+            *) echo "::error::$address answers $answer, which is neither a released file nor none"; exit 1 ;;
+          esac
+          root="$RUNNER_TEMP/released"
+          [ ! -e "$root" ]
+          dotnet "$TESTS/bin/Release/net10.0/OutWit.Controller.AI.Proof.Tests.dll" prepare --root "$root"

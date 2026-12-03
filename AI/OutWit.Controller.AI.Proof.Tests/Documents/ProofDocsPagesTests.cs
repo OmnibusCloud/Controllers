@@ -135,6 +135,7 @@ public sealed class ProofDocsPagesTests
         Assert.That(limits, Is.EqualTo(new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Items of a check set"] = Number(ProofInputLimits.ITEMS),
+            ["A check set"] = $"{ProofInputLimits.ITEM_SET_BYTES >> 30} GiB",
             ["A line of a check set"] = Mebibytes(ProofInputLimits.ITEM_LINE_BYTES),
             ["An item's id"] = $"1 to {ProofInputLimits.ID_CHARACTERS} of `A-Z a-z 0-9 . _ -`",
             ["An item's challenge"] = $"{ProofLangLimits.CHALLENGE_BYTES / 1024} KiB of UTF-8",

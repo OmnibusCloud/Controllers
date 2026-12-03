@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Model.Lang;
+using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
@@ -13,7 +14,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 /// reviewed lines of <c>Lean/Real/table-exceptions.tsv</c>, with its reason. A line whose reason
 /// starts with <c>gap:</c> is a token the layer's tables lack and should hold: those are printed
 /// apart, and the test fails on any, so the layer's tables lack no token of the profile. What the
-/// layer holds and the profile lacks is printed. Runs on Linux with the reading of the tokens.
+/// layer holds and the profile lacks is printed. The axioms of the same environment are held to the
+/// controller's pinned list, which a run's axiom policy is checked by. Runs on Linux with the reading
+/// of the tokens.
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
@@ -81,6 +84,19 @@ public sealed class ProofLeanTablesTests
             Assert.That(gaps, Is.Empty, "the layer's tables lack no token of the profile: no exception is a gap");
             Assert.That(stale, Is.Empty, "every exception is a token of the profile that starts a command or with a hash sign");
         });
+    }
+
+    [Test]
+    public void TheAxiomsOfTheProfileAreThePinnedOnesTest()
+    {
+        if (!OperatingSystem.IsLinux())
+            Assert.Pass("the axioms are the same on every platform: they are compared on Linux.");
+
+        using var tables = JsonDocument.Parse(ProofLeanTokensTests.Tables());
+        var axioms = tables.RootElement.GetProperty("axioms").EnumerateArray().Select(axiom => axiom.GetString()!).Order(StringComparer.Ordinal).ToList();
+
+        TestContext.Out.WriteLine($"axioms of the profile a theorem can rest on: {axioms.Count}: {string.Join(" ", axioms)}");
+        Assert.That(axioms, Is.EqualTo(ProofProfilePins.Axioms.Order(StringComparer.Ordinal)), "a policy that names another axiom is refused before a run: the list must be the profile's");
     }
 
     #endregion

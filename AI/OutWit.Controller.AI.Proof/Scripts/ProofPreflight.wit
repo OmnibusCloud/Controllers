@@ -1,0 +1,4 @@
+Job:ProofPreflight(Blob:items, ProofCheckOptions:opts)
+{
+    ProofCheckPreflight:result = Proof.Preflight(items, opts);
+}

@@ -126,7 +126,7 @@ public sealed class ProofNodeConfirmTests
 
         var before = Parts();
         var check = await m_engine.Node.RunBenchmark("Proof.CheckBatch");
-        var package = await ProofNodeRig.PackageAsync(m_engine.Blobs, Path.Combine(m_engine.Root, "small.bin"), ProofPackageKind.Items, ProofResultWords.CHECK, ProofNodeRig.Items(2), item => item.Index);
+        var package = await ProofNodeRig.PackageAsync(m_engine.Blobs, m_engine.Root, ProofPackageKind.Items, ProofResultWords.CHECK, ProofNodeRig.Items(2), item => item.Index);
         var answer = (await m_engine.CheckAsync(package)).Single();
 
         Assert.Multiple(() =>

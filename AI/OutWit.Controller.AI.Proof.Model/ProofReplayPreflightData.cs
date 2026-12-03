@@ -92,15 +92,15 @@ public sealed partial class ProofReplayPreflightData : ModelBase
     [MemoryPackOrder(0)]
     public bool Runnable { get; set; }
 
-    /// <summary>The manifest's form: <c>export</c> or <c>compiled</c>.</summary>
+    /// <summary>The manifest's form; null when the manifest has none that can be read.</summary>
     [ToString]
     [MemoryPackOrder(1)]
-    public string Form { get; set; } = "";
+    public ProofForm? Form { get; set; }
 
-    /// <summary>The stages the run would take: <c>full</c>, <c>fast</c> or <c>both</c>.</summary>
+    /// <summary>The stages the run would take.</summary>
     [ToString]
     [MemoryPackOrder(2)]
-    public string Stages { get; set; } = "";
+    public ProofStages Stages { get; set; }
 
     /// <summary>Fixed sentences, one a broken rule of the manifest.</summary>
     [MemoryPackOrder(3)]
@@ -149,10 +149,10 @@ public sealed partial class ProofReplayPreflightData : ModelBase
     [MemoryPackOrder(12)]
     public string ProfileId { get; set; } = "";
 
-    /// <summary><c>to_make</c> or <c>pinned</c>.</summary>
+    /// <summary>Where the profile comes from; null when the manifest has no revision that can be read.</summary>
     [ToString]
     [MemoryPackOrder(13)]
-    public string ProfileState { get; set; } = "";
+    public ProofProfileState? ProfileState { get; set; }
 
     /// <summary>Per verification, its cap: resolved, or pending until its artifacts exist.</summary>
     [MemoryPackOrder(14)]

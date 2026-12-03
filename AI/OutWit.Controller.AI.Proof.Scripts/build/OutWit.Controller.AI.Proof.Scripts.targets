@@ -1,0 +1,31 @@
+<Project>
+
+  <!--
+      Consumer-side targets for the OutWit.Controller.AI.Proof.Scripts NuGet
+      package. Auto-imported into any csproj that PackageReferences this scripts
+      pack. Copies content/scripts/*.wit into the consumer's $(OutputPath)@Scripts/
+      flat layout.
+  -->
+
+  <PropertyGroup>
+    <_OutWitProofScriptsContent>$(MSBuildThisFileDirectory)..\content\scripts\</_OutWitProofScriptsContent>
+    <_OutWitProofScriptsOutputDir>$(OutputPath)@Scripts\</_OutWitProofScriptsOutputDir>
+  </PropertyGroup>
+
+  <Target Name="OutWitCopyProofScripts"
+          AfterTargets="ResolveAssemblyReferences"
+          BeforeTargets="Build"
+          Condition="Exists('$(_OutWitProofScriptsContent)')">
+    <ItemGroup>
+      <_OutWitProofScriptFiles Include="$(_OutWitProofScriptsContent)*.wit" />
+    </ItemGroup>
+    <Copy
+        SourceFiles="@(_OutWitProofScriptFiles)"
+        DestinationFiles="@(_OutWitProofScriptFiles->'$(_OutWitProofScriptsOutputDir)%(Filename)%(Extension)')"
+        SkipUnchangedFiles="true"
+        OverwriteReadOnlyFiles="true" />
+    <Message Importance="Normal"
+             Text="OutWit.Controller.AI.Proof.Scripts: staged @(_OutWitProofScriptFiles->Count()) script(s) to '$(_OutWitProofScriptsOutputDir)'." />
+  </Target>
+
+</Project>

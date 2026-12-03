@@ -9,7 +9,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Loading;
 /// the engine's plugin loader into a context of its own, in a program that has nothing of the controller
 /// beside it. With the engine's interfaces of this repository, which know no cache storage, the store lies in
 /// the host's temp storage; with those of an engine that has one, in the folder it gives the controller. The
-/// same module loads in both.
+/// same module loads in both. No module but the variables' is there: it is the scripts that need Grid.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -20,7 +20,8 @@ public sealed class ProofModuleLoadTests
     /// <summary>The variable that names another build of the engine's interfaces, to load the module with that one too.</summary>
     private const string INTERFACES_VARIABLE = "PROOF_ENGINE_INTERFACES";
 
-    private const string ACTIVITIES = "Proof.ChallengeExport Proof.CheckBatch Proof.ConfirmBatch Proof.PrepareProfile Proof.RuntimeDiagnostics";
+    private const string ACTIVITIES =
+        "Proof.Capabilities Proof.ChallengeExport Proof.CheckBatch Proof.ConfirmBatch Proof.PlanPreparations Proof.Preflight Proof.PrepareProfile Proof.RuntimeDiagnostics Proof.Split";
     private const string TESTS = "OutWit.Controller.AI.Proof.Tests.dll";
     private const string CONTROLLERS = "OutWit.Controller.";
     private const string ZSTD = "ZstdSharp.dll";
