@@ -38,7 +38,7 @@
     "check": {
       "type": ["object", "null"],
       "description": "The rows of a check run counted; null for a replay.",
-      "required": ["items", "truncated", "bytes_read", "statuses", "verdicts", "executions", "counted", "confirmations", "rechecks", "sampled", "assurance", "axiom_sets", "heartbeats", "flips", "error_kinds", "expected"],
+      "required": ["items", "truncated", "bytes_read", "statuses", "verdicts", "executions", "counted", "confirmations", "rechecks", "sampled", "sample_seed", "assurance", "axiom_sets", "heartbeats", "flips", "error_kinds", "expected", "bytes_moved"],
       "additionalProperties": false,
       "properties": {
         "items": {
@@ -100,6 +100,11 @@
           "uniqueItems": true,
           "description": "The indices the re-check's sample chose, in order."
         },
+        "sample_seed": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The seed the run's samples were drawn with: 32 random bytes the server makes once every item has an answer, so that no machine knows beforehand which of its answers are looked at again. A sample is the rows of the lowest rank among those it can choose, as many as its share; a row's rank is the SHA-256 of one byte of 1, the sample's purpose (proof.plan.recheck or proof.plan.confirm) and the seed as it is written here, each as its length in four bytes, big-endian, and its UTF-8 bytes, and the row's index in eight bytes, big-endian."
+        },
         "assurance": {
           "type": "object",
           "required": ["complete", "partial", "disputed"],
@@ -118,14 +123,14 @@
         },
         "heartbeats": {
           "type": "object",
-          "description": "The heartbeats of the measured rows of each path (comparable only within one path), by the nearest rank, with the budget.",
+          "description": "The heartbeats of the measured rows of each path (comparable only within one path), by the nearest rank, with the budget; all in the unit of the option max_heartbeats.",
           "required": ["budget", "pool", "fresh"],
           "additionalProperties": false,
           "properties": { "budget": { "type": "integer", "minimum": 1 }, "pool": { "$ref": "#/$defs/heartbeats" }, "fresh": { "$ref": "#/$defs/heartbeats" } }
         },
         "flips": {
           "type": "object",
-          "description": "Rows whose two answers fell on either side of the budget: settled by the re-check, never counted as disagreements.",
+          "description": "Rows of which some answers reached the budget and others did not: settled by the machines that said the same, never counted as disagreements.",
           "required": ["count", "indices"],
           "additionalProperties": false,
           "properties": { "count": { "$ref": "#/$defs/count" }, "indices": { "type": "array", "items": { "$ref": "#/$defs/count" }, "uniqueItems": true } }
@@ -142,6 +147,18 @@
           "required": ["agree", "disagree", "n/a"],
           "maxProperties": 3,
           "additionalProperties": { "$ref": "#/$defs/count" }
+        },
+        "bytes_moved": {
+          "type": "object",
+          "description": "What the run moved between the server and the machines, as the server knows it: what a machine moved whose answer never came is not counted, and an export's size is what the machine said that made it.",
+          "required": ["packages", "results", "exports_uploaded", "exports_downloaded"],
+          "additionalProperties": false,
+          "properties": {
+            "packages": { "$ref": "#/$defs/count", "description": "The packages, each as often as a machine answered it." },
+            "results": { "$ref": "#/$defs/count", "description": "The rows the machines returned." },
+            "exports_uploaded": { "$ref": "#/$defs/count", "description": "The exports of accepted items and of challenges, as they were stored with the server, which keeps them until the job's files expire." },
+            "exports_downloaded": { "$ref": "#/$defs/count", "description": "The exports the machines that confirmed were given." }
+          }
         }
       }
     },
@@ -205,7 +222,7 @@
       "type": "array",
       "items": { "type": "string" },
       "uniqueItems": true,
-      "description": "Those of the certificate's sentences that apply; in a check run always the one on what a confirmation judges, and the one on an unbound run when the binding is not bound."
+      "description": "Those of the certificate's sentences that apply; in a check run always the one on what a confirmation judges, the one on native evaluations when an accepted row rests on one, and the one on an unbound run when the binding is not bound."
     }
   },
   "allOf": [

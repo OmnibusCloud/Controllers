@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OutWit.Controller.AI.Proof.Model.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Model.Writing;
 
@@ -6,7 +7,8 @@ namespace OutWit.Controller.AI.Proof.Model.Writing;
 /// Writes the report of a run (<c>proof-report/1</c>, <c>docs/proof-report.schema.json</c>): what it
 /// ran with in short, and for a <c>check</c> run the rows counted by every word (from the run's
 /// <see cref="ProofCheckTally"/>, which counted the rows as the results were written), the re-check's
-/// sample, the axiom sets, the heartbeats a path, the flips and the agreement with the labels; for a
+/// sample and the seed it was drawn with, the axiom sets, the heartbeats a path, the flips, the agreement
+/// with the labels and the bytes the run moved; for a
 /// <c>replay</c> the certificate's three outcomes, each copy of each verification numbered from 1 in
 /// the order the results came (never a machine, never its platform), and the pre-check's counts. The
 /// options are written as the run resolved them; a count by word names every word of its list.
@@ -26,14 +28,20 @@ public static class ProofReportWriter
     /// <param name="stream">Where.</param>
     /// <param name="provenance">What the run ran with: the versions and the set's bytes read.</param>
     /// <param name="options">The run's options.</param>
+    /// <param name="run">The seed of its samples and the bytes it moved.</param>
     /// <param name="tally">The run's tally, as the results writer counted the rows.</param>
     /// <exception cref="ArgumentNullException">A parameter is null.</exception>
-    public static void WriteCheck(Stream stream, ProofProvenanceData provenance, ProofCheckOptionsData options, ProofCheckTally tally)
+    /// <exception cref="ProofDocumentException">The seed is none: nothing was written.</exception>
+    public static void WriteCheck(Stream stream, ProofProvenanceData provenance, ProofCheckOptionsData options, ProofCheckRunData run, ProofCheckTally tally)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(provenance);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(tally);
+
+        if (!ProofSample.IsSeed(run.SampleSeed))
+            throw new ProofDocumentException(["check.sample_seed is not 64 lower-case hexadecimal digits"]);
 
         var resolved = ProofCheckOptionsRules.Resolve(options);
         using var writer = new Utf8JsonWriter(stream, ProofJsonOut.OPTIONS);
@@ -53,10 +61,13 @@ public static class ProofReportWriter
         writer.WriteEndObject();
         writer.WriteEndObject();
 
-        WriteCheckCounts(writer, provenance, resolved, tally);
+        WriteCheckCounts(writer, provenance, resolved, run, tally);
         writer.WriteNull("replay");
 
         var messages = new List<string> { ProofSentences.CONFIRMATION_SCOPE };
+        if (tally.NativeAccepted)
+            messages.Add(ProofSentences.NATIVE_ROWS);
+
         if (tally.Binding != ProofRunWords.BOUND)
             messages.Add(ProofSentences.UNBOUND);
 
@@ -153,7 +164,7 @@ public static class ProofReportWriter
 
     #region Tools
 
-    private static void WriteCheckCounts(Utf8JsonWriter writer, ProofProvenanceData provenance, ProofCheckOptionsData resolved, ProofCheckTally tally)
+    private static void WriteCheckCounts(Utf8JsonWriter writer, ProofProvenanceData provenance, ProofCheckOptionsData resolved, ProofCheckRunData run, ProofCheckTally tally)
     {
         writer.WriteStartObject("check");
 
@@ -173,6 +184,7 @@ public static class ProofReportWriter
         ProofJsonOut.Counts(writer, "confirmations", ProofRunWords.CONFIRMATIONS, tally.Confirmations);
         ProofJsonOut.Counts(writer, "rechecks", ProofRunWords.RECHECKS, tally.Rechecks);
         ProofJsonOut.Numbers(writer, "sampled", tally.Sampled);
+        writer.WriteString("sample_seed", run.SampleSeed);
         ProofJsonOut.Counts(writer, "assurance", ProofRunWords.ASSURANCES, tally.Assurance);
 
         // The axiom sets by how many accepted rows use them, the most used first; equal counts by the set's text.
@@ -210,6 +222,13 @@ public static class ProofReportWriter
 
         ProofJsonOut.Counts(writer, "error_kinds", ProofResultWords.ERROR_KINDS, tally.ErrorKinds);
         ProofJsonOut.Counts(writer, "expected", ProofRunWords.EXPECTED_AGREEMENTS, tally.Expected);
+
+        writer.WriteStartObject("bytes_moved");
+        writer.WriteNumber("packages", run.PackageBytes);
+        writer.WriteNumber("results", run.ResultBytes);
+        writer.WriteNumber("exports_uploaded", run.UploadedBytes);
+        writer.WriteNumber("exports_downloaded", run.DownloadedBytes);
+        writer.WriteEndObject();
         writer.WriteEndObject();
     }
 

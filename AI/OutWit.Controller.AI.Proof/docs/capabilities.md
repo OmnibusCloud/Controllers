@@ -8,9 +8,9 @@ what each document means, what a lab can rely on, and when a run is alarming. Th
 this page are the contract of the documents; the capabilities document (`proof-capabilities/1`)
 states the same figures and words for a form that has no run.
 
-The documents' contracts, their writers, the job document types and what comes before a run exist: the
-scripts `ProofPreflight`, `ProofPrepareProfile` and `ProofRuntimeDiagnostics`, the last of which gives the
-capabilities document. What runs a job does not yet.
+A `check` run exists: the script `ProofRun`, and `ProofPreflight`, `ProofPrepareProfile` and
+`ProofRuntimeDiagnostics` around it, the last of which gives the capabilities document. Of `replay` the
+documents' contracts and their writers exist; what runs it does not yet.
 
 ## Contents
 

@@ -14,17 +14,17 @@
       "additionalProperties": false,
       "properties": {
         "copies_made": { "$ref": "#/$defs/count", "description": "Answers taken, every round together." },
-        "compared": { "$ref": "#/$defs/count", "description": "Answers first ruled on two copies or more." },
-        "agreements": { "$ref": "#/$defs/count" },
-        "disagreements": { "$ref": "#/$defs/count" },
-        "one_copy": { "$ref": "#/$defs/count", "description": "Answers resting on one machine." },
-        "disputes": { "$ref": "#/$defs/count", "description": "Answers that went to three more machines." },
+        "compared": { "$ref": "#/$defs/count", "description": "What two machines or more answered: a replay's verifications; a check run's items, challenge exports and confirmations." },
+        "agreements": { "$ref": "#/$defs/count", "description": "Of those, the ones whose answers were the same." },
+        "disagreements": { "$ref": "#/$defs/count", "description": "Of those, the ones whose answers contradict each other. An item some answers of which reached the budget is neither (the report's flips)." },
+        "one_copy": { "$ref": "#/$defs/count", "description": "Verdicts resting on one machine." },
+        "disputes": { "$ref": "#/$defs/count", "description": "Verifications, or rows of a check run, that went to three more machines." },
         "disputes_resolved": { "$ref": "#/$defs/count" },
         "disputed": { "$ref": "#/$defs/count", "description": "Disputes that stand." },
         "dispute_causes": {
           "type": "object",
-          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus"],
-          "maxProperties": 5,
+          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short"],
+          "maxProperties": 6,
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
         "dispute_outcomes": {
@@ -34,7 +34,7 @@
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
         "lies": { "$ref": "#/$defs/count", "description": "Completed copies against the settled answer: counted as such, not as a proof of malice." },
-        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows a lie was found in." },
+        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows an answer to which was a lie; a lie about a challenge's export or in a confirmation is counted in lies alone." },
         "verifications_with_lies": { "$ref": "#/$defs/count", "description": "replay: the verifications a lie was found in." },
         "execution_failures": {
           "type": "object",
@@ -43,7 +43,7 @@
           "maxProperties": 6,
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
-        "repairs": { "$ref": "#/$defs/count", "description": "Packages short of their copies, sent out once more." },
+        "repairs": { "$ref": "#/$defs/count", "description": "What was sent out once more for want of an answer: a replay's packages, a check run's items." },
         "repairs_by_reason": { "$ref": "#/$defs/no_result_codes" },
         "no_result": { "$ref": "#/$defs/count", "description": "check: rows with status no_result; 0 for a replay." },
         "no_result_by_reason": { "$ref": "#/$defs/no_result_codes" },
@@ -110,7 +110,7 @@
     },
     "fan_outs": {
       "type": "array",
-      "description": "Every fan-out, in the order it ran.",
+      "description": "Every fan-out, in the order it ran. Those of a check run are always the same seven, one with nothing to send among them: the items, the repairs, the re-checks, the items for three more machines, the challenges' exports, the confirmations, and the confirmations for three more machines.",
       "items": {
         "type": "object",
         "required": ["round", "packages", "copies", "selected", "complete", "unanswered"],
@@ -127,7 +127,7 @@
     },
     "disputes": {
       "type": "array",
-      "description": "Every dispute: by the row's index in a check run, by the verification in a replay.",
+      "description": "Every dispute, whatever came of it: by the row's index in a check run, in order; by the verification in a replay. cause: the answers differ (the outcome, the pre-check, a digest, the axioms), more came than were asked for, or too few did.",
       "items": {
         "type": "object",
         "required": ["cause", "outcome", "copies"],
@@ -138,7 +138,7 @@
             "type": "string",
             "enum": ["check", "confirm", "recheck", "challenge_export", "profile", "export_compiled", "fast", "compare", "kernel"]
           },
-          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus"] },
+          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short"] },
           "outcome": { "type": "string", "enum": ["resolved", "no_majority", "too_few_copies", "surplus_copies"] },
           "copies": { "$ref": "#/$defs/count" }
         },

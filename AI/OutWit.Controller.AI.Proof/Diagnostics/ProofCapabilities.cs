@@ -53,24 +53,8 @@ internal static class ProofCapabilities
         {
             Controller = ControllerBuildInfo.VERSION,
             Model = ModelVersion,
-            Profile = new ProofProfileData
-            {
-                Id = ProofProfilePins.ID,
-                Lean = new ProofProfileLeanData { Version = ProofProfilePins.LEAN_VERSION, Githash = ProofProfilePins.LEAN_GITHASH },
-                Mathlib = new ProofProfileMathlibData { Commit = ProofProfilePins.MATHLIB_COMMIT, Tag = ProofProfilePins.MATHLIB_TAG },
-                Asset = new ProofProfileAssetData { Url = ProofProfilePins.Library.Archive.Url, Sha256 = ProofProfilePins.Library.Archive.Sha256, Bytes = ProofProfilePins.Library.Archive.Bytes }
-            },
-            Kernels =
-            [
-                new ProofKernelData
-                {
-                    Name = ProofDocumentWords.KERNEL_LEAN,
-                    Version = ProofProfilePins.LEAN_VERSION,
-                    Program = ProofDocumentWords.PROGRAM_COMPARATOR,
-                    Verification = ProofResultWords.COMPARE,
-                    Threads = COMPARATOR_THREADS
-                }
-            ],
+            Profile = Profile,
+            Kernels = [Kernel],
             Caps = Caps(),
             Nodes = [.. ACTIVITIES.Select(Need)],
             Pool = pool
@@ -109,6 +93,25 @@ internal static class ProofCapabilities
     #endregion
 
     #region Properties
+
+    /// <summary>The pinned profile by its versions and its asset: what a lab needs to know it by.</summary>
+    public static ProofProfileData Profile => new()
+    {
+        Id = ProofProfilePins.ID,
+        Lean = new ProofProfileLeanData { Version = ProofProfilePins.LEAN_VERSION, Githash = ProofProfilePins.LEAN_GITHASH },
+        Mathlib = new ProofProfileMathlibData { Commit = ProofProfilePins.MATHLIB_COMMIT, Tag = ProofProfilePins.MATHLIB_TAG },
+        Asset = new ProofProfileAssetData { Url = ProofProfilePins.Library.Archive.Url, Sha256 = ProofProfilePins.Library.Archive.Sha256, Bytes = ProofProfilePins.Library.Archive.Bytes }
+    };
+
+    /// <summary>The kernel every check and every confirmation of this version is made with: Lean's own.</summary>
+    public static ProofKernelData Kernel => new()
+    {
+        Name = ProofDocumentWords.KERNEL_LEAN,
+        Version = ProofProfilePins.LEAN_VERSION,
+        Program = ProofDocumentWords.PROGRAM_COMPARATOR,
+        Verification = ProofResultWords.COMPARE,
+        Threads = COMPARATOR_THREADS
+    };
 
     /// <summary>The version of the model package this controller was built with.</summary>
     public static string ModelVersion

@@ -2,12 +2,13 @@ using System.Collections;
 using System.Reflection;
 using MemoryPack;
 using OutWit.Common.Abstract;
+using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
 
 namespace OutWit.Controller.AI.Proof.Tests.Types;
 
 /// <summary>
-/// Every model type of the Model, as a value: a filled instance travels through MemoryPack whole
+/// Every model type of the Model, and the controller's own data types, as a value: a filled instance travels through MemoryPack whole
 /// (the wire types), every member counts in a comparison, and a copy is equal and apart, down to
 /// its lists and its parts.
 /// </summary>
@@ -24,7 +25,9 @@ public sealed class ProofTypeValueTests
 
     private static IEnumerable<TestCaseData> Models()
     {
+        // The controller's own data types (what its packages and a run's ledger hold) beside the Model's.
         return typeof(ProofExportCheckData).Assembly.GetTypes()
+            .Concat(typeof(ProofLedgerData).Assembly.GetTypes().Where(type => type.Name.EndsWith("Data", StringComparison.Ordinal)))
             .Where(type => type.IsSubclassOf(typeof(ModelBase)) && !type.IsAbstract)
             .OrderBy(type => type.Name, StringComparer.Ordinal)
             .Select(type => new TestCaseData(type).SetName($"{{m}}({type.Name})"));

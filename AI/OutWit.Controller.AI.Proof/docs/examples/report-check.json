@@ -92,16 +92,19 @@
       "none": 4
     },
     "rechecks": {
-      "agree": 1,
+      "agree": 3,
       "disagree": 0,
       "disputed": 0
     },
     "sampled": [
-      2
+      2,
+      3,
+      4
     ],
+    "sample_seed": "20de8ba33b63115e0f6afb9639832b4bd6a4b9dcd89ce3e49ad6eab34324b3c2",
     "assurance": {
-      "complete": 3,
-      "partial": 2,
+      "complete": 5,
+      "partial": 0,
       "disputed": 0
     },
     "axiom_sets": [
@@ -147,6 +150,12 @@
       "agree": 0,
       "disagree": 0,
       "n/a": 5
+    },
+    "bytes_moved": {
+      "packages": 3712,
+      "results": 4981,
+      "exports_uploaded": 16400000,
+      "exports_downloaded": 20000000
     }
   },
   "replay": null,

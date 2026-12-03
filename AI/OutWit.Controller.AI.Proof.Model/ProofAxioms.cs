@@ -2,7 +2,7 @@ namespace OutWit.Controller.AI.Proof.Model;
 
 /// <summary>
 /// The axioms an axiom policy is made of: the standard three every proof of Mathlib may rest on,
-/// and <c>sorryAx</c>, which no policy permits.
+/// <c>sorryAx</c>, which no policy permits, and those that stand for a native evaluation.
 /// </summary>
 public static class ProofAxioms
 {
@@ -23,6 +23,12 @@ public static class ProofAxioms
     /// <summary>The standard three, in the order the options' default names them.</summary>
     public static readonly IReadOnlyList<string> STANDARD = [PROPEXT, CHOICE, QUOT_SOUND];
 
+    /// <summary>The axioms of Lean's core a native evaluation rests on (the controller's Lean module calls the same ones native).</summary>
+    private static readonly IReadOnlyList<string> NATIVE = ["Lean.ofReduceBool", "Lean.ofReduceNat", "Lean.trustCompiler"];
+
+    /// <summary>The part of a name that marks an axiom <c>native_decide</c> left for one computation.</summary>
+    private const string NATIVE_PART = "_native";
+
     #endregion
 
     #region Functions
@@ -36,6 +42,20 @@ public static class ProofAxioms
         ArgumentNullException.ThrowIfNull(axioms);
 
         return axioms.All(axiom => STANDARD.Contains(axiom, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Whether an axiom stands for a native evaluation: Lean's compiler computed something, and no kernel checked it.
+    /// An accepted item that rests on one (the option <c>allow_native</c>) can never be confirmed.
+    /// </summary>
+    /// <param name="axiom">The axiom, by its full name.</param>
+    /// <returns>True for the core's three and for any name with the part <c>_native</c>.</returns>
+    /// <exception cref="ArgumentNullException">The axiom is null.</exception>
+    public static bool IsNative(string axiom)
+    {
+        ArgumentNullException.ThrowIfNull(axiom);
+
+        return NATIVE.Contains(axiom, StringComparer.Ordinal) || axiom.Split('.').Contains(NATIVE_PART, StringComparer.Ordinal);
     }
 
     /// <summary>

@@ -21,5 +21,8 @@ internal enum ProofPackageKind : byte
     Confirmations = 5,
 
     /// <summary>What the confirmations came to (<see cref="ProofConfirmRowData"/>).</summary>
-    ConfirmationRows = 6
+    ConfirmationRows = 6,
+
+    /// <summary>What the entries of a fan-out came to, as the server keeps it (<see cref="Ledger.ProofLedgerRecordData"/>); it never travels.</summary>
+    Records = 7
 }

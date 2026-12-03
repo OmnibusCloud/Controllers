@@ -2,6 +2,7 @@ using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Values;
+using OutWit.Controller.AI.Proof.Model.Wire;
 
 namespace OutWit.Controller.AI.Proof.Model;
 
@@ -125,6 +126,7 @@ public sealed partial class ProofResultBatchData : ModelBase
     /// </summary>
     [ToString]
     [MemoryPackOrder(10)]
+    [ProofOptional<long>]
     public long? PeakBytes { get; set; }
 
     #endregion

@@ -26,12 +26,13 @@ public sealed class ProofRowSettlementTests
         {
             ["refused"] = 108,
             ["no_result"] = 138,
-            ["accepted"] = 168,
-            ["undetermined"] = 48
+            ["accepted"] = 528,
+            ["undetermined"] = 48,
+            ["split"] = 192
         };
 
         foreach (var family in ProofRowCombinations.Families())
-            yield return new TestCaseData(family, counts.GetValueOrDefault(family, 636)).SetName($"{{m}}({family})");
+            yield return new TestCaseData(family, counts.GetValueOrDefault(family, 1206)).SetName($"{{m}}({family})");
     }
 
     #endregion
@@ -85,6 +86,89 @@ public sealed class ProofRowSettlementTests
     }
 
     [Test]
+    public void TwoEqualAnswersOfTheRepairRoundSettleARowAsTwoMachinesDoTest()
+    {
+        static ProofRowSettlementData Repaired(int machines, string binding)
+        {
+            return ProofRowSettlement.Settle(new ProofRowStateData
+            {
+                Status = "ok",
+                First = new ProofRowAnswerData { Verdict = "rejected", Execution = "completed", Path = "pool", Copies = 2, Machines = machines },
+                Expected = "none",
+                Binding = binding
+            });
+        }
+
+        var two = Repaired(2, "bound");
+        var unbound = Repaired(0, "unbound");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((two.Copies, two.SettledBy, two.Assurance, two.RecheckResult), Is.EqualTo((2, "copies", "complete", (string?)null)));
+            Assert.That((unbound.Copies, unbound.SettledBy, unbound.Assurance), Is.EqualTo((2, "one_copy", "partial")), "the two may be one machine's");
+        });
+    }
+
+    [Test]
+    public void AnswersAreComparedByTheirAxiomsAndTheirExportsTooTest()
+    {
+        static ProofRowSettlementData Settle(ProofRowAnswerData first, ProofRowAnswerData? recheck, ProofRowAnswerData? dispute)
+        {
+            return ProofRowSettlement.Settle(new ProofRowStateData { Status = "ok", First = first, Recheck = recheck, Dispute = dispute, Expected = "none", Binding = "bound" });
+        }
+
+        static ProofRowAnswerData Answer(string verdict, int machines, string[]? axioms = null, string export = "", string outcome = "")
+        {
+            return new ProofRowAnswerData { Verdict = verdict, Execution = "completed", Path = "fresh", Copies = machines, Machines = machines, Axioms = [.. axioms ?? []], ExportSha256 = export, Dispute = outcome };
+        }
+
+        var otherAxioms = Settle(Answer("incomplete", 1, ["sorryAx"]), Answer("incomplete", 2, ["propext", "sorryAx"]), null);
+        var otherExport = Settle(Answer("accepted", 1, export: "a"), null, Answer("accepted", 1, export: "b", outcome: "too_few_copies"));
+        var noExport = Settle(Answer("accepted", 1), null, Answer("accepted", 1, export: "b", outcome: "too_few_copies"));
+        var neither = Settle(Answer("accepted", 1), null, Answer("accepted", 1, outcome: "too_few_copies"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((otherAxioms.RecheckResult, otherAxioms.RecheckVerdict, otherAxioms.Answer, otherAxioms.Copies), Is.EqualTo(("disagree", "incomplete", "recheck", 2)),
+                "one verdict with other axioms is another answer");
+            Assert.That((otherExport.Status, otherExport.Code, otherExport.RecheckResult), Is.EqualTo(("disputed", "too_few_copies", (string?)null)), "two exports of one item cannot both be right");
+            Assert.That((noExport.Status, noExport.Answer, noExport.SettledBy, noExport.Copies), Is.EqualTo(("ok", "dispute", "one_copy", 2)), "the row has the export one of them made");
+            Assert.That((neither.Status, neither.Answer, neither.SettledBy), Is.EqualTo(("ok", "first", "one_copy")));
+        });
+    }
+
+    [Test]
+    public void ARowIsDisputedOnlyWhenAnAnswerContradictsAnotherTest()
+    {
+        var nothing = new ProofRowAnswerData { Dispute = "too_few_copies" };
+        var same = new ProofRowAnswerData { Verdict = "rejected", Execution = "completed", Path = "fresh", Copies = 1, Machines = 1, Dispute = "too_few_copies" };
+        var other = new ProofRowAnswerData { Verdict = "incomplete", Execution = "completed", Path = "fresh", Copies = 1, Machines = 1, Dispute = "too_few_copies" };
+        var silent = new ProofRowAnswerData();
+
+        static ProofRowSettlementData Settle(ProofRowAnswerData? recheck, ProofRowAnswerData dispute)
+        {
+            return ProofRowSettlement.Settle(new ProofRowStateData
+            {
+                Status = "ok",
+                First = new ProofRowAnswerData { Verdict = "rejected", Execution = "completed", Path = "pool", Copies = 1, Machines = 1 },
+                Recheck = recheck,
+                Dispute = dispute,
+                Expected = "none",
+                Binding = "bound"
+            });
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(Settle(null, nothing)), Is.EqualTo(("rejected", "one_copy", (string?)null, "none", "partial")), "a lone answer of the repair round, and no third opinion came");
+            Assert.That(Words(Settle(silent, nothing)), Is.EqualTo(("rejected", "one_copy", (string?)null, "none", "partial")), "a re-check nobody answered is none");
+            Assert.That(Words(Settle(silent, same)), Is.EqualTo(("rejected", "one_copy", (string?)"agree", "none", "partial")));
+            Assert.That((Settle(silent, other).Status, Settle(silent, other).RecheckResult), Is.EqualTo(("disputed", "disputed")));
+            Assert.That((Settle(null, other).Status, Settle(null, other).RecheckResult), Is.EqualTo(("disputed", (string?)null)), "it was never re-checked");
+        });
+    }
+
+    [Test]
     public void ARefusedRowIsCompleteAndNoRowWithoutAResultIsTest()
     {
         var refused = ProofRowSettlement.Settle(new ProofRowStateData { Status = "refused", Code = "command_not_allowed", Expected = "accepted", Binding = "bound" });
@@ -116,7 +200,7 @@ public sealed class ProofRowSettlementTests
     [Test]
     public void AFlipIsReportedAndNoLieTest()
     {
-        var flip = Recheck("budget", "rejected", null, null);
+        var flip = Recheck("budget", "rejected", null, null, flip: true);
 
         Assert.Multiple(() =>
         {
@@ -170,11 +254,12 @@ public sealed class ProofRowSettlementTests
         });
     }
 
-    private static ProofRowSettlementData Recheck(string first, string recheck, ProofRowAnswerData? dispute, ProofRowConfirmationData? confirmation)
+    private static ProofRowSettlementData Recheck(string first, string recheck, ProofRowAnswerData? dispute, ProofRowConfirmationData? confirmation, bool flip = false)
     {
         return ProofRowSettlement.Settle(new ProofRowStateData
         {
             Status = "ok",
+            Flip = flip,
             First = new ProofRowAnswerData { Verdict = first, Execution = "completed", Path = "pool", Copies = 1, Machines = 1 },
             Recheck = new ProofRowAnswerData { Verdict = recheck, Execution = "completed", Path = "fresh", Copies = 2, Machines = 2 },
             Dispute = dispute,

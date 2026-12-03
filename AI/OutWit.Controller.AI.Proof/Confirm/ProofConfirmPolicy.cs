@@ -24,12 +24,6 @@ internal sealed class ProofConfirmPolicy
 {
     #region Constants
 
-    /// <summary>The axioms of Lean's core a native evaluation rests on (the controller's Lean module calls the same ones native).</summary>
-    private static readonly IReadOnlyList<string> NATIVE = ["Lean.ofReduceBool", "Lean.ofReduceNat", "Lean.trustCompiler"];
-
-    /// <summary>The part of a name that marks an axiom <c>native_decide</c> left for one computation.</summary>
-    private const string NATIVE_PART = "_native";
-
     /// <summary>The standard policy: <c>propext</c>, <c>Classical.choice</c>, <c>Quot.sound</c>; no native axiom.</summary>
     public static readonly ProofConfirmPolicy STANDARD = Of(ProofAxioms.STANDARD, allowNative: false);
 
@@ -65,18 +59,7 @@ internal sealed class ProofConfirmPolicy
         if (axioms.Any(axiom => axiom is null))
             throw new ArgumentNullException(nameof(permittedAxioms), "A policy names no null axiom.");
 
-        return new ProofConfirmPolicy(ProofAxioms.Canonical(axioms.Where(axiom => axiom != ProofAxioms.SORRY && !IsNative(axiom))), allowNative);
-    }
-
-    /// <summary>Whether an axiom stands for a native evaluation, as the controller's Lean module decides it.</summary>
-    /// <param name="axiom">The axiom, by its full name.</param>
-    /// <returns>True for the core's three and for any name with the part <c>_native</c>.</returns>
-    /// <exception cref="ArgumentNullException">The axiom is null.</exception>
-    public static bool IsNative(string axiom)
-    {
-        ArgumentNullException.ThrowIfNull(axiom);
-
-        return NATIVE.Contains(axiom, StringComparer.Ordinal) || axiom.Split('.').Contains(NATIVE_PART, StringComparer.Ordinal);
+        return new ProofConfirmPolicy(ProofAxioms.Canonical(axioms.Where(axiom => axiom != ProofAxioms.SORRY && !ProofAxioms.IsNative(axiom))), allowNative);
     }
 
     /// <summary>The key a challenge's export under this policy is made and reused by (the model's <see cref="ProofKeys.ChallengeExport"/>).</summary>

@@ -5,18 +5,25 @@ Content-only NuGet package that ships the bundled `.wit` job scripts of the
 texts and a consumer-side MSBuild `.targets` file that stages them into `$(OutputPath)@Scripts/`,
 the layout the runtime reads at start-up.
 
-**Status: 0.2.0, not published. The scripts around a run; the script of a run is not in it.**
+**Status: 0.2.0, not published. The run of `check` and the scripts around it; `replay` is not in it.**
 
 ## Contents
 
 | Script | Job signature | Gives |
 |---|---|---|
+| `ProofRun.wit` | `ProofRun(Blob:items, ProofCheckOptions:opts)` | `results`, `report`, `integrity`, `provenance`: a blob each |
 | `ProofPreflight.wit` | `ProofPreflight(Blob:items, ProofCheckOptions:opts)` | `result`: a `ProofCheckPreflight` |
 | `ProofPrepareProfile.wit` | `ProofPrepareProfile(String:profile)` | `result`: a `ProofPreparationCollection` |
 | `ProofRuntimeDiagnostics.wit` | `ProofRuntimeDiagnostics()` | `result`: a `ProofRuntimeDiagnostics`; `capabilities`: a blob |
 
 ## What they do
 
+- **ProofRun** checks a set of Lean 4 proofs on the machines of the pool. Seven fan-outs follow one another: the
+  items, each on one machine; the items without an answer, on two; a sample of the answers that are no acceptance,
+  on two more; what those left open, on three; the challenges of the accepted items, exported on three; the accepted
+  items' exports confirmed against them, on two; and the confirmations that were left open, on three. One with
+  nothing to send is empty. The first five go to machines with about 16 GB of memory, the last two to any with 4 GB.
+  The documents are the same whatever the order the machines answered in, and name none of them.
 - **ProofPreflight** reads the item set as a run reads it and says what the set and the options come to:
   how many rows are taken and why the others are refused, the options as numbers, the packages a run would
   make, the nominal bound of the items' budgets, and what a run would move. No machine is sent anything.

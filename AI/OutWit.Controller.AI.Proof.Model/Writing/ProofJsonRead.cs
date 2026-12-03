@@ -38,6 +38,12 @@ internal static class ProofJsonRead
         return At(root, path) is { ValueKind: JsonValueKind.Number } element && element.TryGetInt64(out var number) ? number : null;
     }
 
+    /// <summary>The number at a path, whole or not; null when it is no number.</summary>
+    public static double? Real(JsonElement root, params string[] path)
+    {
+        return At(root, path) is { ValueKind: JsonValueKind.Number } element && element.TryGetDouble(out var number) ? number : null;
+    }
+
     /// <summary>The flag at a path; null when it is no flag.</summary>
     public static bool? Flag(JsonElement root, params string[] path)
     {

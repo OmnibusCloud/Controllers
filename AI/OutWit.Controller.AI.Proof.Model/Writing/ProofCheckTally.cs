@@ -104,11 +104,11 @@ public sealed class ProofCheckTally
         if (settled.Status == ProofRunWords.OK && settled.SettledBy == ProofRunWords.ONE_COPY)
             OneCopy++;
 
-        if (settled.Status == ProofRunWords.OK && settled.SettledBy == ProofRunWords.DISPUTE)
-            Count(m_disputeOutcomes, ProofRunWords.RESOLVED);
-
+        // A row three more machines did not settle can still keep the answer it had: the round is counted by its own outcome.
         if (settled.Status == ProofRunWords.DISPUTED)
             Count(m_disputeOutcomes, settled.Code);
+        else if (settled.Status == ProofRunWords.OK && row.State.Dispute?.Dispute is { Length: > 0 } outcome)
+            Count(m_disputeOutcomes, outcome);
 
         if (settled.Status == ProofRunWords.NO_RESULT)
             Count(m_noResultByCode, settled.Code);
@@ -121,7 +121,10 @@ public sealed class ProofCheckTally
             if (settled.ConfirmationResult != ProofRunWords.CONFIRMED)
                 FullyConfirmed = false;
 
-            if (settled.ConfirmationResult != ProofRunWords.NOT_ASKED && settled.ConfirmationMachines < 2)
+            // A native row is asked of nobody: that is what its run allowed, not a machine that is missing.
+            if (axioms.Any(ProofAxioms.IsNative))
+                NativeAccepted = true;
+            else if (settled.ConfirmationResult != ProofRunWords.NOT_ASKED && settled.ConfirmationMachines < ProofRowSettlement.MACHINES)
                 MachinesBelowTwo = true;
         }
 
@@ -212,8 +215,11 @@ public sealed class ProofCheckTally
     /// <summary>Whether every accepted row was confirmed (true when none was accepted).</summary>
     public bool FullyConfirmed { get; private set; } = true;
 
-    /// <summary>Whether an accepted row whose confirmation was asked rests on fewer than two machines.</summary>
+    /// <summary>Whether an accepted row that is to be confirmed rests on fewer than two machines; a row that rests on a native evaluation is never to be.</summary>
     public bool MachinesBelowTwo { get; private set; }
+
+    /// <summary>Whether an accepted row rests on a native evaluation.</summary>
+    public bool NativeAccepted { get; private set; }
 
     /// <summary>Whether a row is accepted with its confirmation refused.</summary>
     public bool AcceptedConfirmationRefused { get; private set; }
