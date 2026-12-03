@@ -76,7 +76,7 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
         Asked?.Invoke(FanOuts);
         if (Leaves?.Invoke(Place(nodeId), FanOuts) == true)
-            throw new IOException("the connection to the node was closed");
+            throw new ProofNodeGoneException();
 
         if (canRunInParallelOnClient)
         {
