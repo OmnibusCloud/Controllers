@@ -101,6 +101,7 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     {
         Pools.Enqueue(options);
         Setups.Enqueue(setup);
+        OwnCaps += items.Count(item => item.MemoryCap > 0);
         var stats = new ProofPoolStats();
         var rows = new ProofPoolRow[items.Count];
         Parallel.For(0, items.Count, new ParallelOptions { MaxDegreeOfParallelism = options.Degree }, at =>
@@ -325,6 +326,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
 
     /// <summary>The items run in fresh processes.</summary>
     public ConcurrentQueue<ProofLeanItem> Checks { get; } = new();
+
+    /// <summary>The items given to a pool with a memory cap of their own: each would run in a fresh process.</summary>
+    public int OwnCaps { get; private set; }
 
     /// <summary>The items run again for their exports.</summary>
     public ConcurrentQueue<ProofLeanItem> Agains { get; } = new();

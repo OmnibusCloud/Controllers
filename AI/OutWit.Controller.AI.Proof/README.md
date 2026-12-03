@@ -84,8 +84,9 @@ A client measures every activity of a controller it accepted. The unit is `proof
 of a fixed set a second, at the machine's own degree.
 
 - `Proof.CheckBatch` and `Proof.ChallengeExport`: twelve small proofs, two of which must be refused,
-  once for each process the machine holds, by the code a package goes through. Two activities, one
-  measurement: the second is given what the first came to a moment ago.
+  once for each process the machine holds, as a package goes: through the pool, and then two of the
+  accepted ones once more in a fresh process, and exported. Two activities, one measurement: the
+  second is given what the first came to a moment ago.
 - `Proof.ConfirmBatch`: a small pair of exports, made with the toolchain alone, confirmed several
   times.
 - `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not measured: the engine's own result.

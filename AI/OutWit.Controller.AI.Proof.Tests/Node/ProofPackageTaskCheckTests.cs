@@ -83,6 +83,7 @@ public sealed class ProofPackageTaskCheckTests
         {
             Assert.That(rig.Lean.Pools.Single().Degree, Is.EqualTo(DEGREE));
             Assert.That(rig.Lean.Pools.Single().MemoryCap, Is.EqualTo(ProofPackageTaskCheck.MEMORY_CAP));
+            Assert.That(rig.Lean.OwnCaps, Is.Zero, "the pool's cap holds for its items");
             Assert.That(rig.Lean.Checks, Is.Empty);
             Assert.That(rig.Lean.Agains, Has.Count.EqualTo(6), "the accepted ones");
             Assert.That(rows.Select(row => row.Row.Path), Has.All.EqualTo(ProofResultWords.POOL));

@@ -9,4 +9,5 @@ namespace OutWit.Controller.AI.Proof.Benchmark;
 /// <param name="Challenge">The challenge.</param>
 /// <param name="Solution">The solution.</param>
 /// <param name="Verdict">The verdict.</param>
-internal sealed record ProofBenchmarkItem(string Id, string Challenge, string Solution, ProofCheckVerdict Verdict);
+/// <param name="IsExported">Whether it is exported too, as a package's accepted items are.</param>
+internal sealed record ProofBenchmarkItem(string Id, string Challenge, string Solution, ProofCheckVerdict Verdict, bool IsExported = false);

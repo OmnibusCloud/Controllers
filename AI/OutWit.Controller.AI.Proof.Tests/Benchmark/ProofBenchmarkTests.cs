@@ -22,6 +22,8 @@ public sealed class ProofBenchmarkTests
 
     private static readonly int SET = ProofBenchmarkItems.ALL.Count;
 
+    private static readonly int EXPORTED = ProofBenchmarkItems.ALL.Count(item => item.IsExported);
+
     #endregion
 
     #region Set Tests
@@ -36,6 +38,7 @@ public sealed class ProofBenchmarkTests
             Assert.That(items.Select(item => item.Refusal), Has.All.Empty);
             Assert.That(ProofBenchmarkItems.ALL.Select(item => item.Id), Is.Unique);
             Assert.That(ProofBenchmarkItems.ALL.Select(item => item.Verdict).Distinct(), Is.EquivalentTo(new[] { ProofCheckVerdict.Accepted, ProofCheckVerdict.Rejected }), "a machine that accepts everything does not score");
+            Assert.That(ProofBenchmarkItems.ALL.Where(item => item.IsExported).Select(item => item.Verdict), Is.EqualTo(new[] { ProofCheckVerdict.Accepted, ProofCheckVerdict.Accepted }));
         });
     }
 
@@ -53,9 +56,11 @@ public sealed class ProofBenchmarkTests
         {
             Assert.That(result.Unit, Is.EqualTo(ProofBenchmark.UNIT));
             Assert.That(result.Iterations, Is.EqualTo(4 * SET), "the set once for each process");
-            Assert.That(result.Rate, Is.EqualTo(4 / ProofNodeLeanFake.SECONDS).Within(1e-9), "four at once, two seconds each");
+            Assert.That(result.Rate, Is.EqualTo(4 * SET / (ProofNodeLeanFake.SECONDS * (SET + 2 * EXPORTED))).Within(1e-9), "four at once, two seconds a program: an item's, and an export's two");
             Assert.That(result.Custom![ProofBenchmark.DEGREE], Is.EqualTo("4"));
             Assert.That(rig.Lean.Pools.Single().Degree, Is.EqualTo(4));
+            Assert.That(rig.Lean.OwnCaps, Is.Zero, "through the pool, as a package's items");
+            Assert.That(rig.Lean.Agains, Has.Count.EqualTo(4 * EXPORTED));
             Assert.That(ProofBenchmark.Describe(result), Does.Contain(ProofBenchmark.UNIT).And.Contain("degree 4"));
         });
     }
@@ -103,6 +108,15 @@ public sealed class ProofBenchmarkTests
 
         rig.Lean.Judge = Verdict;
         Assert.That((await CheckAsync(rig)).Iterations, Is.GreaterThan(0), "a failure is not remembered");
+    }
+
+    [Test]
+    public async Task AMachineThatDoesNotExportHasNoRateTest()
+    {
+        using var rig = Rig();
+        rig.Lean.Unexported = index => index == 2;
+
+        Unmeasured(await CheckAsync(rig), ProofBenchmark.FAILED);
     }
 
     [Test]
