@@ -137,9 +137,7 @@ internal sealed class ProofProfilePartLibrary : ProofProfilePart
                 File.Move(Path.Combine(apart, name), Path.Combine(making.Staged, name));
         }
 
-        if (!ProofProfileRemoval.Remove(making.Store.Folder, apart))
-            throw new ProofProfileException(ProofProfileFault.Files, "what was unpacked of the library's archive could not be removed");
-
+        making.Clear(apart, token);
         making.Report.Add(new ProofProfileStepReport
         {
             Part = Kind, Stage = ProofProfileStage.Unpack, Seconds = clock.Elapsed.TotalSeconds, Bytes = unpacker.Bytes, Files = packed, PeakMemory = peak

@@ -61,12 +61,8 @@ internal sealed class ProofProfilePartLoop : ProofProfilePart
         if (!run.Succeeded)
             throw new ProofProfileException(ProofProfileFault.Program, "the read-eval-print loop could not be built: " + run.Failure);
 
-        foreach (var folder in new[] { source, home })
-        {
-            if (!ProofProfileRemoval.Remove(making.Store.Folder, folder))
-                throw new ProofProfileException(ProofProfileFault.Files, "what the build of the read-eval-print loop left could not be removed");
-        }
-
+        making.Clear(source, token);
+        making.Clear(home, token);
         var list = ProofProfileList.Of(making.Files, null, token);
         if (list.Entries.Count != 1 || list.Bytes == 0)
             throw new ProofProfileException(ProofProfileFault.Contents, "the build of the read-eval-print loop gave no program");

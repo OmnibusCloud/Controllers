@@ -124,9 +124,16 @@ public sealed class ProofProfileRealTests
     public void GoldenItemsHaveTheVerdictsOfTheListOnTheFreshPathTest()
     {
         var items = Items();
-        var results = items.Select(item => ProofLeanRun.Check(m_setup, item.Item!)).ToList();
+        var results = items.Select(item => ProofLeanRun.Check(m_setup, item.Item!, module: true)).ToList();
 
         Judge(items, results, "fresh");
+
+        // The exporter reads the same files: every accepted item is exported from its module.
+        var exports = items.Zip(results).Where(pair => pair.Second.Verdict == ProofCheckVerdict.Accepted)
+            .Select(pair => (pair.First.Id, Export: ProofCheckExports.Written(m_setup, pair.First.Item!, pair.Second))).ToList();
+        TestContext.Out.WriteLine($"exported: {exports.Count(export => export.Export.IsExported)} of {exports.Count} accepted");
+        Assert.That(exports, Is.Not.Empty);
+        Assert.That(exports.Where(export => !export.Export.IsExported).Select(export => $"{export.Id}: {export.Export.Outcome}: {export.Export.Reason}"), Is.Empty);
         NothingWasAdded();
     }
 

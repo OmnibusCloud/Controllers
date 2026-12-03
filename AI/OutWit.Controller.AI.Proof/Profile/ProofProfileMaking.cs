@@ -9,6 +9,14 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// </summary>
 internal sealed class ProofProfileMaking
 {
+    #region Constants
+
+    private const int CLEARS = 20;
+
+    private static readonly TimeSpan CLEAR_AGAIN = TimeSpan.FromMilliseconds(500);
+
+    #endregion
+
     #region Fields
 
     private readonly IProofProfileProgress? m_progress;
@@ -100,6 +108,26 @@ internal sealed class ProofProfileMaking
             Part = part.Kind, Stage = ProofProfileStage.Verify, Seconds = clock.Elapsed.TotalSeconds, Bytes = list.Bytes, Files = list.Entries.Count
         });
         return list;
+    }
+
+    /// <summary>
+    /// Removes a folder the part was made with, which is not to be held with it. A file that was just
+    /// written may be open in a scanner of the machine: the removal is tried again for a while.
+    /// </summary>
+    /// <param name="folder">The folder, in <see cref="Staged"/>.</param>
+    /// <param name="token">Cancels the wait.</param>
+    /// <exception cref="ProofProfileException">The folder could not be removed.</exception>
+    /// <exception cref="OperationCanceledException">The wait was cancelled.</exception>
+    public void Clear(string folder, CancellationToken token)
+    {
+        for (var attempt = 1; !ProofProfileRemoval.Remove(Store.Folder, folder); attempt++)
+        {
+            if (attempt == CLEARS)
+                throw new ProofProfileException(ProofProfileFault.Files, "what a part was made with could not be removed");
+
+            token.WaitHandle.WaitOne(CLEAR_AGAIN);
+            token.ThrowIfCancellationRequested();
+        }
     }
 
     #endregion

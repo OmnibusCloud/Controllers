@@ -31,7 +31,7 @@ internal static class ProofProfilePins
     /// The SHA-256 of the environment's manifest: the profile's identity, which the challenge keys of a
     /// run are made with (<see cref="Model.Keys.ProofKeys.Challenge"/>).
     /// </summary>
-    public const string MANIFEST_SHA256 = "4be3dd33ca8355e0a7630c85f836ef0494c193e809b73f16f23b371fb93744bc";
+    public const string MANIFEST_SHA256 = "e51aee6f95830d74f1a247f177812caff9813077f5767735f6b67142eacfdf96";
 
     /// <summary>The SHA-256 of the manifest's lines of the compiled modules' first part (<c>.olean</c>).</summary>
     public const string MANIFEST_OLEAN_SHA256 = "9af4455c7d5527e76de2650f363b540b53f71b416a309ae58817447edb9f9bf9";
@@ -43,7 +43,7 @@ internal static class ProofProfilePins
     public const string MANIFEST_OLEAN_PRIVATE_SHA256 = "5675024c0b3db4ce524f82d5cb94e2733165b9b685df1e789750bd1a7917ca27";
 
     /// <summary>The SHA-256 of the manifest's lines of the code Lean's interpreter runs: the <c>.ir</c> files and their signatures, <c>.ir.sig</c>.</summary>
-    public const string MANIFEST_IR_SHA256 = "d86c1ebcfecc4bc1f334347a9962b48da8c47ab17586a07754c9750d37a3e654";
+    public const string MANIFEST_IR_SHA256 = "2a3630a1b70fd2ab3ad06a10b87a08911a5b5218dce5163cdf365d2c2f40e3a0";
 
     /// <summary>The SHA-256 of the controller's own Lean module as this Lean compiles it, on every platform.</summary>
     public const string MODULE_SHA256 = "06262b9c3c81c762f9dcea8ab14b1071bcfa3a3d43058a454f080487248ec9ae";
@@ -102,8 +102,8 @@ internal static class ProofProfilePins
     public static ProofProfileLibrary Library { get; } = new()
     {
         Id = ID,
-        Archive = new ProofProfileArchive { Url = ASSET_URL, Sha256 = "1ab0fe60d2cbbe5362dc09887d50ae89c1eb01c2735e4f5f36c731386a65a68d", Bytes = 473_502_720 },
-        Tree = new ProofProfileTree { Files = 45_585, Bytes = 6_211_430_808, Longest = 125, Sha256 = MANIFEST_SHA256 },
+        Archive = new ProofProfileArchive { Url = ASSET_URL, Sha256 = "4ac9e49ec36b73c6d21853a6f244184f6bb2e115067b160c7191dad96ae0b8c4", Bytes = 474_761_216 },
+        Tree = new ProofProfileTree { Files = 45_585, Bytes = 6_213_035_400, Longest = 125, Sha256 = MANIFEST_SHA256 },
         Packed = 9_117,
         UnpackedBytes = 7_032_216_931
     };
