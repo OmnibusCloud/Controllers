@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
@@ -48,7 +49,7 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
     /// <inheritdoc />
     public Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> Process(Guid nodeId, Guid jobId, IWitActivity activity, IWitVariablesCollection pool, IReadOnlyList<string> returnVariables)
     {
-        return m_node.Process(jobId, activity, pool, returnVariables);
+        return RunAsync(jobId, activity, pool, returnVariables);
     }
 
     /// <inheritdoc />
@@ -61,7 +62,7 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
         if (canRunInParallelOnClient)
         {
-            var executions = await Task.WhenAll(requests.Select(request => m_node.Process(jobId, request.Activity, request.Pool, request.ReturnVariables)));
+            var executions = await Task.WhenAll(requests.Select(request => RunAsync(jobId, request.Activity, request.Pool, request.ReturnVariables)));
             foreach (var (status, variables) in executions)
             {
                 lastStatus = status;
@@ -76,7 +77,7 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
         foreach (var request in requests)
         {
-            var (status, variables) = await m_node.Process(jobId, request.Activity, request.Pool, request.ReturnVariables);
+            var (status, variables) = await RunAsync(jobId, request.Activity, request.Pool, request.ReturnVariables);
             lastStatus = status;
             allVariables.AddRange(variables);
 
@@ -89,6 +90,18 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
     #endregion
 
+    #region Tools
+
+    private async Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> RunAsync(Guid jobId, IWitActivity activity, IWitVariablesCollection pool, IReadOnlyList<string> returnVariables)
+    {
+        Jobs[jobId] = true;
+        var answer = await m_node.Process(jobId, activity, pool, returnVariables);
+        Ended.Enqueue(answer.Item1.Result);
+        return answer;
+    }
+
+    #endregion
+
     #region Properties
 
     /// <summary>The nodes.</summary>
@@ -96,6 +109,12 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
     /// <summary>Shares given to a node since the manager was made.</summary>
     public int Shares => Volatile.Read(ref m_shares);
+
+    /// <summary>The jobs a node was given work of: what a host cancels on it.</summary>
+    public ConcurrentDictionary<Guid, bool> Jobs { get; } = new();
+
+    /// <summary>How each activity on a node ended, as the host is told.</summary>
+    public ConcurrentQueue<WitProcessingResult> Ended { get; } = new();
 
     #endregion
 }
