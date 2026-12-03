@@ -200,8 +200,7 @@ public sealed class ProofNodeGoldenTests
         m_times.Add($"{activity}: {entries.Count} entries in {watch.Elapsed.TotalSeconds:F0} s at degree {answer.Degree}; the package {package.EntriesBytes >> 10} KiB, its rows {answer.SizeBytes >> 10} KiB and {m_engine.Blobs.Count - blobs - 1} exports; "
             + $"a process's peak {answer.PeakBytes >> 20} MiB; {answer.Kills} ended by a cap, {answer.Restarts} pooled ones started again {answer.FaultCode}");
         m_times.AddRange(m_engine.Log.Lines.Skip(lines).Select(line => line.Text).Where(line => line.StartsWith("Proof: ", StringComparison.Ordinal)).Select(line => "    " + line));
-        TestContext.Progress.WriteLine(string.Join('
-', m_times));
+        m_times.ForEach(TestContext.Progress.WriteLine);
         return ProofNodeRig.Rows<TRow>(m_engine.Blobs, answer, rows);
     }
 
