@@ -1,36 +1,52 @@
+using OutWit.Controller.AI.Proof.Adapters;
+using OutWit.Controller.AI.Proof.Delivery;
+using OutWit.Controller.AI.Proof.Ledger;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Settlement;
+
 namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
-/// The plan of checks of a <c>check</c> run, made once after the first answers settled: the
-/// confirmations, each once for its key, in packages; the accepted rows the sample left out
-/// (<c>not_asked</c>) and those without an export to judge (<c>unavailable</c>); the rows sampled
-/// for a re-check, with how many were eligible, in packages of their challenge keys. Every list of
-/// indices is in order. A plain internal type: the activities make their packages of it.
+/// What <c>Proof.Plan</c> does: the packages of the run's next fan-out, made of its ledger and the set. What is sent
+/// follows from the ledger alone: made again over the same ledger it is the same entries in the same packages,
+/// under tickets of their own.
 /// </summary>
-internal sealed class ProofPlan
+internal static class ProofPlan
 {
-    #region Properties
+    #region Constants
 
-    /// <summary>The confirmations, one for each confirmation key, in the order of their packages.</summary>
-    public required IReadOnlyList<ProofPlanConfirmation> Confirmations { get; init; }
+    /// <summary>The fan-outs it plans: all but the first, which <c>Proof.Split</c> makes before there is an answer.</summary>
+    public static readonly IReadOnlyList<ProofFanOut> PLANNED = [.. ProofFanOut.ALL.Where(fanOut => fanOut != ProofFanOut.ITEMS)];
 
-    /// <summary>The packages of confirmations: each at most the package size, the confirmations of one challenge's export together where they fit.</summary>
-    public required IReadOnlyList<IReadOnlyList<ProofPlanConfirmation>> ConfirmationPackages { get; init; }
+    #endregion
 
-    /// <summary>The accepted rows <c>confirm: sample</c> left out: their confirmation is <c>not_asked</c>.</summary>
-    public required IReadOnlyList<int> NotAsked { get; init; }
+    #region Functions
 
-    /// <summary>The accepted rows chosen for a confirmation that returned no export: their confirmation is <c>unavailable</c>.</summary>
-    public required IReadOnlyList<int> Unavailable { get; init; }
+    /// <summary>
+    /// Makes the packages of a fan-out.
+    /// </summary>
+    /// <param name="run">The run's ledger.</param>
+    /// <param name="fanOut">The fan-out: the run's next.</param>
+    /// <param name="call">What the activity works with.</param>
+    /// <returns>The packages, in the plan's order; none when there is nothing to send.</returns>
+    /// <exception cref="InvalidOperationException">The script's order is not a run's, or the ledger is not of this run.</exception>
+    /// <exception cref="IOException">A file could not be read or written.</exception>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    public static async Task<IReadOnlyList<ProofBatchData>> RunAsync(Guid run, ProofFanOut fanOut, ProofHostCall call)
+    {
+        var ledger = await ProofLedger.OpenAsync(run, call.Blobs).ConfigureAwait(false);
+        ledger.EnsureNext(fanOut);
 
-    /// <summary>How many rows a re-check could sample: the settled rows of one of the verdicts of <see cref="ProofPlanChecks.ELIGIBLE"/>.</summary>
-    public required int Eligible { get; init; }
+        var packages = fanOut.Entries switch
+        {
+            ProofPackageKind.Challenges => await ProofPlanChallenges.RunAsync(ledger, call).ConfigureAwait(false),
+            ProofPackageKind.Confirmations => await ProofPlanConfirmations.RunAsync(ledger, fanOut, call).ConfigureAwait(false),
+            _ => await ProofPlanItems.RunAsync(ledger, fanOut, call).ConfigureAwait(false)
+        };
 
-    /// <summary>The rows sampled for a re-check: the indices the report records.</summary>
-    public required IReadOnlyList<int> Rechecks { get; init; }
-
-    /// <summary>The packages of re-checks: row indices, each package at most the package size, the rows of one challenge key together where they fit.</summary>
-    public required IReadOnlyList<IReadOnlyList<int>> RecheckPackages { get; init; }
+        call.Report(1, ProofRunProgress.Sent(fanOut, packages.Sum(package => package.EntryCount), packages.Count));
+        return packages;
+    }
 
     #endregion
 }

@@ -36,7 +36,8 @@ public sealed partial class ProofRowStateData : ModelBase
                && Dispute.Check(other.Dispute)
                && Confirmation.Check(other.Confirmation)
                && Expected.Is(other.Expected)
-               && Binding.Is(other.Binding);
+               && Binding.Is(other.Binding)
+               && Flip.Is(other.Flip);
     }
 
     /// <summary>Deep copy.</summary>
@@ -52,7 +53,8 @@ public sealed partial class ProofRowStateData : ModelBase
             Dispute = Dispute?.Clone(),
             Confirmation = Confirmation?.Clone(),
             Expected = Expected,
-            Binding = Binding
+            Binding = Binding,
+            Flip = Flip
         };
     }
 
@@ -73,11 +75,14 @@ public sealed partial class ProofRowStateData : ModelBase
     [MemoryPackOrder(1)]
     public string Code { get; set; } = "";
 
-    /// <summary>The answer of the machine that checked the item; null when no node answered.</summary>
+    /// <summary>
+    /// The answer the row had before any re-check: of the machine that checked the item, or of the two that were
+    /// asked when that one gave none; null when no node answered.
+    /// </summary>
     [MemoryPackOrder(2)]
     public ProofRowAnswerData? First { get; set; }
 
-    /// <summary>The re-check's settled answer; null when the row was not sampled.</summary>
+    /// <summary>The re-check's answer; null when the row was not sampled.</summary>
     [MemoryPackOrder(3)]
     public ProofRowAnswerData? Recheck { get; set; }
 
@@ -85,10 +90,7 @@ public sealed partial class ProofRowStateData : ModelBase
     [MemoryPackOrder(4)]
     public ProofRowAnswerData? Dispute { get; set; }
 
-    /// <summary>
-    /// The confirmation of the accepted export (the first answer's, or the dispute round's); null when none
-    /// was asked for.
-    /// </summary>
+    /// <summary>The confirmation of the settled answer's export; null when none was asked for.</summary>
     [MemoryPackOrder(5)]
     public ProofRowConfirmationData? Confirmation { get; set; }
 
@@ -101,6 +103,11 @@ public sealed partial class ProofRowStateData : ModelBase
     [ToString]
     [MemoryPackOrder(7)]
     public string Binding { get; set; } = "";
+
+    /// <summary>Whether two answers to the item, of any round, stand on either side of the budget.</summary>
+    [ToString]
+    [MemoryPackOrder(8)]
+    public bool Flip { get; set; }
 
     #endregion
 }

@@ -23,8 +23,8 @@
         "disputed": { "$ref": "#/$defs/count", "description": "Disputes that stand." },
         "dispute_causes": {
           "type": "object",
-          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus"],
-          "maxProperties": 5,
+          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short"],
+          "maxProperties": 6,
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
         "dispute_outcomes": {
@@ -138,7 +138,7 @@
             "type": "string",
             "enum": ["check", "confirm", "recheck", "challenge_export", "profile", "export_compiled", "fast", "compare", "kernel"]
           },
-          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus"] },
+          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short"] },
           "outcome": { "type": "string", "enum": ["resolved", "no_majority", "too_few_copies", "surplus_copies"] },
           "copies": { "$ref": "#/$defs/count" }
         },

@@ -313,7 +313,7 @@ public static class ProofRunWords
     public static readonly IReadOnlyList<string> ROUNDS = [MAIN, REPAIR, DISPUTE];
 
     /// <summary>A dispute's cause.</summary>
-    public static readonly IReadOnlyList<string> DISPUTE_CAUSES = [OUTCOMES_DIFFER, PRECHECK_DIFFERS, DIGESTS_DIFFER, AUDIT_DIFFERS, SURPLUS];
+    public static readonly IReadOnlyList<string> DISPUTE_CAUSES = [OUTCOMES_DIFFER, PRECHECK_DIFFERS, DIGESTS_DIFFER, AUDIT_DIFFERS, SURPLUS, COPIES_SHORT];
 
     /// <summary>A dispute's outcome.</summary>
     public static readonly IReadOnlyList<string> DISPUTE_OUTCOMES = [RESOLVED, NO_MAJORITY, TOO_FEW_COPIES, SURPLUS_COPIES];

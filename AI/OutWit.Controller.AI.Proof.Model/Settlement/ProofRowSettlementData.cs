@@ -43,7 +43,8 @@ public sealed class ProofRowSettlementData : ModelBase
                && ExpectedAgreement.Is(other.ExpectedAgreement)
                && HeartbeatsKept.Is(other.HeartbeatsKept)
                && Flip.Is(other.Flip)
-               && Alarms.Is(other.Alarms);
+               && Alarms.Is(other.Alarms)
+               && Answer.Is(other.Answer);
     }
 
     /// <summary>Deep copy.</summary>
@@ -72,7 +73,8 @@ public sealed class ProofRowSettlementData : ModelBase
             ExpectedAgreement = ExpectedAgreement,
             HeartbeatsKept = HeartbeatsKept,
             Flip = Flip,
-            Alarms = [.. Alarms]
+            Alarms = [.. Alarms],
+            Answer = Answer
         };
     }
 
@@ -165,6 +167,14 @@ public sealed class ProofRowSettlementData : ModelBase
 
     /// <summary>The alarms the row raises.</summary>
     public List<string> Alarms { get; set; } = [];
+
+    /// <summary>
+    /// The answer of the state the row is written from: <see cref="ProofRowSettlement.FIRST"/>,
+    /// <see cref="ProofRowSettlement.RECHECK"/> or <see cref="ProofRowSettlement.DISPUTE"/>; empty for a row
+    /// without a settled answer. It is no member of the row.
+    /// </summary>
+    [ToString]
+    public string Answer { get; set; } = "";
 
     #endregion
 }

@@ -50,6 +50,7 @@ internal static class ProofSettlementAssert
         Check(differences, "copies", $"{actual.Copies}/{actual.SettledBy}", $"{expected.Copies}/{expected.SettledBy}");
         Check(differences, "assurance", actual.Assurance, expected.Assurance);
         Check(differences, "expected_agreement", actual.ExpectedAgreement, expected.ExpectedAgreement);
+        Check(differences, "answer", actual.Answer, expected.Answer);
         Check(differences, "heartbeats", actual.HeartbeatsKept.ToString(), expected.HeartbeatsKept.ToString());
         Check(differences, "flip", actual.Flip.ToString(), expected.Flip.ToString());
         Check(differences, "alarms", string.Join(",", actual.Alarms), string.Join(",", expected.Alarms));
