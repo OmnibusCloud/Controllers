@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
@@ -12,6 +14,13 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 [TestFixture]
 public sealed class ProofProfilePinsTests
 {
+    #region Constants
+
+    /// <summary>The SHA-256 of the source the pinned compiled module is made of.</summary>
+    private const string MODULE_SOURCE = "bc42a62c86531638a22abe8a7da6354b95f701ce02f8eef1a44c1fb3843ead89";
+
+    #endregion
+
     #region Fields
 
     private static readonly Dictionary<string, string> RECIPE = Pins("OutWit.Controller.AI.Proof.Assets", "mathlib", "pins.env");
@@ -69,6 +78,20 @@ public sealed class ProofProfilePinsTests
     }
 
     [Test]
+    public void WhatIsUnpackedAndNotKeptFitsWhatIsAskedForTest()
+    {
+        // The store asks for disk and for path lengths by what it keeps; while a library is made there is more.
+        const string STAGED = "staging/00000000/files/";
+        const string HELD = "parts/mathlib-00000000-2/files/";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Number("UNPACKED_FILES"), Is.LessThanOrEqualTo((long)ProofProfilePartLibrary.FILES_PACKED * ProofProfilePins.Library.Packed));
+            Assert.That(STAGED.Length + Number("UNPACKED_LONGEST"), Is.LessThanOrEqualTo(HELD.Length + Number("MANIFEST_LONGEST")));
+        });
+    }
+
+    [Test]
     public void TheIdNamesTheVersionsOfTheProfileTest()
     {
         Assert.Multiple(() =>
@@ -110,6 +133,15 @@ public sealed class ProofProfilePinsTests
             Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Parts().Select(part => part.Kind), Is.EqualTo(Enum.GetValues<ProofProfilePartKind>()), "every part, in the order they are made");
             Assert.That(ProofProfilePlatforms.Current, Does.Match("^(win|linux|osx)-(x64|arm64)$"));
         });
+    }
+
+    [Test]
+    public void ThePinnedModuleIsThatOfTheSourceTheAssemblyCarriesTest()
+    {
+        // A change of the source changes the compiled module: both pins move together, and what Lean makes
+        // of the source is what a preparation on the build server says it is.
+        Assert.That(ProofProfileSample.Digest(Encoding.UTF8.GetBytes(ProofLeanPrelude.Source())), Is.EqualTo(MODULE_SOURCE),
+            "the module's source is another than the one ProofProfilePins.MODULE_SHA256 was compiled from");
     }
 
     [Test]

@@ -112,12 +112,18 @@ internal sealed class ProofProfilePreparation
         {
             token.ThrowIfCancellationRequested();
             if (m_store.Find(part, out var problem) is { } found)
+            {
                 held[part.Kind] = found;
-            else if (problem != null)
+                continue;
+            }
+
+            if (problem != null)
                 report.Say($"{part.Kind}: what the store held of it is not whole ({problem}): it is made again");
+
+            Removed(m_store.Drop(part), report);
         }
 
-        // What ended preparations left goes before the disk is asked for; an archive stays when its part is still to be made.
+        // What ended preparations left goes too before the disk is asked for; an archive stays when its part is still to be made.
         var missing = parts.Where(part => !held.ContainsKey(part.Kind)).ToList();
         m_store.Tidy(missing.Select(part => part.Archive).OfType<ProofProfileArchive>());
         var planned = Room(missing);
@@ -129,9 +135,7 @@ internal sealed class ProofProfilePreparation
         }
 
         var holds = Hold(held.Values);
-        foreach (var name in m_store.Sweep(held.Values))
-            report.Say($"removed what is no longer needed: {name}");
-
+        Removed(m_store.Sweep(held.Values), report);
         return new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Setup(held), Report = report };
     }
 
@@ -233,6 +237,12 @@ internal sealed class ProofProfilePreparation
             .OrderBy(folder => folder.Length == ProofProfileLibrary.MODULES.Length - 1 ? 0 : 1)
             .ThenBy(folder => folder, StringComparer.Ordinal)
             .Select(folder => ProofProfilePaths.Of(library.Files, folder));
+    }
+
+    private static void Removed(IEnumerable<string> names, ProofProfileReport report)
+    {
+        foreach (var name in names)
+            report.Say($"removed what is no longer needed: {name}");
     }
 
     private static ProofProfileAnswer Failed(ProofProfileFault fault, string reason, ProofProfileReport report)

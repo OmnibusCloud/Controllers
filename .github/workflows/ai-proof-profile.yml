@@ -385,7 +385,8 @@ jobs:
           du -sk "$PROOF_PROFILE_ROOT"/parts/* || true
           # The job's own temporary folder is below the home folder on Linux and macOS: this step's logs are in it.
           python3 -I "$TESTS/Profile/listing.py" compare "$RUNNER_TEMP/before.json" "given=$PROOF_PROFILE_ROOT" "system=$RUNNER_TEMP" "system=$home/actions-runner" \
-            "system=$home/Library" "system=$tmp/com.apple.amsengagementd"
+            "system=$home/Library" "system=$tmp/com.apple.amsengagementd" "system=$home/ntuser.dat" "system=$home/ntuser.dat.LOG1" "system=$home/ntuser.dat.LOG2" \
+            "system=$home/AppData/Local/Microsoft"
 
       - name: What the pool's program names of the machine
         if: ${{ !cancelled() }}

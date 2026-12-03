@@ -279,6 +279,27 @@ public sealed class ProofProfilePreparationTests
     }
 
     [Test]
+    public async Task ABrokenPartGivesItsDiskBackBeforeItIsMadeAgainTest()
+    {
+        string held;
+        using (var first = await Preparation().RunAsync(null, CancellationToken.None))
+        {
+            held = first.Setup!.Profile;
+            File.Delete(Path.Combine(first.Setup.SearchPath[0], "Mathlib", "M1.olean"));
+        }
+
+        var there = true;
+        using var repaired = await Preparation(free: _ =>
+        {
+            there = Directory.Exists(held);
+            return 1L << 40;
+        }).RunAsync(null, CancellationToken.None);
+
+        Assert.That(repaired.IsReady, Is.True, repaired.Reason);
+        Assert.That(there, Is.False, "it was gone when the free disk was asked for");
+    }
+
+    [Test]
     public async Task ABuiltFileWithOtherContentsIsBuiltAgainTest()
     {
         using (var first = await Preparation().RunAsync(null, CancellationToken.None))

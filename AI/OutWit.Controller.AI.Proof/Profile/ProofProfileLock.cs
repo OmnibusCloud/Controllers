@@ -25,7 +25,7 @@ internal static class ProofProfileLock
     /// <returns>The lock: disposed, it is free.</returns>
     /// <exception cref="OperationCanceledException">The wait was cancelled.</exception>
     /// <exception cref="UnauthorizedAccessException">The file may not be opened.</exception>
-    /// <exception cref="IOException">The lock's folder is not there.</exception>
+    /// <exception cref="IOException">The file could not be opened, for another reason than that the lock is held.</exception>
     public static async Task<IDisposable> AloneAsync(string file, Action? waiting, CancellationToken token)
     {
         var told = false;
@@ -49,14 +49,14 @@ internal static class ProofProfileLock
     /// <param name="file">The lock's file.</param>
     /// <returns>The lock; null when somebody holds it.</returns>
     /// <exception cref="UnauthorizedAccessException">The file may not be opened.</exception>
-    /// <exception cref="IOException">The lock's folder is not there.</exception>
+    /// <exception cref="IOException">The file could not be opened, for another reason than that the lock is held.</exception>
     public static IDisposable? TryAlone(string file)
     {
         try
         {
             return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 0);
         }
-        catch (IOException exception) when (exception is not (DirectoryNotFoundException or PathTooLongException or DriveNotFoundException))
+        catch (IOException exception) when (IsHeld(exception))
         {
             return null;
         }
@@ -73,6 +73,23 @@ internal static class ProofProfileLock
     public static IDisposable Shared(string file)
     {
         return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite, 0);
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>Whether an open failed because the file is another's, and for no other reason: only that is waited for.</summary>
+    private static bool IsHeld(IOException exception)
+    {
+        const int SHARING_VIOLATION = unchecked((int)0x80070020);
+        const int LOCK_VIOLATION = unchecked((int)0x80070021);
+        const int WOULD_BLOCK_LINUX = 11;
+        const int WOULD_BLOCK_MAC = 35;
+
+        return OperatingSystem.IsWindows()
+            ? exception.HResult is SHARING_VIOLATION or LOCK_VIOLATION
+            : exception.HResult == (OperatingSystem.IsMacOS() ? WOULD_BLOCK_MAC : WOULD_BLOCK_LINUX);
     }
 
     #endregion

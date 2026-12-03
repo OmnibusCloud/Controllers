@@ -8,8 +8,8 @@
 the time of its last change; a link is listed and not followed. "compare" lists them again and
 prints every file that is new or changed, and fails when there is one. Not compared are the folders
 named "given", which is where the preparation may write, and the folders named "system", which the
-build server's own agent and the system's services write while any job runs; but a file in a system
-folder whose path names Lean, lake, elan, Mathlib or the controller's own is never passed over. What
+build server's own agent and the system's services write while any job runs (a file may be named as a
+folder is); but a file in a system folder whose path names Lean, lake, elan, Mathlib or the controller's own is never passed over. What
 is left out is printed by its folder and count.
 
 Run with python3 -I.
@@ -68,7 +68,7 @@ def main():
     for path, state in sorted(after.items()):
         if before["files"].get(path) == state:
             continue
-        folder = next((folder for folder, given in skips if path.lower().startswith(folder.lower()) and (given or not OURS.search(path[len(folder):]))), None)
+        folder = next((folder for folder, given in skips if (path + "/").lower().startswith(folder.lower()) and (given or not OURS.search(path[len(folder):]))), None)
         if folder is None:
             written.append(path)
         else:

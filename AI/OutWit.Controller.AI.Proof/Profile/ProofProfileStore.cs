@@ -202,8 +202,44 @@ internal sealed class ProofProfileStore
     public IReadOnlyList<string> Sweep(IReadOnlyCollection<ProofProfileHeld> keep)
     {
         var kept = keep.Select(held => held.Folder).ToHashSet(StringComparer.Ordinal);
+        return RemoveUnused(Entries(PARTS).Where(folder => !kept.Contains(folder)));
+    }
+
+    /// <summary>
+    /// Removes what is there of a part the store does not hold whole (<see cref="Find"/> found none), as
+    /// far as nobody uses it: it is of no use, and its disk is needed for the part made again.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The names of what was removed.</returns>
+    public IReadOnlyList<string> Drop(ProofProfilePart part)
+    {
+        return RemoveUnused(Entries(PARTS).Where(folder => Path.GetFileName(folder).StartsWith(NameOf(part), StringComparison.Ordinal)));
+    }
+
+    /// <summary>The file an archive is fetched into.</summary>
+    /// <param name="archive">The archive.</param>
+    /// <returns>The file's path.</returns>
+    public string FileOf(ProofProfileArchive archive)
+    {
+        return Path.Combine(Folder, FETCH, archive.Sha256[..(3 * KEY_SHOWN)]);
+    }
+
+    /// <summary>How long the longest path of a part is in this store.</summary>
+    /// <param name="part">The part.</param>
+    /// <returns>The length, in characters.</returns>
+    public int LongestPath(ProofProfilePart part)
+    {
+        return Path.Combine(Folder, PARTS, NameOf(part) + "-2", ProofProfileHeld.FILES).Length + 1 + part.Longest;
+    }
+
+    #endregion
+
+    #region Tools
+
+    private List<string> RemoveUnused(IEnumerable<string> folders)
+    {
         var removed = new List<string>();
-        foreach (var folder in Entries(PARTS).Where(folder => !kept.Contains(folder)))
+        foreach (var folder in folders)
         {
             var use = UseOf(Path.GetFileName(folder));
             try
@@ -230,26 +266,6 @@ internal sealed class ProofProfileStore
 
         return removed;
     }
-
-    /// <summary>The file an archive is fetched into.</summary>
-    /// <param name="archive">The archive.</param>
-    /// <returns>The file's path.</returns>
-    public string FileOf(ProofProfileArchive archive)
-    {
-        return Path.Combine(Folder, FETCH, archive.Sha256[..(3 * KEY_SHOWN)]);
-    }
-
-    /// <summary>How long the longest path of a part is in this store.</summary>
-    /// <param name="part">The part.</param>
-    /// <returns>The length, in characters.</returns>
-    public int LongestPath(ProofProfilePart part)
-    {
-        return Path.Combine(Folder, PARTS, NameOf(part) + "-2", ProofProfileHeld.FILES).Length + 1 + part.Longest;
-    }
-
-    #endregion
-
-    #region Tools
 
     /// <summary>A part of a name, when it is whole; otherwise what is wrong with it.</summary>
     private ProofProfileHeld? Open(string name, out string? problem)

@@ -286,6 +286,19 @@ public sealed class ProofProfileStoreTests
     }
 
     [Test]
+    public void ALockThatCannotBeOpenedIsNotWaitedForTest()
+    {
+        // A folder in the file's place: no holder will ever give it back.
+        Directory.CreateDirectory(m_folder.In("store", "lock"));
+        using var source = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        var failure = Assert.ThrowsAsync<ProofProfileException>(() => m_store.EnterAsync(null, source.Token))!;
+
+        Assert.That(failure.Fault, Is.EqualTo(ProofProfileFault.Files));
+        Assert.That(() => ProofProfileLock.TryAlone(m_folder.In("not there", "lock")), Throws.InstanceOf<IOException>());
+    }
+
+    [Test]
     public void AStoreThatCannotBeMadeIsAFailureInWordsTest()
     {
         var store = new ProofProfileStore(new ProofProfileRootFixed(m_folder.Write("a file", "in the folder's place")));

@@ -17,8 +17,8 @@ internal sealed class ProofProfilePartLibrary : ProofProfilePart
     /// <summary>The folder the archive's own entries are unpacked into, beside the part's files; removed before the part is held.</summary>
     private const string APART = "archive";
 
-    /// <summary>How many files a packed file unpacks to, at most: the compiled module in its parts, its traces and hashes.</summary>
-    private const int FILES_PACKED = 16;
+    /// <summary>How many files a packed file unpacks to, at most: the compiled module in its parts, its C file, its traces and hashes.</summary>
+    public const int FILES_PACKED = 16;
 
     private const int BUFFER = 1 << 20;
 

@@ -60,12 +60,12 @@ public sealed class ProofProfileRecipeTests
         {
             Assert.That(listed, Is.Not.Null, "its bytes are the canonical encoding");
             Assert.That(listed.Entries, Is.EqualTo(all.Entries.Where(entry => entry.Path.Contains(ProofProfileLibrary.MODULES, StringComparison.Ordinal) && !entry.Path.EndsWith(".ilean", StringComparison.Ordinal)
-                && !entry.Path.EndsWith(".trace", StringComparison.Ordinal))), "the files Lean reads, as the controller reads them");
-            Assert.That(listed.Entries, Has.Count.EqualTo(6));
+                && !entry.Path.EndsWith(".trace", StringComparison.Ordinal) && !entry.Path.EndsWith(".hash", StringComparison.Ordinal))), "the files Lean reads, as the controller reads them");
+            Assert.That(listed.Entries, Has.Count.EqualTo(7));
             Assert.That(said, Does.Contain("MANIFEST_SHA256=" + listed.Sha256).And.Contain($"MANIFEST_FILES={listed.Entries.Count}").And.Contain($"MANIFEST_BYTES={listed.Bytes}")
                 .And.Contain($"MANIFEST_LONGEST={listed.Longest}").And.Contain($"UNPACKED_BYTES={all.Bytes}"));
             Assert.That(said, Does.Contain("MANIFEST_OLEAN_SHA256=" + Kind(listed, ".olean")).And.Contain("MANIFEST_OLEAN_PRIVATE_SHA256=" + Kind(listed, ".olean.private"))
-                .And.Contain("MANIFEST_OLEAN_SERVER_SHA256=" + Kind(listed, ".olean.server")).And.Contain("MANIFEST_IR_SHA256=" + Kind(listed, ".ir")));
+                .And.Contain("MANIFEST_OLEAN_SERVER_SHA256=" + Kind(listed, ".olean.server")).And.Contain("MANIFEST_IR_SHA256=" + Kind(listed, ".ir", ".ir.sig")));
         });
     }
 
@@ -136,13 +136,15 @@ public sealed class ProofProfileRecipeTests
 
         m_folder.Write("environment/.lake/build/lib/lean/Mathlib/A.olean.server", "server");
         m_folder.Write("environment/.lake/build/lib/lean/Mathlib/A.ir", "ir");
+        m_folder.Write("environment/.lake/build/lib/lean/Mathlib/A.ir.sig", "the signatures of ir");
+        m_folder.Write("environment/.lake/build/lib/lean/Mathlib/A.ir.sig.hash", "a hash of Lake's");
         m_folder.Write("environment/.lake/build/ir/Mathlib/A.c", "a C file");
         m_folder.Write("environment/elsewhere/B.olean", "a compiled file that is in no library folder");
     }
 
-    private static string Kind(ProofProfileList manifest, string suffix)
+    private static string Kind(ProofProfileList manifest, params string[] suffixes)
     {
-        return new ProofProfileList(manifest.Entries.Where(entry => entry.Path[entry.Path.LastIndexOf('/')..] is var name && name[name.IndexOf('.')..] == suffix)).Sha256;
+        return new ProofProfileList(manifest.Entries.Where(entry => entry.Path[entry.Path.LastIndexOf('/')..] is var name && suffixes.Contains(name[name.IndexOf('.')..]))).Sha256;
     }
 
     private string Recipe(string program, params string[] arguments)

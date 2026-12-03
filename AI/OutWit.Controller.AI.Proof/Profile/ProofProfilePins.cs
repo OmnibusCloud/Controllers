@@ -42,7 +42,7 @@ internal static class ProofProfilePins
     /// <summary>The SHA-256 of the manifest's lines of the <c>.olean.private</c> files.</summary>
     public const string MANIFEST_OLEAN_PRIVATE_SHA256 = "5675024c0b3db4ce524f82d5cb94e2733165b9b685df1e789750bd1a7917ca27";
 
-    /// <summary>The SHA-256 of the manifest's lines of the <c>.ir</c> files.</summary>
+    /// <summary>The SHA-256 of the manifest's lines of the code Lean's interpreter runs: the <c>.ir</c> files and their signatures, <c>.ir.sig</c>.</summary>
     public const string MANIFEST_IR_SHA256 = "d86c1ebcfecc4bc1f334347a9962b48da8c47ab17586a07754c9750d37a3e654";
 
     /// <summary>The SHA-256 of the controller's own Lean module as this Lean compiles it, on every platform.</summary>
@@ -103,7 +103,7 @@ internal static class ProofProfilePins
     {
         Id = ID,
         Archive = new ProofProfileArchive { Url = ASSET_URL, Sha256 = "1ab0fe60d2cbbe5362dc09887d50ae89c1eb01c2735e4f5f36c731386a65a68d", Bytes = 473_502_720 },
-        Tree = new ProofProfileTree { Files = 36_468, Bytes = 6_211_430_808, Longest = 125, Sha256 = MANIFEST_SHA256 },
+        Tree = new ProofProfileTree { Files = 45_585, Bytes = 6_211_430_808, Longest = 125, Sha256 = MANIFEST_SHA256 },
         Packed = 9_117,
         UnpackedBytes = 7_032_216_931
     };

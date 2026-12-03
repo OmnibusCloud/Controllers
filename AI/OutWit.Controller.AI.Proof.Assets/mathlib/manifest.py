@@ -7,10 +7,12 @@
 
 One line a file, sorted by path: its path below the folder with forward slashes, its size in
 bytes and its SHA-256 in lower-case hex, separated by tabs, each line ended by a line feed.
-The files are those Lean reads of a compiled module: .olean, .olean.server, .olean.private and
-.ir under a library folder (.lake/build/lib/lean of Mathlib and of each of its packages). What
-the archives hold beside them (the language server's .ilean, the C files, Lake's traces and
-hashes) is not read when a file is checked and is not listed.
+The files are those Lean reads of a compiled module, five of each: .olean, .olean.server and
+.olean.private, and the code its interpreter runs, .ir with its signatures in .ir.sig (without the
+second Lean takes no notice of the first, and what a module registers when it is loaded fails), under
+a library folder (.lake/build/lib/lean of Mathlib and of each of its packages). What the archives
+hold beside them (the language server's .ilean, the C files, Lake's traces and hashes) is not read
+when a file is checked and is not listed.
 
 The profile's identity is the SHA-256 of these bytes. Run with python3 -I.
 """
@@ -21,7 +23,7 @@ import os
 import sys
 import time
 
-KINDS = (("olean_server", ".olean.server"), ("olean_private", ".olean.private"), ("olean", ".olean"), ("ir", ".ir"))
+KINDS = (("olean_server", (".olean.server",)), ("olean_private", (".olean.private",)), ("olean", (".olean",)), ("ir", (".ir", ".ir.sig")))
 LIBRARY = "/build/lib/lean/"
 
 
@@ -29,8 +31,8 @@ def kind_of(path):
     """The kind of a file Lean reads, or None."""
     if LIBRARY not in "/" + path:
         return None
-    for kind, suffix in KINDS:
-        if path.endswith(suffix):
+    for kind, suffixes in KINDS:
+        if path.endswith(suffixes):
             return kind
     return None
 
@@ -83,7 +85,7 @@ def facts(lines):
         "MANIFEST_BYTES": sum(int(row[1]) for row in rows),
         "MANIFEST_LONGEST": max((len(row[0]) for row in rows), default=0),
     }
-    for kind, _suffix in KINDS:
+    for kind, _suffixes in KINDS:
         own = "".join(line for line, row in zip(lines, rows) if kind_of(row[0]) == kind)
         values[f"MANIFEST_{kind.upper()}_SHA256"] = hashlib.sha256(own.encode("utf-8")).hexdigest()
     return values
