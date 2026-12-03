@@ -128,6 +128,39 @@ internal sealed class ProofLedger
                 : $"The run's next fan-out is '{ProofFanOut.ALL[Data.Sections.Count].Word}', not '{fanOut.Word}'.");
     }
 
+    /// <summary>Holds a run to having every fan-out in and no document yet: then it can be settled.</summary>
+    /// <exception cref="InvalidOperationException">One is missing, or it was settled.</exception>
+    public void EnsureWhole()
+    {
+        if (Data.Documents.Count > 0)
+            throw new InvalidOperationException("The run is settled already.");
+
+        if (Data.Sections.Count < ProofFanOut.ALL.Count)
+            throw new InvalidOperationException($"The run cannot be settled yet: its next fan-out is '{ProofFanOut.ALL[Data.Sections.Count].Word}'.");
+    }
+
+    /// <summary>
+    /// Settles the run: from here on the ledger names its documents, and no fan-out and no answer. The submitter of a
+    /// finished job can read its variables, and the documents are what there is to read.
+    /// </summary>
+    /// <param name="documents">The documents, in the order of <see cref="ProofRunDocuments.ALL"/>.</param>
+    /// <exception cref="InvalidOperationException">A fan-out is missing, or the run was settled.</exception>
+    public void Settle(IReadOnlyList<ProofLedgerDocumentData> documents)
+    {
+        EnsureWhole();
+        Data.Sections = [];
+        Data.Documents = [.. documents];
+    }
+
+    /// <summary>A document of a settled run.</summary>
+    /// <param name="word">Its word.</param>
+    /// <returns>The document.</returns>
+    /// <exception cref="InvalidOperationException">The run was not settled.</exception>
+    public ProofLedgerDocumentData Document(string word)
+    {
+        return Data.Documents.Find(document => document.Word == word) ?? throw new InvalidOperationException("The run is not settled yet: it has no documents before 'Proof.Settle'.");
+    }
+
     /// <summary>A fan-out as it was taken in.</summary>
     /// <param name="fanOut">The fan-out.</param>
     /// <returns>What it came to; null when it was not taken in yet.</returns>

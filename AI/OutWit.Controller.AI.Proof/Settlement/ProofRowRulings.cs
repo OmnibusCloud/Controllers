@@ -8,6 +8,12 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 /// </summary>
 internal sealed class ProofRowRulings : IDisposable
 {
+    #region Constants
+
+    private const string OTHER_SET = "The run's ledger was not made from this item set: they do not hold the same items.";
+
+    #endregion
+
     #region Fields
 
     private readonly ProofLedgerReader m_items;
@@ -71,7 +77,15 @@ internal sealed class ProofRowRulings : IDisposable
     /// <exception cref="InvalidOperationException">The ledger is not of this set, or its records cannot be used.</exception>
     public ProofRowRuling Of(int index)
     {
-        return Next() is { } ruling && ruling.Index == index ? ruling : throw new InvalidOperationException("The run's ledger was not made from this item set: they do not hold the same items.");
+        return Next() is { } ruling && ruling.Index == index ? ruling : throw new InvalidOperationException(OTHER_SET);
+    }
+
+    /// <summary>Holds the ledger to the set once the set is read to its end.</summary>
+    /// <exception cref="InvalidOperationException">The ledger has an item the set does not.</exception>
+    public void EnsureEnd()
+    {
+        if (Next() != null)
+            throw new InvalidOperationException(OTHER_SET);
     }
 
     #endregion

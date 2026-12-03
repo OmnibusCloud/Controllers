@@ -1,5 +1,7 @@
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Settlement;
+using OutWit.Controller.AI.Proof.Model.Writing;
 
 namespace OutWit.Controller.AI.Proof.Settlement;
 
@@ -47,9 +49,38 @@ internal static class ProofRunProgress
             : $"{Step(fanOut)} {fanOut.Stage}: {section.Answered} of {Number(section.Entries, fanOut.Noun)} have an answer";
     }
 
+    /// <summary>That the run is being settled.</summary>
+    /// <param name="ledger">The ledger with every fan-out.</param>
+    /// <returns>The words.</returns>
+    public static string Settling(ProofLedgerData ledger)
+    {
+        return $"every machine's work is in: settling {Number(ledger.Sections[0].Entries, "item")} and writing the documents";
+    }
+
+    /// <summary>What a run came to.</summary>
+    /// <param name="tally">Its rows, counted.</param>
+    /// <param name="alarms">The alarms its integrity document raises.</param>
+    /// <returns>The words.</returns>
+    public static string Settled(ProofCheckTally tally, IReadOnlyList<string> alarms)
+    {
+        var accepted = tally.Verdicts.GetValueOrDefault(ProofResultWords.ACCEPTED);
+        var parts = new List<string> { $"{accepted} accepted, {tally.Counted.GetValueOrDefault(ProofRunWords.VERIFIED)} of them verified" };
+        Add(parts, tally.Statuses.GetValueOrDefault(ProofRunWords.OK) - accepted, "with another verdict");
+        Add(parts, tally.Statuses.GetValueOrDefault(ProofRunWords.DISPUTED), "disputed");
+        Add(parts, tally.Statuses.GetValueOrDefault(ProofRunWords.NO_RESULT), "without a result");
+        Add(parts, tally.Refused, "refused by the set's rules");
+        return $"settled {Number(tally.Rows, "row")}: {string.Join(", ", parts)}; {(alarms.Count == 0 ? "no alarm" : "alarms: " + string.Join(", ", alarms))}";
+    }
+
     #endregion
 
     #region Tools
+
+    private static void Add(List<string> parts, int count, string what)
+    {
+        if (count > 0)
+            parts.Add($"{count} {what}");
+    }
 
     private static string Step(ProofFanOut fanOut)
     {

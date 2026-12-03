@@ -1,0 +1,123 @@
+using OutWit.Controller.AI.Proof.Confirm;
+using OutWit.Controller.AI.Proof.Delivery;
+using OutWit.Controller.AI.Proof.Ledger;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.ItemSet;
+using OutWit.Controller.AI.Proof.Model.Settlement;
+using OutWit.Controller.AI.Proof.Model.Writing;
+
+namespace OutWit.Controller.AI.Proof.Settlement;
+
+/// <summary>
+/// The rows of a run's results, one by one as the set is read: each from what the set says of the item and what the
+/// ledger says of the machines' answers to it, and from nothing else.
+/// </summary>
+internal sealed class ProofSettleRows
+{
+    #region Constants
+
+    /// <summary>Lean counts a thousand for each heartbeat an option names; the documents give heartbeats in the option's unit.</summary>
+    private const long HEARTBEATS_UNIT = ProofIntakeBounds.HEARTBEATS_UNIT;
+
+    #endregion
+
+    #region Fields
+
+    private readonly ProofAskedRows m_asked;
+
+    private readonly ProofSettleConfirmations m_confirmations;
+
+    private readonly ProofSettleCounts m_counts;
+
+    private readonly ProofConfirmPolicy m_policy;
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>Makes the rows of a run.</summary>
+    /// <param name="options">The run's options, resolved.</param>
+    /// <param name="asked">The rows whose confirmation was asked for.</param>
+    /// <param name="confirmations">What the confirmations came to.</param>
+    /// <param name="counts">Where the rows' answers are counted.</param>
+    public ProofSettleRows(ProofCheckOptionsData options, ProofAskedRows asked, ProofSettleConfirmations confirmations, ProofSettleCounts counts)
+    {
+        m_asked = asked;
+        m_confirmations = confirmations;
+        m_counts = counts;
+        m_policy = ProofConfirmPolicy.Of(options.PermittedAxioms, options.AllowNative);
+    }
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>The row of an item that was sent.</summary>
+    /// <param name="row">The item as the set has it.</param>
+    /// <param name="ruling">What the machines said of it.</param>
+    /// <returns>What the row is written from.</returns>
+    public ProofResultsRowData Taken(ProofItemSetRow row, ProofRowRuling ruling)
+    {
+        var state = ruling.State();
+        state.Expected = row.Expected;
+
+        var settled = ProofRowSettlement.Settle(state);
+        m_counts.Add(ruling, settled);
+        if (settled.Verdict == ProofResultWords.ACCEPTED)
+            Confirm(state, row, ruling.Exports(settled));
+
+        return new ProofResultsRowData
+        {
+            Index = row.Index,
+            Id = row.Id,
+            Tags = row.Tags,
+            Sampled = ruling.Recheck != null,
+            State = state,
+            Answer = Answer(ruling.RowOf(settled))
+        };
+    }
+
+    /// <summary>The row of an item the set's reader refused: it was never sent.</summary>
+    /// <param name="row">The refused row.</param>
+    /// <returns>What the row is written from.</returns>
+    public static ProofResultsRowData Refused(ProofItemSetRow row)
+    {
+        return new ProofResultsRowData
+        {
+            Index = row.Index,
+            Id = row.Id,
+            Tags = row.Tags,
+            State = new ProofRowStateData { Status = ProofRunWords.REFUSED, Code = row.Refusal!.Code, Expected = row.Expected },
+            Refusal = row.Refusal
+        };
+    }
+
+    #endregion
+
+    #region Tools
+
+    private void Confirm(ProofRowStateData state, ProofItemSetRow row, IReadOnlyList<ProofExportBlobData> exports)
+    {
+        // Without an export, or with one that rests on a native evaluation, there is nothing a machine could be asked.
+        if (exports.Count > 0 && !m_asked.IsAsked(row.Index))
+        {
+            state.Confirmation = new ProofRowConfirmationData { Result = ProofRunWords.NOT_ASKED };
+            return;
+        }
+
+        (state.Confirmation, var bound) = m_confirmations.Of(exports.Count == 0 ? null : m_policy.ConfirmationKey(row.Key!, exports[0].Sha256));
+        if (!bound)
+            state.Binding = ProofRunWords.UNBOUND;
+    }
+
+    private static ProofResultData? Answer(ProofCheckRowData? row)
+    {
+        var answer = row?.Row.Clone();
+        if (answer?.Heartbeats is { } heartbeats)
+            answer.Heartbeats = (heartbeats + HEARTBEATS_UNIT - 1) / HEARTBEATS_UNIT;
+
+        return answer;
+    }
+
+    #endregion
+}

@@ -108,6 +108,10 @@ public sealed class ProofRunActivitiesTests
     [TestCase("run = Proof.Take(items, \"items\", packages, returned); }", "The run's ledger cannot be used: it is no ledger of a run.")]
     [TestCase("packages = Proof.Plan(run, \"repairs\"); }", "The run's next fan-out is 'items', not 'repairs'.")]
     [TestCase("packages = Proof.Plan(run, \"items\"); }", "Parameter 'FanOut' is none of its words: repairs, rechecks, disputes, challenges, confirmations, reconfirmations.")]
+    [TestCase("run = Proof.Settle(run); }", "The run cannot be settled yet: its next fan-out is 'items'.")]
+    [TestCase("run = Proof.Settle(items); }", "The run's ledger cannot be used: it is no ledger of a run.")]
+    [TestCase("Blob:report = Proof.Collect(run, \"report\"); }", "The run is not settled yet")]
+    [TestCase("Blob:report = Proof.Collect(run, \"rapport\"); }", "Parameter 'Document' is none of its words: results, report, integrity, provenance.")]
     [TestCase("ProofResultBatchCollection:other = Proof.Forget(returned); }", "Proof.Forget empties the variable it is given")]
     public async Task ACallOutOfPlaceEndsTheJobInWordsTest(string script, string words)
     {
@@ -122,6 +126,9 @@ public sealed class ProofRunActivitiesTests
     [TestCase("run = Proof.Take(\"run\", \"items\", packages, returned); }")]
     [TestCase("run = Proof.Begin(items); }")]
     [TestCase("returned = Proof.Forget(); }")]
+    [TestCase("run = Proof.Settle(); }")]
+    [TestCase("run = Proof.Settle(run, items); }")]
+    [TestCase("Blob:report = Proof.Collect(run); }")]
     public void ACallOfAnotherFormIsRefusedBeforeAnythingRunsTest(string script)
     {
         Assert.That(() => m_engine.Engine.Compile(HEAD + script), Throws.Exception);

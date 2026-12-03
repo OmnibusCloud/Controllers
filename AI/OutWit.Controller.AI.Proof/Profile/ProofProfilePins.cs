@@ -33,6 +33,12 @@ internal static class ProofProfilePins
     /// </summary>
     public const string MANIFEST_SHA256 = "e51aee6f95830d74f1a247f177812caff9813077f5767735f6b67142eacfdf96";
 
+    /// <summary>
+    /// Whether the profile's compiled files were made again from Mathlib's sources and were the same bytes: Mathlib's
+    /// revision was built once from source with this Lean, and every one of the library's 45,585 files was equal.
+    /// </summary>
+    public const bool REPRODUCED_FROM_SOURCE = true;
+
     /// <summary>The SHA-256 of the manifest's lines of the compiled modules' first part (<c>.olean</c>).</summary>
     public const string MANIFEST_OLEAN_SHA256 = "9af4455c7d5527e76de2650f363b540b53f71b416a309ae58817447edb9f9bf9";
 
