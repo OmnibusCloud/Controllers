@@ -19,8 +19,8 @@
       "13: ProjectBytes: Int64 = 0"
     ],
     "ProofCapData": [
-      "0: Verification: String = \"\"",
-      "1: State: String = \"\"",
+      "0: Verification: ProofCapVerification = ChallengeExport",
+      "1: State: ProofCapState = PendingArtifacts",
       "2: MemoryBytes: Int64? = null",
       "3: WallSeconds: Int64? = null",
       "4: Machines: Int32? = null"
@@ -455,8 +455,8 @@
     ],
     "ProofReplayPreflightData": [
       "0: Runnable: Boolean = false",
-      "1: Form: String = \"\"",
-      "2: Stages: String = \"\"",
+      "1: Form: ProofForm? = null",
+      "2: Stages: ProofStages = Full",
       "3: ManifestProblems: List<String> = []",
       "4: BlobBytes: Int64 = 0",
       "5: BlobSha256Matches: Boolean = false",
@@ -467,7 +467,7 @@
       "10: PermittedAxioms: List<String> = []",
       "11: AllowNative: Boolean = false",
       "12: ProfileId: String = \"\"",
-      "13: ProfileState: String = \"\"",
+      "13: ProfileState: ProofProfileState? = null",
       "14: Caps: List<ProofCapData> = []",
       "15: Messages: List<String> = []"
     ],

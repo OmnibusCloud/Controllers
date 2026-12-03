@@ -32,14 +32,14 @@
       "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCapData, OutWit.Controller.AI.Proof.Model",
       "properties": {
         "verification": {
-          "description": "The verification the cap is of: compare, kernel, fast, challenge_export, export_compiled, profile.",
+          "description": "The verification the cap is of.",
           "x-oc-clr-name": "Verification",
-          "type": "string"
+          "$ref": "#/$defs/ProofCapVerification"
         },
         "state": {
-          "description": "resolved or pending_artifacts.",
+          "description": "Whether the figures are known: the next three members are null unless it is resolved.",
           "x-oc-clr-name": "State",
-          "type": "string"
+          "$ref": "#/$defs/ProofCapState"
         },
         "memoryBytes": {
           "description": "The memory cap in bytes; null unless resolved.",
@@ -466,7 +466,7 @@
           "type": "string"
         },
         "code": {
-          "description": "The code of the rule (one of All). Empty on an object nothing has filled.",
+          "description": "The code of the rule (one of SANITIZER_CODES). Empty on an object nothing has filled.",
           "x-oc-clr-name": "Code",
           "type": "string"
         },
@@ -535,14 +535,21 @@
           "type": "boolean"
         },
         "form": {
-          "description": "The manifest's form: export or compiled.",
+          "description": "The manifest's form; null when the manifest has none that can be read.",
           "x-oc-clr-name": "Form",
-          "type": "string"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProofForm"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "stages": {
-          "description": "The stages the run would take: full, fast or both.",
+          "description": "The stages the run would take.",
           "x-oc-clr-name": "Stages",
-          "type": "string"
+          "$ref": "#/$defs/ProofStages"
         },
         "manifestProblems": {
           "description": "Fixed sentences, one a broken rule of the manifest.",
@@ -613,9 +620,16 @@
           "type": "string"
         },
         "profileState": {
-          "description": "to_make or pinned.",
+          "description": "Where the profile comes from; null when the manifest has no revision that can be read.",
           "x-oc-clr-name": "ProfileState",
-          "type": "string"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProofProfileState"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "caps": {
           "description": "Per verification, its cap: resolved, or pending until its artifacts exist.",
@@ -635,6 +649,42 @@
         }
       }
     },
+    "ProofCapState": {
+      "type": "string",
+      "title": "ProofCapState",
+      "description": "Whether the figures of a cap are known at a replay's preflight. The values are the words of the documents: pending_artifacts, resolved.",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCapState",
+      "enum": [
+        "pending_artifacts",
+        "resolved"
+      ],
+      "x-oc-member-descriptions": {
+        "pending_artifacts": "It depends on an export that does not exist yet: the cap has no figures.",
+        "resolved": "The figures are known: a job's own cap, or everything it depends on has its size."
+      }
+    },
+    "ProofCapVerification": {
+      "type": "string",
+      "title": "ProofCapVerification",
+      "description": "The verifications of a replay that run under a cap of their own. The values are the words the results state a verification by.",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofCapVerification",
+      "enum": [
+        "challenge_export",
+        "profile",
+        "export_compiled",
+        "fast",
+        "compare",
+        "kernel"
+      ],
+      "x-oc-member-descriptions": {
+        "challenge_export": "The challenge elaborated and exported.",
+        "profile": "The profile made from Mathlib's cache.",
+        "export_compiled": "The compiled form's files exported.",
+        "fast": "The compiled form's modules replayed (the fast stage).",
+        "compare": "The comparator's statement check, axiom audit and replay in Lean's kernel.",
+        "kernel": "The second kernel's replay of the export."
+      }
+    },
     "ProofConfirm": {
       "type": "string",
       "title": "ProofConfirm",
@@ -647,6 +697,34 @@
       "x-oc-member-descriptions": {
         "all": "Every accepted item is confirmed on two machines.",
         "sample": "A share of the accepted items is confirmed (the option confirmRate); the rows left out say not_asked."
+      }
+    },
+    "ProofForm": {
+      "type": "string",
+      "title": "ProofForm",
+      "description": "The form of a replay's project, as its manifest states it. The values are the words of the documents, in lower case: export, compiled.",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofForm",
+      "enum": [
+        "export",
+        "compiled"
+      ],
+      "x-oc-member-descriptions": {
+        "export": "A Lean export of the project, made by its lab.",
+        "compiled": "The project's compiled files, which the run exports itself."
+      }
+    },
+    "ProofProfileState": {
+      "type": "string",
+      "title": "ProofProfileState",
+      "description": "Where the profile a replay runs on comes from, at its preflight. The values are the words of the documents: to_make, pinned.",
+      "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofProfileState",
+      "enum": [
+        "to_make",
+        "pinned"
+      ],
+      "x-oc-member-descriptions": {
+        "to_make": "The run makes it, on two machines.",
+        "pinned": "It is the profile of the check runs, pinned in the controller."
       }
     },
     "ProofStages": {

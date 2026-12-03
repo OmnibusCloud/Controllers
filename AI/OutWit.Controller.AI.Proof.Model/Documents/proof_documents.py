@@ -97,6 +97,32 @@ def _datetime_from_json(value: _Any) -> _datetime.datetime:
     return _datetime.datetime.fromisoformat(_FRACTION.sub(r"\1", text))
 
 
+class ProofCapState(str, _enum.Enum):
+    """Whether the figures of a cap are known at a replay's preflight. The values are the words of the documents: pending_artifacts, resolved."""
+
+    #: It depends on an export that does not exist yet: the cap has no figures.
+    PendingArtifacts = "pending_artifacts"
+    #: The figures are known: a job's own cap, or everything it depends on has its size.
+    Resolved = "resolved"
+
+
+class ProofCapVerification(str, _enum.Enum):
+    """The verifications of a replay that run under a cap of their own. The values are the words the results state a verification by."""
+
+    #: The challenge elaborated and exported.
+    ChallengeExport = "challenge_export"
+    #: The profile made from Mathlib's cache.
+    Profile = "profile"
+    #: The compiled form's files exported.
+    ExportCompiled = "export_compiled"
+    #: The compiled form's modules replayed (the fast stage).
+    Fast = "fast"
+    #: The comparator's statement check, axiom audit and replay in Lean's kernel.
+    Compare = "compare"
+    #: The second kernel's replay of the export.
+    Kernel = "kernel"
+
+
 class ProofConfirm(str, _enum.Enum):
     """Which accepted items of a check run are confirmed on machines other than the one that checked them (the option confirm). The values are the words the options use, in lower case: all, sample."""
 
@@ -104,6 +130,24 @@ class ProofConfirm(str, _enum.Enum):
     All = "all"
     #: A share of the accepted items is confirmed (the option confirmRate); the rows left out say not_asked.
     Sample = "sample"
+
+
+class ProofForm(str, _enum.Enum):
+    """The form of a replay's project, as its manifest states it. The values are the words of the documents, in lower case: export, compiled."""
+
+    #: A Lean export of the project, made by its lab.
+    Export = "export"
+    #: The project's compiled files, which the run exports itself.
+    Compiled = "compiled"
+
+
+class ProofProfileState(str, _enum.Enum):
+    """Where the profile a replay runs on comes from, at its preflight. The values are the words of the documents: to_make, pinned."""
+
+    #: The run makes it, on two machines.
+    ToMake = "to_make"
+    #: It is the profile of the check runs, pinned in the controller.
+    Pinned = "pinned"
 
 
 class ProofStages(str, _enum.Enum):
@@ -124,10 +168,10 @@ class ProofCap:
     TYPE_ID: _ClassVar[str] = "proof.cap@1"
     """The published type id this class binds."""
 
-    #: The verification the cap is of: compare, kernel, fast, challenge_export, export_compiled, profile.
-    verification: _Optional[str] = None
-    #: resolved or pending_artifacts.
-    state: _Optional[str] = None
+    #: The verification the cap is of.
+    verification: _Optional[ProofCapVerification] = None
+    #: Whether the figures are known: the next three members are null unless it is resolved.
+    state: _Optional[ProofCapState] = None
     #: The memory cap in bytes; null unless resolved.
     memory_bytes: _Optional[int] = None
     #: The wall cap in seconds; null unless resolved.
@@ -138,8 +182,8 @@ class ProofCap:
     def to_json(self) -> dict[str, _Any]:
         """The wire object of this value (camelCase, enum names, None omitted)."""
         return _omit_none({
-            "verification": self.verification,
-            "state": self.state,
+            "verification": (None if self.verification is None else _enum_to_json(self.verification)),
+            "state": (None if self.state is None else _enum_to_json(self.state)),
             "memoryBytes": self.memory_bytes,
             "wallSeconds": self.wall_seconds,
             "machines": self.machines,
@@ -149,8 +193,8 @@ class ProofCap:
     def from_json(cls, data: dict[str, _Any]) -> "ProofCap":
         """Reads the wire object of a value document."""
         return cls(
-            verification=data.get("verification"),
-            state=data.get("state"),
+            verification=(None if data.get("verification") is None else _enum_from_json(ProofCapVerification, data.get("verification"))),
+            state=(None if data.get("state") is None else _enum_from_json(ProofCapState, data.get("state"))),
             memory_bytes=data.get("memoryBytes"),
             wall_seconds=data.get("wallSeconds"),
             machines=data.get("machines"),
@@ -266,7 +310,7 @@ class ProofRefusal:
     line: _Optional[int] = None
     #: The one token the refusal is about, as it may be shown: at most 64 characters, on one plain line. Empty when the refusal is about no token.
     construct: _Optional[str] = None
-    #: The code of the rule (one of All). Empty on an object nothing has filled.
+    #: The code of the rule (one of SANITIZER_CODES). Empty on an object nothing has filled.
     code: _Optional[str] = None
     #: What is wrong, in a sentence a person can act on. Of the text it holds no more than Construct.
     reason: _Optional[str] = None
@@ -542,10 +586,10 @@ class ProofReplayPreflight:
 
     #: Whether a run would start: the manifest, the blob, the meta line, the challenge and the options pass.
     runnable: _Optional[bool] = None
-    #: The manifest's form: export or compiled.
-    form: _Optional[str] = None
-    #: The stages the run would take: full, fast or both.
-    stages: _Optional[str] = None
+    #: The manifest's form; null when the manifest has none that can be read.
+    form: _Optional[ProofForm] = None
+    #: The stages the run would take.
+    stages: _Optional[ProofStages] = None
     #: Fixed sentences, one a broken rule of the manifest.
     manifest_problems: list[str] = _field(default_factory=list)
     #: The project blob's size in bytes.
@@ -566,8 +610,8 @@ class ProofReplayPreflight:
     allow_native: _Optional[bool] = None
     #: The revision's profile id: a label.
     profile_id: _Optional[str] = None
-    #: to_make or pinned.
-    profile_state: _Optional[str] = None
+    #: Where the profile comes from; null when the manifest has no revision that can be read.
+    profile_state: _Optional[ProofProfileState] = None
     #: Per verification, its cap: resolved, or pending until its artifacts exist.
     caps: list[ProofCap] = _field(default_factory=list)
     #: Fixed sentences.
@@ -577,8 +621,8 @@ class ProofReplayPreflight:
         """The wire object of this value (camelCase, enum names, None omitted)."""
         return _omit_none({
             "runnable": self.runnable,
-            "form": self.form,
-            "stages": self.stages,
+            "form": (None if self.form is None else _enum_to_json(self.form)),
+            "stages": (None if self.stages is None else _enum_to_json(self.stages)),
             "manifestProblems": (None if self.manifest_problems is None else list(self.manifest_problems)),
             "blobBytes": self.blob_bytes,
             "blobSha256Matches": self.blob_sha256_matches,
@@ -589,7 +633,7 @@ class ProofReplayPreflight:
             "permittedAxioms": (None if self.permitted_axioms is None else list(self.permitted_axioms)),
             "allowNative": self.allow_native,
             "profileId": self.profile_id,
-            "profileState": self.profile_state,
+            "profileState": (None if self.profile_state is None else _enum_to_json(self.profile_state)),
             "caps": (None if self.caps is None else [item0.to_json() for item0 in self.caps]),
             "messages": (None if self.messages is None else list(self.messages)),
         })
@@ -599,8 +643,8 @@ class ProofReplayPreflight:
         """Reads the wire object of a value document."""
         return cls(
             runnable=data.get("runnable"),
-            form=data.get("form"),
-            stages=data.get("stages"),
+            form=(None if data.get("form") is None else _enum_from_json(ProofForm, data.get("form"))),
+            stages=(None if data.get("stages") is None else _enum_from_json(ProofStages, data.get("stages"))),
             manifest_problems=([] if data.get("manifestProblems") is None else list(data.get("manifestProblems"))),
             blob_bytes=data.get("blobBytes"),
             blob_sha256_matches=data.get("blobSha256Matches"),
@@ -611,7 +655,7 @@ class ProofReplayPreflight:
             permitted_axioms=([] if data.get("permittedAxioms") is None else list(data.get("permittedAxioms"))),
             allow_native=data.get("allowNative"),
             profile_id=data.get("profileId"),
-            profile_state=data.get("profileState"),
+            profile_state=(None if data.get("profileState") is None else _enum_from_json(ProofProfileState, data.get("profileState"))),
             caps=([] if data.get("caps") is None else [(None if item0 is None else ProofCap.from_json(item0)) for item0 in data.get("caps")]),
             messages=([] if data.get("messages") is None else list(data.get("messages"))),
         )
@@ -653,7 +697,11 @@ __all__ = [
     "TYPE_IDS",
     "DOCUMENT_TYPES",
     "from_value_document",
+    "ProofCapState",
+    "ProofCapVerification",
     "ProofConfirm",
+    "ProofForm",
+    "ProofProfileState",
     "ProofStages",
     "ProofCap",
     "ProofCheckOptions",

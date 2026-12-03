@@ -143,11 +143,19 @@ public sealed class ProofWordsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Enum.GetValues<ProofConfirm>().Select(value => JsonSerializer.Serialize(value, options).Trim('"')), Is.EqualTo(ProofRunWords.CONFIRM));
-            Assert.That(Enum.GetValues<ProofStages>().Select(value => JsonSerializer.Serialize(value, options).Trim('"')), Is.EqualTo(ProofRunWords.STAGES));
+            Assert.That(Words<ProofConfirm>(), Is.EqualTo(ProofRunWords.CONFIRM));
+            Assert.That(Words<ProofStages>(), Is.EqualTo(ProofRunWords.STAGES));
+            Assert.That(Words<ProofForm>(), Is.EqualTo(ProofRunWords.FORMS));
+            Assert.That(Words<ProofProfileState>(), Is.EqualTo(ProofRunWords.PROFILE_STATES));
+            Assert.That(Words<ProofCapState>(), Is.EqualTo(ProofRunWords.CAP_STATES.Reverse()), "a new cap is the one without figures");
+            Assert.That(Words<ProofCapVerification>(), Is.EquivalentTo(ProofRunWords.PIPELINE.Where(ProofResultWords.VERIFICATIONS.Contains)), "every verification of a replay's pipeline has a cap");
             Assert.That(default(ProofConfirm), Is.EqualTo(ProofConfirm.All), "a new option holds the default");
             Assert.That(default(ProofStages), Is.EqualTo(ProofStages.Full), "a new option holds the default");
+            Assert.That(new ProofCapData().State, Is.EqualTo(ProofCapState.PendingArtifacts), "a cap without figures is not a resolved one");
         });
+        return;
+
+        IEnumerable<string> Words<T>() where T : struct, Enum => Enum.GetValues<T>().Select(value => JsonSerializer.Serialize(value, options).Trim('"'));
     }
 
     [Test]

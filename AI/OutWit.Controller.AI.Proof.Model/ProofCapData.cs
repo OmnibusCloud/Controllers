@@ -62,18 +62,15 @@ public sealed partial class ProofCapData : ModelBase
 
     #region Properties
 
-    /// <summary>
-    /// The verification the cap is of: <c>compare</c>, <c>kernel</c>, <c>fast</c>, <c>challenge_export</c>,
-    /// <c>export_compiled</c>, <c>profile</c>.
-    /// </summary>
+    /// <summary>The verification the cap is of.</summary>
     [ToString]
     [MemoryPackOrder(0)]
-    public string Verification { get; set; } = "";
+    public ProofCapVerification Verification { get; set; }
 
-    /// <summary><c>resolved</c> or <c>pending_artifacts</c>.</summary>
+    /// <summary>Whether the figures are known: the next three members are null unless it is <c>resolved</c>.</summary>
     [ToString]
     [MemoryPackOrder(1)]
-    public string State { get; set; } = "";
+    public ProofCapState State { get; set; }
 
     /// <summary>The memory cap in bytes; null unless resolved.</summary>
     [ToString]

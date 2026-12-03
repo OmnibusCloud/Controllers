@@ -241,8 +241,12 @@ the hard cap, a bound of the items' own budgets and never an estimate of the job
 moves is in the `messages`, in typical figures: nearly all of it is the exports of accepted items,
 and how many are accepted is not known before the run.
 
-Members are written in camel case, enums by their words (`all`, `sample`; `full`, `fast`,
-`both`), and a member left out is its default. A member the options do not have (a document's
+Members are written in camel case, enums by their words, and a member left out is its default:
+`confirm` is `all` or `sample`; `stages` is `full`, `fast` or `both`; a replay preflight's `form` is
+`export` or `compiled` and its `profileState` `to_make` or `pinned`, both left out when the manifest
+does not say them in a way that can be read; a cap's `verification` is `challenge_export`, `profile`,
+`export_compiled`, `fast`, `compare` or `kernel`, and its `state` `pending_artifacts`, without
+figures, or `resolved`. A member the options do not have (a document's
 snake-case name, a misspelt one) is refused, never passed over: passed over, it would leave its
 option at the default, and the run would run under other options than its lab asked for. The
 documents a lab reads (section 2) state the options by the documents' snake-case names, as the run

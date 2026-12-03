@@ -110,6 +110,70 @@ private:
 
 } // namespace detail
 
+/// Whether the figures of a cap are known at a replay's preflight. The values are the words of the documents: pending_artifacts, resolved.
+enum class proof_cap_state {
+    /// It depends on an export that does not exist yet: the cap has no figures.
+    PendingArtifacts,
+    /// The figures are known: a job's own cap, or everything it depends on has its size.
+    Resolved,
+};
+
+/// The wire name of a proof_cap_state value.
+inline std::string_view to_string(proof_cap_state value) noexcept {
+    switch (value) {
+        case proof_cap_state::PendingArtifacts: return "pending_artifacts";
+        case proof_cap_state::Resolved: return "resolved";
+    }
+    return "";
+}
+
+/// Parses the wire name of a proof_cap_state value; false when the name is unknown.
+inline bool try_parse(std::string_view text, proof_cap_state& value) noexcept {
+    if (text == "pending_artifacts") { value = proof_cap_state::PendingArtifacts; return true; }
+    if (text == "resolved") { value = proof_cap_state::Resolved; return true; }
+    return false;
+}
+
+/// The verifications of a replay that run under a cap of their own. The values are the words the results state a verification by.
+enum class proof_cap_verification {
+    /// The challenge elaborated and exported.
+    ChallengeExport,
+    /// The profile made from Mathlib's cache.
+    Profile,
+    /// The compiled form's files exported.
+    ExportCompiled,
+    /// The compiled form's modules replayed (the fast stage).
+    Fast,
+    /// The comparator's statement check, axiom audit and replay in Lean's kernel.
+    Compare,
+    /// The second kernel's replay of the export.
+    Kernel,
+};
+
+/// The wire name of a proof_cap_verification value.
+inline std::string_view to_string(proof_cap_verification value) noexcept {
+    switch (value) {
+        case proof_cap_verification::ChallengeExport: return "challenge_export";
+        case proof_cap_verification::Profile: return "profile";
+        case proof_cap_verification::ExportCompiled: return "export_compiled";
+        case proof_cap_verification::Fast: return "fast";
+        case proof_cap_verification::Compare: return "compare";
+        case proof_cap_verification::Kernel: return "kernel";
+    }
+    return "";
+}
+
+/// Parses the wire name of a proof_cap_verification value; false when the name is unknown.
+inline bool try_parse(std::string_view text, proof_cap_verification& value) noexcept {
+    if (text == "challenge_export") { value = proof_cap_verification::ChallengeExport; return true; }
+    if (text == "profile") { value = proof_cap_verification::Profile; return true; }
+    if (text == "export_compiled") { value = proof_cap_verification::ExportCompiled; return true; }
+    if (text == "fast") { value = proof_cap_verification::Fast; return true; }
+    if (text == "compare") { value = proof_cap_verification::Compare; return true; }
+    if (text == "kernel") { value = proof_cap_verification::Kernel; return true; }
+    return false;
+}
+
 /// Which accepted items of a check run are confirmed on machines other than the one that checked them (the option confirm). The values are the words the options use, in lower case: all, sample.
 enum class proof_confirm {
     /// Every accepted item is confirmed on two machines.
@@ -131,6 +195,54 @@ inline std::string_view to_string(proof_confirm value) noexcept {
 inline bool try_parse(std::string_view text, proof_confirm& value) noexcept {
     if (text == "all") { value = proof_confirm::All; return true; }
     if (text == "sample") { value = proof_confirm::Sample; return true; }
+    return false;
+}
+
+/// The form of a replay's project, as its manifest states it. The values are the words of the documents, in lower case: export, compiled.
+enum class proof_form {
+    /// A Lean export of the project, made by its lab.
+    Export,
+    /// The project's compiled files, which the run exports itself.
+    Compiled,
+};
+
+/// The wire name of a proof_form value.
+inline std::string_view to_string(proof_form value) noexcept {
+    switch (value) {
+        case proof_form::Export: return "export";
+        case proof_form::Compiled: return "compiled";
+    }
+    return "";
+}
+
+/// Parses the wire name of a proof_form value; false when the name is unknown.
+inline bool try_parse(std::string_view text, proof_form& value) noexcept {
+    if (text == "export") { value = proof_form::Export; return true; }
+    if (text == "compiled") { value = proof_form::Compiled; return true; }
+    return false;
+}
+
+/// Where the profile a replay runs on comes from, at its preflight. The values are the words of the documents: to_make, pinned.
+enum class proof_profile_state {
+    /// The run makes it, on two machines.
+    ToMake,
+    /// It is the profile of the check runs, pinned in the controller.
+    Pinned,
+};
+
+/// The wire name of a proof_profile_state value.
+inline std::string_view to_string(proof_profile_state value) noexcept {
+    switch (value) {
+        case proof_profile_state::ToMake: return "to_make";
+        case proof_profile_state::Pinned: return "pinned";
+    }
+    return "";
+}
+
+/// Parses the wire name of a proof_profile_state value; false when the name is unknown.
+inline bool try_parse(std::string_view text, proof_profile_state& value) noexcept {
+    if (text == "to_make") { value = proof_profile_state::ToMake; return true; }
+    if (text == "pinned") { value = proof_profile_state::Pinned; return true; }
     return false;
 }
 
@@ -167,10 +279,10 @@ inline bool try_parse(std::string_view text, proof_stages& value) noexcept {
 struct proof_cap {
     static constexpr std::string_view type_id = "proof.cap@1";
 
-    /// The verification the cap is of: compare, kernel, fast, challenge_export, export_compiled, profile.
-    std::optional<std::string> verification;
-    /// resolved or pending_artifacts.
-    std::optional<std::string> state;
+    /// The verification the cap is of.
+    std::optional<proof_cap_verification> verification;
+    /// Whether the figures are known: the next three members are null unless it is resolved.
+    std::optional<proof_cap_state> state;
     /// The memory cap in bytes; null unless resolved.
     std::optional<int64_t> memory_bytes;
     /// The wall cap in seconds; null unless resolved.
@@ -183,11 +295,11 @@ struct proof_cap {
         w.begin_object();
         if (verification) {
             w.key("verification");
-            w.value((*verification));
+            w.value(to_string((*verification)));
         }
         if (state) {
             w.key("state");
-            w.value((*state));
+            w.value(to_string((*state)));
         }
         if (memory_bytes) {
             w.key("memoryBytes");
@@ -344,7 +456,7 @@ struct proof_refusal {
     std::optional<int32_t> line;
     /// The one token the refusal is about, as it may be shown: at most 64 characters, on one plain line. Empty when the refusal is about no token.
     std::optional<std::string> construct;
-    /// The code of the rule (one of All). Empty on an object nothing has filled.
+    /// The code of the rule (one of SANITIZER_CODES). Empty on an object nothing has filled.
     std::optional<std::string> code;
     /// What is wrong, in a sentence a person can act on. Of the text it holds no more than Construct.
     std::optional<std::string> reason;
@@ -734,10 +846,10 @@ struct proof_replay_preflight {
 
     /// Whether a run would start: the manifest, the blob, the meta line, the challenge and the options pass.
     std::optional<bool> runnable;
-    /// The manifest's form: export or compiled.
-    std::optional<std::string> form;
-    /// The stages the run would take: full, fast or both.
-    std::optional<std::string> stages;
+    /// The manifest's form; null when the manifest has none that can be read.
+    std::optional<proof_form> form;
+    /// The stages the run would take.
+    std::optional<proof_stages> stages;
     /// Fixed sentences, one a broken rule of the manifest.
     std::vector<std::string> manifest_problems;
     /// The project blob's size in bytes.
@@ -758,8 +870,8 @@ struct proof_replay_preflight {
     std::optional<bool> allow_native;
     /// The revision's profile id: a label.
     std::optional<std::string> profile_id;
-    /// to_make or pinned.
-    std::optional<std::string> profile_state;
+    /// Where the profile comes from; null when the manifest has no revision that can be read.
+    std::optional<proof_profile_state> profile_state;
     /// Per verification, its cap: resolved, or pending until its artifacts exist.
     std::vector<proof_cap> caps;
     /// Fixed sentences.
@@ -774,11 +886,11 @@ struct proof_replay_preflight {
         }
         if (form) {
             w.key("form");
-            w.value((*form));
+            w.value(to_string((*form)));
         }
         if (stages) {
             w.key("stages");
-            w.value((*stages));
+            w.value(to_string((*stages)));
         }
         w.key("manifestProblems");
         w.begin_array();
@@ -832,7 +944,7 @@ struct proof_replay_preflight {
         }
         if (profile_state) {
             w.key("profileState");
-            w.value((*profile_state));
+            w.value(to_string((*profile_state)));
         }
         w.key("caps");
         w.begin_array();
