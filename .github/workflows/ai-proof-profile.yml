@@ -1,0 +1,253 @@
+name: AI Proof profile
+run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# The check profile of the Proof controller: the asset a node fetches, and the code that puts the
+# profile on a node.
+#
+# The asset is Mathlib's compiled files in one archive: the files of Mathlib's own cache for the
+# pinned commit, as the cache serves them, with the manifest of what Lean reads of them, Mathlib's
+# licence and the notices (AI/OutWit.Controller.AI.Proof.Assets/mathlib). Two jobs build it, on two
+# runner images, in two different folders; the bytes are compared and held to the pins of pins.env.
+# Three jobs then take the archive apart as a node does (the official Lean release of the platform,
+# its own leantar) on Linux, Windows and macOS, and hold every file to the one manifest: the same
+# files, the same bytes on each. One job more lists the files of the three official Lean archives
+# with a reader of its own and holds the lists to the pins the controller holds an unpacked
+# toolchain to.
+#
+# The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
+# is not a required check.
+#
+# The asset release is made by hand, once for each new archive, from a run of this workflow on
+# main that passed (its compare job held the archive to pins.env):
+#
+#   gh run download <run id> --repo OmnibusCloud/Controllers --name proof-mathlib --dir asset
+#   . AI/OutWit.Controller.AI.Proof.Assets/mathlib/pins.env
+#   echo "$ASSET_SHA256  asset/$ASSET_FILE" | sha256sum -c -
+#   test "$(wc -c < "asset/$ASSET_FILE")" -eq "$ASSET_BYTES"
+#   gh release create "$ASSET_RELEASE" "asset/$ASSET_FILE" asset/LICENSE asset/THIRD-PARTY-NOTICES.txt \
+#     --repo OmnibusCloud/Controllers --prerelease --target <the run's commit> \
+#     --title "Mathlib $MATHLIB_TAG, compiled (data of the Proof controller's check profile)" --notes-file <notes>
+#
+# The notes give the run, its commit, Mathlib's commit, the SHA-256 and size of the archive, and the
+# SHA-256, files and bytes of the manifest (facts.env of the artifact). A published archive is never
+# replaced: a node fetches it by the address and the SHA-256 the controller pins. A later packing is
+# a release of its own, and the controller's pins (Profile/ProofProfilePins.cs) move to it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Assets/**'
+      - 'AI/OutWit.Controller.AI.Proof/Profile/**'
+      - 'AI/OutWit.Controller.AI.Proof/Lean/**'
+      - 'AI/OutWit.Controller.AI.Proof/Processes/**'
+      - 'AI/OutWit.Controller.AI.Proof/Pool/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - '.github/workflows/ai-proof-profile.yml'
+  # The same paths as above.
+  pull_request:
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Assets/**'
+      - 'AI/OutWit.Controller.AI.Proof/Profile/**'
+      - 'AI/OutWit.Controller.AI.Proof/Lean/**'
+      - 'AI/OutWit.Controller.AI.Proof/Processes/**'
+      - 'AI/OutWit.Controller.AI.Proof/Pool/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - '.github/workflows/ai-proof-profile.yml'
+
+# A newer commit of a pull request makes the run of the older one pointless.
+concurrency:
+  group: ai-proof-profile-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  RECIPE: AI/OutWit.Controller.AI.Proof.Assets/mathlib
+  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  asset:
+    name: asset ${{ matrix.name }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: a
+            os: ubuntu-24.04
+          - name: b
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Build b runs the scripts from a copy in another folder, with its work folder at another
+      # depth: if any path reached the archive, the two builds would differ.
+      - name: Where the scripts run from
+        env:
+          BUILD: ${{ matrix.name }}
+        run: |
+          if [ "$BUILD" = a ]; then
+            echo "SCRIPTS=$GITHUB_WORKSPACE/$RECIPE" >> "$GITHUB_ENV"
+            echo "WORK=$RUNNER_TEMP/work" >> "$GITHUB_ENV"
+          else
+            mkdir -p "$RUNNER_TEMP/elsewhere/copy"
+            cp -R "$RECIPE" "$RUNNER_TEMP/elsewhere/copy/mathlib"
+            echo "SCRIPTS=$RUNNER_TEMP/elsewhere/copy/mathlib" >> "$GITHUB_ENV"
+            echo "WORK=$RUNNER_TEMP/b/second/work" >> "$GITHUB_ENV"
+          fi
+
+      # Lean, Mathlib's files packed and unpacked need about 12 GB: what the runner's image holds
+      # and this job does not use makes room.
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build
+        run: bash "$SCRIPTS/build.sh" "$RUNNER_TEMP/out" "$WORK"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proof-mathlib-build-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  compare:
+    needs: asset
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # pins.env, for the pins; before the downloads, which land beside it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: proof-mathlib-build-*
+          path: builds
+
+      - name: The two builds are the same bytes
+        run: |
+          . "$RECIPE/pins.env"
+          { echo "### the asset: two builds"; echo; echo "| file | bytes | build a | build b |"; echo "|---|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
+          for name in "$ASSET_FILE" manifest.tsv LICENSE THIRD-PARTY-NOTICES.txt facts.env; do
+            a="$(sha256sum "builds/proof-mathlib-build-a/$name" | cut -d' ' -f1)"
+            b="$(sha256sum "builds/proof-mathlib-build-b/$name" | cut -d' ' -f1)"
+            bytes="$(wc -c < "builds/proof-mathlib-build-a/$name" | tr -d ' ')"
+            echo "| $name | $bytes | \`$a\` | \`$b\` |" >> "$GITHUB_STEP_SUMMARY"
+            if cmp -s "builds/proof-mathlib-build-a/$name" "builds/proof-mathlib-build-b/$name"; then
+              echo "same bytes: $name  $a  $bytes bytes"
+            else
+              echo "::error::$name differs between the two builds: $a and $b"
+              exit 1
+            fi
+          done
+
+      # Kept before the pins are held: after a change that is meant to move them, the archive built
+      # here is what the next jobs of a corrected run are compared with by hand.
+      - name: The archive, as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proof-mathlib
+          path: builds/proof-mathlib-build-a
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: The archive and the manifest are the ones pins.env pins
+        run: bash "$RECIPE/hold.sh" builds/proof-mathlib-build-a/facts.env
+
+  # The files of the three official Lean archives, listed by a reader that is not the controller's.
+  toolchains:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: List the files of each archive
+        run: |
+          . "$RECIPE/pins.env"
+          status=0
+          for platform in LINUX_X64 WIN_X64 OSX_ARM64; do
+            file="LEAN_${platform}_FILE"; digest="LEAN_${platform}_SHA256"; bytes="LEAN_${platform}_BYTES"
+            echo "== $platform: ${!file}"
+            curl -fsSL --retry 5 --retry-delay 10 --max-time 1800 -o "$RUNNER_TEMP/lean.tar.zst" "$LEAN_URL/${!file}"
+            echo "${!digest}  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+            [ "$(wc -c < "$RUNNER_TEMP/lean.tar.zst" | tr -d ' ')" = "${!bytes}" ] || { echo "::error::${!file} is not ${!bytes} bytes"; exit 1; }
+            python3 -I "$RECIPE/toolchains.py" "$platform" "$RUNNER_TEMP/lean.tar.zst" "$RUNNER_TEMP/$platform.tsv" | tee "$RUNNER_TEMP/facts.env"
+            bash "$RECIPE/hold.sh" "$RUNNER_TEMP/facts.env" || status=1
+          done
+          exit $status
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-toolchain-lists
+          path: ${{ runner.temp }}/*.tsv
+          retention-days: 14
+
+  # One manifest for every platform: the archive taken apart with the platform's own Lean release.
+  unpack:
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: LINUX_X64 }
+          - { os: windows-2022, platform: WIN_X64 }
+          - { os: macos-15, platform: OSX_ARM64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: proof-mathlib
+          path: asset
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Unpack with the toolchain's leantar and hold every file to the manifest
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          . "$RECIPE/pins.env"
+          work="$(cd "$RUNNER_TEMP" && pwd)/unpack"
+          mkdir -p "$work/lean" "$work/asset" "$work/environment"
+          file="LEAN_${PLATFORM}_FILE"; digest="LEAN_${PLATFORM}_SHA256"
+          curl -fsSL --retry 5 --retry-delay 10 --max-time 1800 -o "$work/lean.tar.zst" "$LEAN_URL/${!file}"
+          seen="$(openssl dgst -sha256 -r "$work/lean.tar.zst" | cut -d' ' -f1)"
+          [ "$seen" = "${!digest}" ] || { echo "::error::${!file} hashes to $seen"; exit 1; }
+          zstd -dc "$work/lean.tar.zst" | tar -xf - -C "$work/lean" --strip-components=1
+          tar -xf "asset/$ASSET_FILE" -C "$work/asset"
+          cmp "$work/asset/manifest.tsv" asset/manifest.tsv
+          started=$(date +%s)
+          ( cd "$work/environment" && find ../asset/ltar -name '*.ltar' | "$work/lean/bin/leantar" -x - )
+          echo "unpacked in $(( $(date +%s) - started )) s"
+          python3 -I "$RECIPE/manifest.py" hold "$work/environment" "$work/asset/manifest.tsv"
