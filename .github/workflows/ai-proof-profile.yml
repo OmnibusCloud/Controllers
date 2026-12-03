@@ -32,7 +32,9 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # engine's own plugin loader, and packages go to it by a script, references out, blobs fetched, references
 # back. On Linux and Windows forty golden items are checked against the real profile, their challenges
 # exported and the accepted ones confirmed, with the verdicts and the exports the golden jobs of "AI Proof"
-# have; a cancel in the middle must leave no process. On those and on macOS, where the runner cannot hold
+# have; a cancel in the middle must leave no process. On Linux some of them go through the script of a whole
+# run, ProofRun, on three nodes of the one machine, and its four documents, which must say what the lists say, are
+# kept as the artifact "proof-run-documents". On those and on macOS, where the runner cannot hold
 # the library, the toolchain's comparator judges two exports with nothing on its path but the toolchain and
 # the controller's own small program, and the machine's benchmark gives its rate. The log states how long
 # each activity took on each platform, and how much smaller the exports are as they travel. The one on
@@ -67,6 +69,7 @@ on:
       - 'AI/OutWit.Controller.AI.Proof/**'
       - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
       - 'AI/OutWit.Controller.AI.Proof.Tests/Node/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Run/**'
       - '.github/workflows/ai-proof-profile.yml'
   # The same paths as above.
   pull_request:
@@ -75,6 +78,7 @@ on:
       - 'AI/OutWit.Controller.AI.Proof/**'
       - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
       - 'AI/OutWit.Controller.AI.Proof.Tests/Node/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/Run/**'
       - '.github/workflows/ai-proof-profile.yml'
 
 # A newer commit of a pull request makes the run of the older one pointless.
@@ -508,9 +512,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, platform: linux-x64, golden: true }
-          - { os: windows-2022, platform: win-x64, golden: true }
-          - { os: macos-15, platform: osx-arm64, golden: false }
+          - { os: ubuntu-24.04, platform: linux-x64, golden: true, run: true }
+          - { os: windows-2022, platform: win-x64, golden: true, run: false }
+          - { os: macos-15, platform: osx-arm64, golden: false, run: false }
     name: activities (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -568,6 +572,7 @@ jobs:
       - name: Test
         env:
           GOLDEN: ${{ matrix.golden }}
+          RUN: ${{ matrix.run }}
         run: |
           set -o pipefail
           run() {
@@ -578,6 +583,16 @@ jobs:
           }
           run LeanNodeSmall 3
           if [ "$GOLDEN" = true ]; then run LeanNodeGolden 7; fi
+          if [ "$RUN" = true ]; then export PROOF_RUN_DOCUMENTS="$RUNNER_TEMP/proof-run-documents"; run LeanNodeRun 1; fi
+
+      # What a lab would have of the run: written when the run ended, whatever the test then said of it.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ matrix.run && !cancelled() }}
+        with:
+          name: proof-run-documents
+          path: ${{ runner.temp }}/proof-run-documents
+          retention-days: 30
+          if-no-files-found: error
 
       # Every other preparation is given the library as a file of this run. Here nothing is given: what is
       # fetched is what a node fetches, from where a node fetches it. A pull request that moves the pins has

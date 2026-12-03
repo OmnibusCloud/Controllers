@@ -21,6 +21,9 @@ internal static class ProofNodeReal
     /// <summary>The golden package: on the platforms whose build runner holds the profile in memory.</summary>
     public const string GOLDEN = "LeanNodeGolden";
 
+    /// <summary>A whole run by its script: on Linux, whose documents are kept.</summary>
+    public const string RUN = "LeanNodeRun";
+
     /// <summary>The variable that names the folder.</summary>
     public const string ROOT_VARIABLE = "PROOF_NODE_ROOT";
 
@@ -32,8 +35,9 @@ internal static class ProofNodeReal
     /// The engine over the node the workflow prepared. Ignores the test on a developer's machine, where there
     /// is none.
     /// </summary>
+    /// <param name="nodes">The in-process nodes of the engine: all of them are the one machine.</param>
     /// <returns>The engine.</returns>
-    public static ProofEngineRig Require()
+    public static ProofEngineRig Require(int nodes = ProofEngineRig.NODES)
     {
         var root = Environment.GetEnvironmentVariable(ROOT_VARIABLE);
         if (string.IsNullOrEmpty(root))
@@ -46,7 +50,7 @@ internal static class ProofNodeReal
         }
 
         Assert.That(Directory.Exists(StoreOf(root!)), Is.True, "the workflow prepared the store where the node looks for it");
-        return new ProofEngineRig(root!);
+        return new ProofEngineRig(root!, nodes);
     }
 
     /// <summary>What the controller has of the node.</summary>

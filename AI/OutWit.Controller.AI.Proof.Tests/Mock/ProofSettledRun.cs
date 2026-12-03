@@ -3,6 +3,7 @@ using System.Text.Json;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model.Writing;
 using OutWit.Controller.AI.Proof.Tests.Documents;
+using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
@@ -35,6 +36,15 @@ internal sealed class ProofSettledRun
     {
         var ledger = await ProofLedger.OpenAsync(run, blobs);
         return Of(ProofRunDocuments.ALL.ToDictionary(word => word, word => File.ReadAllBytes(blobs.PathOf(ledger.Document(word).BlobId))));
+    }
+
+    /// <summary>Reads the documents a job of <c>ProofRun</c> gave.</summary>
+    /// <param name="variables">The job's variables.</param>
+    /// <param name="blobs">The blobs.</param>
+    /// <returns>The documents.</returns>
+    public static ProofSettledRun Of(IWitVariablesCollection variables, ProofTestBlobService blobs)
+    {
+        return Of(ProofRunDocuments.ALL.ToDictionary(word => word, word => File.ReadAllBytes(blobs.PathOf((Guid)variables[word].Value!))));
     }
 
     /// <summary>Reads the documents by their words.</summary>

@@ -25,8 +25,6 @@ internal sealed class ProofRunHost : IDisposable
     /// <summary>The script.</summary>
     public const string SCRIPT = "ProofRun";
 
-    private static readonly string[] DOCUMENTS = [.. ProofRunDocuments.ALL];
-
     #endregion
 
     #region Constructors
@@ -84,7 +82,7 @@ internal sealed class ProofRunHost : IDisposable
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
         Assert.That((IEnumerable)variables["returned"].Value!, Is.Empty, "what the machines returned is not left in the job");
 
-        var run = ProofSettledRun.Of(DOCUMENTS.ToDictionary(word => word, word => File.ReadAllBytes(Engine.Blobs.PathOf((Guid)variables[word].Value!))));
+        var run = ProofSettledRun.Of(variables, Engine.Blobs);
         NamesNoMachine(run);
         return run;
     }
@@ -227,7 +225,7 @@ internal sealed class ProofRunHost : IDisposable
     /// <param name="run">The documents.</param>
     public void NamesNoMachine(ProofSettledRun run)
     {
-        var texts = DOCUMENTS.Select(run.Text).ToList();
+        var texts = ProofRunDocuments.ALL.Select(run.Text).ToList();
         Engine.AssertNoLeak(texts);
         var nodes = Engine.Nodes.CompatibleNodes.SelectMany(node => new[] { node.NodeId.ToString("D"), node.NodeId.ToString("N") }).ToList();
         Assert.That(texts.SelectMany(text => nodes.Where(node => text.Contains(node, StringComparison.OrdinalIgnoreCase))), Is.Empty);
