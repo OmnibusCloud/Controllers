@@ -33,7 +33,7 @@ public sealed class ProofEngineTests
     private static readonly string[] NODE = [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS];
 
     /// <summary>The activities of the host, which no node is given.</summary>
-    private static readonly string[] HOST = ["Proof.Capabilities", "Proof.PlanPreparations", "Proof.Preflight", "Proof.Split"];
+    private static readonly string[] HOST = ["Proof.Begin", "Proof.Capabilities", "Proof.Forget", "Proof.PlanPreparations", "Proof.Preflight", "Proof.Split", "Proof.Take"];
 
     /// <summary>A cancelled job ends within this.</summary>
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(10);

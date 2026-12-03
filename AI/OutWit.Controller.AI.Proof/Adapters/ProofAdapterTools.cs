@@ -22,6 +22,9 @@ internal static class ProofAdapterTools
     /// <summary>The label of a benchmark's folder.</summary>
     public const string BENCHMARK_LABEL = "proof-benchmark";
 
+    /// <summary>The label of the folder of the host's activities of a run.</summary>
+    public const string RUN_LABEL = "proof-run";
+
     /// <summary>The label of the folder the host splits a set in.</summary>
     public const string SPLIT_LABEL = "proof-split";
 
@@ -48,6 +51,47 @@ internal static class ProofAdapterTools
             : $"Parameter '{names[Array.FindIndex(parameters, parameter => parameter is not IWitReference)]}' must be a variable reference.";
         logger.LogError("Proof: a call that cannot be read: {Problem}", problem);
         throw new ArgumentException(problem);
+    }
+
+    /// <summary>
+    /// The parameters of a call of which one is a word: a text as the script writes it, or a variable's
+    /// reference; every other one must be a reference.
+    /// </summary>
+    /// <param name="parameters">The call's parameters.</param>
+    /// <param name="logger">Told of a call that is another one.</param>
+    /// <param name="word">The place of the word among them, from 0.</param>
+    /// <param name="names">The parameters' names, in order.</param>
+    /// <returns>The word's parameter, and the references in order, null in its place.</returns>
+    /// <exception cref="ArgumentException">There is another number of parameters, or one is of another kind.</exception>
+    public static (IWitParameter Word, IReadOnlyList<IWitReference?> References) Worded(IWitParameter[] parameters, ILogger logger, int word, params string[] names)
+    {
+        var wrong = parameters.Length != names.Length
+            ? -1
+            : Array.FindIndex(parameters, parameter => parameter != parameters[word] && parameter is not IWitReference);
+
+        if (parameters.Length == names.Length && wrong < 0 && parameters[word].IsStringOrReference())
+            return (parameters[word], [.. parameters.Select((parameter, place) => place == word ? null : (IWitReference)parameter)]);
+
+        var problem = parameters.Length != names.Length ? $"Expected {names.Length} parameter(s), got {parameters.Length}."
+            : wrong >= 0 ? $"Parameter '{names[wrong]}' must be a variable reference."
+            : $"Parameter '{names[word]}' must be a text.";
+        logger.LogError("Proof: a call that cannot be read: {Problem}", problem);
+        throw new ArgumentException(problem);
+    }
+
+    /// <summary>The word a parameter names.</summary>
+    /// <param name="pool">The job's variables.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <param name="words">The words there are.</param>
+    /// <param name="name">The parameter's name, for the message.</param>
+    /// <returns>The word, one of those.</returns>
+    /// <exception cref="InvalidOperationException">It is another one.</exception>
+    public static string Word(IWitVariablesCollection pool, IWitParameter? parameter, IEnumerable<string> words, string name)
+    {
+        var known = words.ToList();
+        return pool.TryGetString(parameter, out var word) && known.Contains(word ?? "", StringComparer.Ordinal)
+            ? word!
+            : throw new InvalidOperationException($"Parameter '{name}' is none of its words: {string.Join(", ", known)}.");
     }
 
     /// <summary>The blob a parameter names.</summary>
