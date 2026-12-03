@@ -43,8 +43,6 @@ public sealed class ProofProfilePathsRealTests
         m_answer = ProofProfileReal.Require();
         m_work = Path.Combine(ProofLeanData.Work(), "paths");
         Directory.CreateDirectory(m_work);
-        using var key = OperatingSystem.IsWindows() ? Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\FileSystem") : null;
-        TestContext.Out.WriteLine($"the system's setting for long paths (LongPathsEnabled): {(OperatingSystem.IsWindows() ? key?.GetValue("LongPathsEnabled") : null) ?? "not there"}");
     }
 
     [OneTimeTearDown]
@@ -60,6 +58,7 @@ public sealed class ProofProfilePathsRealTests
     [Test]
     public void LeanReadsACompiledModuleUpToTheLimitTest()
     {
+        Setting();
         var done = new List<int>();
         foreach (var length in LENGTHS)
         {
@@ -77,6 +76,7 @@ public sealed class ProofProfilePathsRealTests
     [Test]
     public void LeantarUnpacksUpToTheLimitTest()
     {
+        Setting();
         var packed = Packed(out var name);
         var done = new List<int>();
         foreach (var length in LENGTHS)
@@ -95,6 +95,12 @@ public sealed class ProofProfilePathsRealTests
     #endregion
 
     #region Tools
+
+    private static void Setting()
+    {
+        using var key = OperatingSystem.IsWindows() ? Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\FileSystem") : null;
+        TestContext.Out.WriteLine($"the system's setting for long paths (LongPathsEnabled): {(OperatingSystem.IsWindows() ? key?.GetValue("LongPathsEnabled") : null) ?? "not there"}");
+    }
 
     private static void Enough(List<int> done)
     {

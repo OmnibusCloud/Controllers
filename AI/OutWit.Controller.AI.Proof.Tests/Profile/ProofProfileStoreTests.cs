@@ -41,7 +41,7 @@ public sealed class ProofProfileStoreTests
     [Test]
     public async Task APartIsHeldAsItWasMadeTest()
     {
-        var part = new Part("a");
+        var part = new ProofProfilePartFake("a");
 
         var held = await InstallAsync(part);
         var found = m_store.Find(part, out var problem);
@@ -54,7 +54,7 @@ public sealed class ProofProfileStoreTests
             Assert.That(File.ReadAllText(Path.Combine(found.Files, "bin", "file")), Is.EqualTo("contents of a"));
             Assert.That(Directory.GetFileSystemEntries(m_folder.In("store", "staging")), Is.Empty, "moved, not copied");
             Assert.That(m_store.Held().Select(one => one.Record.Id), Is.EqualTo(new[] { "id of a" }));
-            Assert.That(m_store.Find(new Part("b"), out var other), Is.Null);
+            Assert.That(m_store.Find(new ProofProfilePartFake("b"), out var other), Is.Null);
             Assert.That(other, Is.Null, "nothing of another part is there");
         });
     }
@@ -69,7 +69,7 @@ public sealed class ProofProfileStoreTests
     [TestCase("the record of another form")]
     public async Task AFolderThatIsNotWholeIsNoPartTest(string damage)
     {
-        var part = new Part("a");
+        var part = new ProofProfilePartFake("a");
         var held = await InstallAsync(part);
         var record = Path.Combine(held.Folder, ProofProfileRecord.FILE);
         var list = Path.Combine(held.Folder, ProofProfileHeld.LIST);
@@ -101,7 +101,7 @@ public sealed class ProofProfileStoreTests
     [Test]
     public async Task APartMadeAgainStandsBesideTheBrokenOneTest()
     {
-        var part = new Part("a");
+        var part = new ProofProfilePartFake("a");
         var broken = await InstallAsync(part);
         File.Delete(Path.Combine(broken.Files, "bin", "file"));
 
@@ -121,15 +121,15 @@ public sealed class ProofProfileStoreTests
     [Test]
     public async Task APartInUseIsNotRemovedTest()
     {
-        var old = await InstallAsync(new Part("a"));
-        var kept = await InstallAsync(new Part("b"));
+        var old = await InstallAsync(new ProofProfilePartFake("a"));
+        var kept = await InstallAsync(new ProofProfilePartFake("b"));
         var first = m_store.Use(old);
         var second = m_store.Use(old);
 
         Assert.That(m_store.Sweep([kept]), Is.Empty, "two use it");
         first.Dispose();
         Assert.That(m_store.Sweep([kept]), Is.Empty, "one still does");
-        Assert.That(m_store.Find(new Part("a"), out _), Is.Not.Null, "and it is whole");
+        Assert.That(m_store.Find(new ProofProfilePartFake("a"), out _), Is.Not.Null, "and it is whole");
 
         second.Dispose();
         Assert.That(m_store.Sweep([kept]), Is.EqualTo(new[] { Path.GetFileName(old.Folder) }));
@@ -167,7 +167,7 @@ public sealed class ProofProfileStoreTests
         using (await m_store.EnterAsync(null, CancellationToken.None))
         {
             // In the place of a part, in a part, and in what a preparation left: each leads to a folder outside.
-            var held = await InstallAsync(new Part("a"));
+            var held = await InstallAsync(new ProofProfilePartFake("a"));
             ProofProfileFolder.LinkFolder(m_folder.In("store", "parts", "lean-linked"), outside);
             ProofProfileFolder.LinkFolder(Path.Combine(held.Files, "linked"), outside);
             var staged = m_store.Stage();
@@ -346,46 +346,13 @@ public sealed class ProofProfileStoreTests
 
     #region Tools
 
-    private async Task<ProofProfileHeld> InstallAsync(Part part)
+    private async Task<ProofProfileHeld> InstallAsync(ProofProfilePartFake part)
     {
         Directory.CreateDirectory(m_folder.In("store", "parts"));
         Directory.CreateDirectory(m_folder.In("store", "use"));
         var staged = m_store.Stage();
         var list = await part.MakeAsync(staged);
         return await m_store.InstallAsync(part, staged, list, CancellationToken.None);
-    }
-
-    #endregion
-
-    #region Types
-
-    /// <summary>A part of one small file.</summary>
-    private sealed class Part(string name) : ProofProfilePart
-    {
-        public override ProofProfilePartKind Kind => ProofProfilePartKind.Toolchain;
-
-        public override string Id => "id of " + name;
-
-        public override string Key => ProofProfileSample.Digest([(byte)name[0]]);
-
-        public override int Longest => 8;
-
-        public Task<ProofProfileList> MakeAsync(string staged)
-        {
-            Directory.CreateDirectory(Path.Combine(staged, "files", "bin"));
-            File.WriteAllText(Path.Combine(staged, "files", "bin", "file"), "contents of " + name);
-            return Task.FromResult(ProofProfileList.Of(Path.Combine(staged, "files"), null, CancellationToken.None));
-        }
-
-        public override Task<ProofProfileList> MakeAsync(ProofProfileMaking making, CancellationToken token)
-        {
-            return MakeAsync(making.Staged);
-        }
-
-        public override ProofProfileNeed Need(Func<ProofProfileArchive, long> there)
-        {
-            return new ProofProfileNeed(0, 0, 0);
-        }
     }
 
     #endregion

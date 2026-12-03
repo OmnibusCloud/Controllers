@@ -87,6 +87,7 @@ internal static class ProofLeanPrelude
             Compiled = built ? compiled : "",
             Sha256 = built ? Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(compiled))) : "",
             Seconds = process.Seconds,
+            PeakMemory = process.PeakMemory,
             Said = lines.Text + process.ErrorTail
         };
     }

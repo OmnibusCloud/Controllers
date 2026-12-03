@@ -134,6 +134,10 @@ internal sealed class ProofProfilePreparation
             held[part.Kind] = await MakeAsync(part, toolchain, report, progress, token).ConfigureAwait(false);
         }
 
+        // A program of a client that was killed may have outlived it (Linux, macOS) and written on meanwhile.
+        if (missing.Count > 0)
+            m_store.Tidy([]);
+
         var holds = Hold(held.Values);
         Removed(m_store.Sweep(held.Values), report);
         return new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Setup(held), Report = report };

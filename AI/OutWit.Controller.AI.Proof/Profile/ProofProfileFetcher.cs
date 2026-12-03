@@ -46,7 +46,7 @@ internal sealed class ProofProfileFetcher : IDisposable
         {
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
-            ConnectTimeout = TimeSpan.FromSeconds(30),
+            ConnectTimeout = m_policy.Stall,
             UseCookies = false
         })
         {
@@ -82,7 +82,7 @@ internal sealed class ProofProfileFetcher : IDisposable
             left = 0;
         }
 
-        var run = new Run(archive, file, received) { Resumed = left };
+        var run = new ProofProfileFetchRun(archive, file, received) { Resumed = left };
         var barren = 0;
         while (LengthOf(file) < archive.Bytes)
         {
@@ -118,7 +118,7 @@ internal sealed class ProofProfileFetcher : IDisposable
     #region Tools
 
     /// <summary>One attempt: what it could bring is in the file, and why it ended before the end is in the run. A final failure is thrown.</summary>
-    private async Task AttemptAsync(Run run, CancellationToken token)
+    private async Task AttemptAsync(ProofProfileFetchRun run, CancellationToken token)
     {
         run.Asked = null;
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -172,7 +172,7 @@ internal sealed class ProofProfileFetcher : IDisposable
     /// Holds an answer's head to what was asked: the whole archive of the pinned size, or exactly
     /// the rest of it. An answer from the start, to a request for the rest, starts the file over.
     /// </summary>
-    private static bool Judge(Run run, HttpResponseMessage answer, ref long have)
+    private static bool Judge(ProofProfileFetchRun run, HttpResponseMessage answer, ref long have)
     {
         var size = run.Archive.Bytes;
         switch (answer.StatusCode)
@@ -216,7 +216,7 @@ internal sealed class ProofProfileFetcher : IDisposable
     }
 
     /// <summary>Takes an answer's body into the file, up to the archive's size.</summary>
-    private async Task TakeAsync(Run run, HttpResponseMessage answer, long have, CancellationTokenSource stall)
+    private async Task TakeAsync(ProofProfileFetchRun run, HttpResponseMessage answer, long have, CancellationTokenSource stall)
     {
         await using var body = await answer.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
         await using var file = Open(run.File, have);
@@ -323,30 +323,6 @@ internal sealed class ProofProfileFetcher : IDisposable
     private static string Host(ProofProfileArchive archive)
     {
         return new Uri(archive.Url).Host;
-    }
-
-    #endregion
-
-    #region Types
-
-    /// <summary>What one fetch carries from attempt to attempt.</summary>
-    private sealed class Run(ProofProfileArchive archive, string file, Action<long>? received)
-    {
-        public ProofProfileArchive Archive { get; } = archive;
-
-        public string File { get; } = file;
-
-        public Action<long>? Received { get; } = received;
-
-        public long Taken { get; set; }
-
-        public long Resumed { get; set; }
-
-        public int Attempts { get; set; }
-
-        public string Failure { get; set; } = "";
-
-        public TimeSpan? Asked { get; set; }
     }
 
     #endregion

@@ -434,27 +434,39 @@ jobs:
           done
 
       # A store of its own, and a process killed as a client is killed (no word, nothing cleaned up) in
-      # the middle of each kind of step; the last preparation must end whole.
+      # the middle of the fetch, of the unpacking and of the build: after each, the next preparation must
+      # end whole and say what it went on from, and the one after it do nothing.
       - name: A process killed in the middle of the fetch, the unpacking and the build
         run: |
           python3 -I -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$PROOF_PROFILE_ROOT"
           root="$PROOF_PROFILE_ROOT-2"
-          for kill in Toolchain:Fetch:50% Toolchain:Unpack:50% Library:Fetch:50% Library:Unpack:50% Loop:Build:4s; do
-            echo "== killed at $kill"
-            if $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" --kill "$kill" > "$RUNNER_TEMP/killed.log" 2>&1; then
-              cat "$RUNNER_TEMP/killed.log"; echo "::error::the process was not killed at $kill"; exit 1
+          without() { python3 -I -c "import glob,shutil,sys; [shutil.rmtree(part) for part in glob.glob(sys.argv[1])]" "$root/parts/$1"; }
+          killed() {
+            echo "== killed at $1"
+            if $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" --kill "$1" > "$RUNNER_TEMP/killed.log" 2>&1; then
+              cat "$RUNNER_TEMP/killed.log"; echo "::error::the process was not killed at $1"; exit 1
             fi
             cat "$RUNNER_TEMP/killed.log"
-            grep -q "^ending this process now: $kill" "$RUNNER_TEMP/killed.log"
-            ls "$root" "$root/parts" "$root/staging" "$root/fetch" || true
-          done
-          echo "== to the end"
-          $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/last.log"
-          grep -q ', 0 bytes fetched$' "$RUNNER_TEMP/last.log"
-          grep -q '^Loop Build: ' "$RUNNER_TEMP/last.log"
-          [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 4 ]
-          echo "== again"
-          $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
+            grep -q "^ending this process now: $1" "$RUNNER_TEMP/killed.log"
+            echo "left: $(ls "$root/parts" | tr '\n' ' '); staging: $(ls "$root/staging" | tr '\n' ' '); fetch: $(du -k "$root"/fetch/* 2>/dev/null | tr '\n' ' ')"
+          }
+          whole() {
+            echo "== the next, to the end"
+            $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | tee "$RUNNER_TEMP/next.log"
+            grep -q "$1" "$RUNNER_TEMP/next.log" || { echo "::error::it does not say: $1"; exit 1; }
+            grep -q '^held; ' "$RUNNER_TEMP/next.log"
+            [ -z "$(ls -A "$root/staging")" ] && [ -z "$(ls -A "$root/fetch")" ] && [ "$(ls "$root/parts" | wc -l | tr -d ' ')" = 4 ]
+            $PREPARE --root "$root" --library "$PROOF_PROFILE_LIBRARY" | grep ', 0 bytes fetched$'
+          }
+          killed Toolchain:Fetch:50%
+          whole '^Toolchain: the fetch went on from the [0-9]* bytes an earlier preparation had left'
+          without 'mathlib-*'
+          killed Library:Fetch:50%
+          killed Library:Unpack:50%
+          whole '^Library: the archive was there whole, left by an earlier preparation; it is unpacked again'
+          without 'repl-*'
+          killed Loop:Build:4s
+          whole '^Loop Build: '
           echo "PROOF_PROFILE_ROOT=$root" >> "$GITHUB_ENV"
 
       # The two small programs are built from the toolchain and the assembly alone: in a network of its own,

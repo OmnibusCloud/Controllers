@@ -50,7 +50,7 @@ internal sealed class ProofProfileTools : IProofProfileTools
     {
         var build = ProofLeanPrelude.Build(toolchain, folder, token);
         token.ThrowIfCancellationRequested();
-        return new ProofProfileToolRun { Failure = build.Built ? "" : Fit(build.Said, toolchain, folder), Seconds = build.Seconds };
+        return new ProofProfileToolRun { Failure = build.Built ? "" : Fit(build.Said, toolchain, folder), Seconds = build.Seconds, PeakMemory = build.PeakMemory };
     }
 
     /// <inheritdoc />
