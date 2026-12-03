@@ -8,7 +8,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Plan;
 /// in any order and between appends, and the file is gone with the spool.
 /// </summary>
 [TestFixture]
-public sealed class ProofItemSpoolTests
+public sealed class ProofEntrySpoolTests
 {
     #region Fields
 
@@ -38,7 +38,7 @@ public sealed class ProofItemSpoolTests
     [Test]
     public void AnItemComesBackByItsPlaceTest()
     {
-        using var spool = new ProofItemSpool(m_folder);
+        using var spool = new ProofEntrySpool<ProofItemData>(m_folder);
         var items = Enumerable.Range(0, 20).Select(Item).ToList();
         foreach (var item in items)
             spool.Append(item);
@@ -54,7 +54,7 @@ public sealed class ProofItemSpoolTests
     [Test]
     public void AnItemAppendedAfterAReadLiesBehindTheLastTest()
     {
-        using var spool = new ProofItemSpool(m_folder);
+        using var spool = new ProofEntrySpool<ProofItemData>(m_folder);
         spool.Append(Item(0));
         spool.Append(Item(1));
 
@@ -71,7 +71,7 @@ public sealed class ProofItemSpoolTests
     [Test]
     public void APlaceThatWasNeverAppendedIsNoneTest()
     {
-        using var spool = new ProofItemSpool(m_folder);
+        using var spool = new ProofEntrySpool<ProofItemData>(m_folder);
         spool.Append(Item(0));
 
         Assert.That(() => spool.Read(1), Throws.InstanceOf<ArgumentOutOfRangeException>());
@@ -81,7 +81,7 @@ public sealed class ProofItemSpoolTests
     [Test]
     public void TheFileGoesWithTheSpoolTest()
     {
-        var spool = new ProofItemSpool(m_folder);
+        var spool = new ProofEntrySpool<ProofItemData>(m_folder);
         spool.Append(Item(0));
         Assert.That(Directory.GetFiles(m_folder), Has.Length.EqualTo(1));
 

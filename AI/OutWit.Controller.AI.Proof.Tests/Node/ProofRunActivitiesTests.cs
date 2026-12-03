@@ -82,6 +82,23 @@ public sealed class ProofRunActivitiesTests
         Assert.That((await ProofLedger.OpenAsync((Guid)variables["run"].Value!, m_engine.Blobs)).Data.Sections, Has.Count.EqualTo(1));
     }
 
+    [Test]
+    public async Task TheNextFanOutIsPlannedIntoTheSameVariablesTest()
+    {
+        // Nothing is to repair: the fan-out over no package gives no result, and the run goes on.
+        var (status, variables) = await RunAsync("run = Proof.Take(run, \"items\", packages, returned); ProcessingOptions:two = Grid.Replicas(2); "
+                                                 + "packages = Proof.Plan(run, \"repairs\"); returned = Grid.ForEach(package in packages, two) => Proof.CheckBatch(package); run = Proof.Take(run, \"repairs\", packages, returned); }");
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+
+        var ledger = await ProofLedger.OpenAsync((Guid)variables["run"].Value!, m_engine.Blobs);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ledger.Data.Sections.Select(section => (section.Word, section.Packages, section.Results)), Is.EqualTo(new[] { ("items", 2, 2), ("repairs", 0, 0) }));
+            Assert.That((IEnumerable)variables["packages"].Value!, Is.Empty);
+        });
+        m_engine.AssertNoLeak([]);
+    }
+
     #endregion
 
     #region Refusal Tests
@@ -89,6 +106,8 @@ public sealed class ProofRunActivitiesTests
     [TestCase("run = Proof.Take(run, \"itmes\", packages, returned); }", "Parameter 'FanOut' is none of its words: items, repairs, rechecks, disputes, challenges, confirmations, reconfirmations.")]
     [TestCase("run = Proof.Take(run, \"repairs\", packages, returned); }", "The run's next fan-out is 'items', not 'repairs'.")]
     [TestCase("run = Proof.Take(items, \"items\", packages, returned); }", "The run's ledger cannot be used: it is no ledger of a run.")]
+    [TestCase("packages = Proof.Plan(run, \"repairs\"); }", "The run's next fan-out is 'items', not 'repairs'.")]
+    [TestCase("packages = Proof.Plan(run, \"items\"); }", "Parameter 'FanOut' is none of its words: repairs, rechecks, disputes, challenges, confirmations, reconfirmations.")]
     [TestCase("ProofResultBatchCollection:other = Proof.Forget(returned); }", "Proof.Forget empties the variable it is given")]
     public async Task ACallOutOfPlaceEndsTheJobInWordsTest(string script, string words)
     {

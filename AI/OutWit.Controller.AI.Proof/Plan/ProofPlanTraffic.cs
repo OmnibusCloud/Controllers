@@ -1,5 +1,6 @@
 using System.Globalization;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Plan;
 
@@ -70,7 +71,7 @@ internal sealed class ProofPlanTraffic
     /// <returns>The figures.</returns>
     public static ProofPlanTraffic Of(int items, int challenges, ProofCheckOptionsData options)
     {
-        var confirmed = options.Confirm == ProofConfirm.Sample ? ProofPlanSample.Count(options.ConfirmRate, items, 0) : items;
+        var confirmed = options.Confirm == ProofConfirm.Sample ? ProofSample.Count(options.ConfirmRate, items, 0) : items;
         var exported = Math.Min(confirmed, challenges);
         return new ProofPlanTraffic
         {

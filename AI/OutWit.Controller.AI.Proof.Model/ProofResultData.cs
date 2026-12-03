@@ -3,6 +3,7 @@ using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
 using OutWit.Common.Collections;
 using OutWit.Common.Values;
+using OutWit.Controller.AI.Proof.Model.Wire;
 
 namespace OutWit.Controller.AI.Proof.Model;
 
@@ -147,6 +148,7 @@ public sealed partial class ProofResultData : ModelBase
     /// <summary>The declaration's heartbeats; null when nobody measured them.</summary>
     [ToString]
     [MemoryPackOrder(12)]
+    [ProofOptional<long>]
     public long? Heartbeats { get; set; }
 
     /// <summary>An accepted declaration's export: its SHA-256; null otherwise.</summary>
@@ -156,11 +158,13 @@ public sealed partial class ProofResultData : ModelBase
     /// <summary>An accepted declaration's export: its size in bytes; null otherwise.</summary>
     [ToString]
     [MemoryPackOrder(14)]
+    [ProofOptional<long>]
     public long? ExportBytes { get; set; }
 
     /// <summary>The item's wall time in seconds; null when unmeasured.</summary>
     [ToString]
     [MemoryPackOrder(15)]
+    [ProofOptional<double>]
     public double? Seconds { get; set; }
 
     #endregion

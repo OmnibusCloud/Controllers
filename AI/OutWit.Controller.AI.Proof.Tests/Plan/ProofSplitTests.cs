@@ -91,7 +91,7 @@ public sealed class ProofSplitTests
             {
                 Assert.That(package.Verification, Is.EqualTo(ProofResultWords.CHECK));
                 Assert.That(package.ProfileId, Is.EqualTo(ProofProfilePins.ID));
-                Assert.That(package.Options.Is(ProofCheckOptionsRules.Resolve(options)), Is.True, "the options with every default written in");
+                Assert.That(package.Options!.Is(ProofCheckOptionsRules.Resolve(options)), Is.True, "the options with every default written in");
             }
 
             Assert.That(split.Packages.Select(package => package.Ticket), Is.Unique);

@@ -161,7 +161,7 @@ internal sealed class ProofIntakeKindCheck : ProofIntakeKind
 
     private bool IsPermitted(string axiom)
     {
-        return Policy.Set.Contains(axiom) || (Options.AllowNative && ProofConfirmPolicy.IsNative(axiom));
+        return Policy.Set.Contains(axiom) || (Options.AllowNative && ProofAxioms.IsNative(axiom));
     }
 
     /// <summary>The most lines a text can have, however its ends are written.</summary>

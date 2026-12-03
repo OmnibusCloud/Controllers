@@ -508,7 +508,9 @@
       "2: Path: String = \"\"",
       "3: Copies: Int32 = 0",
       "4: Machines: Int32 = 0",
-      "5: Dispute: String = \"\""
+      "5: Dispute: String = \"\"",
+      "6: Axioms: List<String> = []",
+      "7: ExportSha256: String = \"\""
     ],
     "ProofRowConfirmationData": [
       "0: Result: String = \"\"",
@@ -525,7 +527,8 @@
       "4: Dispute: ProofRowAnswerData? = null",
       "5: Confirmation: ProofRowConfirmationData? = null",
       "6: Expected: String = \"\"",
-      "7: Binding: String = \"\""
+      "7: Binding: String = \"\"",
+      "8: Flip: Boolean = false"
     ],
     "ProofRuntimeDiagnosticsData": [
       "0: ControllerVersion: String = \"\"",

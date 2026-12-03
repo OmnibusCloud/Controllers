@@ -1,15 +1,17 @@
 using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
+using OutWit.Common.Collections;
 using OutWit.Common.Values;
 
 namespace OutWit.Controller.AI.Proof.Model.Settlement;
 
 /// <summary>
-/// One settled answer about a <c>check</c> item: the first answer of the machine that checked it, the
-/// answer of its re-check's two copies, or that of the dispute round. Its verdict, how the settled
-/// copy's process ended and on which path, how many answers gave it and on how many bound machines, and
-/// for a dispute round its outcome.
+/// What the machines of one round said of a <c>check</c> item: the answer the row had first (of the one machine
+/// that checked it, or of the two that were asked when that one gave no answer), the answer of its re-check's two
+/// machines, or that of the dispute round. Its verdict, its axioms and its export, how the process of the machine
+/// it is taken from ended and on which path, how many answers gave it and on how many machines, and for a dispute
+/// round its outcome.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
@@ -35,7 +37,9 @@ public sealed partial class ProofRowAnswerData : ModelBase
                && Path.Is(other.Path)
                && Copies.Is(other.Copies)
                && Machines.Is(other.Machines)
-               && Dispute.Is(other.Dispute);
+               && Dispute.Is(other.Dispute)
+               && Axioms.Is(other.Axioms)
+               && ExportSha256.Is(other.ExportSha256);
     }
 
     /// <summary>Deep copy.</summary>
@@ -49,7 +53,9 @@ public sealed partial class ProofRowAnswerData : ModelBase
             Path = Path,
             Copies = Copies,
             Machines = Machines,
-            Dispute = Dispute
+            Dispute = Dispute,
+            Axioms = [.. Axioms],
+            ExportSha256 = ExportSha256
         };
     }
 
@@ -57,7 +63,7 @@ public sealed partial class ProofRowAnswerData : ModelBase
 
     #region Properties
 
-    /// <summary>The verdict; empty for a re-check whose two copies did not agree.</summary>
+    /// <summary>The verdict; empty when the answers of the round contradict each other, or there is none.</summary>
     [ToString]
     [MemoryPackOrder(0)]
     public string Verdict { get; set; } = "";
@@ -72,12 +78,15 @@ public sealed partial class ProofRowAnswerData : ModelBase
     [MemoryPackOrder(2)]
     public string Path { get; set; } = "";
 
-    /// <summary>The answers that gave the verdict.</summary>
+    /// <summary>The answers that gave the verdict; without a verdict, all of the round; 0 when it brought none.</summary>
     [ToString]
     [MemoryPackOrder(3)]
     public int Copies { get; set; }
 
-    /// <summary>The bound machines among them.</summary>
+    /// <summary>
+    /// The machines that gave the verdict: the answers the platform said the package of. An answer it did not say
+    /// that of is no machine of its own, and answers that contradict each other are none.
+    /// </summary>
     [ToString]
     [MemoryPackOrder(4)]
     public int Machines { get; set; }
@@ -89,6 +98,15 @@ public sealed partial class ProofRowAnswerData : ModelBase
     [ToString]
     [MemoryPackOrder(5)]
     public string Dispute { get; set; } = "";
+
+    /// <summary>The axioms of the answer; empty when there are none.</summary>
+    [MemoryPackOrder(6)]
+    public List<string> Axioms { get; set; } = [];
+
+    /// <summary>SHA-256 of an accepted item's export; empty when the machine could not make or deliver one, and for another verdict.</summary>
+    [ToString]
+    [MemoryPackOrder(7)]
+    public string ExportSha256 { get; set; } = "";
 
     #endregion
 }

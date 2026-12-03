@@ -1,16 +1,16 @@
 using MemoryPack;
 using OutWit.Controller.AI.Proof.Delivery;
-using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 
 namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
-/// A file the host keeps the taken items of a set in while it reads the set: each is appended as the reader
-/// takes it, and read back by its place once the set is read and the run knows how many it has, which
-/// decides the packages. The items of a set are never together in memory: what is, is where each begins.
+/// A file the host keeps what a fan-out will send in while it reads the set or the run's ledger: each entry is
+/// appended as it is made, and read back by its place once all of them are known, which decides the packages. They
+/// are never together in memory: what is, is where each begins.
 /// </summary>
-internal sealed class ProofItemSpool : IDisposable
+/// <typeparam name="T">What an entry is.</typeparam>
+internal sealed class ProofEntrySpool<T> : IDisposable where T : class
 {
     #region Fields
 
@@ -29,7 +29,7 @@ internal sealed class ProofItemSpool : IDisposable
     /// </summary>
     /// <param name="folder">A folder of the caller's own; the file is made in it and removed with the spool.</param>
     /// <exception cref="IOException">The file could not be made.</exception>
-    public ProofItemSpool(string folder)
+    public ProofEntrySpool(string folder)
     {
         m_path = Path.Combine(folder, $"{Guid.NewGuid():N}.spool");
         m_file = new FileStream(m_path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
@@ -39,12 +39,12 @@ internal sealed class ProofItemSpool : IDisposable
 
     #region Functions
 
-    /// <summary>Appends an item.</summary>
-    /// <param name="item">The item as it travels.</param>
+    /// <summary>Appends an entry.</summary>
+    /// <param name="entry">The entry as it travels.</param>
     /// <exception cref="IOException">The file could not be written.</exception>
-    public void Append(ProofItemData item)
+    public void Append(T entry)
     {
-        var image = MemoryPackSerializer.Serialize(item);
+        var image = MemoryPackSerializer.Serialize(entry);
         m_places.Add(m_end);
         if (m_file.Position != m_end)
             m_file.Position = m_end;
@@ -53,15 +53,15 @@ internal sealed class ProofItemSpool : IDisposable
         m_end += ProofPackageCodec.FRAME_HEAD_LENGTH + image.Length;
     }
 
-    /// <summary>Reads an item back.</summary>
+    /// <summary>Reads an entry back.</summary>
     /// <param name="place">Its place among those appended, from 0.</param>
-    /// <returns>The item.</returns>
+    /// <returns>The entry.</returns>
     /// <exception cref="InvalidDataException">The file is not what was written.</exception>
-    public ProofItemData Read(int place)
+    public T Read(int place)
     {
         m_file.Position = m_places[place];
         var image = ProofPackageCodec.ReadFrame(m_file, ProofPackageCodec.MAX_ENTRY_FRAME_BYTES);
-        return (image == null ? null : MemoryPackSerializer.Deserialize<ProofItemData>(image)) ?? throw new InvalidDataException("the spool holds no item where one was kept");
+        return (image == null ? null : MemoryPackSerializer.Deserialize<T>(image)) ?? throw new InvalidDataException("the spool holds no entry where one was kept");
     }
 
     #endregion
@@ -83,7 +83,7 @@ internal sealed class ProofItemSpool : IDisposable
 
     #region Properties
 
-    /// <summary>The items appended.</summary>
+    /// <summary>The entries appended.</summary>
     public int Count => m_places.Count;
 
     #endregion

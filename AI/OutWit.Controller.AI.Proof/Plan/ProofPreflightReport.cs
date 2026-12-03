@@ -111,7 +111,7 @@ internal static class ProofPreflightReport
         if (options.PermittedAxioms.Contains(ProofAxioms.SORRY, StringComparer.Ordinal))
             yield return SORRY;
 
-        if (options.PermittedAxioms.Any(ProofConfirmPolicy.IsNative))
+        if (options.PermittedAxioms.Any(ProofAxioms.IsNative))
             yield return NATIVE_NAMED;
 
         if (options.AllowNative)
