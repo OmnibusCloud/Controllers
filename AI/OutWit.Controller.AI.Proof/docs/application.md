@@ -134,8 +134,9 @@ answer was not, three more machines are asked. Where a re-check finds a lie, eve
 same package of the first fan-out that rests on that machine's word goes to three more machines as
 well: the integrity document counts them as `lie_in_package`, and names no package and no machine. A
 row three more machines were asked about has in the integrity document's `disputes` what it stood on
-before (`before`), so the samples can be made again from the documents. So by default most rows are
-`partial`; with fewer than 50 of either kind every one of that kind is checked again.
+before (`before`), so the samples can be made again from the documents. So by default most rows that
+are no acceptance are `partial`, while an accepted one is `complete` once two machines confirmed it;
+with fewer than 50 of either kind every row of that kind is checked again.
 
 **`sample_seed`** is what the samples were drawn with: 32 random bytes the server makes when every
 item has its answer, so that no machine can tell beforehand which of its answers will be looked at

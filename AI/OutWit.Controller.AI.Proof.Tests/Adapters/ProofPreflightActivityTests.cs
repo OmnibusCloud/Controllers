@@ -66,7 +66,7 @@ public sealed class ProofPreflightActivityTests
 
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.ToString());
         var report = (ProofCheckPreflightData)variables.Of(RETURNED)!;
-        Assert.That((report.Runnable, report.Accepted, report.Refused, report.NominalCheckBoundSeconds), Is.EqualTo((true, 1, 1, 30L)));
+        Assert.That((report.Runnable, report.Accepted, report.Refused, report.NominalCheckBoundSeconds), Is.EqualTo((true, 1, 1, 3 * 30L)), "the item, and twice more as the sample checks it again");
         Assert.That(report.Is(ProofPreflightReport.Of(m_path, options)), Is.True);
     }
 
