@@ -61,7 +61,7 @@ public sealed class ProofReplaySandboxRealTests
 
         var means = node.Node.Means();
         var diagnostics = node.Node.Diagnostics();
-        TestContext.Out.WriteLine($"sandbox {means.Sandbox}, scope {means.Scope}: {means.Problem()}");
+        TestContext.Out.WriteLine($"sandbox {means.Sandbox}, scope {means.Scope}: {means.Problem()}; the probes said: {string.Join(" | ", ProofReplayProbe.LastSaid())}");
         ProofReplayRealNode.Keep("means.txt", $"sandbox={means.Sandbox} scope={means.Scope} problem=\"{means.Problem()}\"\n");
 
         Assert.Multiple(() =>

@@ -59,6 +59,7 @@ internal static class ProofReplayProbe
 
     private static readonly object LOCK = new();
     private static (ProofReplayMeans Means, DateTime At)? m_kept;
+    private static IReadOnlyList<string> m_heard = [];
 
     #endregion
 
@@ -110,6 +111,14 @@ internal static class ProofReplayProbe
         return NO_BUS.Any(word => said.Contains(word, StringComparison.OrdinalIgnoreCase)) ? NO_USER_SYSTEMD : SCOPE_FAILED;
     }
 
+    /// <summary>What the programs of the last probes that failed said, for the node's log: never for a document, since it may name folders.</summary>
+    /// <returns>A line a program, the last four.</returns>
+    public static IReadOnlyList<string> LastSaid()
+    {
+        lock (LOCK)
+            return m_heard;
+    }
+
     #endregion
 
     #region Tools
@@ -145,7 +154,7 @@ internal static class ProofReplayProbe
         var result = Run(program, ProofReplaySandbox.Arguments(folder, [], environment, ProofReplaySandbox.SHELL, ["-c", "exit 0"]), folder, environment, out _);
         return result.Ending == ProofProcessEnding.Exited && result.ExitCode == 0 && File.Exists(Path.Combine(folder, ProofReplaySandbox.MARK))
             ? (program, "")
-            : ("", BwrapWords(result.ErrorTail));
+            : ("", BwrapWords(Heard("bubblewrap", result)));
     }
 
     /// <summary>A scope with the properties of a real run around a shell that reads the memory cap the kernel holds it to.</summary>
@@ -162,12 +171,24 @@ internal static class ProofReplayProbe
         var arguments = ProofReplayScope.Arguments(ProofReplayScope.NewUnit(), caps, record, [ProofReplayScope.SHELL, "-c", reader]);
         var result = Run(program, arguments, folder, environment, out var output);
         if (result.Ending != ProofProcessEnding.Exited || result.ExitCode != 0)
-            return ("", ScopeWords(result.ErrorTail));
+            return ("", ScopeWords(Heard("systemd-run", result)));
 
         var started = File.Exists(record) && ProofProcessMeterScope.Read(File.ReadAllLines(record)).Started;
-        return started && output.LastOrDefault()?.Trim() == PROBE_CAP.ToString(CultureInfo.InvariantCulture)
-            ? (program, "")
-            : ("", NO_MEMORY_CONTROLLER);
+        if (started && output.LastOrDefault()?.Trim() == PROBE_CAP.ToString(CultureInfo.InvariantCulture))
+            return (program, "");
+
+        Heard("the scope's memory cap", result, output.LastOrDefault() ?? "");
+        return ("", NO_MEMORY_CONTROLLER);
+    }
+
+    /// <summary>Keeps what a probe's program said, for the node's log; it may name the machine's folders, so it never leaves the machine.</summary>
+    private static string Heard(string what, ProofProcessResult result, string said = "")
+    {
+        var text = string.Create(CultureInfo.InvariantCulture, $"{what}: {result.Ending}, exit {result.ExitCode}, signal {result.Signal}: {result.StartError}{result.ErrorTail.Trim()}{said}");
+        lock (LOCK)
+            m_heard = [.. m_heard.TakeLast(3), text];
+
+        return result.ErrorTail;
     }
 
     private static ProofProcessResult Run(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, out IReadOnlyList<string> output)

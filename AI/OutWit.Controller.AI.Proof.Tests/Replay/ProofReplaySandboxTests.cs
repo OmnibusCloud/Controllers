@@ -198,7 +198,7 @@ public sealed class ProofReplaySandboxTests
     {
         using var folder = new Profile.ProofProfileFolder();
         var means = ProofReplayProbe.Read(folder.Path);
-        TestContext.Out.WriteLine($"sandbox {means.Sandbox}, scope {means.Scope}: {means.Problem()}");
+        TestContext.Out.WriteLine($"sandbox {means.Sandbox}, scope {means.Scope}: {means.Problem()}; the probes said: {string.Join(" | ", ProofReplayProbe.LastSaid())}");
 
         Assert.Multiple(() =>
         {

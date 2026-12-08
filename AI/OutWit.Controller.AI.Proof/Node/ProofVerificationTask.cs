@@ -147,6 +147,9 @@ internal sealed class ProofVerificationTask
         }
 
         var means = Node.Means();
+        if (means.Problem() is { Length: > 0 } problem)
+            Logger.LogInformation("Proof: {Verification} runs with sandbox {Sandbox}: {Problem}; the probes said: {Said}", package.Verification, means.Sandbox, problem,
+                string.Join(" | ", ProofReplayProbe.LastSaid()));
         var policy = ProofConfirmPolicy.Of(package.PermittedAxioms ?? [], package.AllowNative);
         var compare = package.Verification == ProofResultWords.COMPARE;
         var phase = compare ? "the comparator judges the export" : "nanoda checks the export";
