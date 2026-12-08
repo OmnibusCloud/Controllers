@@ -1,0 +1,283 @@
+name: AI Proof P3a RH/GRH
+run-name: "AI Proof P3a RH/GRH: ${{ github.ref_name }}"
+
+# P3a of the Proof controller (a spike): the compiled form's fast stage on kit R3, the shorter
+# RH/GRH formalization (lsernau/grh-lean at 72fead10, compact edition, Lean 4.35.0, Mathlib
+# 56a00585), on 16 GB hosted runners with every measured step in a 13 GiB systemd scope.
+# The project is built here once (the controller never builds a project): its authors give one
+# to two hours on 12 cores, so the build runs in up to three jobs of a wall budget each, every
+# job resuming from the tarball of the one before. Then, in parallel: the fast stage on the honest
+# project, and both stages on one doctored copy; after the fast stage, `lake comparator` (the full
+# stage) on the honest exports. Nothing is published. A run starts when p3a/run/rh.txt changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - spike/proof-p3a
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Spike/p3a/run/rh.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-proof-p3a-rh-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SPIKE: AI/OutWit.Controller.AI.Proof.Spike
+  PF2: AI/OutWit.Controller.AI.Proof.Spike/pf2
+  P3A: AI/OutWit.Controller.AI.Proof.Spike/p3a
+  PYTHONUTF8: 1
+  PYTHONDONTWRITEBYTECODE: 1
+  PF1_CGROUP: "1"
+  CAP_GIB: 13
+  BUDGET_MIN: 300
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # A line `BUILD_RUN=<run id>` in p3a/run/rh.txt takes the build of that earlier run (its
+  # artifact `rh-build`) instead of building again.
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    outputs:
+      build_run: ${{ steps.plan.outputs.build_run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: plan
+        run: |
+          RUN=$(grep -E '^BUILD_RUN=[0-9]+$' "$P3A/run/rh.txt" | tail -1 | cut -d= -f2 || true)
+          echo "build_run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "build run: ${RUN:-this one}"
+
+  build-1:
+    name: build 1
+    needs: plan
+    if: ${{ needs.plan.outputs.build_run == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    env:
+      OUT: results-p3a-rh-build-1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+      - name: Machine and swap
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+          sudo fallocate -l 16G /mnt/p3a-swap && sudo chmod 600 /mnt/p3a-swap && sudo mkswap -q /mnt/p3a-swap && sudo swapon /mnt/p3a-swap
+          free -g; df -h / /mnt
+      - name: Toolchain
+        run: python "$P3A/rh.py" toolchain --version 4.35.0 --dest "$PF0_WORK/tc" --record "$OUT/toolchain.json" --env-name LEAN_ROOT
+      - name: Build
+        id: build
+        timeout-minutes: 340
+        run: python "$P3A/rh.py" build --root "$LEAN_ROOT" --work "$PF0_WORK/rh" --out "$OUT" --tar "$PF0_WORK/rh-build.tar.zst" --budget-min "$BUDGET_MIN"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rh-build
+          path: ${{ env.PF0_WORK }}/rh-build.tar.zst
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-rh-build-1
+          path: results-p3a-rh-build-1
+          retention-days: 14
+
+  build-2:
+    name: build 2
+    needs: build-1
+    if: ${{ needs.build-1.outputs.done == 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    env:
+      OUT: results-p3a-rh-build-2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+      - name: Machine and swap
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+          sudo fallocate -l 16G /mnt/p3a-swap && sudo chmod 600 /mnt/p3a-swap && sudo mkswap -q /mnt/p3a-swap && sudo swapon /mnt/p3a-swap
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: rh-build
+          path: ${{ env.PF0_WORK }}
+      - name: Toolchain
+        run: python "$P3A/rh.py" toolchain --version 4.35.0 --dest "$PF0_WORK/tc" --record "$OUT/toolchain.json" --env-name LEAN_ROOT
+      - name: Build
+        id: build
+        timeout-minutes: 340
+        run: python "$P3A/rh.py" build --root "$LEAN_ROOT" --work "$PF0_WORK/rh" --out "$OUT" --tar "$PF0_WORK/rh-build.tar.zst" --budget-min "$BUDGET_MIN"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rh-build
+          path: ${{ env.PF0_WORK }}/rh-build.tar.zst
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-rh-build-2
+          path: results-p3a-rh-build-2
+          retention-days: 14
+
+  build-3:
+    name: build 3
+    needs: build-2
+    if: ${{ needs.build-2.outputs.done == 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    env:
+      OUT: results-p3a-rh-build-3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+      - name: Machine and swap
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+          sudo fallocate -l 16G /mnt/p3a-swap && sudo chmod 600 /mnt/p3a-swap && sudo mkswap -q /mnt/p3a-swap && sudo swapon /mnt/p3a-swap
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: rh-build
+          path: ${{ env.PF0_WORK }}
+      - name: Toolchain
+        run: python "$P3A/rh.py" toolchain --version 4.35.0 --dest "$PF0_WORK/tc" --record "$OUT/toolchain.json" --env-name LEAN_ROOT
+      - name: Build
+        id: build
+        timeout-minutes: 340
+        run: python "$P3A/rh.py" build --root "$LEAN_ROOT" --work "$PF0_WORK/rh" --out "$OUT" --tar "$PF0_WORK/rh-build.tar.zst" --budget-min "$BUDGET_MIN"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rh-build
+          path: ${{ env.PF0_WORK }}/rh-build.tar.zst
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-rh-build-3
+          path: results-p3a-rh-build-3
+          retention-days: 14
+
+  # The fast stage on the honest project, and the honest project on the doctored job's runner:
+  # both start from the finished build.
+  stages:
+    name: ${{ matrix.part }}
+    needs: [plan, build-1, build-2, build-3]
+    if: ${{ !cancelled() && (needs.plan.outputs.build_run != '' || needs.build-1.outputs.done == 'true' || needs.build-2.outputs.done == 'true' || needs.build-3.outputs.done == 'true') }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [fast, doctored]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      OUT: results-p3a-rh-${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Machine
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+          free -g; df -h / /mnt
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: rh-build
+          path: ${{ env.PF0_WORK }}
+          run-id: ${{ needs.plan.outputs.build_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Toolchains
+        run: |
+          python "$P3A/rh.py" toolchain --version 4.35.0 --dest "$PF0_WORK/tc" --record "$OUT/toolchain.json" --env-name LEAN_ROOT
+          python "$P3A/rh.py" toolchain --version 4.36.0 --dest "$PF0_WORK/tc-pin" --record "$OUT/toolchain-pin.json" --env-name PIN_ROOT
+      - name: The statement check without kernels (built with the pinned toolchain)
+        run: python "$P3A/kits.py" program --root "$PIN_ROOT" --dest "$PF0_WORK/check" --record "$OUT/check-build.json" --env-name CHECK
+      - name: The pre-check tool
+        run: dotnet publish "$PF2/precheck/Pf2Precheck.csproj" -c Release -o "$PF0_WORK/precheck" -nologo -v q
+      - name: Stages
+        timeout-minutes: 330
+        run: python "$P3A/rh.py" ${{ matrix.part }} --root "$LEAN_ROOT" --pin "$PIN_ROOT" --check "$CHECK" --precheck "dotnet $PF0_WORK/precheck/Pf2Precheck.dll" --work "$PF0_WORK/rh" --out "$OUT" --tar "$PF0_WORK/rh-build.tar.zst" --packed rh-exports --jobs 4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ matrix.part == 'fast' }}
+        with:
+          name: rh-exports
+          path: rh-exports
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-rh-${{ matrix.part }}
+          path: results-p3a-rh-${{ matrix.part }}
+          retention-days: 14
+
+  full:
+    name: full stage
+    needs: stages
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      OUT: results-p3a-rh-full
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+      - name: Machine
+        run: |
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: rh-exports
+          path: rh-exports
+      - name: Toolchain
+        run: python "$P3A/rh.py" toolchain --version 4.36.0 --dest "$PF0_WORK/tc-pin" --record "$OUT/toolchain-pin.json" --env-name PIN_ROOT
+      - name: lake comparator
+        timeout-minutes: 240
+        run: python "$P3A/rh.py" full --pin "$PIN_ROOT" --work "$PF0_WORK/rh" --out "$OUT" --packed rh-exports
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-rh-full
+          path: results-p3a-rh-full
+          retention-days: 14

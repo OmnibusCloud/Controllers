@@ -216,10 +216,11 @@ def replay(root: str, lean_path: list, modules: list, folder: str, jobs: int, ca
 
 
 def export(root: str, lean_path: list, module: str, names: list, target: str, ignore_missing: bool = False,
-           cap_min: float = 120) -> dict:
+           cap_min: float = 120, capped: bool = True) -> dict:
     cmd = [tool(root, "leanexport")] + (["--ignore-missing"] if ignore_missing else []) + [module, "--"] + names
+    os.makedirs(os.path.dirname(target), exist_ok=True)
     out = step(cmd, env=lean_env(root, lean_path), cwd=os.path.dirname(target), cap_min=cap_min,
-               stdout_path=target)
+               stdout_path=target, capped=capped)
     if out.get("exit") == 0 and os.path.isfile(target):
         summary = read_export_summary(target)
         out.update({k: summary.get(k) for k in ("bytes", "lines", "sha256", "meta", "longest_line")})
