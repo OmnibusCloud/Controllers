@@ -25,6 +25,9 @@ public sealed class ProofCompiledFaultTests
 
     private const string PROJECT = "pfr";
 
+    /// <summary>The memory cap of the capped copy: below the own memory of either program, on every means of the tree.</summary>
+    private const long MEMORY_CAP = 32L << 20;
+
     #endregion
 
     #region Fault Tests
@@ -64,7 +67,9 @@ public sealed class ProofCompiledFaultTests
         using var rig = ProofCompiledRig.Require();
         var kit = rig.Kit(PROJECT);
         var sandbox = rig.Sandbox();
-        var caps = cap == "memory" ? new ProofCapsData { MemoryBytes = 256L << 20 } : new ProofCapsData { WallSeconds = 3 };
+        // A cap below what the programs hold of their own: under a scope the cap holds the tree's own memory (the scope's
+        // anonymous memory), not the files Lean maps, and leanchecker holds about 0.1 GiB of its own beside them.
+        var caps = cap == "memory" ? new ProofCapsData { MemoryBytes = MEMORY_CAP } : new ProofCapsData { WallSeconds = 3 };
         var watch = Stopwatch.StartNew();
         var export = await rig.ExportAsync(await kit.PackageAsync(rig.Blobs, ProofResultWords.EXPORT_COMPILED, null, caps: caps));
         var exportSeconds = watch.Elapsed.TotalSeconds;
@@ -75,7 +80,7 @@ public sealed class ProofCompiledFaultTests
         rig.Record($"capped-{cap}", new
         {
             export = new { export.FaultCode, export.Execution, export.Refusal, export.Message, seconds = exportSeconds },
-            replay = new { replay.FaultCode, replay.Execution, replay.Outcome, replay.Modules, replay.NotCompleted, replay.Seconds },
+            replay = new { replay.FaultCode, replay.Execution, replay.Outcome, replay.Modules, replay.NotCompleted, replay.Seconds, replay.PeakBytes },
             running_after_export = running, running_after_replay = after, sandbox = new { export = export.Sandbox, replay = replay.Sandbox }
         });
 

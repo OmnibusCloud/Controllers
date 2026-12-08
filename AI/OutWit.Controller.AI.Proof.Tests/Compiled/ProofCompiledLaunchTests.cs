@@ -65,6 +65,33 @@ public sealed class ProofCompiledLaunchTests
         });
     }
 
+    [TestCase(1L << 30, "MemoryMax=1073741824")]
+    [TestCase(32L << 20, "MemoryMax=33554432")]
+    [TestCase(0L, "MemoryMax=" + ProofReplayScope.NO_MEMORY_MAX)]
+    public void OnLinuxTheScopeHoldsTheCopysOwnCapsTest(long memoryCap, string memoryMax)
+    {
+        var request = Request(memoryCap);
+        var launch = ProofCompiledLaunch.Of(new ProofReplayMeans { Bwrap = "/usr/bin/bwrap", SystemdRun = "/usr/bin/systemd-run" }, Setup(), request, [LIBRARY, FILES]);
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.That(launch.Request, Is.SameAs(request), "Windows and macOS keep their own caps");
+            return;
+        }
+
+        var arguments = launch.Request.Arguments.ToList();
+        var properties = Properties(arguments);
+        Assert.Multiple(() =>
+        {
+            Assert.That((launch.Request.Program, launch.Sandbox), Is.EqualTo(("/usr/bin/systemd-run", ProofResultWords.BWRAP)));
+            Assert.That(properties, Does.Contain(memoryMax), "the scope's memory bound is the copy's memory cap");
+            Assert.That(properties, Does.Contain("MemorySwapMax=0").And.Contain("RuntimeMaxSec=" + (300 + ProofReplayScope.GRACE_SECONDS)), "and its wall cap, with the grace");
+            Assert.That(launch.Request.MemoryCap, Is.EqualTo(memoryCap), "the runner holds the same cap on the tree");
+            Assert.That(launch.Request.WallCap, Is.EqualTo(TimeSpan.FromMinutes(5)));
+            Assert.That(launch.Request.Meter, Is.InstanceOf<ProofProcessMeterScope>(), "the tree is measured by its scope");
+            Assert.That(arguments.Skip(arguments.IndexOf("--") + 1), Does.Contain("/usr/bin/bwrap"), "the sandbox inside the scope");
+        });
+    }
+
     [Test]
     public void OnLinuxAProgramTheSandboxDidNotStartStartedNothingTest()
     {
@@ -86,7 +113,7 @@ public sealed class ProofCompiledLaunchTests
         return new ProofLeanSetup { Root = TOOLCHAIN, SearchPath = [LIBRARY, FILES] };
     }
 
-    private static ProofProcessRequest Request()
+    private static ProofProcessRequest Request(long memoryCap = 1L << 30)
     {
         return new ProofProcessRequest
         {
@@ -95,9 +122,22 @@ public sealed class ProofCompiledLaunchTests
             Folder = FOLDER,
             Environment = new Dictionary<string, string> { ["LEAN_PATH"] = LIBRARY + ":" + FILES, ["HOME"] = FOLDER },
             WallCap = TimeSpan.FromMinutes(5),
-            MemoryCap = 1L << 30,
+            MemoryCap = memoryCap,
             ErrorTail = ProofCompiledReplay.ERROR_TAIL
         };
+    }
+
+    /// <summary>The properties the scope is started with (<c>-p</c>), before its command.</summary>
+    private static List<string> Properties(List<string> arguments)
+    {
+        var properties = new List<string>();
+        for (var index = 0; index < arguments.Count - 1 && arguments[index] != "--"; index++)
+        {
+            if (arguments[index] == "-p")
+                properties.Add(arguments[index + 1]);
+        }
+
+        return properties;
     }
 
     private static List<(string, string)> Pairs(List<string> arguments, string option)

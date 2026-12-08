@@ -672,7 +672,10 @@ node's memory safety, not only to the verdict. On Linux they run as the full sta
 one, a systemd scope of the user's, by the same probe, with the same mark, bound read-only to exactly what they read
 (the toolchain, the revision's library, the unpacked files, the statement check's program and exports) and writable
 only in their own folder. A program a package gives no memory cap runs in a scope without a memory bound
-(`MemoryMax=infinity`). Every answer states its sandbox word, `bwrap` or `none`. Windows and macOS keep the caps the
+(`MemoryMax=infinity`). Under a scope the memory cap holds the tree's own memory, as the full stage measures it
+(the scope's anonymous memory), not the compiled files Lean maps: `leanchecker` holds about 0.1 GiB of its own beside
+2.6-4.5 GB of mapped files, so a cap of 256 MiB ends `leanexport` and lets `leanchecker` finish; elsewhere the cap
+holds the tree's resident memory, mapped files included. Every answer states its sandbox word, `bwrap` or `none`. Windows and macOS keep the caps the
 process runner holds on the tree. `Proof.MakeProfile` runs outside the sandbox: its inputs are the pinned official
 releases and Mathlib's cache by digest, and it needs the network.
 
