@@ -560,6 +560,13 @@ A kernel checks what is there: nanoda, like Lean's kernel, accepts an export who
 `True` and proved by `True.intro`. Only the comparator checks the statement, so a kernel's acceptance never
 stands without the comparator's of the same export.
 
+Lean's kernel gives up on an unfolding too deep for it (`(kernel) deep recursion detected`), and the comparator,
+which runs it silent, reports that as `Lean default kernel rejected the solution`: `kernel_rejected` in its
+table. On the drills an unfolding of a hundred thousand steps was accepted and one of ten million refused, in
+12-20 s at a peak of 2.0-2.2 GB, on every platform; the stack the tree inherits made no difference (8 MiB or
+unlimited on Linux, 8 or 64 MiB on macOS), so none is set for it. A rejection by Lean's kernel beside nanoda's
+acceptance of the same export is the kernels disagreeing, for the host's settlement to say.
+
 ### The copy's result
 
 `ProofVerificationResultData`: the verification and the ticket; the node's pre-check of the export, with its

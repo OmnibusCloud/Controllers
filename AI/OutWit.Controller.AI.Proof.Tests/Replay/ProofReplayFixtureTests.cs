@@ -1,9 +1,15 @@
+using OutWit.Controller.AI.Proof.Confirm;
+using OutWit.Controller.AI.Proof.Replay;
+
 namespace OutWit.Controller.AI.Proof.Tests.Replay;
 
 /// <summary>
-/// The form a fixture holds an ending in: what differs from one run to the next on one machine is
-/// taken out (the number the system gave a thread, a checking thread's own number, a panic that
-/// several threads repeated in any order), and nothing else.
+/// The tables of the full stage's endings on the real endings of the build server's drills
+/// (<c>Replay/Fixtures</c>): every fixture of every platform is read as its drill says, by the table of
+/// its program, on every platform these tests run on; a drill whose fixture is missing fails. And the
+/// form a fixture holds an ending in: what differs from one run to the next on one machine is taken out
+/// (the number the system gave a thread, a checking thread's own number, a panic that several threads
+/// repeated in any order), and nothing else.
 /// </summary>
 [TestFixture]
 public sealed class ProofReplayFixtureTests
@@ -12,6 +18,42 @@ public sealed class ProofReplayFixtureTests
 
     private const string NOTE = "stderr note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
     private const string JOIN = "stderr thread 'main' (12311) panicked at src/tc.rs:173:26:\nstderr A thread in `check_all_declars` panicked while being joined: Any { .. }\n";
+
+    #endregion
+
+    #region Fixture Tests
+
+    [TestCaseSource(typeof(ProofReplayFixture), nameof(ProofReplayFixture.DRILLS))]
+    public void EveryRealEndingIsReadAsItsDrillSaysTest((string Name, string Execution, string Outcome) drill)
+    {
+        var fixtures = ProofReplayFixture.All(drill.Name);
+        Assert.That(fixtures, Is.Not.Empty, $"the drill {drill.Name} has a fixture");
+
+        Assert.Multiple(() =>
+        {
+            foreach (var path in fixtures)
+            {
+                var fixture = ProofReplayFixture.Read(path);
+                var (execution, outcome, message) = drill.Name.StartsWith("compare", StringComparison.Ordinal)
+                    ? ProofConfirmEndings.Classify(fixture.Process(), fixture.Output)
+                    : ProofKernelEndings.Classify(fixture.Process(), fixture.Output);
+                Assert.That((execution, outcome), Is.EqualTo((drill.Execution, drill.Outcome)), Path.GetFileName(path) + ": " + message);
+            }
+        });
+    }
+
+    [Test]
+    public void EveryPlatformHasAFixtureOfEveryDrillTest()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (var (name, _, _) in ProofReplayFixture.DRILLS)
+            {
+                foreach (var platform in new[] { "linux-x64", "win-x64", "osx-arm64" })
+                    Assert.That(File.Exists(ProofReplayFixture.Path(name, platform)), Is.True, $"{name} on {platform}");
+            }
+        });
+    }
 
     #endregion
 

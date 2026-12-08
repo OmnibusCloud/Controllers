@@ -31,6 +31,8 @@ public sealed class ProofReplayDrillTests
     #region Constants
 
     private const string MODULE = "WitReplayBase";
+    private const string EXPORT = "export.ndjson";
+    private const string CHALLENGE = "challenge.ndjson";
 
     /// <summary>Core Lean alone: two small theorems, a definition by recursion and a theorem that unfolds it, a theorem that rests on the standard axioms.</summary>
     private const string BASE = """
@@ -44,9 +46,6 @@ public sealed class ProofReplayDrillTests
 
     private static readonly string[] THEOREMS = ["wit_true", "wit_other", "wit_slow", "wit_classical"];
     private static readonly ProofCapsData CAPS = new() { MemoryBytes = 4L << 30, WallSeconds = 300 };
-
-    /// <summary>The depths of the deep unfolding: a hundred thousand, ten million, a billion.</summary>
-    private static readonly string[] DEPTHS = ["100000", "10000000", "1000000000"];
 
     #endregion
 
@@ -106,52 +105,6 @@ public sealed class ProofReplayDrillTests
 
     #endregion
 
-    #region Deep Tests
-
-    /// <summary>
-    /// What Lean's own kernel says of the deep unfolding the comparator reads as a rejection, in its own
-    /// words (the comparator runs it silent): on the stack the tree inherits and, on Linux and macOS, on the
-    /// largest the system lets a process have; on unfoldings of three depths. Each run's exit, seconds, peak
-    /// and last lines are kept in the records. It decides nothing.
-    /// </summary>
-    [Test]
-    public void WhatADeepUnfoldingTripsInLeansKernelTest()
-    {
-        var checker = Path.Combine(m_setup.Bin, OperatingSystem.IsWindows() ? "leanchecker.exe" : "leanchecker");
-        var said = new StringBuilder();
-        foreach (var depth in DEPTHS)
-        {
-            var folder = Path.Combine(m_folder, "deep-" + depth);
-            Directory.CreateDirectory(folder);
-            var export = Copy(folder, path => ProofReplayDoctor.OtherLiteral(m_base, path, "377", depth));
-            var environment = new Dictionary<string, string>(ProofLeanEnvironment.ForComparator(m_setup, folder)) { ["PATH"] = m_setup.Bin };
-            foreach (var stack in OperatingSystem.IsWindows() ? new[] { "inherited" } : ["inherited", "largest"])
-            {
-                var (program, arguments) = stack == "inherited"
-                    ? (checker, new[] { "--from-export", export })
-                    : ("/bin/sh", ["-c", "ulimit -s \"$(ulimit -H -s)\" && echo \"stack $(ulimit -s)\" && exec \"$0\" \"$@\"", checker, "--from-export", export]);
-                var output = new ProofConfirmOutput();
-                var run = ProofProcessRunner.Run(new ProofProcessRequest
-                {
-                    Program = program,
-                    Arguments = arguments,
-                    Folder = folder,
-                    Environment = environment,
-                    WallCap = TimeSpan.FromSeconds(180),
-                    MemoryCap = CAPS.MemoryBytes
-                }, output);
-                var tail = string.Join(" | ", output.Lines.TakeLast(4).Concat(run.ErrorTail.Split('\n').Where(line => line.Trim().Length > 0).TakeLast(4)));
-                said.Append(System.Globalization.CultureInfo.InvariantCulture, $"DEEP platform={ProofProfilePlatforms.Current} depth={depth} stack={stack} ending={run.Ending} exit={run.ExitCode?.ToString() ?? "-"} signal={run.Signal?.ToString() ?? "-"} seconds={run.Seconds:F1} peak={run.PeakMemory} said=\"{tail}\"\n");
-            }
-        }
-
-        ProofReplayRealNode.Keep($"deep/{ProofProfilePlatforms.Current}.txt", said.ToString());
-        TestContext.Out.WriteLine(said.ToString());
-        Assert.Pass(said.ToString());
-    }
-
-    #endregion
-
     #region Tools
 
     /// <summary>The base: elaborated by the toolchain's Lean and exported by its exporter with what the comparator exports beside the theorems.</summary>
@@ -197,21 +150,21 @@ public sealed class ProofReplayDrillTests
         switch (name)
         {
             case "kernel-accepted":
-                return Kernel(means, folder, m_base, standard);
+                return Kernel(means, folder, Base(folder), standard);
             case "kernel-type":
                 return Kernel(means, folder, Copy(folder, path => ProofReplayDoctor.OtherProof(m_base, path, "wit_other", "wit_true")), standard);
             case "kernel-axiom":
                 // One axiom left out: every thread that meets it panics with the same words.
-                return Kernel(means, folder, m_base, ProofConfirmPolicy.Of(["propext", "Quot.sound"], allowNative: false));
+                return Kernel(means, folder, Base(folder), ProofConfirmPolicy.Of(["propext", "Quot.sound"], allowNative: false));
             case "kernel-overflow":
                 return Kernel(means, folder, Deep(folder), standard);
             case "kernel-panic":
                 // The wrong member first: where nanoda's reader stops does not depend on the length of the machine's path.
-                return Nanoda(means, folder, "{\"use_stdin\":false,\"num_threads\":\"four\",\"export_file_path\":\"" + Escaped(m_base) + "\"}");
+                return Nanoda(means, folder, "{\"use_stdin\":false,\"num_threads\":\"four\",\"export_file_path\":\"" + Escaped(Base(folder)) + "\"}");
             case "kernel-start":
                 return Nanoda(means, folder, ProofKernelRun.Configuration(Path.Combine(folder, "missing.ndjson"), standard));
             case "compare-kernel":
-                return Compare(means, folder, m_base, Copy(folder, path => ProofReplayDoctor.OtherProof(m_base, path, "wit_other", "wit_true")));
+                return Compare(means, folder, Base(folder, CHALLENGE), Copy(folder, path => ProofReplayDoctor.OtherProof(m_base, path, "wit_other", "wit_true")));
             case "compare-deep":
                 var deep = Deep(folder);
                 return Compare(means, folder, deep, deep);
@@ -251,9 +204,17 @@ public sealed class ProofReplayDrillTests
         return Copy(folder, path => ProofReplayDoctor.OtherLiteral(m_base, path, "377", "1000000000"));
     }
 
+    /// <summary>The base, copied into the drill's folder: the only folder of the job a sandboxed program may read.</summary>
+    private string Base(string folder, string file = EXPORT)
+    {
+        var path = Path.Combine(folder, file);
+        File.Copy(m_base, path, overwrite: true);
+        return path;
+    }
+
     private static string Copy(string folder, Action<string> write)
     {
-        var path = Path.Combine(folder, "export.ndjson");
+        var path = Path.Combine(folder, EXPORT);
         write(path);
         return path;
     }
