@@ -5,7 +5,8 @@ namespace OutWit.Controller.AI.Proof.Replay;
 /// <summary>
 /// How one program of a verification ran: how the process ended (read through the programs of
 /// ours that stood between), what it printed, its execution and outcome as the program's table of
-/// endings classifies them, its last message as kept (not yet normalised), and the sandbox it ran in.
+/// endings classifies them, its last message as kept (not yet normalised), the sandbox it ran in, and
+/// its standard output as kept.
 /// </summary>
 internal sealed class ProofReplayRun
 {
@@ -25,6 +26,9 @@ internal sealed class ProofReplayRun
 
     /// <summary>The sandbox word: <c>bwrap</c> or <c>none</c>.</summary>
     public required string Sandbox { get; init; }
+
+    /// <summary>The lines of standard output the program wrote, as kept.</summary>
+    public IReadOnlyList<string> Output { get; init; } = [];
 
     #endregion
 }

@@ -76,7 +76,7 @@ internal static class ProofKernelRun
             MemoryCap = request.MemoryCap, Meter = request.Meter, ErrorTail = ERROR_TAIL
         }, output, token));
         var (execution, outcome, message) = ProofKernelEndings.Classify(process, output.Lines);
-        return new ProofReplayRun { Process = process, Execution = execution, Outcome = outcome, Message = message, Sandbox = launch.Sandbox };
+        return new ProofReplayRun { Process = process, Execution = execution, Outcome = outcome, Message = message, Sandbox = launch.Sandbox, Output = output.Lines };
     }
 
     /// <summary>

@@ -1,0 +1,360 @@
+name: AI Proof replay
+run-name: "AI Proof replay: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# The full stage of the Proof controller's replay on a node, with Lean itself: Proof.Compare (the
+# toolchain's comparator: the statement, the axioms, then Lean's kernel over the whole closure) and
+# Proof.Kernel (nanoda alone) on an export that already exists, each run as a client runs it - a
+# package in, the export's blob held to it, the structural pre-check, the export written into the
+# job's folder, the program under the caps of its whole process tree, the result out.
+#
+# The job "kits" makes the kits' exports as whoever submits a proof would make them, from each
+# project's pinned commit (Replay/Real/kits.sh): the official Lean release of the project's
+# toolchain, Mathlib's own build from Mathlib's cache, the project's build, the toolchain's exporter.
+# PFR gives its solution, its challenge and its challenge worded another way; Carleson its solution,
+# its challenge and its theorem that rests on `sorry`. Every export is held to its pin
+# (Replay/Real/pins.env) and kept between runs under the hash of the pins; nothing of a kit is
+# committed.
+#
+# The jobs "replay" are a node on Linux, Windows and macOS, its store prepared from an empty folder
+# as a node prepares it (the pinned Lean release and the controller's own `which`, no library):
+#   - the drills: a small export of core Lean the toolchain makes there, and copies of it made wrong
+#     on purpose, through nanoda and the comparator; what each wrote is held to its fixture
+#     (Replay/Fixtures), to which the tables of endings are pinned, and kept;
+#   - the kits through both verifications: accepted, with the seconds and the whole tree's peak
+#     against the caps recorded; every doctored copy refused by Proof.Compare with its outcome (a
+#     statement replaced by True, a definition changed, another wording, an axiom outside the policy,
+#     sorry) or by the pre-check before any program (a theorem removed, the export cut short), and
+#     nanoda's word on each recorded;
+#   - a memory cap and a wall cap far below the need, which end each verification and leave no process.
+# On Linux the means of the tree are what the runner allows: first as the runner comes (bubblewrap
+# installed, its user namespaces refused by the system's setting, no systemd of the user's): no
+# sandbox, and why; then with the namespaces allowed and a systemd of the user's that holds the
+# memory of a scope: our bubblewrap inside a scope, and a probe from inside finds no network,
+# nothing of /run and nothing of the home folder. The kits run in the second.
+#
+# By hand (workflow_dispatch, "large"): the shorter RH/GRH formalization, its compact export and its
+# challenge's export fetched from where its verification report publishes them and held to the
+# report's digests, through each verification on a 16 GB Linux runner under the caps of the rule, and
+# nanoda on a Windows runner: the seconds and the peaks against the caps, or the machine's figures
+# that show why it refused.
+#
+# Every job's records (what each copy cost, the endings as seen, the means) go out as artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      large:
+        description: "Also run the large formalization through both verifications"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof/**'
+      - 'AI/OutWit.Controller.AI.Proof.Model/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - 'nuget.config'
+      - 'global.json'
+      - '.github/workflows/ai-proof-replay.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof/**'
+      - 'AI/OutWit.Controller.AI.Proof.Model/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - 'nuget.config'
+      - 'global.json'
+      - '.github/workflows/ai-proof-replay.yml'
+
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
+# main and runs by hand have a group each and never end one another.
+concurrency:
+  group: ai-proof-replay-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  kits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The kits kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/replay
+          key: proof-replay-kits-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Replay/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Replay/Real/kits.sh') }}
+
+      # Two Lean releases and two builds of Mathlib need about 20 GB of disk: what the runner's
+      # image holds and this job does not use makes room.
+      - name: Free disk
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # With the kept ones this step ends in seconds; without them each project is built and exported.
+      - name: Make the kits' exports
+        run: |
+          started=$(date +%s)
+          bash "$TESTS/Replay/Real/kits.sh" "$TESTS/@Data/replay" pfr carleson
+          echo "the kits were ready in $(( $(date +%s) - started )) s"
+
+      - name: Keep the kits
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/replay
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: replay-kits
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/replay
+          retention-days: 3
+          if-no-files-found: error
+
+  replay:
+    needs: kits
+    name: replay (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64 }
+          - { os: windows-2022, platform: win-x64 }
+          - { os: macos-15, platform: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: replay-kits
+          path: ${{ runner.temp }}/kits
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # AspectInjector (a build-time dependency of OutWit.Common) ships a native osx-arm64 helper
+      # that Apple Silicon kills on launch when its signature is missing: an ad-hoc signature after
+      # the restore lets the build through.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # The store as a node prepares it from an empty folder: the pinned Lean release of this
+      # platform and the controller's own `which`, no library.
+      - name: The store, as a node prepares it
+        run: |
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          temp="$(native "$RUNNER_TEMP")"
+          started=$(date +%s)
+          dotnet "$TESTS/bin/Release/net10.0/OutWit.Controller.AI.Proof.Tests.dll" prepare --root "$temp/replay-store" --use Confirm
+          echo "the store was ready in $(( $(date +%s) - started )) s"
+          {
+            echo "PROOF_REPLAY_STORE=$temp/replay-store"
+            echo "PROOF_REPLAY_KITS=$temp/kits"
+            echo "PROOF_REPLAY_WORK=$temp/replay-work"
+            echo "PROOF_REPLAY_RECORDS=$temp/replay-records"
+          } >> "$GITHUB_ENV"
+
+      # As the runner comes: bubblewrap installed and its user namespaces refused by the system's
+      # setting, no systemd of the user's. A node finds no sandbox and no scope, and says why.
+      - name: The means as the runner comes (Linux)
+        if: runner.os == 'Linux'
+        env:
+          PROOF_REPLAY_SANDBOX: none
+          PROOF_REPLAY_SCOPE: none
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          bwrap --version
+          bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
+
+      # The namespaces allowed, and a systemd of the user's that holds the memory of a scope: what a
+      # node that can sandbox its trees has. The tests from here on run there.
+      - name: A sandbox and a scope (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo mkdir -p /etc/systemd/system/user@.service.d
+          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
+          sudo systemctl daemon-reload
+          sudo loginctl enable-linger "$(id -un)"
+          runtime="/run/user/$(id -u)"
+          for attempt in $(seq 1 30); do [ -S "$runtime/bus" ] && break; sleep 1; done
+          ls -la "$runtime"
+          cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"
+          {
+            echo "XDG_RUNTIME_DIR=$runtime"
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: The sandbox from inside (Linux)
+        if: runner.os == 'Linux'
+        run: bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
+
+      - name: The drills
+        id: drills
+        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayDrills 8
+
+      # Also after drills that failed: the kits say what they say on their own.
+      - name: The kits, doctored and capped
+        if: ${{ success() || (failure() && steps.drills.outcome == 'failure') }}
+        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayKits 18
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: replay-records-${{ matrix.platform }}
+          path: ${{ runner.temp }}/replay-records
+          retention-days: 14
+          if-no-files-found: warn
+
+  large-exports:
+    if: github.event_name == 'workflow_dispatch' && inputs.large
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The exports kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/large
+          key: proof-replay-large-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Replay/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Replay/Real/kits.sh') }}
+
+      - name: Fetch the exports
+        run: bash "$TESTS/Replay/Real/kits.sh" "$TESTS/@Data/large" grh
+
+      - name: Keep the exports
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/large
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: replay-large
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/large
+          retention-days: 2
+          if-no-files-found: error
+          compression-level: 0
+
+  large:
+    needs: large-exports
+    name: large ${{ matrix.verification }} (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, verification: compare, minutes: 170 }
+          - { os: ubuntu-24.04, platform: linux-x64, verification: kernel, minutes: 120 }
+          - { os: windows-2022, platform: win-x64, verification: kernel, minutes: 150 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.minutes }}
+    # Whether a hosted Windows runner holds nanoda's cap at this size beside its floor of commit is
+    # what this job finds out: its refusal, with the figures, is an answer too.
+    continue-on-error: ${{ matrix.os == 'windows-2022' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: replay-large
+          path: ${{ runner.temp }}/kits
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: The store, as a node prepares it
+        run: |
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          temp="$(native "$RUNNER_TEMP")"
+          dotnet "$TESTS/bin/Release/net10.0/OutWit.Controller.AI.Proof.Tests.dll" prepare --root "$temp/replay-store" --use Confirm
+          {
+            echo "PROOF_REPLAY_STORE=$temp/replay-store"
+            echo "PROOF_REPLAY_KITS=$temp/kits"
+            echo "PROOF_REPLAY_WORK=$temp/replay-work"
+            echo "PROOF_REPLAY_RECORDS=$temp/replay-records"
+            echo "PROOF_REPLAY_LARGE=${{ matrix.verification }}"
+          } >> "$GITHUB_ENV"
+
+      - name: A sandbox and a scope (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo mkdir -p /etc/systemd/system/user@.service.d
+          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
+          sudo systemctl daemon-reload
+          sudo loginctl enable-linger "$(id -un)"
+          runtime="/run/user/$(id -u)"
+          for attempt in $(seq 1 30); do [ -S "$runtime/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
+          free -b
+
+      - name: The large formalization
+        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayLarge 1
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: large-records-${{ matrix.verification }}-${{ matrix.platform }}
+          path: ${{ runner.temp }}/replay-records
+          retention-days: 14
+          if-no-files-found: warn

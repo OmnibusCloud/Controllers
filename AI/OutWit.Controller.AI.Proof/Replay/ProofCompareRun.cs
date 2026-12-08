@@ -75,7 +75,7 @@ internal static class ProofCompareRun
             ProofLeanEnvironment.ForComparator(setup, folder), caps);
         var process = launch.Read(ProofProcessRunner.Run(launch.Request, output, token));
         var (execution, outcome, message) = ProofConfirmEndings.Classify(process, output.Lines, output.Unreadable);
-        return new ProofReplayRun { Process = process, Execution = execution, Outcome = outcome, Message = message, Sandbox = launch.Sandbox };
+        return new ProofReplayRun { Process = process, Execution = execution, Outcome = outcome, Message = message, Sandbox = launch.Sandbox, Output = output.Lines };
     }
 
     /// <summary>
