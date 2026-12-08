@@ -550,7 +550,7 @@ to send is empty and costs nothing.
 |---|---|---|---|---|
 | 1 | `items` | `Proof.CheckBatch` | 1 | every taken item |
 | 2 | `repairs` | `Proof.CheckBatch` | 2 | the items without an answer: a package lost, a node's fault, a program that did not end by itself |
-| 3 | `rechecks` | `Proof.CheckBatch` | 2 | of the settled answers that rest on one machine, a sample of the acceptances and one of the others; and every acceptance whose export another item's settled answer has as well, unless their solutions are one text |
+| 3 | `rechecks` | `Proof.CheckBatch` | 2 | of the settled answers that rest on one machine, a sample of the acceptances and one of the others; and every acceptance whose export another item's settled answer has as well, unless they are one solution under one challenge key |
 | 4 | `disputes` | `Proof.CheckBatch` | 3 | the items whose copies of 2 or 3 differ or are too few, those a re-check accepts and the first answer did not or does not accept where the first answer did, and the other items on one machine's word of a package of 1 in which a re-check found a lie |
 | 5 | `challenges` | `Proof.ChallengeExport` | 3 | one for each challenge key with an accepted item to confirm |
 | 6 | `confirmations` | `Proof.ConfirmBatch` | 2 | one for each confirmation key: the items that returned one export for one challenge share it |
@@ -614,8 +614,9 @@ package.
 An acceptance whose export another item's settled answer has as well is checked again whatever the samples take
 (`ProofPlanSharedExports`): a machine that gives a false proof the export of another attempt at the same challenge
 gives an export that proves the statement, so its confirmation holds, and only two machines that elaborate the item
-anew can tell. Where every such item has the same solution, byte for byte, nothing is checked: one text makes one
-export. An export of a proof the liar made itself, which no other item has, is found only where the sample takes
+anew can tell. Where every such item has the same challenge key and the same solution, byte for byte, nothing is
+checked: one text under one challenge makes one export. The same solution under another key (other `open` names, or
+another challenge text of the same statement) may fail where the other succeeds, so it counts as another text. An export of a proof the liar made itself, which no other item has, is found only where the sample takes
 the item.
 
 The re-checks and, with `confirm: sample`, the confirmations are samples (`ProofSample`): the rows of the

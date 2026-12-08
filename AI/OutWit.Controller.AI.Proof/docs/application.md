@@ -127,8 +127,8 @@ in full, not that a proof was verified); `partial` for a verdict on one machine'
 more machines, each its share of `recheckRate` (2 % by default, at least 50 a job of each, every such
 row when there are fewer; none when `recheckRate` is 0): one among the accepted rows, which the report
 lists in `sampled_accepted`, and one among the others, in `sampled`. An accepted row whose export
-another row's settled answer has as well is checked again whatever the samples take, unless the
-solutions of those rows are one text, byte for byte (`shared_exports`). A re-checked row says why in
+another row's settled answer has as well is checked again whatever the samples take, unless those
+rows have one challenge key and one solution, byte for byte (`shared_exports`). A re-checked row says why in
 `recheck.reason`. Where two machines of a re-check do not repeat an acceptance, or find one the first
 answer was not, three more machines are asked. Where a re-check finds a lie, every other row of the
 same package of the first fan-out that rests on that machine's word goes to three more machines as

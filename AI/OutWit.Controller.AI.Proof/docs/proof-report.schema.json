@@ -110,7 +110,7 @@
           "type": "array",
           "items": { "$ref": "#/$defs/count" },
           "uniqueItems": true,
-          "description": "The indices of the accepted rows on one machine's word that were re-checked, though no sample chose them, because another row's settled answer has their export as well and the solutions of those rows are not one text; in order."
+          "description": "The indices of the accepted rows on one machine's word that were re-checked, though no sample chose them, because another row's settled answer has their export as well and the rows are not one solution under one challenge key; in order."
         },
         "sample_seed": {
           "type": "string",

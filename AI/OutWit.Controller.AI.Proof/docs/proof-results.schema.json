@@ -129,7 +129,7 @@
     },
     "recheck": {
       "type": ["object", "null"],
-      "description": "The row's re-check: two machines elaborated again a row that stood on one machine's word, because a sample chose it (the accepted rows and the others are sampled apart) or because it was accepted with an export another row's settled answer has as well and their solutions are not one text. An acceptance they found against the first verdict, and a first acceptance they did not repeat, went to three more machines; a row those settled accepted was confirmed as any other. null when the row was not re-checked, or no machine answered.",
+      "description": "The row's re-check: two machines elaborated again a row that stood on one machine's word, because a sample chose it (the accepted rows and the others are sampled apart) or because it was accepted with an export another row's settled answer has as well, and the two rows are not one solution under one challenge key. An acceptance they found against the first verdict, and a first acceptance they did not repeat, went to three more machines; a row those settled accepted was confirmed as any other. null when the row was not re-checked, or no machine answered.",
       "required": ["reason", "result", "verdict", "copies", "machines"],
       "additionalProperties": false,
       "properties": {

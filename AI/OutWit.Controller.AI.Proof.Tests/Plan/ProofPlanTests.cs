@@ -95,18 +95,31 @@ public sealed class ProofPlanTests
     [Test]
     public async Task AnAcceptedItemWhoseExportAnotherSharesIsCheckedAgainTest()
     {
-        // No sample: items 1 and 5 return one export for two texts, items 7 and 8 one export for one text.
+        // No sample: items 1 and 5 return one export for two texts, items 7 and 8 one export for one text under one challenge.
         Use(new ProofCheckOptionsData { RecheckRate = 0 });
         m_run.Item = (fanOut, index, _) => fanOut != ProofFanOut.ITEMS ? null : index switch { 5 => "a1", 8 => "a7", _ => null };
-        var lines = Enumerable.Range(0, 10).Select(index => ProofItemSets.Line($"i{index}", "", $"theorem t{index} : True := by sorry", index == 8 ? "by trivial7" : $"by trivial{index}"));
+        var lines = Enumerable.Range(0, 10).Select(index => index == 8 ? 7 : index).Select((text, index) => ProofItemSets.Line($"i{index}", "", $"theorem t{text} : True := by sorry", $"by trivial{text}"));
         await m_run.RunAsync(await m_run.SetAsync(lines), ProofFanOut.DISPUTES);
 
         Assert.Multiple(() =>
         {
-            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(new[] { 1, 5 }), "one text makes one export: of the same text nothing is checked");
+            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(new[] { 1, 5 }), "one text under one challenge makes one export: of those nothing is checked");
             Assert.That(m_run.ItemsOf(ProofFanOut.DISPUTES), Is.EqualTo(Enumerable.Range(0, 10).Where(index => index != 1)),
                 "two machines made another export of item 5's text, which is a lie: the rest of its package goes with it");
         });
+    }
+
+    [Test]
+    public async Task OneSolutionUnderAnotherChallengeKeyIsAnotherTextTest()
+    {
+        // Items 0 and 1 have one challenge and one solution, but item 1 opens another namespace: one may fail where the
+        // other succeeds, and the machine that answered item 1 on its own returned item 0's export for it.
+        Use(new ProofCheckOptionsData { RecheckRate = 0 });
+        m_run.Item = (fanOut, index, _) => fanOut == ProofFanOut.ITEMS && index == 1 ? "a0" : null;
+        var lines = Enumerable.Range(0, 4).Select(index => ProofItemSets.Line($"i{index}", index == 1 ? ",\"open\":[\"Nat\"]" : "", $"theorem t{(index <= 1 ? 0 : index)} : True := by sorry", "by trivial"));
+        await m_run.RunAsync(await m_run.SetAsync(lines), ProofFanOut.RECHECKS);
+
+        Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(new[] { 0, 1 }));
     }
 
     [Test]

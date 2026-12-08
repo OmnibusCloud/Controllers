@@ -8,7 +8,9 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// The accepted items whose export another item's settled answer has as well, which are checked again whatever the
 /// samples take. A machine can return for a false proof the export of another attempt at the same challenge; the
 /// export proves the challenge, so its confirmation holds, and only two machines that elaborate the item anew can tell.
-/// Where every item of one export has the same solution, byte for byte, nothing is checked: one text makes one export.
+/// Where every item of one export has the same challenge key and the same solution, byte for byte, nothing is checked:
+/// one text under one challenge makes one export. The same solution under another key (other <c>open</c> names, or
+/// another challenge text of the same statement) can fail where the other succeeds, so it is no such text.
 /// <para>
 /// The exports are held as 32 bytes each, the first item of every export by itself and the items of a shared one
 /// together; the texts are read from the set only for the items of a shared export, and only when one of them rests
@@ -43,8 +45,8 @@ internal sealed class ProofPlanSharedExports
     }
 
     /// <summary>
-    /// The items that are checked again: those on one machine's word of every shared export whose items' solutions are
-    /// not one text.
+    /// The items that are checked again: those on one machine's word of every shared export whose items are not one
+    /// solution under one challenge key.
     /// </summary>
     /// <param name="set">The set's file.</param>
     /// <param name="cancellation">The job's cancellation.</param>
@@ -63,14 +65,15 @@ internal sealed class ProofPlanSharedExports
         if (members.Count == 0)
             return [];
 
-        // Whether the items of an export have more than one text: the first one's digest, and whether another differs.
+        // Whether the items of an export are more than one text: the digest of the first one's challenge key and solution,
+        // and whether another differs. The key is 64 digits, so the two read as one text only one way.
         var texts = new Dictionary<ProofKeyBytes, (ProofKeyBytes Text, bool Differ)>();
         ProofPlanSetScan.Read(set, cancellation, row =>
         {
             if (!members.TryGetValue(row.Index, out var digest))
                 return;
 
-            var text = ProofKeyBytes.Of(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(row.Item!.Solution))));
+            var text = ProofKeyBytes.Of(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(row.Key + row.Item!.Solution))));
             texts[digest] = texts.TryGetValue(digest, out var seen) ? (seen.Text, seen.Differ || seen.Text != text) : (text, false);
         });
 
