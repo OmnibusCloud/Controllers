@@ -489,6 +489,12 @@ A node works on a package in this order, so that nothing is fetched or started i
    export is held to its size and SHA-256;
 7. the program takes its share of the machine and runs under the caps of its whole tree.
 
+The machine must hold the whole cap now, not the program's expected peak: the cap is a tenth above the
+largest peak measured, and nothing of the tree may be paged out to fit it. A `compare` of the largest size
+taken (the shorter RH/GRH formalization, 5.53 GB of exports, capped at 13.54 GiB) therefore needs a machine
+above 16 GB: on the build server a 16 GB runner had 13.59 GiB available once and ran it (the tree's peak
+11.92 GiB), and 13.53 GiB another time and refused it.
+
 ### The caps and the sandbox
 
 | Platform | The tree's caps | Sandbox |

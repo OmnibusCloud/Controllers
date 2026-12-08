@@ -15,7 +15,11 @@ namespace OutWit.Controller.AI.Proof.Tests.Replay.Real;
 /// The shorter RH/GRH formalization, as its verification report publishes its compact export and its
 /// challenge's export, through one verification of the full stage on a node of the build server under the
 /// caps the rule gives: the seconds and the whole tree's peak against the caps are recorded. A machine that
-/// cannot hold the cap refuses the package before it fetches anything, and says why in numbers; on Windows,
+/// cannot hold the cap now refuses the package before it fetches anything, with <c>memory_insufficient</c> and
+/// the figures in its log, and that ending is held as exactly as an acceptance: <c>compare</c> at this size is
+/// capped at 13.54 GiB, which the memory a 16 GB runner has available (13.5-13.6 GiB) holds on one runner and
+/// misses on another by a few mebibytes, so the job holds whichever of the two the machine's memory decides,
+/// and the records say which. On Windows,
 /// where the tree's commit at this size was not measured before, nanoda then runs once more in its Job
 /// Object under the cap without the floor, when the machine's commit holds the cap, to measure it. Before it,
 /// the structural pre-check of the packed export runs alone in a process of its own, as a node runs it, and
@@ -41,7 +45,7 @@ public sealed class ProofReplayLargeTests
     #region Large Tests
 
     [Test]
-    public async Task TheLargeFormalizationIsAcceptedUnderTheCapsOfTheRuleTest()
+    public async Task TheLargeFormalizationIsAcceptedUnderTheCapsOrRefusedBeforeAnythingWhereTheyAreNotFreeTest()
     {
         var node = ProofReplayRealNode.Require();
         var verification = Environment.GetEnvironmentVariable(VERIFICATION_VARIABLE) ?? "";
@@ -65,7 +69,16 @@ public sealed class ProofReplayLargeTests
             if (OperatingSystem.IsWindows() && verification == ProofResultWords.KERNEL)
                 await WithoutTheFloorAsync(node, setup, package, solution);
 
-            Assert.Inconclusive($"this machine cannot hold the cap of {package.Caps.MemoryBytes} bytes now: {reason}");
+            Assert.Multiple(() =>
+            {
+                Assert.That((result.Execution, result.Outcome), Is.EqualTo((ProofResultWords.UNAVAILABLE, ProofResultWords.UNDETERMINED)));
+                Assert.That(result.Precheck, Is.Null, "refused before the export was fetched or read");
+                Assert.That(result.Ending, Is.Null);
+                Assert.That(reason, Does.Contain("this machine cannot run it now: ").Or.Contain("they do not hold the cap of"));
+                Assert.That(reason, Does.Contain($"{Shown(package.Caps.MemoryBytes)} GiB"), "the figures name the cap");
+                Assert.That(node.Running(), Is.Empty);
+            });
+            Assert.Pass($"refused before anything was fetched: this machine cannot hold the cap of {package.Caps.MemoryBytes} bytes now: {reason}");
         }
 
         Assert.Multiple(() =>
@@ -148,6 +161,11 @@ public sealed class ProofReplayLargeTests
         var kept = string.Create(CultureInfo.InvariantCulture, $"{line} sampled={run.PeakMemory} platform={ProofProfilePlatforms.Current} kit={NAME}");
         TestContext.Out.WriteLine(kept);
         ProofReplayRealNode.Keep("measures.txt", kept + "\n");
+    }
+
+    private static string Shown(long bytes)
+    {
+        return (bytes / (double)ProofReplayCaps.GIBIBYTE).ToString("F1", CultureInfo.InvariantCulture);
     }
 
     private static string Figures(string when, ProofDegreeMachine machine)
