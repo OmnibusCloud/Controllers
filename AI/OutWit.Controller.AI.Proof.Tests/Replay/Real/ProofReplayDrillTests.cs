@@ -45,6 +45,9 @@ public sealed class ProofReplayDrillTests
     private static readonly string[] THEOREMS = ["wit_true", "wit_other", "wit_slow", "wit_classical"];
     private static readonly ProofCapsData CAPS = new() { MemoryBytes = 4L << 30, WallSeconds = 300 };
 
+    /// <summary>The depths of the deep unfolding: a hundred thousand, ten million, a billion.</summary>
+    private static readonly string[] DEPTHS = ["100000", "10000000", "1000000000"];
+
     #endregion
 
     #region Fields
@@ -99,6 +102,52 @@ public sealed class ProofReplayDrillTests
             Assert.That((run.Execution, run.Outcome), Is.EqualTo((expected.Execution, expected.Outcome)));
             Assert.That(m_node.Running(), Is.Empty, "nothing of the tree runs on");
         });
+    }
+
+    #endregion
+
+    #region Deep Tests
+
+    /// <summary>
+    /// What Lean's own kernel says of the deep unfolding the comparator reads as a rejection, in its own
+    /// words (the comparator runs it silent): on the stack the tree inherits and, on Linux and macOS, on the
+    /// largest the system lets a process have; on unfoldings of three depths. Each run's exit, seconds, peak
+    /// and last lines are kept in the records. It decides nothing.
+    /// </summary>
+    [Test]
+    public void WhatADeepUnfoldingTripsInLeansKernelTest()
+    {
+        var checker = Path.Combine(m_setup.Bin, OperatingSystem.IsWindows() ? "leanchecker.exe" : "leanchecker");
+        var said = new StringBuilder();
+        foreach (var depth in DEPTHS)
+        {
+            var folder = Path.Combine(m_folder, "deep-" + depth);
+            Directory.CreateDirectory(folder);
+            var export = Copy(folder, path => ProofReplayDoctor.OtherLiteral(m_base, path, "377", depth));
+            var environment = new Dictionary<string, string>(ProofLeanEnvironment.ForComparator(m_setup, folder)) { ["PATH"] = m_setup.Bin };
+            foreach (var stack in OperatingSystem.IsWindows() ? new[] { "inherited" } : ["inherited", "largest"])
+            {
+                var (program, arguments) = stack == "inherited"
+                    ? (checker, new[] { "--from-export", export })
+                    : ("/bin/sh", ["-c", "ulimit -s \"$(ulimit -H -s)\" && echo \"stack $(ulimit -s)\" && exec \"$0\" \"$@\"", checker, "--from-export", export]);
+                var output = new ProofConfirmOutput();
+                var run = ProofProcessRunner.Run(new ProofProcessRequest
+                {
+                    Program = program,
+                    Arguments = arguments,
+                    Folder = folder,
+                    Environment = environment,
+                    WallCap = TimeSpan.FromSeconds(180),
+                    MemoryCap = CAPS.MemoryBytes
+                }, output);
+                var tail = string.Join(" | ", output.Lines.TakeLast(4).Concat(run.ErrorTail.Split('\n').Where(line => line.Trim().Length > 0).TakeLast(4)));
+                said.Append(System.Globalization.CultureInfo.InvariantCulture, $"DEEP platform={ProofProfilePlatforms.Current} depth={depth} stack={stack} ending={run.Ending} exit={run.ExitCode?.ToString() ?? "-"} signal={run.Signal?.ToString() ?? "-"} seconds={run.Seconds:F1} peak={run.PeakMemory} said=\"{tail}\"\n");
+            }
+        }
+
+        ProofReplayRealNode.Keep($"deep/{ProofProfilePlatforms.Current}.txt", said.ToString());
+        TestContext.Out.WriteLine(said.ToString());
+        Assert.Pass(said.ToString());
     }
 
     #endregion
