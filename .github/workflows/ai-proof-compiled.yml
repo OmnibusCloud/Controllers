@@ -394,7 +394,8 @@ jobs:
           rows = {}
           for path in sorted(glob.glob(os.path.join(sys.argv[1], "*", "*-*-*.json"))):
               record = json.load(open(path))
-              if "export" in record and "platform" in record:
+              # The kits' records only: the probe's name a variant, not a project.
+              if "project" in record and "export" in record and "platform" in record:
                   rows.setdefault(record["project"], []).append(record)
           status = 0
           summary = open(os.environ["GITHUB_STEP_SUMMARY"], "a")
