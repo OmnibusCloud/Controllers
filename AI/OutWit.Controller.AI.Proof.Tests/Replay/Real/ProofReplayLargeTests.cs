@@ -55,6 +55,8 @@ public sealed class ProofReplayLargeTests
         Precheck(node, package, solution);
 
         var result = await node.RunAsync($"kit={NAME} copy=honest", package);
+        foreach (var line in node.Log.Lines.Select(line => line.Text).Where(text => text.Contains("pre-check of", StringComparison.Ordinal) || text.Contains("written and held", StringComparison.Ordinal)))
+            ProofReplayRealNode.Keep("measures.txt", $"NODE platform={ProofProfilePlatforms.Current} {line}\n");
 
         if (result.FaultCode == ProofResultWords.MEMORY_INSUFFICIENT)
         {

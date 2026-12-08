@@ -135,7 +135,10 @@ internal sealed class ProofVerificationTask
 
         // The pre-check's table of entries is the most this process held: it is given back before the program takes its share.
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        var written = Stopwatch.StartNew();
         var export = ProofReplayInputs.Export(blob, package, folder, done => progress.Writing(done, package.ExportBytes), token);
+        Logger.LogInformation("Proof: {Verification}: the export of {Bytes} bytes written and held to its digest in {Seconds:F1} s", package.Verification, package.ExportBytes,
+            written.Elapsed.TotalSeconds);
         var (challenge, challengeSha256) = challengeBlob != null ? ProofReplayInputs.Challenge(challengeBlob, package, folder, token) : ("", null);
 
         using var share = Node.Admission.Enter(package.Caps.MemoryBytes, token);
