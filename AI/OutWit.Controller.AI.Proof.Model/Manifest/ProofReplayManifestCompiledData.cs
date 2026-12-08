@@ -8,7 +8,8 @@ namespace OutWit.Controller.AI.Proof.Model.Manifest;
 
 /// <summary>
 /// The compiled form's archive and its modules: one entry a module of the project's own packages,
-/// module names unique, with the SHA-256 of each of its files.
+/// module names unique, with the SHA-256 of each of its files; and the module whose environment holds
+/// the main theorems, which the export is made from.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
@@ -32,7 +33,8 @@ public sealed partial class ProofReplayManifestCompiledData : ModelBase
         return BlobSha256.Is(other.BlobSha256)
                && BlobBytes.Is(other.BlobBytes)
                && Archive.Is(other.Archive)
-               && Modules.Is(other.Modules);
+               && Modules.Is(other.Modules)
+               && SolutionModule.Is(other.SolutionModule);
     }
 
     /// <summary>Deep copy.</summary>
@@ -44,7 +46,8 @@ public sealed partial class ProofReplayManifestCompiledData : ModelBase
             BlobSha256 = BlobSha256,
             BlobBytes = BlobBytes,
             Archive = Archive,
-            Modules = [.. Modules.Select(item => item.Clone())]
+            Modules = [.. Modules.Select(item => item.Clone())],
+            SolutionModule = SolutionModule
         };
     }
 
@@ -69,6 +72,14 @@ public sealed partial class ProofReplayManifestCompiledData : ModelBase
     /// <summary><c>modules</c>.</summary>
     [MemoryPackOrder(3)]
     public List<ProofReplayManifestModuleData> Modules { get; set; } = [];
+
+    /// <summary>
+    /// <c>solution_module</c>: one of <see cref="Modules"/>, the module whose environment holds the main
+    /// theorems; the export is made from it. Null when a sender of the first layout wrote none.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(4)]
+    public string? SolutionModule { get; set; }
 
     #endregion
 }

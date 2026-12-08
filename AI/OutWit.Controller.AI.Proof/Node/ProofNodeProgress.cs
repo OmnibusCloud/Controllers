@@ -237,6 +237,9 @@ internal sealed class ProofNodeProgress : IProofProfileProgress
             ProofNodeWork.Check => "proofs checked",
             ProofNodeWork.Challenges => "statements exported",
             ProofNodeWork.Confirm => "proofs confirmed",
+            ProofNodeWork.Profile => "profiles made",
+            ProofNodeWork.Export => "projects exported",
+            ProofNodeWork.Replay => "modules replayed",
             _ => "done"
         };
     }

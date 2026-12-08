@@ -47,7 +47,7 @@ internal sealed class ProofProfilePartToolchain : ProofProfilePart
     public override async Task<ProofProfileList> MakeAsync(ProofProfileMaking making, CancellationToken token)
     {
         var archive = await making.FetchAsync(this, token).ConfigureAwait(false);
-        Unpack(archive, making, token);
+        Unpack(this, archive, making, m_toolchain.Tree.Files, m_toolchain.Tree.Bytes, token);
         var list = making.Verify(this, m_toolchain.Tree.Bytes, token);
         if (list.Sha256 != m_toolchain.Tree.Sha256)
         {
@@ -72,14 +72,22 @@ internal sealed class ProofProfilePartToolchain : ProofProfilePart
         return held.List.Sha256 == Key ? null : "its list of files is not the pinned one";
     }
 
-    #endregion
-
-    #region Tools
-
-    private void Unpack(string archive, ProofProfileMaking making, CancellationToken token)
+    /// <summary>
+    /// Unpacks an official Lean release into a part's folder: a tar compressed with zstd, everything under one top
+    /// folder, which is left out.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="archive">The archive's file, held to its pinned SHA-256.</param>
+    /// <param name="making">Where, and who hears of it.</param>
+    /// <param name="files">The most files it may hold.</param>
+    /// <param name="bytes">The most bytes its files may have.</param>
+    /// <param name="token">Cancels the unpacking.</param>
+    /// <exception cref="ProofProfileException">The archive cannot be unpacked.</exception>
+    /// <exception cref="OperationCanceledException">The unpacking was cancelled.</exception>
+    public static void Unpack(ProofProfilePart part, string archive, ProofProfileMaking making, long files, long bytes, CancellationToken token)
     {
-        var clock = making.Begin(this, ProofProfileStage.Unpack);
-        var unpacker = new ProofProfileUnpacker(making.Files, top: true, m_toolchain.Tree.Files, m_toolchain.Tree.Bytes);
+        var clock = making.Begin(part, ProofProfileStage.Unpack);
+        var unpacker = new ProofProfileUnpacker(making.Files, top: true, files, bytes);
         try
         {
             using var file = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER, FileOptions.SequentialScan);
@@ -90,7 +98,7 @@ internal sealed class ProofProfilePartToolchain : ProofProfilePart
             while (tar.GetNextEntry() is { } entry)
             {
                 unpacker.Take(entry, token);
-                making.Show(this, ProofProfileStage.Unpack, unpacker.Bytes, m_toolchain.Tree.Bytes);
+                making.Show(part, ProofProfileStage.Unpack, unpacker.Bytes, bytes);
             }
 
             unpacker.Finish();
@@ -100,7 +108,7 @@ internal sealed class ProofProfilePartToolchain : ProofProfilePart
             throw new ProofProfileException(ProofProfileFault.Archive, $"the toolchain's archive cannot be read to its end ({exception.GetType().Name})", exception);
         }
 
-        making.Report.Add(new ProofProfileStepReport { Part = Kind, Stage = ProofProfileStage.Unpack, Seconds = clock.Elapsed.TotalSeconds, Bytes = unpacker.Bytes, Files = unpacker.Files });
+        making.Report.Add(new ProofProfileStepReport { Part = part.Kind, Stage = ProofProfileStage.Unpack, Seconds = clock.Elapsed.TotalSeconds, Bytes = unpacker.Bytes, Files = unpacker.Files });
     }
 
     #endregion

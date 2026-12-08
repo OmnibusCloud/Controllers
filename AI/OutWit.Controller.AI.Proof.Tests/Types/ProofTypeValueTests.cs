@@ -171,6 +171,10 @@ public sealed class ProofTypeValueTests
                 list.Add($"{name}-a");
                 list.Add($"{name}-b");
             }
+            else if (IsScalar(element))
+            {
+                list.Add(Value(element, name, depth));
+            }
             else
             {
                 list.Add(Filled(element, depth + 1));

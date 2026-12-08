@@ -80,6 +80,9 @@ internal static class ProofNodeProgressSteps
             ProofProfilePartKind.Library => "Mathlib",
             ProofProfilePartKind.Module => "the controller's Lean module",
             ProofProfilePartKind.Loop => "the program that runs proofs",
+            ProofProfilePartKind.StatementCheck => "the program of the statement check",
+            ProofProfilePartKind.Release => "the revision's Lean",
+            ProofProfilePartKind.Cache => "the revision's Mathlib",
             _ => "the program a confirmation asks"
         };
     }

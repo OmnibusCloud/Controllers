@@ -53,6 +53,12 @@ internal sealed class ProofProfileAnswer : IDisposable
     /// <summary>The Lean to run items with: the toolchain, the profile's folders with the controller's own module, and the pooled program; null when there is none.</summary>
     public ProofLeanSetup? Setup { get; init; }
 
+    /// <summary>
+    /// For a project's compiled files: the pinned toolchain with the program of the statement check in the place of
+    /// its comparator (<see cref="ProofLeanSetup.Comparator"/>); null for any other use.
+    /// </summary>
+    public ProofLeanSetup? Checker { get; init; }
+
     /// <summary>What the preparation did.</summary>
     public required ProofProfileReport Report { get; init; }
 

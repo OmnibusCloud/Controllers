@@ -2,7 +2,10 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Replay;
+using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Node;
 
@@ -64,6 +67,65 @@ internal static class ProofNodePreparation
         return prepared;
     }
 
+    /// <summary>
+    /// Makes a replay profile ready, as its document names it: the revision's release and its compiled files of
+    /// Mathlib, and the pinned toolchain with the program of the statement check, which a project's compiled files of the
+    /// revision are exported and replayed with.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="reference">The profile's document, as it travels.</param>
+    /// <param name="blobs">The host's blobs.</param>
+    /// <param name="progress">The share's picture; null: nobody's.</param>
+    /// <param name="logger">The node's log.</param>
+    /// <param name="token">Cancels the preparation.</param>
+    /// <returns>What the node holds now, and what it took; it never throws but for a cancel.</returns>
+    /// <exception cref="OperationCanceledException">The preparation was cancelled.</exception>
+    public static async Task<ProofPreparationData> RunAsync(ProofNode node, ProofProfileRefData reference, IWitBlobService blobs, ProofNodeProgress? progress, ILogger logger,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentNullException.ThrowIfNull(reference);
+
+        var machine = node.Machine();
+        var degree = ProofDegree.Of(machine);
+        var prepared = new ProofPreparationData
+        {
+            ProfileId = reference.Id, Prepared = ProofResultWords.NONE, CheckDegree = degree.Degree, DegreeReason = ProofProfileFacts.Word(degree.Limit, machine)
+        };
+
+        ProofProfileReplay replay;
+        try
+        {
+            var path = await ProofPackageTransfer.DownloadAsync(blobs, reference.BlobId, reference.Bytes, "a profile's document", logger, token, node.Retries).ConfigureAwait(false);
+            ProofPackageRules.EnsureFile(path, reference.Bytes, reference.Sha256, "the profile's document");
+            var profile = ProofCompiledInputs.ReadProfile(path);
+            replay = profile.Id == reference.Id && profile.Environment.ManifestSha256 == reference.ManifestSha256
+                ? ProofProfileReplay.Of(profile, ProofProfilePlatforms.Current, out var problem) ?? throw new ProofPackageException(ProofResultWords.PROFILE_UNAVAILABLE, "the profile's document is refused: " + problem)
+                : throw new ProofPackageException(ProofResultWords.PACKAGE_MISMATCH, "the profile's document is not the one named");
+        }
+        catch (ProofPackageException refused)
+        {
+            token.ThrowIfCancellationRequested();
+            return Failed(prepared, refused.Code, refused.Message);
+        }
+
+        var watch = Stopwatch.StartNew();
+        using var answer = await node.PrepareAsync(replay, progress, logger, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        progress?.Prepared();
+        prepared.Seconds = watch.Elapsed.TotalSeconds;
+        prepared.FetchedBytes = answer.Report.FetchedBytes;
+        prepared.Steps = [.. answer.Report.Steps.Select(Step)];
+        if (!answer.IsReady)
+        {
+            var fault = ProofNodeFaults.Of(answer, ProofProfileUse.Compiled);
+            return Failed(prepared, fault.Code, fault.Message);
+        }
+
+        prepared.Prepared = ProofPreparationData.PROFILE;
+        return prepared;
+    }
+
     #endregion
 
     #region Tools
@@ -75,7 +137,10 @@ internal static class ProofNodePreparation
         return prepared;
     }
 
-    private static ProofPreparationStepData Step(ProofProfileStepReport step)
+    /// <summary>A step of a preparation as the record carries it.</summary>
+    /// <param name="step">The step.</param>
+    /// <returns>The record's step.</returns>
+    internal static ProofPreparationStepData Step(ProofProfileStepReport step)
     {
         return new ProofPreparationStepData
         {

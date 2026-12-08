@@ -17,8 +17,11 @@ namespace OutWit.Controller.AI.Proof;
 /// toolchain's comparator (<c>Proof.ConfirmBatch</c>), runs a copy of either verification of a replay's full
 /// stage on an export (<c>Proof.Compare</c>: the comparator, <c>Proof.Kernel</c>: nanoda), makes the pinned
 /// profile ready ahead of a run (<c>Proof.PrepareProfile</c>), says what it carries
-/// (<c>Proof.RuntimeDiagnostics</c>), and measures the node for the allocator. On the host it says what an item
-/// set comes to before a run (<c>Proof.Preflight</c>), plans the preparation of a pool
+/// (<c>Proof.RuntimeDiagnostics</c>), and measures the node for the allocator. Of a project's compiled form a node
+/// makes a revision's replay profile with Mathlib's own tool (<c>Proof.MakeProfile</c>), takes one by its document
+/// (<c>Proof.PrepareProfile</c>), exports the compiled files and checks the export's statement without a kernel
+/// (<c>Proof.ExportCompiled</c>), and replays its modules one process a module (<c>Proof.ReplayModules</c>). On the
+/// host it says what an item set comes to before a run (<c>Proof.Preflight</c>), plans the preparation of a pool
 /// (<c>Proof.PlanPreparations</c>), writes what the controller can do as a document (<c>Proof.Capabilities</c>),
 /// and runs a <c>check</c>: it makes the packages of each fan-out (<c>Proof.Split</c>, <c>Proof.Plan</c>), takes
 /// in what came back (<c>Proof.Take</c>), settles the run and hands out its documents (<c>Proof.Settle</c>,
@@ -42,6 +45,12 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddVariable<WitVariableProofRuntimeDiagnostics>();
         services.AddVariable<WitVariableProofVerificationPackage>();
         services.AddVariable<WitVariableProofVerificationResult>();
+        services.AddVariable<WitVariableProofProfileRequest>();
+        services.AddVariable<WitVariableProofProfileMade>();
+        services.AddVariable<WitVariableProofProfileRef>();
+        services.AddVariable<WitVariableProofCompiledPackage>();
+        services.AddVariable<WitVariableProofCompiledExport>();
+        services.AddVariable<WitVariableProofReplayModules>();
 
         services.AddCollection<WitVariableProofBatchCollection>();
         services.AddCollection<WitVariableProofResultBatchCollection>();
@@ -67,6 +76,9 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddActivityAdapter<WitActivityProofRuntimeDiagnostics, WitActivityAdapterProofRuntimeDiagnostics>();
         services.AddActivityAdapter<WitActivityProofCompare, WitActivityAdapterProofCompare>();
         services.AddActivityAdapter<WitActivityProofKernel, WitActivityAdapterProofKernel>();
+        services.AddActivityAdapter<WitActivityProofMakeProfile, WitActivityAdapterProofMakeProfile>();
+        services.AddActivityAdapter<WitActivityProofExportCompiled, WitActivityAdapterProofExportCompiled>();
+        services.AddActivityAdapter<WitActivityProofReplayModules, WitActivityAdapterProofReplayModules>();
     }
 
     #endregion

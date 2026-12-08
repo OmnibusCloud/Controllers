@@ -17,10 +17,27 @@ internal sealed class ProofLeanSetup
     /// <returns>The setup.</returns>
     public ProofLeanSetup Searching(params string[] folders)
     {
+        return Copy([.. SearchPath, .. folders]);
+    }
+
+    /// <summary>The same setup with more folders on its search path, ahead of its own.</summary>
+    /// <param name="folders">The folders.</param>
+    /// <returns>The setup.</returns>
+    public ProofLeanSetup Ahead(params string[] folders)
+    {
+        return Copy([.. folders, .. SearchPath]);
+    }
+
+    #endregion
+
+    #region Tools
+
+    private ProofLeanSetup Copy(IReadOnlyList<string> searchPath)
+    {
         return new ProofLeanSetup
         {
             Root = Root,
-            SearchPath = [.. SearchPath, .. folders],
+            SearchPath = searchPath,
             Profile = Profile,
             Repl = Repl,
             ReplArguments = ReplArguments,
@@ -28,6 +45,8 @@ internal sealed class ProofLeanSetup
             ExporterArguments = ExporterArguments,
             Comparator = Comparator,
             ComparatorArguments = ComparatorArguments,
+            Checker = Checker,
+            CheckerArguments = CheckerArguments,
             Tools = Tools
         };
     }
@@ -80,6 +99,16 @@ internal sealed class ProofLeanSetup
     public IReadOnlyList<string> ComparatorArguments { get; init; } = [];
 
     /// <summary>
+    /// The program that replays a module, by its full path; empty: the toolchain's own <c>leanchecker</c>
+    /// (<see cref="LeanChecker"/>), which is what a node runs. A program in its place is given the checker's arguments
+    /// behind its own (<see cref="CheckerArguments"/>).
+    /// </summary>
+    public string Checker { get; init; } = "";
+
+    /// <summary>The arguments the program in the checker's place is started with, before the checker's own.</summary>
+    public IReadOnlyList<string> CheckerArguments { get; init; } = [];
+
+    /// <summary>
     /// The folders that hold <c>which</c>, <c>git</c> and <c>env</c>, put behind the toolchain's
     /// programs on the comparator's path: it will not judge without them. None: it cannot start.
     /// </summary>
@@ -93,6 +122,9 @@ internal sealed class ProofLeanSetup
 
     /// <summary>The toolchain's <c>lake</c>, whose <c>lake comparator</c> judges two exports.</summary>
     public string Lake => Path.Combine(Bin, OperatingSystem.IsWindows() ? "lake.exe" : "lake");
+
+    /// <summary>The toolchain's checker, <c>leanchecker</c>, which replays a compiled module by Lean's kernel.</summary>
+    public string LeanChecker => Path.Combine(Bin, OperatingSystem.IsWindows() ? "leanchecker.exe" : "leanchecker");
 
     /// <summary>The toolchain's exporter, <c>leanexport</c>, which writes a module's declarations as NDJSON.</summary>
     public string LeanExport => Path.Combine(Bin, OperatingSystem.IsWindows() ? "leanexport.exe" : "leanexport");

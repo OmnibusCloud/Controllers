@@ -30,7 +30,8 @@ public sealed class ProofEngineTests
     private const string DIAGNOSTICS = "Proof.RuntimeDiagnostics";
 
     /// <summary>The activities of a node.</summary>
-    private static readonly string[] NODE = [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, "Proof.Compare", "Proof.Kernel"];
+    private static readonly string[] NODE =
+        [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, "Proof.Compare", "Proof.Kernel", "Proof.MakeProfile", "Proof.ExportCompiled", "Proof.ReplayModules"];
 
     /// <summary>The activities of the host, which no node is given.</summary>
     private static readonly string[] HOST = ["Proof.Begin", "Proof.Capabilities", "Proof.Collect", "Proof.Forget", "Proof.Plan", "Proof.PlanPreparations", "Proof.Preflight", "Proof.Settle", "Proof.Split", "Proof.Take"];

@@ -130,7 +130,12 @@ public sealed class ProofProfilePinsTests
         {
             Assert.That(ProofProfileSet.Check("linux-arm64"), Is.Null);
             Assert.That(ProofProfileSet.Check("win-arm64"), Is.Null);
-            Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Parts().Select(part => part.Kind), Is.EqualTo(Enum.GetValues<ProofProfilePartKind>()), "every part, in the order they are made");
+            Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Parts().Select(part => part.Kind),
+                Is.EqualTo(new[] { ProofProfilePartKind.Toolchain, ProofProfilePartKind.Library, ProofProfilePartKind.Module, ProofProfilePartKind.Loop, ProofProfilePartKind.Which }),
+                "every part of the check profile, in the order they are made");
+            Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Pinned().Select(part => part.Kind),
+                Is.EqualTo(Enum.GetValues<ProofProfilePartKind>().Except([ProofProfilePartKind.Release, ProofProfilePartKind.Cache])),
+                "the parts a sweep spares: the check profile's and the statement check, which a replay profile's parts are not");
             Assert.That(ProofProfilePlatforms.Current, Does.Match("^(win|linux|osx)-(x64|arm64)$"));
         });
     }

@@ -10,7 +10,8 @@ states the same figures and words for a form that has no run.
 
 A `check` run exists: the script `ProofRun`, and `ProofPreflight`, `ProofPrepareProfile` and
 `ProofRuntimeDiagnostics` around it, the last of which gives the capabilities document. Of `replay` the
-documents' contracts and their writers exist; what runs it does not yet.
+documents' contracts and their writers exist, and what a node does with a project's compiled form (the activities
+`Proof.MakeProfile`, `Proof.ExportCompiled` and `Proof.ReplayModules`); the host's side that runs it does not yet.
 
 ## Contents
 

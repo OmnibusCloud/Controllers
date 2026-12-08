@@ -13,7 +13,7 @@ namespace OutWit.Controller.AI.Proof.Delivery;
 [MemoryPackable]
 // Both ends of a package run the same version of the controller (the package names it), so the
 // layout is fenced by that version; the explicit orders keep it apart from the order of the text.
-internal sealed partial class ProofExportBlobData : ModelBase
+public sealed partial class ProofExportBlobData : ModelBase
 {
     #region Model Base
 

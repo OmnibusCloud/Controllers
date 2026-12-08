@@ -10,7 +10,9 @@ profile made ready ahead of a run, and what a machine holds and can do; and the 
 full stage on an export that already exists (`Proof.Compare`, `Proof.Kernel`). Of the host's side it has
 what comes before a run (the preflight of an item set, the preparation of the machines, the
 capabilities document) and the run of `check` itself, from the set to its documents; and four scripts.
-The host's side of `replay` is not in it. The data side (the reader of a Lean
+Of `replay` it also holds what a node does with a project's compiled form, as three more activities (a
+revision's replay profile made, the solution's export made and its statement checked, the modules replayed by
+Lean's kernel). The host's side of `replay` is not in it. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the text an
 item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -26,10 +28,13 @@ owner would let them run the team's own Lean code.
 | `Proof.CheckBatch(package)` | a `ProofBatch` whose `Verification` is `check` or `recheck`: the reference to a blob of items, and the options | a `ProofResultBatch`: the reference to a blob of rows, one an item, in the package's order; the export of every accepted item a blob of its own, which its row names | 15,360 MiB of memory (what a machine sold as 16 GB reports) |
 | `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own | the same |
 | `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
-| `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
+| `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own; or a `ProofProfileRef`: a replay profile's document by its blob | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
 | `Proof.Compare(package)` | a `ProofVerificationPackage`, `compare`: the blobs of an export and of its challenge's export, their sizes and digests, the main theorems, the axiom policy, the caps | a `ProofVerificationResult`, inline: the node's pre-check, the digests it read, how the comparator ended, its time, the tree's peak, the caps, the sandbox | 4,096 MiB, and its cap free now |
 | `Proof.Kernel(package)` | a `ProofVerificationPackage`, `kernel`: the same, without the challenge | a `ProofVerificationResult`: the same, of nanoda | the same |
+| `Proof.MakeProfile(request)` | a `ProofProfileRequest`: a Lean version, its commit and a Mathlib commit | a `ProofProfileMade`: the revision's `proof-profile/1` document, a blob of its own, with the counts, the bytes fetched, the seconds and the steps; or the fault | 4,096 MiB |
+| `Proof.ExportCompiled(package)` | a `ProofCompiledPackage`, `export_compiled`: the blobs of the compiled form's archive, of the manifest's modules and of the challenge's export, the solution module, the theorems and the policy, the replay profile's document when the revision is not the `check` profile's | a `ProofCompiledExport`: the export, a blob of its own, its digests, the pre-check's verdict, the statement check's outcome, message and `axioms_used`, each step's seconds and peak | 15,360 MiB |
+| `Proof.ReplayModules(package)` | a `ProofCompiledPackage`, `fast`: the same blobs and a batch of the manifest's modules | a `ProofReplayModules`: a blob of rows, one a module, and the batch's aggregate | 15,360 MiB |
 
 ```
 ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package);
@@ -119,6 +124,9 @@ what is whole and makes what is not.
 | the controller's Lean module | `Lean/WitProof.lean`, in the assembly | checks and challenges |
 | the read-eval-print loop a pooled process runs | its sources, in the assembly (`Profile/Repl`) | checks |
 | the program the comparator asks | `Profile/Which/Which.lean`, in the assembly | confirmations |
+| the statement check | `Profile/StatementCheck/ProofStatementCheck.lean`, in the assembly | a compiled form's export |
+| a revision's release | Lean's own release of the revision, by the SHA-256 GitHub states for it | a revision other than the `check` profile's |
+| a revision's library | Mathlib's cache of the revision, file by file by key, by a replay profile's document | a revision other than the `check` profile's |
 
 The store is in the host's cache storage, which outlives the client's process, where the host has one
 (`ProofProfileRootCache`: the engine's `IWitCacheStorage`, looked up by its name, so the controller
@@ -127,6 +135,13 @@ its start. It is a cache either way: a part is whole or is not there, is checked
 is made again when it is gone. One preparation works in a store at a time, others wait for it. One that
 is ended at any point leaves what was whole and the bytes that were fetched, and the next goes on from
 there. A part in use is never removed; one no longer pinned is removed when nobody uses it.
+
+Beside the `check` profile, which is never removed, a store keeps at most two replay profiles
+(`Profile/ProofProfileKeeping.cs`): of each kind of their parts, the two used last, a part a preparation holds
+counting among them. A part a running job holds is never removed, whatever its age. When a preparation needs more
+disk than the volume has free, the replay parts nobody holds go first, the one used the longest ago first, until the
+disk is enough. Jobs that need one profile at once install it once: the second waits for the store and finds it
+whole.
 
 ## The controller's Lean module
 
@@ -591,6 +606,87 @@ makes two copies agree, and a certificate's `axiom_integrity.used` is their unio
 `compare` (`ProofAxioms.UsedBy`). The axioms of each main theorem alone are not found: that would take a
 second walk over the export, so the documents hold null for them.
 
+## The compiled form on a node
+
+A project built by its own `lake build` is replayed from its compiled files. A node does three things with it; the
+host's side (the plan of the batches, the comparison of copies, the documents) is not in this version.
+
+**The archive.** The compiled form is one zip of the project's own compiled files, each at its module's path:
+`A/B/C.olean`, and beside it `A/B/C.olean.server`, `A/B/C.olean.private` and `A/B/C.ir` where the manifest names
+them (`proof-replay-manifest/1`, `compiled`: every module with the SHA-256 of each of its files, and the
+`solution_module` whose environment holds the main theorems). A node fetches the archive, holds its size and SHA-256
+to the package's, and takes it apart into the job's folder (`ProofCompiledArchive`): only the files the manifest
+lists, each once, at most 20,000 modules and 16 GiB, no absolute path, no `..`, no backslash or colon, no link, no
+name the manifest lists under other case; every file is hashed as it is written and removed when it is not the file
+the manifest names, before Lean reads anything. A break of these rules is `compiled_invalid` (the archive is not a
+compiled form) or `compiled_mismatch` (it is not the manifest's), and the refusal names at most 64 characters of an
+entry. Before the archive is opened, once the profile is held, a manifest that names a module the revision's library
+or toolchain already holds (a module of `Mathlib`, `Init`, `Lean`, `Std` or `Lake`: its `.olean` on the revision's search
+path or under the toolchain's `lib/lean`) is refused `compiled_invalid` with a fixed sentence
+(`Compiled/ProofCompiledHeldModules.cs`): Lean searches those first, would load their file in place of the submitted
+one, and that module would be said replayed and was not.
+
+**`Proof.ExportCompiled`.** The revision's `leanexport` writes the solution module's export with the theorems, the
+policy's axioms and the targets `lake comparator` exports, with `--ignore-missing`; the export is held to the
+structural pre-check; when the pre-check accepts it, the statement check judges it against the challenge's export.
+The statement check is a program of its own (`Profile/StatementCheck/ProofStatementCheck.lean`), built with the
+toolchain at preparation as the controller's other programs are: it reads a configuration as `lake comparator` does
+and makes one call of `Lake.Check.verifyMatch.verifyCompare` (nothing of the comparator is copied), and on a pass
+the comparator's own `usedAxioms` over the solution's export, printed sorted. It runs no kernel: the kernel is the
+replay's. It prints one JSON line and exits 0 (`passed`, with `axioms_used`), 1 (a refusal, read by the same table
+as a confirmation's: `statement_mismatch` or `axioms_refused`; a challenge's export that lacks a constant is
+`unsupported`) or 2 (it could not run: `unsupported`); any other ending is a crash, never a refusal. The export is
+uploaded compressed as a blob; the copy returns its digests, the pre-check's verdict and counts, the check's
+outcome, message and axioms, and each step's seconds and the peak of its process tree. The exporter takes its share
+of the machine from the archive's bytes: sixteen bytes a byte of the archive (its tree held 13.40 GB for the 0.935 GB
+of the largest project's archive), never below the default share of a process of the profile, which holds the kits'
+exporters (3.4-5.1 GB for archives of 28-40 MB).
+
+**`Proof.ReplayModules`.** A batch of the manifest's modules, each replayed by the revision's `leanchecker` in a
+process of its own, on top of the revision's library and the unpacked files, as many at once as the machine's
+admission gives room for. `leanchecker M` replays every module of its search path whose name is `M` or begins with
+`M.`; so a module whose name a folder of the search path holds (a project's root module `A` beside `A.B`) is
+replayed under a name of its own: its compiled files are copied, as they are, into a folder of the process's own as
+the module `WitProofReplay_<16 hex digits>`, which no other name begins with. A compiled module does not hold its
+own name, so the copy is the module; its imports are found where they are. Every module the package names is
+replayed exactly once. The endings (`Compiled/ProofCompiledEndings.cs`):
+
+| `leanchecker` ends | Execution | Outcome | Refusal |
+|---|---|---|---|
+| exit 0 | `completed` | `accepted` | |
+| exit 1, the kernel's error while it replays a declaration, or a constructor or recursor that is not the kernel's | `completed` | `kernel_rejected` | |
+| exit 1, a file Lean cannot read, open or map, a header of another kind or version, a module it cannot find | `completed` | `undetermined` | `load_error` |
+| our wall-clock cap, our memory cap, a cancel | `timeout`, `memory_cap`, `cancelled` | `undetermined` | |
+| a signal, an exception code (among them a compiled file cut in its data, which Lean maps and reads past its end without a word), any exit or message the table does not name | `crashed` | `undetermined` | |
+
+The batch returns every module's row in a blob of its own (the module, the ending, the normalised message, the
+seconds and the peak) and the aggregate: the outcome `kernel_rejected` when the kernel rejected a module, `accepted`
+when it accepted every one, `undetermined` otherwise; the refusal `load_error` when Lean could not load a module's
+files; the execution `completed` when every process ended by itself, else the first of `cancelled`, `memory_cap`,
+`timeout`, `crashed`, `unsupported` that a module ended with.
+
+**The sandbox.** The programs of the compiled form (the revision's `leanexport` and `leanchecker`, the program of
+the statement check) read a stranger's compiled files, which Lean maps and trusts: a crafted `.olean` is a risk to the
+node's memory safety, not only to the verdict. On Linux they run as the full stage's verifications do
+(`Compiled/ProofCompiledLaunch.cs` over `Replay/ProofReplayLaunch.cs`): in our bubblewrap and, where the probe finds
+one, a systemd scope of the user's, by the same probe, with the same mark, bound read-only to exactly what they read
+(the toolchain, the revision's library, the unpacked files, the statement check's program and exports) and writable
+only in their own folder. A program a package gives no memory cap runs in a scope without a memory bound
+(`MemoryMax=infinity`). Every answer states its sandbox word, `bwrap` or `none`. Windows and macOS keep the caps the
+process runner holds on the tree. `Proof.MakeProfile` runs outside the sandbox: its inputs are the pinned official
+releases and Mathlib's cache by digest, and it needs the network.
+
+**`Proof.MakeProfile`.** A revision other than the `check` profile's needs a replay profile. A node makes it from
+its pins (a Lean version and its commit, a Mathlib commit): the revision's official Lean release, by the SHA-256
+GitHub states for its asset, and Mathlib's compiled files fetched by Mathlib's own cache tool (`lake exe cache get`,
+with `HOME` and the caches in the job's folder) at that commit, unpacked by the revision's `leantar`. It returns a
+`proof-profile/1` document: the release's archives for every platform with their digests, every packed file of
+Mathlib's cache by its key, SHA-256 and size, and the manifest of the unpacked files. A node that did not make it
+takes the document (`Proof.PrepareProfile` with a `ProofProfileRef`) and fetches the packed files by key from
+`https://cache.mathlib.org`, each held to its size and SHA-256 before it is unpacked, and the unpacked files held
+to the manifest; the fetch shows its progress in bytes. A document is held to the rules a fetch depends on before
+anything is fetched (`Profile/ProofProfileReplay.cs`).
+
 ## The host before a run
 
 | Activity | Given | Returns |
@@ -839,3 +935,25 @@ through `ProofRun` on three nodes of the machine, every ending of an item among 
 documents, held to the same lists, are kept as the artifact `proof-run-documents`. On the first two and on macOS: a
 confirmation with nothing on the machine's path, the same one without the controller's `which`, the
 confirmations' rate, and a machine too small for the library.
+
+The compiled form is held without Lean by the archive's rules, each with its refusal; the endings of the exporter,
+of `leanchecker` and of the statement check; a replay with a stand-in of `leanchecker` (`Compiled/fake_checker.py`)
+that replays a module's whole prefix as the real one does, every module still once; the store's keeping of replay
+profiles; a replay profile's document and a Lean release's description; and the rules of a compiled form's package.
+With Lean, the workflow `ai-proof-compiled.yml` builds two public projects from their pinned commits, their
+compiled forms and their challenges' exports kept in the workflow's cache by their pins: one on the `check`
+profile's revision, the other on another, whose replay profile `Proof.MakeProfile` makes on Linux and on Windows
+(the two documents must be equal) and every other job takes by that document. On Linux, Windows and macOS each
+project goes through `Proof.ExportCompiled` and `Proof.ReplayModules`: the export's bytes the pinned ones, the same
+on the three platforms, the statement check `passed` with the standard axioms, every module accepted, once.
+Doctored copies of the projects (a statement's wording, a shadowing constant, a changed definition, an axiom outside
+the policy, `sorry` in a lemma, the theorem removed) are accepted by the replay and refused by the statement check
+as `lake comparator`, run beside it on the same exports, refuses them; an `.olean` cut short is never a rejection
+(`load_error` when it is cut in its header, `crashed` when it is cut in its data); a capped export and a capped
+replay end `memory_cap` or `timeout` with nothing left running. A small project of core Lean
+(`Compiled/Real/probe.py`) goes through both on the three platforms with two copies whose proof only Lean's kernel
+rejects, a lemma added without the kernel, once in the root module (replayed under a name of its own) and once in a
+leaf: the replay rejects exactly that module, under its own name, and accepts every other; the pre-check and the
+statement check, which run no kernel, pass the export; `lake comparator`'s kernel rejects it. A manifest that names
+a module of the library or of the toolchain is refused by both activities before any program runs. By dispatch
+alone, a large project built in the job goes through both on a Linux runner of 16 GB.

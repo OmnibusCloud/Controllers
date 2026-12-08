@@ -24,5 +24,11 @@ internal enum ProofPackageKind : byte
     ConfirmationRows = 6,
 
     /// <summary>What the entries of a fan-out came to, as the server keeps it (<see cref="Ledger.ProofLedgerRecordData"/>); it never travels.</summary>
-    Records = 7
+    Records = 7,
+
+    /// <summary>The modules of a compiled form's manifest, in its order (<see cref="Model.Manifest.ProofReplayManifestModuleData"/>).</summary>
+    Modules = 8,
+
+    /// <summary>What the replays of a batch of modules came to (<see cref="Replay.ProofModuleRowData"/>).</summary>
+    ModuleRows = 9
 }

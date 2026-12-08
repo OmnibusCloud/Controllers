@@ -62,6 +62,9 @@ public static class ProofDocumentWords
     /// <summary>The program of <c>kernel</c>.</summary>
     public const string PROGRAM_NANODA = "nanoda_bin";
 
+    /// <summary>The comparator's function the compiled form's statement check runs alone: the part of <c>lake comparator</c> before its kernels.</summary>
+    public const string CHECK_FUNCTION = "Lake.Check.verifyMatch.verifyCompare";
+
     /// <summary>The program of the fast stage, one process a module.</summary>
     public const string PROGRAM_LEANCHECKER = "leanchecker";
 

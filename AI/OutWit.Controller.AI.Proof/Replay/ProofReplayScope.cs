@@ -21,6 +21,9 @@ internal static class ProofReplayScope
     /// <summary>The record the scope's first process writes, in the job's folder.</summary>
     public const string RECORD = ".scope-record";
 
+    /// <summary>The scope's memory bound when the caps name none (a program of the compiled form a package gives no memory cap).</summary>
+    public const string NO_MEMORY_MAX = "infinity";
+
     /// <summary>The time systemd gives the scope past the wall cap before it ends it.</summary>
     public const long GRACE_SECONDS = 60;
 
@@ -72,7 +75,7 @@ internal static class ProofReplayScope
         return
         [
             "--user", "--scope", "--quiet", "--collect", "--unit=" + unit,
-            "-p", "MemoryMax=" + caps.MemoryBytes.ToString(CultureInfo.InvariantCulture),
+            "-p", "MemoryMax=" + (caps.MemoryBytes > 0 ? caps.MemoryBytes.ToString(CultureInfo.InvariantCulture) : NO_MEMORY_MAX),
             "-p", "MemorySwapMax=0",
             "-p", "RuntimeMaxSec=" + (caps.WallSeconds + GRACE_SECONDS).ToString(CultureInfo.InvariantCulture),
             "-p", "OOMPolicy=continue",

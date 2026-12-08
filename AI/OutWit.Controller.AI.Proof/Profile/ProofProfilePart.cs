@@ -51,8 +51,11 @@ internal abstract class ProofProfilePart
     /// <summary>The length of the longest path below the part's files.</summary>
     public abstract int Longest { get; }
 
-    /// <summary>The archive the part is made from; null when it is built.</summary>
+    /// <summary>The archive the part is made from; null when it is built, or made from many files.</summary>
     public virtual ProofProfileArchive? Archive => null;
+
+    /// <summary>The part whose toolchain its files are made with: the pinned toolchain, but for a replay revision's own files.</summary>
+    public virtual ProofProfilePartKind MadeWith => ProofProfilePartKind.Toolchain;
 
     #endregion
 }

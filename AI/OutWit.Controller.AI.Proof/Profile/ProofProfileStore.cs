@@ -190,7 +190,19 @@ internal sealed class ProofProfileStore
     /// <exception cref="UnauthorizedAccessException">The hold's file may not be opened.</exception>
     public IDisposable Use(ProofProfileHeld held)
     {
-        return ProofProfileLock.Shared(UseOf(Path.GetFileName(held.Folder)));
+        var use = UseOf(Path.GetFileName(held.Folder));
+        var hold = ProofProfileLock.Shared(use);
+        try
+        {
+            // When it was used last: the replay profiles nobody used the longest go first.
+            File.SetLastWriteTimeUtc(use, DateTime.UtcNow);
+        }
+        catch (Exception exception) when (ProofProfileException.IsOfFiles(exception))
+        {
+            // The hold stands; the part only looks older than it is.
+        }
+
+        return hold;
     }
 
     /// <summary>
@@ -203,8 +215,33 @@ internal sealed class ProofProfileStore
     public IReadOnlyList<string> Sweep(IReadOnlyCollection<ProofProfileHeld> keep, IEnumerable<ProofProfilePart>? spare = null)
     {
         var kept = keep.Select(held => held.Folder).ToHashSet(StringComparer.Ordinal);
+        kept.UnionWith(ProofProfileKeeping.Replays(this, keep));
         var spared = (spare ?? []).Select(NameOf).ToList();
         return RemoveUnused(Entries(PARTS).Where(folder => !kept.Contains(folder) && !spared.Any(name => Path.GetFileName(folder).StartsWith(name, StringComparison.Ordinal))));
+    }
+
+    /// <summary>The folders of the parts the store holds, whole or not.</summary>
+    /// <returns>Their full paths.</returns>
+    public IReadOnlyList<string> Parts()
+    {
+        return Entries(PARTS);
+    }
+
+    /// <summary>When a part was used last: when it was last held, or else when it was put into its place.</summary>
+    /// <param name="folder">The part's folder.</param>
+    /// <returns>The time, in UTC.</returns>
+    public DateTime LastUsed(string folder)
+    {
+        var use = new FileInfo(UseOf(Path.GetFileName(folder)));
+        return use.Exists ? use.LastWriteTimeUtc : Directory.GetLastWriteTimeUtc(folder);
+    }
+
+    /// <summary>Removes parts by their folders, as far as nobody uses them.</summary>
+    /// <param name="folders">The parts' folders.</param>
+    /// <returns>The names of the parts removed.</returns>
+    public IReadOnlyList<string> Remove(IEnumerable<string> folders)
+    {
+        return RemoveUnused(folders);
     }
 
     /// <summary>
@@ -341,7 +378,11 @@ internal sealed class ProofProfileStore
             ProofProfilePartKind.Library => "mathlib",
             ProofProfilePartKind.Module => "witproof",
             ProofProfilePartKind.Which => "which",
-            _ => "repl"
+            ProofProfilePartKind.StatementCheck => "check",
+            ProofProfilePartKind.Release => "rlean",
+            ProofProfilePartKind.Cache => "rlib",
+            ProofProfilePartKind.Loop => "repl",
+            _ => "part"
         };
         return kind + "-" + part.Key[..KEY_SHOWN];
     }

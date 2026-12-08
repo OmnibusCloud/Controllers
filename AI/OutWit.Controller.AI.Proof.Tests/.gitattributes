@@ -7,3 +7,9 @@ Pool/Fixtures/*.txt text eol=lf
 Pool/*.py text eol=lf
 # The stand-in of the toolchain's exporter Python runs.
 Lean/*.py text eol=lf
+# The pins and the scripts of the compiled form's projects: read by bash, by Python and by the tests on every
+# platform, and the key of the workflow's cache is their hash, which must be the same on every runner.
+Compiled/Real/pins.env text eol=lf
+Compiled/Real/*.py text eol=lf
+# The stand-in of leanchecker Python runs.
+Compiled/*.py text eol=lf

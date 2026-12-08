@@ -3,3 +3,6 @@
 Repl/** -text
 # The sources of the program the comparator asks: built on the node, the same bytes on every checkout.
 Which/** text eol=lf
+# The sources of the program that runs the comparator's statement check alone: built on the node, the same
+# bytes on every checkout.
+StatementCheck/** text eol=lf
