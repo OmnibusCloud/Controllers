@@ -1,0 +1,71 @@
+name: AI Proof P3a platforms
+run-name: "AI Proof P3a platforms: ${{ github.ref_name }}"
+
+# P3a of the Proof controller (a spike): the statement check without kernels (p3a/check) built
+# with the pinned toolchain on each platform of the client, as a node would build it at
+# preparation, and run beside `lake comparator` on a small project of core Lean (p3a/tiny.py):
+# the honest proof and five doctored ones. Nothing is published. A run starts when
+# p3a/run/platforms.txt changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - spike/proof-p3a
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Spike/p3a/run/platforms.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-proof-p3a-platforms-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SPIKE: AI/OutWit.Controller.AI.Proof.Spike
+  PF1: AI/OutWit.Controller.AI.Proof.Spike/pf1
+  P3A: AI/OutWit.Controller.AI.Proof.Spike/p3a
+  PYTHONUTF8: 1
+  PYTHONDONTWRITEBYTECODE: 1
+  PIN: 4.36.0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tiny:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64, os: ubuntu-24.04 }
+          - { rid: win-x64, os: windows-2022 }
+          - { rid: osx-arm64, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      OUT: results-p3a-platforms-${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+      - name: Machine
+        run: |
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+      - name: Toolchain
+        run: python "$PF1/lean.py" fetch --version "$PIN" --rid "${{ matrix.rid }}" --dest "$PF0_WORK/tc" --record "$OUT/toolchain.json" --env-name PIN_ROOT
+      - name: The statement check without kernels (built with the pinned toolchain)
+        run: python "$P3A/kits.py" program --root "$PIN_ROOT" --dest "$PF0_WORK/check" --record "$OUT/check-build.json" --env-name CHECK
+      - name: Honest and doctored, check against lake comparator
+        run: python "$P3A/tiny.py" --pin "$PIN_ROOT" --check "$CHECK" --work "$PF0_WORK/tiny" --out "$OUT/tiny.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-platforms-${{ matrix.rid }}
+          path: results-p3a-platforms-${{ matrix.rid }}
+          retention-days: 14
