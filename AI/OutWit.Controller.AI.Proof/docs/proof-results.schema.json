@@ -87,7 +87,7 @@
     },
     "confirmation": {
       "type": "object",
-      "description": "What machines other than the one that checked the item said of its returned export. confirmed means the returned export was judged against the challenge's export and accepted, not that it was made from the submitted text (scope artifact).",
+      "description": "What two machines, at least one of them another than the one that checked the item, said of its returned export. confirmed means the returned export was judged against the challenge's export and accepted, not that it was made from the submitted text (scope artifact).",
       "required": ["result", "scope", "code", "copies", "machines", "settled_by"],
       "additionalProperties": false,
       "properties": {
