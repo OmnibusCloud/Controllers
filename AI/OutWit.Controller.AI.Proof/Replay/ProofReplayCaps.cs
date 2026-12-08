@@ -21,8 +21,8 @@ internal static class ProofReplayCaps
     /// <summary>A gibibyte.</summary>
     public const long GIBIBYTE = 1L << 30;
 
-    /// <summary>The least memory cap of <c>compare</c>: 2 GiB.</summary>
-    public const long COMPARE_FLOOR = 2 * GIBIBYTE;
+    /// <summary>The least memory cap of <c>compare</c>: 3 GiB.</summary>
+    public const long COMPARE_FLOOR = 3 * GIBIBYTE;
 
     /// <summary><c>compare</c>'s memory for a gigabyte of the two exports it reads: 2.45 GiB, rounded up.</summary>
     public const long COMPARE_BYTES_PER_GB = 2_630_667_469;

@@ -113,7 +113,7 @@ internal static class ProofReplaySamples
                 {
                     Verifications =
                     [
-                        Verification(ProofResultWords.COMPARE, ProofDocumentWords.PROGRAM_COMPARATOR, ProofDocumentWords.KERNEL_LEAN, LEAN, "Your solution is okay!", 115.2, 1_449_551_462, 2L << 30, 725),
+                        Verification(ProofResultWords.COMPARE, ProofDocumentWords.PROGRAM_COMPARATOR, ProofDocumentWords.KERNEL_LEAN, LEAN, "Your solution is okay!", 115.2, 1_449_551_462, 3L << 30, 725),
                         Verification(ProofResultWords.KERNEL, ProofDocumentWords.PROGRAM_NANODA, ProofDocumentWords.KERNEL_NANODA, "0.4.17", "", 84.613, 1_073_217_536, 3L << 29, 725)
                     ],
                     Declarations = Precheck().Constants
@@ -253,7 +253,7 @@ internal static class ProofReplaySamples
             Recipe =
             [
                 RecipeStep("lake", LEAN, ["comparator", "--config", "comparator.json", "--challenge-from-export", "challenge.ndjson", "--solution-from-export", "solution.ndjson"],
-                    [challenge, EXPORT_SHA256], 1, 2L << 30, 725),
+                    [challenge, EXPORT_SHA256], 1, 3L << 30, 725),
                 RecipeStep("nanoda_bin", "0.4.17", ["nanoda_config.json"], [EXPORT_SHA256], 4, 3L << 29, 725)
             ]
         };

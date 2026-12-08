@@ -29,6 +29,9 @@ internal static class ProofKernelRun
     /// <summary>The program the documents name.</summary>
     public const string PROGRAM = "nanoda_bin";
 
+    /// <summary>The version of nanoda the pinned Lean release carries, and the documents name.</summary>
+    public const string VERSION = "0.4.17";
+
     /// <summary>The threads nanoda checks with, as the comparator starts it.</summary>
     public const int THREADS = 4;
 

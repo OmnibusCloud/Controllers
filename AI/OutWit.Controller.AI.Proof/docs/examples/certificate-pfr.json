@@ -172,7 +172,7 @@
           "seconds": 115.2,
           "peak_bytes": 1449551462,
           "caps": {
-            "memory_bytes": 2147483648,
+            "memory_bytes": 3221225472,
             "wall_seconds": 725
           },
           "sandboxes": {
@@ -278,7 +278,7 @@
         ],
         "resources": {
           "threads": 1,
-          "memory_bytes": 2147483648,
+          "memory_bytes": 3221225472,
           "wall_seconds": 725
         }
       },

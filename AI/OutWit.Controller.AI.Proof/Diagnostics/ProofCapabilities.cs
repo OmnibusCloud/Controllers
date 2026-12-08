@@ -5,6 +5,7 @@ using OutWit.Controller.AI.Proof.Model.Profile;
 using OutWit.Controller.AI.Proof.Model.Writing;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.Attributes;
 using OutWit.Engine.Data.Utils;
 
@@ -55,7 +56,7 @@ internal static class ProofCapabilities
             Controller = ControllerBuildInfo.VERSION,
             Model = ModelVersion,
             Profile = Profile,
-            Kernels = [Kernel],
+            Kernels = [Kernel, Nanoda],
             Caps = Caps(),
             Nodes = [.. ACTIVITIES.Select(Need)],
             Pool = pool
@@ -75,7 +76,7 @@ internal static class ProofCapabilities
     {
         return new ProofCapsRuleData
         {
-            CompareFloorBytes = 2 * GIBIBYTE,
+            CompareFloorBytes = 3 * GIBIBYTE,
             CompareBytesPerGb = COMPARE_BYTES_PER_GB,
             KernelFloorBytes = 3 * GIBIBYTE / 2,
             KernelBytesPerGb = KERNEL_BYTES_PER_GB,
@@ -104,7 +105,7 @@ internal static class ProofCapabilities
         Asset = new ProofProfileAssetData { Url = ProofProfilePins.Library.Archive.Url, Sha256 = ProofProfilePins.Library.Archive.Sha256, Bytes = ProofProfilePins.Library.Archive.Bytes }
     };
 
-    /// <summary>The kernel every check and every confirmation of this version is made with: Lean's own.</summary>
+    /// <summary>The kernel every check and every confirmation is made with, and a replay's <c>compare</c>: Lean's own.</summary>
     public static ProofKernelData Kernel => new()
     {
         Name = ProofDocumentWords.KERNEL_LEAN,
@@ -112,6 +113,16 @@ internal static class ProofCapabilities
         Program = ProofDocumentWords.PROGRAM_COMPARATOR,
         Verification = ProofResultWords.COMPARE,
         Threads = COMPARATOR_THREADS
+    };
+
+    /// <summary>The second kernel of a replay's full stage: nanoda, alone in <c>kernel</c>, on its threads.</summary>
+    public static ProofKernelData Nanoda => new()
+    {
+        Name = ProofDocumentWords.KERNEL_NANODA,
+        Version = ProofKernelRun.VERSION,
+        Program = ProofDocumentWords.PROGRAM_NANODA,
+        Verification = ProofResultWords.KERNEL,
+        Threads = ProofKernelRun.THREADS
     };
 
     /// <summary>The version of the model package this controller was built with.</summary>

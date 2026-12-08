@@ -171,4 +171,4 @@ themselves on it; and those with each class of cap free, null when the server do
 them is free. Never a node.
 
 `Proof.Capabilities` writes it on the host, for the script `ProofRuntimeDiagnostics`. In this version
-`kernels` names Lean's alone, and `with_cap_free` is null.
+`kernels` names Lean's, in `compare` on one thread, and nanoda, in `kernel` on four; `with_cap_free` is null.

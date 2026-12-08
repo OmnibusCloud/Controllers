@@ -25,7 +25,7 @@ internal static partial class ProofKernelEndings
     #region Constants
 
     /// <summary>The verifier's identity: the program and the version this table is pinned to (the nanoda the pinned Lean release carries).</summary>
-    public const string VERIFIER = "nanoda_bin 0.4.17";
+    public const string VERIFIER = ProofKernelRun.PROGRAM + " " + ProofKernelRun.VERSION;
 
     /// <summary>The opening of the panic of nanoda's main thread when it joins a checking thread that panicked.</summary>
     public const string JOINED = "A thread in `check_all_declars` panicked while being joined";
