@@ -19,7 +19,7 @@ namespace OutWit.Controller.AI.Proof.Replay;
 /// </list>
 /// Between the node and the program stand programs of ours (the scope's shell, bubblewrap): a
 /// program they report as ended by a signal comes back as an exit of 128 and the signal, which is
-/// read back as the signal (<see cref="Read"/>); and a run whose scope or sandbox never started the
+/// read back as the signal (<see cref="Read(ProofProcessResult)"/>); and a run whose scope or sandbox never started the
 /// program is a program that did not start.
 /// </summary>
 internal sealed class ProofReplayLaunch
@@ -112,18 +112,31 @@ internal sealed class ProofReplayLaunch
     /// <returns>How the program ended.</returns>
     public ProofProcessResult Read(ProofProcessResult result)
     {
+        return Read(result, m_scope?.Started, m_mark.Length > 0 ? File.Exists(m_mark) : null);
+    }
+
+    /// <summary>
+    /// How a run of the program ended, read through the programs of ours that stood between.
+    /// </summary>
+    /// <param name="result">How the run ended, as the runner saw it.</param>
+    /// <param name="scopeStarted">Whether the scope's first process ran; null: there was no scope.</param>
+    /// <param name="sandboxStarted">Whether the sandbox's first process wrote its mark; null: there was no sandbox.</param>
+    /// <returns>How the program ended.</returns>
+    public static ProofProcessResult Read(ProofProcessResult result, bool? scopeStarted, bool? sandboxStarted)
+    {
         ArgumentNullException.ThrowIfNull(result);
 
+        // A cap or a cancel of ours is our record, and a program that could not start started nothing.
         if (result.Ending is not (ProofProcessEnding.Exited or ProofProcessEnding.Signaled))
             return result;
 
-        if (m_scope is { Started: false })
+        if (scopeStarted == false)
             return NotStarted(result, SCOPE_DID_NOT_START);
 
-        if (m_mark.Length > 0 && !File.Exists(m_mark))
+        if (sandboxStarted == false)
             return NotStarted(result, SANDBOX_DID_NOT_START);
 
-        if (m_scope == null && m_mark.Length == 0)
+        if (scopeStarted == null && sandboxStarted == null)
             return result;
 
         return result is { Ending: ProofProcessEnding.Exited, ExitCode: > SIGNALED_EXIT and <= SIGNALED_EXIT + MAX_SIGNAL }
@@ -143,8 +156,9 @@ internal sealed class ProofReplayLaunch
         List<string>? sandboxed = null;
         if (means.Bwrap.Length > 0)
         {
-            sandboxed = [means.Bwrap, .. ProofReplaySandbox.Arguments(folder, [setup.Root, .. setup.Tools], environment, program, arguments)];
-            mark = Path.Combine(Path.GetFullPath(folder), ProofReplaySandbox.MARK);
+            var own = Path.GetFullPath(folder);
+            sandboxed = [means.Bwrap, .. ProofReplaySandbox.Arguments(own, [.. new[] { setup.Root }.Concat(setup.Tools).Select(Path.GetFullPath)], environment, program, arguments)];
+            mark = ProofReplaySandbox.MarkOf(own);
         }
 
         if (!means.Scope)

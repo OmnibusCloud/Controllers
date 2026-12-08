@@ -68,6 +68,7 @@ internal sealed class ProofNode
         Retries = settings?.Retries;
         Means = settings?.Means ?? (() => ProofReplayProbe.Read(Store.Folder));
         KernelProgram = settings?.KernelProgram;
+        ComparatorProgram = settings?.ComparatorProgram;
         m_preparation = new ProofProfilePreparation(settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current), Store, new ProofProfileFetcher(settings?.Fetch), settings?.Tools, settings?.Free);
     }
 
@@ -222,6 +223,9 @@ internal sealed class ProofNode
 
     /// <summary>The program in the second kernel's place, and its first arguments; null: the toolchain's nanoda.</summary>
     public IReadOnlyList<string>? KernelProgram { get; }
+
+    /// <summary>The program in lake's place for a verification's comparator, and its first arguments; null: the toolchain's lake.</summary>
+    public IReadOnlyList<string>? ComparatorProgram { get; }
 
     #endregion
 }

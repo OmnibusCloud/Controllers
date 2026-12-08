@@ -36,8 +36,8 @@ internal static class ProofReplaySandbox
     /// <summary>
     /// The arguments of <c>bwrap</c> that run a program in the sandbox.
     /// </summary>
-    /// <param name="folder">The job's folder: writable, the program's working folder, where the mark is written.</param>
-    /// <param name="readOnly">The folders the program reads: the toolchain and the controller's own programs.</param>
+    /// <param name="folder">The job's folder, by its full path: writable, the program's working folder, where the mark is written.</param>
+    /// <param name="readOnly">The folders the program reads, by their full paths: the toolchain and the controller's own programs.</param>
     /// <param name="environment">The whole environment of the program.</param>
     /// <param name="program">The program, by its full path.</param>
     /// <param name="arguments">Its arguments.</param>
@@ -69,16 +69,25 @@ internal static class ProofReplaySandbox
             list.AddRange(["--ro-bind", file, file]);
 
         list.AddRange(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
-        foreach (var path in readOnly.Select(Path.GetFullPath).Distinct(StringComparer.Ordinal))
+        foreach (var path in readOnly.Distinct(StringComparer.Ordinal))
             list.AddRange(["--ro-bind", path, path]);
 
-        var own = Path.GetFullPath(folder);
-        list.AddRange(["--bind", own, own]);
+        list.AddRange(["--bind", folder, folder]);
         foreach (var (name, value) in environment.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             list.AddRange(["--setenv", name, value]);
 
-        list.AddRange(["--chdir", own, "--", SHELL, "-c", STARTER, Path.Combine(own, MARK), program, .. arguments]);
+        list.AddRange(["--chdir", folder, "--", SHELL, "-c", STARTER, MarkOf(folder), program, .. arguments]);
         return list;
+    }
+
+    /// <summary>The mark the sandbox's first process writes into the job's folder.</summary>
+    /// <param name="folder">The job's folder, by its full path.</param>
+    /// <returns>The mark's path, as the sandbox sees it and the node does.</returns>
+    public static string MarkOf(string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+
+        return folder.TrimEnd('/') + "/" + MARK;
     }
 
     #endregion

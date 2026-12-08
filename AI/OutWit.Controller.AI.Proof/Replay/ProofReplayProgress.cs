@@ -35,7 +35,7 @@ internal sealed class ProofReplayProgress : IProofProfileProgress
     private readonly object m_lock = new();
     private double m_fraction = -1;
     private string m_words = "";
-    private TimeSpan m_reportedAt = TimeSpan.MinValue;
+    private TimeSpan m_reportedAt = -TimeSpan.FromDays(1);
 
     #endregion
 

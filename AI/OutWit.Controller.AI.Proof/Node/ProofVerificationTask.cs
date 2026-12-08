@@ -156,7 +156,7 @@ internal sealed class ProofVerificationTask
         using (new Timer(_ => progress.Running(phase, running.Elapsed, wall), null, TimeSpan.Zero, PHASE_EVERY))
         {
             run = compare
-                ? ProofCompareRun.Run(means, setup, folder, challenge, export, package.Theorems, policy, package.Caps, token)
+                ? ProofCompareRun.Run(means, Comparing(setup), folder, challenge, export, package.Theorems, policy, package.Caps, token)
                 : ProofKernelRun.Run(means, setup, folder, export, policy, package.Caps, Node.KernelProgram, token);
         }
 
@@ -164,6 +164,14 @@ internal sealed class ProofVerificationTask
         Logger.LogInformation("Proof: {Verification}: {Execution}, {Outcome} in {Seconds:F1} s, the tree's peak {Peak} bytes, sandbox {Sandbox}", package.Verification, run.Execution,
             run.Outcome, run.Process.Seconds, run.Process.PeakMemory, run.Sandbox);
         return ProofReplayCopy.Ran(package, precheck, challengeSha256, run, ProofCheckRoots.For(setup, folder, folder));
+    }
+
+    /// <summary>The toolchain with the comparator the node runs: the toolchain's lake, or what stands in for it.</summary>
+    private ProofLeanSetup Comparing(ProofLeanSetup setup)
+    {
+        return Node.ComparatorProgram is not { Count: > 0 } program
+            ? setup
+            : new ProofLeanSetup { Root = setup.Root, SearchPath = setup.SearchPath, Tools = setup.Tools, Comparator = program[0], ComparatorArguments = [.. program.Skip(1)] };
     }
 
     /// <summary>

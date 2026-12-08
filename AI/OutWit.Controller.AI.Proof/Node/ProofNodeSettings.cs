@@ -43,6 +43,9 @@ internal sealed class ProofNodeSettings
     /// <summary>The program in the second kernel's place, and its first arguments; null: the toolchain's nanoda.</summary>
     public IReadOnlyList<string>? KernelProgram { get; init; }
 
+    /// <summary>The program in lake's place for a verification's comparator, and its first arguments; null: the toolchain's lake.</summary>
+    public IReadOnlyList<string>? ComparatorProgram { get; init; }
+
     /// <summary>The nodes made with these settings, by their folders.</summary>
     internal ConcurrentDictionary<string, ProofNode> Nodes { get; } = new(StringComparer.Ordinal);
 
