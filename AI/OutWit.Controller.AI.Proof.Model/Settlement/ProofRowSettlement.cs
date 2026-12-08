@@ -75,16 +75,23 @@ public static class ProofRowSettlement
     }
 
     /// <summary>
-    /// The two machines of the re-check settled it, for the first answer or for another. Where an acceptance is on either
-    /// side, the first answer's or theirs, it is not theirs to settle: three more machines are asked.
+    /// The two machines of the re-check settled it, for the first answer, for one that does not contradict it (an
+    /// acceptance whose export one side could not make: the row takes the answer that has the export), or for another.
+    /// Where an acceptance is on either side and they do not repeat it, it is not theirs to settle: three more machines
+    /// are asked.
     /// </summary>
     private static ProofRowSettlementData? ByRecheck(ProofRowStateData state, ProofRowAnswerData first)
     {
         if (state.Recheck is not { Verdict.Length: > 0, Machines: >= MACHINES } recheck)
             return null;
 
-        if (ProofAnswerKey.Of(recheck) == ProofAnswerKey.Of(first))
-            return Answered(state, first, FIRST, ProofRunWords.COPIES, first.Copies + recheck.Copies, ProofRunWords.AGREE);
+        var settled = ProofAnswerKey.Of(first);
+        var again = ProofAnswerKey.Of(recheck);
+        if (again == settled || !again.Contradicts(settled))
+        {
+            var (answer, word) = settled.ExportSha256.Length == 0 && again.ExportSha256.Length > 0 ? (recheck, RECHECK) : (first, FIRST);
+            return Answered(state, answer, word, ProofRunWords.COPIES, first.Copies + recheck.Copies, ProofRunWords.AGREE);
+        }
 
         return recheck.Verdict == ProofResultWords.ACCEPTED || first.Verdict == ProofResultWords.ACCEPTED
             ? null
