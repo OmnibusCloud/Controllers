@@ -16,8 +16,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Replay.Real;
 /// where the machine has one): an acceptance; a proof of another statement; an axiom outside the policy; a
 /// deep unfolding that overflows nanoda's stack; a configuration nanoda cannot read; an export it cannot
 /// open; and the comparator's rejection by Lean's kernel. What each wrote must be its fixture, line for
-/// line, on every platform: the tables are pinned to those files. The endings as seen are kept, so a
-/// fixture is only ever what the program wrote. Runs on the build server only.
+/// line, on every platform, once what differs from one run to the next is taken out (the numbers of
+/// threads, a panic repeated by several threads): the tables are pinned to those files. The endings as
+/// seen are kept, as written and as a fixture holds them, so a fixture is only ever what the program
+/// wrote. Runs on the build server only.
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
@@ -81,8 +83,10 @@ public sealed class ProofReplayDrillTests
     public void TheProgramEndsTheDrillAsItsFixtureSaysTest(string name)
     {
         var (run, output) = Drill(name);
-        var seen = ProofCheckMessages.Normalise(ProofReplayFixture.Text(run.Process.ExitCode, run.Process.Signal, output, run.Process.ErrorTail),
+        var written = ProofCheckMessages.Normalise(ProofReplayFixture.Text(run.Process.ExitCode, run.Process.Signal, output, run.Process.ErrorTail),
             ProofCheckRoots.For(m_setup, m_folder, m_folder), cap: 1 << 16);
+        var seen = ProofReplayFixture.Canonical(written);
+        ProofReplayRealNode.Keep($"endings/{name}.{ProofProfilePlatforms.Current}.written.txt", written);
         ProofReplayRealNode.Keep($"endings/{name}.{ProofProfilePlatforms.Current}.txt", seen);
         TestContext.Out.WriteLine($"{name}: {run.Process.Ending}, {run.Execution}, {run.Outcome}, {run.Process.Seconds:F2} s, {run.Process.PeakMemory >> 20} MiB, {run.Sandbox}\n{seen}");
 
@@ -148,11 +152,13 @@ public sealed class ProofReplayDrillTests
             case "kernel-type":
                 return Kernel(means, folder, Copy(folder, path => ProofReplayDoctor.OtherProof(m_base, path, "wit_other", "wit_true")), standard);
             case "kernel-axiom":
-                return Kernel(means, folder, m_base, ProofConfirmPolicy.Of([], allowNative: false));
+                // One axiom left out: every thread that meets it panics with the same words.
+                return Kernel(means, folder, m_base, ProofConfirmPolicy.Of(["propext", "Quot.sound"], allowNative: false));
             case "kernel-overflow":
                 return Kernel(means, folder, Deep(folder), standard);
             case "kernel-panic":
-                return Nanoda(means, folder, "{\"use_stdin\":false,\"export_file_path\":\"" + Escaped(m_base) + "\",\"num_threads\":\"four\"}");
+                // The wrong member first: where nanoda's reader stops does not depend on the length of the machine's path.
+                return Nanoda(means, folder, "{\"use_stdin\":false,\"num_threads\":\"four\",\"export_file_path\":\"" + Escaped(m_base) + "\"}");
             case "kernel-start":
                 return Nanoda(means, folder, ProofKernelRun.Configuration(Path.Combine(folder, "missing.ndjson"), standard));
             case "compare-kernel":

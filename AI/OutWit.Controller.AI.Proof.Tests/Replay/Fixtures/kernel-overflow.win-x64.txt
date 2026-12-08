@@ -1,0 +1,2 @@
+exit -1073741571
+stderr thread 'thread_N' has overflowed its stack

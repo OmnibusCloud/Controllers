@@ -1,0 +1,3 @@
+exit 1
+stderr Error: Failed to open export file: Os { code: 2, kind: NotFound, message: "The system cannot find the file specified." }
+stderr run with `-h` or `--help` for help

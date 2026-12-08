@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using OutWit.Controller.AI.Proof.Processes;
 
 namespace OutWit.Controller.AI.Proof.Tests.Replay;
@@ -7,12 +8,13 @@ namespace OutWit.Controller.AI.Proof.Tests.Replay;
 /// <summary>
 /// A real ending of a program of the full stage as a fixture holds it: the exit code or the signal,
 /// then every line it printed that is not blank, standard output first and standard error after, each
-/// marked by its stream, folders of the machine already replaced by their tokens. The fixtures
+/// marked by its stream, folders of the machine already replaced by their tokens, and what differs from
+/// one run to the next on one machine taken out (<see cref="Canonical"/>). The fixtures
 /// (<c>Replay/Fixtures</c>) are the programs' endings on the drills of the build server; an ending that
 /// differs by platform has a fixture of each (<c>&lt;name&gt;.&lt;platform&gt;.txt</c>), one that does
 /// not has one (<c>&lt;name&gt;.txt</c>). The tests of the tables read them back as the process they classify.
 /// </summary>
-internal sealed class ProofReplayFixture
+internal sealed partial class ProofReplayFixture
 {
     #region Constants
 
@@ -39,6 +41,8 @@ internal sealed class ProofReplayFixture
     private const string STDOUT = "stdout ";
     private const string STDERR = "stderr ";
     private const string NONE = "none";
+    private const string NOTE = "note: ";
+    private const string CHECKING_THREAD = "thread 'thread_N'";
 
     #endregion
 
@@ -61,6 +65,40 @@ internal sealed class ProofReplayFixture
             text.Append(STDERR).Append(line).Append('\n');
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// An ending's text without what differs from one run to the next: the number the system gave a
+    /// thread is left out, a checking thread's own number is a token, and a thread's panic that repeats
+    /// one written before it (several threads that each met the same rejection, in any order) is written once.
+    /// </summary>
+    /// <param name="text">The text of an ending.</param>
+    /// <returns>The text as a fixture holds it.</returns>
+    public static string Canonical(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var lines = Lines(text.Split('\n')).Select(Tokens).ToList();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var kept = new StringBuilder();
+        var index = 0;
+        while (index < lines.Count)
+        {
+            if (!PANIC().IsMatch(lines[index]))
+            {
+                kept.Append(lines[index++]).Append('\n');
+                continue;
+            }
+
+            var block = new StringBuilder().Append(lines[index++]).Append('\n');
+            while (index < lines.Count && !PANIC().IsMatch(lines[index]) && !lines[index].StartsWith(STDERR + NOTE, StringComparison.Ordinal))
+                block.Append(lines[index++]).Append('\n');
+
+            if (seen.Add(block.ToString()))
+                kept.Append(block);
+        }
+
+        return kept.ToString();
     }
 
     /// <summary>The file of a drill's fixture for a platform: its own when there is one, else the one of every platform.</summary>
@@ -118,6 +156,20 @@ internal sealed class ProofReplayFixture
     {
         return lines.Select(line => line.TrimEnd('\r')).Where(line => line.Trim().Length > 0);
     }
+
+    private static string Tokens(string line)
+    {
+        return CHECKING().Replace(NUMBERED().Replace(line, "thread '${name}'"), CHECKING_THREAD);
+    }
+
+    [GeneratedRegex(@"thread '(?<name>[^']*)' \([0-9]+\)", RegexOptions.CultureInvariant)]
+    private static partial Regex NUMBERED();
+
+    [GeneratedRegex(@"thread 'thread_[0-9]+'", RegexOptions.CultureInvariant)]
+    private static partial Regex CHECKING();
+
+    [GeneratedRegex(@"^stderr thread '[^']*' (panicked at|has overflowed)", RegexOptions.CultureInvariant)]
+    private static partial Regex PANIC();
 
     #endregion
 

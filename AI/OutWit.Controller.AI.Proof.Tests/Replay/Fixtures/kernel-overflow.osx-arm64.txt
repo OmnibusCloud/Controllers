@@ -1,0 +1,3 @@
+signal 6
+stderr thread 'thread_N' has overflowed its stack
+stderr fatal runtime error: stack overflow, aborting
