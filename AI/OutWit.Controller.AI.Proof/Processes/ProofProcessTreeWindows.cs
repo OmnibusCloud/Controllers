@@ -1,8 +1,5 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Text;
 using static OutWit.Controller.AI.Proof.Processes.ProofProcessWin32;
 
 namespace OutWit.Controller.AI.Proof.Processes;
@@ -11,8 +8,8 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// A program's process tree on Windows: a Job Object of its own that kills every process in it
 /// when its handle closes, holds their commit together under the memory cap, runs them below
 /// normal priority and ends a process on an unhandled exception without a dialog. A process the
-/// program starts is in the job by itself. The program is put into the job right after it is
-/// started, before it can have read its input, let alone started anything.
+/// program starts is in the job by itself. The program is made suspended, put into the job and only
+/// then resumed (<see cref="ProofProcessStartWindows"/>): it commits nothing and starts nothing outside it.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class ProofProcessTreeWindows : ProofProcessTree
@@ -25,7 +22,7 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
 
     #region Fields
 
-    private readonly Process m_process;
+    private readonly ProofProcessStartWindows m_started;
     private readonly nint m_job;
     private readonly nint m_port;
     private readonly Stream? m_input;
@@ -38,9 +35,9 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
 
     #region Constructors
 
-    private ProofProcessTreeWindows(Process process, nint job, nint port, Stream? input)
+    private ProofProcessTreeWindows(ProofProcessStartWindows started, nint job, nint port, Stream? input)
     {
-        m_process = process;
+        m_started = started;
         m_job = job;
         m_port = port;
         m_input = input;
@@ -59,49 +56,16 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
     public static new ProofProcessTreeWindows Start(ProofProcessRequest request)
     {
         var job = CreateJob(request.MemoryCap, out var port);
-        Process? process = null;
         try
         {
-            var start = new ProcessStartInfo(request.Program)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                // What the caller writes goes as bytes; no mark of an encoding precedes it.
-                StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                WorkingDirectory = request.Folder
-            };
-            foreach (var argument in request.Arguments)
-                start.ArgumentList.Add(argument);
-
-            start.Environment.Clear();
-            foreach (var (name, value) in request.Environment)
-                start.Environment[name] = value;
-
-            process = Process.Start(start) ?? throw new ProofProcessStartException("The program was not started.");
-            if (!AssignProcessToJobObject(job, process.Handle))
-            {
-                var error = Marshal.GetLastWin32Error();
-                process.Kill(entireProcessTree: true);
-                throw new ProofProcessStartException($"The program could not be put into its job (error {error}).");
-            }
-
-            Stream? input = null;
-            if (request.Input)
-                input = process.StandardInput.BaseStream;
-            else
-                process.StandardInput.Close();
-
-            return new ProofProcessTreeWindows(process, job, port, input);
+            var started = ProofProcessStartWindows.Start(request, job);
+            return new ProofProcessTreeWindows(started, job, port, request.Input ? started.Input : null);
         }
-        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException or ProofProcessStartException)
+        catch (ProofProcessStartException)
         {
-            process?.Dispose();
             CloseHandle(port);
             CloseHandle(job);
-            throw exception as ProofProcessStartException ?? new ProofProcessStartException("The program could not be started.", exception);
+            throw;
         }
     }
 
@@ -111,18 +75,10 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
         if (m_exited)
             return true;
 
-        try
-        {
-            if (!m_process.HasExited)
-                return false;
+        if (WaitForSingleObject(m_started.Process, 0) != WAIT_OBJECT_0)
+            return false;
 
-            m_exitCode = m_process.ExitCode;
-        }
-        catch (InvalidOperationException)
-        {
-            m_exitCode = null;
-        }
-
+        m_exitCode = GetExitCodeProcess(m_started.Process, out var code) ? unchecked((int)code) : null;
         m_exited = true;
         return true;
     }
@@ -141,30 +97,15 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
         if (HasExited())
             return 0;
 
-        try
-        {
-            var counters = new PROCESS_MEMORY_COUNTERS_EX { cb = (uint)Marshal.SizeOf<PROCESS_MEMORY_COUNTERS_EX>() };
-            return K32GetProcessMemoryInfo(m_process.Handle, ref counters, counters.cb) ? (long)counters.PrivateUsage : 0;
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-            return 0;
-        }
+        var counters = new PROCESS_MEMORY_COUNTERS_EX { cb = (uint)Marshal.SizeOf<PROCESS_MEMORY_COUNTERS_EX>() };
+        return K32GetProcessMemoryInfo(m_started.Process, ref counters, counters.cb) ? (long)counters.PrivateUsage : 0;
     }
 
     /// <inheritdoc />
     public override void Kill()
     {
         if (!TerminateJobObject(m_job, KILLED_EXIT_CODE))
-        {
-            try
-            {
-                m_process.Kill(entireProcessTree: true);
-            }
-            catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or NotSupportedException)
-            {
-            }
-        }
+            TerminateProcess(m_started.Process, KILLED_EXIT_CODE);
     }
 
     /// <inheritdoc />
@@ -186,9 +127,32 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
         {
         }
 
-        m_process.Dispose();
+        m_started.Output.Dispose();
+        m_started.Errors.Dispose();
+        CloseHandle(m_started.Process);
         CloseHandle(m_port);
         CloseHandle(m_job);
+    }
+
+    /// <summary>
+    /// Whether a process is in the tree's job: the program, or any process it started.
+    /// </summary>
+    /// <param name="processId">The process's number.</param>
+    /// <returns>True when the process runs in the job; false when it does not, or is gone.</returns>
+    public bool Holds(int processId)
+    {
+        var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+        if (process == 0)
+            return false;
+
+        try
+        {
+            return IsProcessInJob(process, m_job, out var inJob) && inJob;
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
     }
 
     #endregion
@@ -257,16 +221,16 @@ internal sealed class ProofProcessTreeWindows : ProofProcessTree
     #region Properties
 
     /// <inheritdoc />
-    public override Stream Output => m_process.StandardOutput.BaseStream;
+    public override Stream Output => m_started.Output;
 
     /// <inheritdoc />
-    public override Stream Errors => m_process.StandardError.BaseStream;
+    public override Stream Errors => m_started.Errors;
 
     /// <inheritdoc />
     public override Stream? Input => m_input;
 
     /// <inheritdoc />
-    public override int Id => m_process.Id;
+    public override int Id => m_started.Id;
 
     /// <inheritdoc />
     public override int? ExitCode => m_exitCode;
