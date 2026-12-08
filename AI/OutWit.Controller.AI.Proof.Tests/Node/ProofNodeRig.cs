@@ -6,6 +6,7 @@ using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 using OutWit.Controller.AI.Proof.Tests.Profile;
 
@@ -21,6 +22,9 @@ internal sealed class ProofNodeRig : IDisposable
     #region Fields
 
     private static readonly ProofProfileSample SAMPLE = new(filler: 1 << 12);
+
+    /// <summary>What the rig's machine puts around a verification: no sandbox and no scope, with why.</summary>
+    public static readonly ProofReplayMeans MEANS = new() { BwrapProblem = ProofReplayMeans.LINUX_ONLY, ScopeProblem = ProofReplayMeans.PROCESS_GROUP };
 
     private readonly ProofProfileFolder m_folder = new();
     private int m_works;
@@ -49,7 +53,8 @@ internal sealed class ProofNodeRig : IDisposable
             Lean = Lean,
             Free = _ => Free,
             Retries = [TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(1)],
-            Fetch = new ProofProfileFetchPolicy { Barren = 2, Delay = TimeSpan.FromMilliseconds(1), Stall = TimeSpan.FromSeconds(10) }
+            Fetch = new ProofProfileFetchPolicy { Barren = 2, Delay = TimeSpan.FromMilliseconds(1), Stall = TimeSpan.FromSeconds(10) },
+            Means = () => MEANS
         };
         Node = new ProofNode(new ProofProfileRootFixed(m_folder.In("store")), Settings);
         Log = new ProofTestLogger();

@@ -252,7 +252,7 @@ internal static class ProofDocumentSamples
             ],
             Caps = new ProofCapsRuleData
             {
-                CompareFloorBytes = 2L << 30,
+                CompareFloorBytes = 3L << 30,
                 CompareBytesPerGb = 2_630_667_469,
                 KernelFloorBytes = 3L << 29,
                 KernelBytesPerGb = 2_469_606_196,

@@ -70,4 +70,12 @@
     <None Update="Confirm\fake_comparator.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The tests of the full stage read nanoda's and the comparator's real endings (Replay/Fixtures),
+       and the pins of the real exports kits.sh makes and fetches (Replay/Real/pins.env); they run the
+       stand-in of the comparator in nanoda's place too. -->
+  <ItemGroup>
+    <None Update="Replay\Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Replay\Real\pins.env" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

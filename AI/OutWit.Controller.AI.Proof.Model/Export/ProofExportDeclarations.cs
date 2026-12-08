@@ -39,10 +39,14 @@ internal sealed class ProofExportDeclarations
     /// <returns>False when the declaration breaks a rule.</returns>
     public bool Axiom(ref ProofExportCursor cursor)
     {
-        return cursor.Object() && cursor.Key("isUnsafe"u8) && cursor.Flag(out _)
-               && cursor.Key("levelParams"u8) && Names(ref cursor)
-               && cursor.Key("name"u8) && Declared(ref cursor, out _)
-               && cursor.Key("type"u8) && Expression(ref cursor) && cursor.End();
+        if (!(cursor.Object() && cursor.Key("isUnsafe"u8) && cursor.Flag(out _)
+              && cursor.Key("levelParams"u8) && Names(ref cursor)
+              && cursor.Key("name"u8) && Declared(ref cursor, out var name)
+              && cursor.Key("type"u8) && Expression(ref cursor) && cursor.End()))
+            return false;
+
+        m_book.DeclareAxiom(name);
+        return true;
     }
 
     /// <summary>A definition: <c>{"all":[...],"hints":...,"levelParams":[...],"name":N,"safety":"...","type":N,"value":N}</c>.</summary>

@@ -124,6 +124,15 @@ states the figures (`caps`), and every certificate states the caps each verifica
 cap past the ceiling (24,576 MiB, 480 minutes) is the refusal `cap_over_ceiling`, never a
 rejection; a cap or a crash is never a rejection.
 
+A node takes a verification only when the memory it has available holds the whole memory cap now
+(and on Windows its commit, beside the floor it keeps free); one that does not refuses the package
+with `memory_insufficient` before it fetches anything. The `large` class of cap is an export of the
+largest size taken: the shorter RH/GRH formalization, 5.17 GB and its challenge's 0.35 GB, is capped
+at 13.54 GiB for `compare` and 11.90 GiB for `kernel`. Its `compare` needs a machine above 16 GB: the
+memory a 16 GB machine has available (13.5-13.6 GiB on the hosted build runners) is on the edge of
+that cap, so such a machine takes the package one day and refuses it the next. Its `kernel` runs on a
+16 GB machine.
+
 ## 6. The words
 
 Every closed list of words the documents are written with is in the capabilities document's
@@ -171,4 +180,4 @@ themselves on it; and those with each class of cap free, null when the server do
 them is free. Never a node.
 
 `Proof.Capabilities` writes it on the host, for the script `ProofRuntimeDiagnostics`. In this version
-`kernels` names Lean's alone, and `with_cap_free` is null.
+`kernels` names Lean's, in `compare` on one thread, and nanoda, in `kernel` on four; `with_cap_free` is null.

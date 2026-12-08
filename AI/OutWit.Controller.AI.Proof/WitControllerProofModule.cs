@@ -14,14 +14,15 @@ namespace OutWit.Controller.AI.Proof;
 /// packages of items against their challenges (<c>Proof.CheckBatch</c>: a reference to a blob of items in, a
 /// reference to a blob of rows out, the accepted ones' exports as blobs of their own), exports the
 /// challenges alone (<c>Proof.ChallengeExport</c>), confirms exports made by other machines with the
-/// toolchain's comparator (<c>Proof.ConfirmBatch</c>), makes the pinned profile ready ahead of a run
-/// (<c>Proof.PrepareProfile</c>), says what it carries (<c>Proof.RuntimeDiagnostics</c>), and measures the
-/// node for the allocator. On the host it says what an item set comes to before a run (<c>Proof.Preflight</c>),
-/// plans the preparation of a pool (<c>Proof.PlanPreparations</c>), writes what the controller can do as a
-/// document (<c>Proof.Capabilities</c>), and runs a <c>check</c>: it makes the packages of each fan-out
-/// (<c>Proof.Split</c>, <c>Proof.Plan</c>), takes in what came back (<c>Proof.Take</c>), settles the run and hands
-/// out its documents (<c>Proof.Settle</c>, <c>Proof.Collect</c>). The <c>replay</c> of a built project is not in
-/// this version.
+/// toolchain's comparator (<c>Proof.ConfirmBatch</c>), runs a copy of either verification of a replay's full
+/// stage on an export (<c>Proof.Compare</c>: the comparator, <c>Proof.Kernel</c>: nanoda), makes the pinned
+/// profile ready ahead of a run (<c>Proof.PrepareProfile</c>), says what it carries
+/// (<c>Proof.RuntimeDiagnostics</c>), and measures the node for the allocator. On the host it says what an item
+/// set comes to before a run (<c>Proof.Preflight</c>), plans the preparation of a pool
+/// (<c>Proof.PlanPreparations</c>), writes what the controller can do as a document (<c>Proof.Capabilities</c>),
+/// and runs a <c>check</c>: it makes the packages of each fan-out (<c>Proof.Split</c>, <c>Proof.Plan</c>), takes
+/// in what came back (<c>Proof.Take</c>), settles the run and hands out its documents (<c>Proof.Settle</c>,
+/// <c>Proof.Collect</c>). The host's side of a <c>replay</c> is not in this version.
 /// </summary>
 [WitPluginManifest(ControllerBuildInfo.NAME, Version = ControllerBuildInfo.VERSION)]
 [WitPluginDependency("Variables", MinimumVersion = "1.0.0")]
@@ -39,10 +40,14 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddVariable<WitVariableProofResultBatch>();
         services.AddVariable<WitVariableProofPreparation>();
         services.AddVariable<WitVariableProofRuntimeDiagnostics>();
+        services.AddVariable<WitVariableProofVerificationPackage>();
+        services.AddVariable<WitVariableProofVerificationResult>();
 
         services.AddCollection<WitVariableProofBatchCollection>();
         services.AddCollection<WitVariableProofResultBatchCollection>();
         services.AddCollection<WitVariableProofPreparationCollection>();
+        services.AddCollection<WitVariableProofVerificationPackageCollection>();
+        services.AddCollection<WitVariableProofVerificationResultCollection>();
 
         services.AddActivityAdapter<WitActivityProofPreflight, WitActivityAdapterProofPreflight>();
         services.AddActivityAdapter<WitActivityProofSplit, WitActivityAdapterProofSplit>();
@@ -60,6 +65,8 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddActivityAdapter<WitActivityProofConfirmBatch, WitActivityAdapterProofConfirmBatch>();
         services.AddActivityAdapter<WitActivityProofPrepareProfile, WitActivityAdapterProofPrepareProfile>();
         services.AddActivityAdapter<WitActivityProofRuntimeDiagnostics, WitActivityAdapterProofRuntimeDiagnostics>();
+        services.AddActivityAdapter<WitActivityProofCompare, WitActivityAdapterProofCompare>();
+        services.AddActivityAdapter<WitActivityProofKernel, WitActivityAdapterProofKernel>();
     }
 
     #endregion

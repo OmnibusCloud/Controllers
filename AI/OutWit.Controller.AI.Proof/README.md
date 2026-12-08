@@ -6,10 +6,11 @@ Lean 4 proofs checked on the machines of one trust domain.
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds what a node does for a `check`, as five activities (below): a package of proofs
 checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
-profile made ready ahead of a run, and what a machine holds and can do. Of the host's side it has
+profile made ready ahead of a run, and what a machine holds and can do; and the two of a `replay`'s
+full stage on an export that already exists (`Proof.Compare`, `Proof.Kernel`). Of the host's side it has
 what comes before a run (the preflight of an item set, the preparation of the machines, the
 capabilities document) and the run of `check` itself, from the set to its documents; and four scripts.
-`replay` is not in it. The data side (the reader of a Lean
+The host's side of `replay` is not in it. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the text an
 item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -26,7 +27,9 @@ owner would let them run the team's own Lean code.
 | `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own | the same |
 | `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
 | `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
-| `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox` is `none` | nothing |
+| `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
+| `Proof.Compare(package)` | a `ProofVerificationPackage`, `compare`: the blobs of an export and of its challenge's export, their sizes and digests, the main theorems, the axiom policy, the caps | a `ProofVerificationResult`, inline: the node's pre-check, the digests it read, how the comparator ended, its time, the tree's peak, the caps, the sandbox | 4,096 MiB, and its cap free now |
+| `Proof.Kernel(package)` | a `ProofVerificationPackage`, `kernel`: the same, without the challenge | a `ProofVerificationResult`: the same, of nanoda | the same |
 
 ```
 ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package);
@@ -91,6 +94,9 @@ of a fixed set a second, at the machine's own degree.
   second is given what the first came to a moment ago.
 - `Proof.ConfirmBatch`: a small pair of exports, made with the toolchain alone, confirmed several
   times.
+- `Proof.Compare` and `Proof.Kernel`: the same measurement as `Proof.ConfirmBatch`. A package's work is
+  the bytes its program reads in that unit: the two exports for the comparator, the export for nanoda,
+  at the rate the kits were measured at against the benchmark's pair.
 - `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not measured: the engine's own result.
 
 The machine is asked before anything is fetched. One that cannot hold a process of the profile
@@ -454,6 +460,136 @@ comparator's two lines.
 The message kept is the line that decided, normalised as Lean's messages are. A confirmation key
 (`ProofConfirmPolicy.ConfirmationKey`) holds the challenge key, the candidate export's SHA-256, the
 policy and the verifier, `lake comparator 4.36.0`.
+
+## The full stage of a replay
+
+`replay`'s full stage is two verifications of one export, each run on a node as a package of its own:
+`Proof.Compare`, the toolchain's comparator (the statement, the axioms, then Lean's kernel over the whole
+closure), and `Proof.Kernel`, nanoda alone over the same closure. A package names the export's blob and
+the challenge's export's, the digests and sizes each must have, the main theorems, the Lean the export's
+first line must name, the axiom policy and the caps; the result comes back inline. This version runs them
+on an export that already exists: the form a submitter sends.
+
+A node works on a package in this order, so that nothing is fetched or started in vain
+(`ProofVerificationTask`):
+
+1. the package is held to the rules (`ProofReplayPackageRules`): the version, the ticket, the digests and
+   sizes, the theorems, the caps within 24 GiB and eight hours, the policy;
+2. the machine is asked whether it holds the memory cap now (`ProofReplayMachine`), beside the
+   controller's other work; on Windows the commit that can be charged, less 8 GiB the machine keeps free,
+   must hold it. A machine that does not is `memory_insufficient`, and nothing is fetched;
+3. the export's blob (and the challenge's export's) is fetched through the node's blob gate;
+4. in the package's turn, the toolchain and the controller's `which` are made ready;
+5. the blob is held to the package's size and SHA-256 (`package_hash_mismatch` otherwise), and the
+   structural pre-check reads it in one pass, decompressing a zstd blob as it reads, with the export's
+   length and SHA-256 computed on the way (`ProofReplayInputs`). A pre-check refusal, or an export of
+   another length or digest than the package's (`export_size_mismatch`, `export_digest_mismatch`), ends
+   the copy here: no program starts and nothing is written;
+6. the export is written into the job's folder, held to the digest the pre-check read; the challenge's
+   export is held to its size and SHA-256;
+7. the program takes its share of the machine and runs under the caps of its whole tree.
+
+The machine must hold the whole cap now, not the program's expected peak: the cap is a tenth above the
+largest peak measured, and nothing of the tree may be paged out to fit it. A `compare` of the largest size
+taken (the shorter RH/GRH formalization, 5.53 GB of exports, capped at 13.54 GiB) therefore needs a machine
+above 16 GB: on the build server a 16 GB runner had 13.59 GiB available once and ran it (the tree's peak
+11.92 GiB), and 13.53 GiB another time and refused it.
+
+### The caps and the sandbox
+
+| Platform | The tree's caps | Sandbox |
+|---|---|---|
+| Linux | a systemd scope of the node's user around the tree (`MemoryMax`, `MemorySwapMax=0`, `RuntimeMaxSec` a minute past the wall cap), when the user's systemd holds a scope's memory; the node's own wall cap, and a sampled kill of the tree beside it. Without a scope, the sampled kill of the tree's processes found by their parents | our bubblewrap around the tree when it starts here: every namespace unshared, a cleared environment, `/usr`, `/etc/ld.so.cache`, `/etc/alternatives`, the toolchain and the controller's `which` read-only, the job's folder writable, a private `/proc`, `/dev` and `/tmp`, nothing of `/run` or of the home folder (`ProofReplaySandbox`) |
+| Windows | a Job Object that holds the tree's commit and kills it on close, and a watch on the machine's free commit: below its 8 GiB floor the tree is ended as by its memory cap | none |
+| macOS | the process group, killed when its sampled resident memory passes the cap | none |
+
+The scope's first process is a shell of ours that stays in it while the program runs and writes, before
+it ends, the kernel's count of the processes it ended at the cap (`ProofReplayScope`); a process the kernel
+ends there does not end the scope, so the shell lives to write it. A cap that acted is our record, never the
+program's exit code. Where the machine has no scope or no sandbox (no systemd of the user's, the memory
+controller not given to it, user namespaces refused to bubblewrap), the node finds it by trying both with the
+arguments of a real run (`ProofReplayProbe`), says why in fixed words, and runs under what is left. Every
+copy states its sandbox word, `bwrap` or `none`, and `Proof.RuntimeDiagnostics` says which a verification
+runs in here, why there is none, and whether a toolchain held lacks nanoda.
+
+When several stops are seen at once, the first of these decides: the cancel, the memory cap, the wall cap,
+a signal, the exit. A cap or a crash is never a rejection, and nothing of a tree runs on after its end.
+
+### The programs and their endings
+
+`Proof.Compare` runs `lake comparator --config comparator.json --challenge-from-export
+--solution-from-export --inadvisably-no-sandbox` (`ProofCompareRun`): the configuration names the main
+theorems, the effective policy's axioms (the job's, without `sorryAx` and without the axioms of a native
+evaluation) and no kernel but Lean's own. Its ending is read by the comparator's one table (above, under
+the confirmations).
+
+The axioms of a native evaluation are never permitted to the comparator, whatever the job's `allow_native`:
+Lean 4.36.0's comparator requires every permitted axiom to exist in the challenge's export too, and a
+project's native-evaluation axioms never do. So a closure that uses one is `axioms_refused` by `compare`.
+nanoda is given the same effective policy, so the two verifications of one export never judge it under
+different policies.
+
+`Proof.Kernel` runs the toolchain's `nanoda_bin` alone (`ProofKernelRun`) with the configuration
+Lean 4.36.0's `lake comparator` writes for it: the export by its path, the effective policy's axioms, an
+axiom outside them left out of the environment (a declaration that uses it is refused), four threads, the Nat
+and String extensions of the kernel. Its ending is read by a table pinned to nanoda 0.4.17 as it writes
+(`ProofKernelEndings`), held by its real endings (`Replay/Fixtures` of the tests):
+
+| Ending | Execution | Outcome |
+|---|---|---|
+| our wall cap, our memory cap, a cancel | `timeout`, `memory_cap`, `cancelled` | `undetermined` |
+| a signal, an exception code, a stack that overflowed | `crashed` | `undetermined` |
+| exit 0 | `completed` | `accepted` |
+| exit 101, every checking thread's panic one of the pinned rejections | `completed` | `kernel_rejected` |
+| exit 101 with any other panic | `crashed` | `undetermined` |
+| exit 1 with nanoda's `Error:` line: it refused its configuration or could not read the export | `unsupported` | `undetermined` |
+| a program that could not be started | `unsupported` | `undetermined` |
+| anything else | `crashed` | `undetermined` |
+
+nanoda's rejections, as this version writes them: the panic of the thread that checked the declaration,
+by the place in nanoda's source (the file's name and the line, whatever folder it was built in) and the
+opening of the message. Both were read from nanoda's real endings on the drills of the build server, on
+Linux, Windows and macOS:
+
+| Place | Message | What it refused |
+|---|---|---|
+| `tc.rs:955` | `assertion failed: self.def_eq(u, v)` | a declaration whose value is not of its type: a proof of another statement |
+| `tc.rs:230` | `declaration not found in infer_const` | a declaration that uses a constant the kernel does not have: an axiom outside the policy (`sorryAx` among them), which nanoda leaves out of its environment, or a constant the export lacks |
+
+Each checking thread that meets a rejection panics with it, and the main thread then panics as it joins
+one of them (`A thread in check_all_declars panicked while being joined`, at `tc.rs:173`): that panic is
+no rejection of its own, and decides nothing. The number the system gave a thread, which this nanoda writes
+beside the thread's name, is not read. A panic anywhere else (nanoda's reader of its configuration, for
+one) is a crash.
+
+A kernel checks what is there: nanoda, like Lean's kernel, accepts an export whose statement was replaced by
+`True` and proved by `True.intro`. Only the comparator checks the statement, so a kernel's acceptance never
+stands without the comparator's of the same export.
+
+Lean's kernel gives up on an unfolding too deep for it (`(kernel) deep recursion detected`), and the comparator,
+which runs it silent, reports that as `Lean default kernel rejected the solution`: `kernel_rejected` in its
+table. On the drills an unfolding of a hundred thousand steps was accepted and one of ten million refused, in
+12-20 s at a peak of 2.0-2.2 GB, on every platform; the stack the tree inherits made no difference (8 MiB or
+unlimited on Linux, 8 or 64 MiB on macOS), so none is set for it. A rejection by Lean's kernel beside nanoda's
+acceptance of the same export is the kernels disagreeing, for the host's settlement to say.
+
+### The copy's result
+
+`ProofVerificationResultData`: the verification and the ticket; the node's pre-check of the export, with its
+counts; the export's SHA-256 after decompression and the challenge's export's, as read; a refusal of the
+export's identity; the ending (the exit or the signal, the message normalised and cut to 1,024 characters),
+only when the program ended by itself or by a signal; the execution and the outcome; the seconds; the tree's
+peak as the platform measures it (the scope's anonymous memory or the tree's resident memory on Linux, the
+job's peak commit on Windows, the group's resident memory on macOS); the caps it ran under; the sandbox word.
+A member is null where its step did not run. A node fault carries its code alone. Nothing in it names the
+machine or its platform.
+
+The axioms the export uses are in the pre-check (`AxiomsUsed`, `axioms_used` in the documents): each axiom
+it declares that a constant expression of it refers to, wherever the expression stands, as the comparator's
+`usedAxioms` has them, found in the same one pass (the comparator does not write them). They are part of what
+makes two copies agree, and a certificate's `axiom_integrity.used` is their union over the settled copies of
+`compare` (`ProofAxioms.UsedBy`). The axioms of each main theorem alone are not found: that would take a
+second walk over the export, so the documents hold null for them.
 
 ## The host before a run
 

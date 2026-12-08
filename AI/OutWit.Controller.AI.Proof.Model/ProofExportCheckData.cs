@@ -1,6 +1,7 @@
 using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
+using OutWit.Common.Collections;
 using OutWit.Common.Values;
 using OutWit.Controller.AI.Proof.Model.Export;
 
@@ -12,7 +13,8 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// for member: nothing in it depends on the machine, the time or how the bytes arrived.
 /// <para>
 /// The counts describe an accepted export. A refusal carries the code of the first rule the
-/// export broke, the line it broke it on and a sentence, and no counts: they are all 0.
+/// export broke, the line it broke it on and a sentence, and no counts: they are all 0, and the
+/// axioms used are null.
 /// </para>
 /// <para>
 /// A digest is there when the bytes it is of were read to their end: always for an accepted
@@ -54,7 +56,8 @@ public sealed partial class ProofExportCheckData : ModelBase
                && LargestLiteralDigits.Is(other.LargestLiteralDigits)
                && DeepestTerm.Is(other.DeepestTerm)
                && DuplicatesChecked.Is(other.DuplicatesChecked)
-               && DuplicatesSkippedReason.Is(other.DuplicatesSkippedReason);
+               && DuplicatesSkippedReason.Is(other.DuplicatesSkippedReason)
+               && AxiomsUsed.Is(other.AxiomsUsed);
     }
 
     /// <summary>Deep copy.</summary>
@@ -80,7 +83,8 @@ public sealed partial class ProofExportCheckData : ModelBase
             LargestLiteralDigits = LargestLiteralDigits,
             DeepestTerm = DeepestTerm,
             DuplicatesChecked = DuplicatesChecked,
-            DuplicatesSkippedReason = DuplicatesSkippedReason
+            DuplicatesSkippedReason = DuplicatesSkippedReason,
+            AxiomsUsed = AxiomsUsed == null ? null : [.. AxiomsUsed]
         };
     }
 
@@ -195,6 +199,15 @@ public sealed partial class ProofExportCheckData : ModelBase
     [ToString]
     [MemoryPackOrder(17)]
     public string? DuplicatesSkippedReason { get; set; }
+
+    /// <summary>
+    /// The axioms the export uses, by name in ordinal order: each axiom it declares that a constant
+    /// expression of it refers to, as the comparator's <c>usedAxioms</c> has them (the union of what
+    /// every constant of the export uses); empty when it uses none, null when the export was refused (and
+    /// from a sender of a layout without them). At most 1,024 names, each cut to 1,000 characters.
+    /// </summary>
+    [MemoryPackOrder(18)]
+    public List<string>? AxiomsUsed { get; set; }
 
     /// <summary>Whether the export broke no rule.</summary>
     [MemoryPackIgnore]

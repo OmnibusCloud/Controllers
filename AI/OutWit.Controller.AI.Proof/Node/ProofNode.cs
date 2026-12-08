@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.Benchmark;
 using OutWit.Engine.Interfaces;
 
@@ -31,8 +32,8 @@ internal sealed class ProofNode
     /// </summary>
     public const int TURNS = 2;
 
-    /// <summary>Why there is no sandbox, as the diagnostics say it.</summary>
-    public const string NO_SANDBOX = "this version of the controller runs Lean without a sandbox";
+    /// <summary>What the diagnostics add when a toolchain held has no second kernel.</summary>
+    public const string NO_NANODA = "the toolchain held has no nanoda: Proof.Kernel cannot run here";
 
     private const string FALLBACK_FOLDER = "witai_proof";
 
@@ -65,6 +66,9 @@ internal sealed class ProofNode
         Machine = settings?.Machine ?? ProofDegreeMachine.Current;
         Free = settings?.Free ?? ProofProfileDisk.Free;
         Retries = settings?.Retries;
+        Means = settings?.Means ?? (() => ProofReplayProbe.Read(Store.Folder));
+        KernelProgram = settings?.KernelProgram;
+        ComparatorProgram = settings?.ComparatorProgram;
         m_preparation = new ProofProfilePreparation(settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current), Store, new ProofProfileFetcher(settings?.Fetch), settings?.Tools, settings?.Free);
     }
 
@@ -152,14 +156,27 @@ internal sealed class ProofNode
     }
 
     /// <summary>
-    /// What the controller of this process carries and can do now, without a path or a name.
+    /// What the controller of this process carries and can do now, without a path or a name. The sandbox
+    /// is the one a verification of the full stage runs in here (<c>bwrap</c> or <c>none</c>); its problem
+    /// says in fixed words why there is none, how the caps hold where they are not a systemd scope's, and
+    /// whether a toolchain held lacks the second kernel. A <c>check</c> runs Lean without a sandbox on
+    /// every machine: the documents say so.
     /// </summary>
     /// <returns>The diagnostics.</returns>
     public ProofRuntimeDiagnosticsData Diagnostics()
     {
         var diagnostics = ProofProfileFacts.Read(Store, Machine());
-        diagnostics.Sandbox = ProofResultWords.NONE;
-        diagnostics.SandboxProblem = NO_SANDBOX;
+        var means = Means();
+        var problems = new List<string>();
+        if (means.Problem() is { Length: > 0 } problem)
+            problems.Add(problem);
+
+        if (Store.Held().Any(held => held.Record.Kind == ProofProfilePartKind.Toolchain
+                                     && !File.Exists(ProofKernelRun.Program(new OutWit.Controller.AI.Proof.Lean.ProofLeanSetup { Root = held.Files }))))
+            problems.Add(NO_NANODA);
+
+        diagnostics.Sandbox = means.Sandbox;
+        diagnostics.SandboxProblem = string.Join("; ", problems);
         return diagnostics;
     }
 
@@ -200,6 +217,15 @@ internal sealed class ProofNode
 
     /// <summary>What the node runs of the toolchain on a package's entries.</summary>
     public IProofNodeLean Lean { get; }
+
+    /// <summary>What the machine puts around a verification's tree, found by its probes and kept a while.</summary>
+    public Func<ProofReplayMeans> Means { get; }
+
+    /// <summary>The program in the second kernel's place, and its first arguments; null: the toolchain's nanoda.</summary>
+    public IReadOnlyList<string>? KernelProgram { get; }
+
+    /// <summary>The program in lake's place for a verification's comparator, and its first arguments; null: the toolchain's lake.</summary>
+    public IReadOnlyList<string>? ComparatorProgram { get; }
 
     #endregion
 }

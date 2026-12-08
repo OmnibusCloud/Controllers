@@ -72,13 +72,30 @@ public sealed class ProofCapabilitiesTests
     }
 
     [Test]
-    public void TheOnlyKernelIsLeansTest()
+    public void TheKernelsAreLeansInCompareAndNanodaInKernelTest()
     {
-        var kernel = Document(null).GetProperty("kernels").EnumerateArray().Single();
+        var kernels = Document(null).GetProperty("kernels").EnumerateArray()
+            .Select(kernel => (kernel.GetProperty("name").GetString(), kernel.GetProperty("version").GetString(), kernel.GetProperty("verification").GetString(), kernel.GetProperty("threads").GetInt32()))
+            .ToList();
 
-        Assert.That(kernel.GetProperty("name").GetString(), Is.EqualTo(ProofDocumentWords.KERNEL_LEAN));
-        Assert.That(kernel.GetProperty("verification").GetString(), Is.EqualTo(ProofResultWords.COMPARE));
-        Assert.That(kernel.GetProperty("threads").GetInt32(), Is.EqualTo(1));
+        Assert.That(kernels, Is.EqualTo(new[]
+        {
+            (ProofDocumentWords.KERNEL_LEAN, ProofProfilePins.LEAN_VERSION, ProofResultWords.COMPARE, 1),
+            (ProofDocumentWords.KERNEL_NANODA, "0.4.17", ProofResultWords.KERNEL, 4)
+        }));
+    }
+
+    [Test]
+    public void NanodasKernelIsTheOneAKernelCopyRunsTest()
+    {
+        var nanoda = ProofCapabilities.Nanoda;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(nanoda.Program, Is.EqualTo(OutWit.Controller.AI.Proof.Replay.ProofKernelRun.PROGRAM));
+            Assert.That(nanoda.Threads, Is.EqualTo(OutWit.Controller.AI.Proof.Replay.ProofKernelRun.THREADS));
+            Assert.That(OutWit.Controller.AI.Proof.Replay.ProofKernelEndings.VERIFIER, Is.EqualTo(nanoda.Program + " " + nanoda.Version));
+        });
     }
 
     [Test]
@@ -103,7 +120,7 @@ public sealed class ProofCapabilitiesTests
             .ToDictionary(type => "Proof." + type.Name["WitActivityProof".Length..], type => type.GetCustomAttribute<RequiresResourcesAttribute>()!.MinRamMb * MEBIBYTE);
 
         Assert.That(stated, Is.EquivalentTo(required));
-        Assert.That(stated, Has.Count.EqualTo(4));
+        Assert.That(stated, Has.Count.EqualTo(6), "check, challenge exports, confirmations, preparation, and both verifications of the full stage");
     }
 
     #endregion

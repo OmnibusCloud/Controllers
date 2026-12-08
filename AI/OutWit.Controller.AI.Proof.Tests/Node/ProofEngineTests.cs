@@ -30,7 +30,7 @@ public sealed class ProofEngineTests
     private const string DIAGNOSTICS = "Proof.RuntimeDiagnostics";
 
     /// <summary>The activities of a node.</summary>
-    private static readonly string[] NODE = [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS];
+    private static readonly string[] NODE = [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, "Proof.Compare", "Proof.Kernel"];
 
     /// <summary>The activities of the host, which no node is given.</summary>
     private static readonly string[] HOST = ["Proof.Begin", "Proof.Capabilities", "Proof.Collect", "Proof.Forget", "Proof.Plan", "Proof.PlanPreparations", "Proof.Preflight", "Proof.Settle", "Proof.Split", "Proof.Take"];
@@ -257,7 +257,8 @@ public sealed class ProofEngineTests
             Assert.That(second.Steps, Is.Empty);
             Assert.That(other.FaultCode, Is.EqualTo(ProofResultWords.PROFILE_UNAVAILABLE));
             Assert.That(after.ProfilesHeld, Is.Not.Empty);
-            Assert.That(after.Sandbox, Is.EqualTo(ProofResultWords.NONE));
+            Assert.That(after.Sandbox, Is.AnyOf(ProofResultWords.BWRAP, ProofResultWords.NONE));
+            Assert.That(after.Sandbox == ProofResultWords.BWRAP || after.SandboxProblem.Length > 0, "a node without the sandbox says why");
             Assert.That(after.ControllerVersion, Is.EqualTo(ControllerBuildInfo.VERSION));
         });
         m_engine.AssertNoLeak([before.ToString(), first.ToString(), second.ToString(), other + other.FaultMessage, after + string.Join(' ', after.ProfilesHeld) + after.SandboxProblem]);

@@ -55,6 +55,7 @@ internal sealed class ProofExportTerms
             return false;
 
         m_book.NameNode = m_theorems.Child(m_book.Node(prefix), text);
+        m_book.Axioms.Text(prefix, text);
         m_book.Repeats = m_book.Entries.NameText(prefix, text);
         return true;
     }
@@ -68,6 +69,7 @@ internal sealed class ProofExportTerms
               && cursor.Key("pre"u8) && Name(ref cursor, out var prefix) && cursor.End()))
             return false;
 
+        m_book.Axioms.Number(prefix, number);
         m_book.Repeats = m_book.Entries.NameNumber(prefix, number);
         return true;
     }
@@ -145,6 +147,7 @@ internal sealed class ProofExportTerms
         if (!(cursor.Object() && cursor.Key("name"u8) && Name(ref cursor, out var name) && cursor.Key("us"u8) && cursor.Array()))
             return false;
 
+        m_book.Refer(name);
         var entries = m_book.Entries;
         entries.ConstStart(name);
         while (true)

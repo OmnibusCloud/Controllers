@@ -47,6 +47,15 @@ internal static class ProofProcessPrograms
         return Request("/usr/bin/perl", ["-e", $"my $x = 'a' x ({mebibytes} * 1024 * 1024); sleep {seconds};"], cap, null);
     }
 
+    /// <summary>A request that runs the test assembly as one of its programs (<see cref="ProofTestProgram"/>).</summary>
+    /// <param name="arguments">The program's name and its arguments.</param>
+    /// <param name="cap">The wall-clock cap.</param>
+    /// <returns>The request.</returns>
+    public static ProofProcessRequest TestProgram(IReadOnlyList<string> arguments, TimeSpan cap)
+    {
+        return Request(DotNet(), [typeof(ProofMemoryHost).Assembly.Location, .. arguments], cap, null);
+    }
+
     /// <summary>The program that runs an assembly: the one of the runtime the tests run on.</summary>
     /// <returns>Its path; its name alone when it is not where it is installed.</returns>
     public static string DotNet()

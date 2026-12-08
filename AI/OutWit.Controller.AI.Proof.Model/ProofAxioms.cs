@@ -72,5 +72,21 @@ public static class ProofAxioms
         return [.. axioms.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>
+    /// The axioms an export uses as the copies of a replay found them: the union of what each copy's
+    /// pre-check accepted the export with (<see cref="ProofExportCheckData.AxiomsUsed"/>), in the canonical
+    /// form. This is what a certificate's <c>axiom_integrity.used</c> holds; the axioms of each main theorem
+    /// alone are not found by the pre-check, which reads the export once.
+    /// </summary>
+    /// <param name="copies">The copies; a copy without an accepted pre-check adds nothing.</param>
+    /// <returns>The axioms sorted, each once.</returns>
+    /// <exception cref="ArgumentNullException">There is no list.</exception>
+    public static List<string> UsedBy(IEnumerable<ProofVerificationResultData> copies)
+    {
+        ArgumentNullException.ThrowIfNull(copies);
+
+        return Canonical(copies.Where(copy => copy?.Precheck is { IsAccepted: true }).SelectMany(copy => copy.Precheck!.AxiomsUsed ?? []));
+    }
+
     #endregion
 }

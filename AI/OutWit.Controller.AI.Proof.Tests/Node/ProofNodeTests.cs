@@ -192,7 +192,7 @@ public sealed class ProofNodeTests
     #region Diagnostics Tests
 
     [Test]
-    public async Task TheDiagnosticsSayWhatIsHeldAndThatThereIsNoSandboxTest()
+    public async Task TheDiagnosticsSayWhatIsHeldAndWhyThereIsNoSandboxTest()
     {
         using var rig = new ProofNodeRig();
         var before = rig.Node.Diagnostics();
@@ -202,7 +202,8 @@ public sealed class ProofNodeTests
         Assert.Multiple(() =>
         {
             Assert.That(diagnostics.Sandbox, Is.EqualTo(ProofResultWords.NONE));
-            Assert.That(diagnostics.SandboxProblem, Is.EqualTo(ProofNode.NO_SANDBOX));
+            Assert.That(before.SandboxProblem, Is.EqualTo(ProofNodeRig.MEANS.Problem()), "why there is no sandbox, and how the caps hold");
+            Assert.That(diagnostics.SandboxProblem, Is.EqualTo(ProofNodeRig.MEANS.Problem() + "; " + ProofNode.NO_NANODA), "the sample's toolchain has no second kernel");
             Assert.That(diagnostics.ControllerVersion, Is.EqualTo(ControllerBuildInfo.VERSION));
             Assert.That(before.ToolchainsHeld.Concat(before.ProfilesHeld), Is.Empty);
             Assert.That(diagnostics.ToolchainsHeld, Has.Count.EqualTo(1));

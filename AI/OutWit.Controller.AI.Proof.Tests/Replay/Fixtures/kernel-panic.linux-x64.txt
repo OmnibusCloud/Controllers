@@ -1,0 +1,4 @@
+exit 101
+stderr thread 'main' panicked at src/util.rs:941:96:
+stderr called `Result::unwrap()` on an `Err` value: Error("invalid type: string \"four\", expected usize", line: 1, column: 39)
+stderr note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

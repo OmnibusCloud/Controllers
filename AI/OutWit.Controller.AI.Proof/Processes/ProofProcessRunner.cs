@@ -72,8 +72,11 @@ internal static class ProofProcessRunner
             var ours = Watch(tree, request, watch, token, out var sampled);
             var seconds = watch.Elapsed.TotalSeconds;
 
-            // The program has ended: whatever it started and left is ended too, so the pipes close.
+            // The program has ended: the platform's last record of its caps is read while it is
+            // there, and whatever the program started and left is ended too, so the pipes close.
+            request.Meter?.Ended(tree);
             tree.Kill();
+            request.Meter?.Sweep();
             if (!Task.WaitAll([output, errors], DRAIN))
             {
                 tree.Output.Dispose();
@@ -81,16 +84,14 @@ internal static class ProofProcessRunner
                 Task.WaitAll([output, errors], DRAIN);
             }
 
-            if (ours == null && tree.MemoryCapActed)
-                ours = ProofProcessEnding.MemoryCapped;
-
+            ours ??= ProofProcessStops.First(false, tree.MemoryCapActed || request.Meter?.CapActed == true, false);
             return new ProofProcessResult
             {
-                Ending = ours ?? (tree.Signal != null ? ProofProcessEnding.Signaled : ProofProcessEnding.Exited),
+                Ending = ProofProcessStops.Of(ours, tree.Signal),
                 ExitCode = tree.ExitCode,
                 Signal = tree.Signal,
                 Seconds = seconds,
-                PeakMemory = Math.Max(sampled, tree.PeakMemory),
+                PeakMemory = Math.Max(Math.Max(sampled, tree.PeakMemory), request.Meter?.Peak ?? 0),
                 OutputBytes = pump.Bytes,
                 OutputDropped = pump.Dropped,
                 ErrorTail = tail.Text
@@ -104,7 +105,8 @@ internal static class ProofProcessRunner
 
     /// <summary>
     /// Watches the tree until its program ends: ends the tree on a cap or a cancel, and samples
-    /// the tree's memory.
+    /// the tree's memory. When several stops are seen at one look, the first of the cancel, the
+    /// memory cap and the wall cap decides (<see cref="ProofProcessStops"/>).
     /// </summary>
     /// <returns>The cap or the cancel that ended the tree; null when the program ended by itself.</returns>
     private static ProofProcessEnding? Watch(ProofProcessTree tree, ProofProcessRequest request, Stopwatch watch, CancellationToken token, out long peak)
@@ -118,26 +120,21 @@ internal static class ProofProcessRunner
             var now = watch.Elapsed;
             if (ours == null)
             {
+                var over = false;
                 if (now >= nextSample)
                 {
                     nextSample = now + request.SampleEvery;
-                    var memory = tree.SampleMemory();
+                    var memory = request.Meter?.Sample(tree) ?? tree.SampleMemory();
                     peak = Math.Max(peak, memory);
-                    if (request.MemoryCap > 0 && memory > request.MemoryCap)
-                        ours = ProofProcessEnding.MemoryCapped;
+                    over = request.MemoryCap > 0 && memory > request.MemoryCap;
                 }
 
-                if (ours == null && tree.MemoryCapActed)
-                    ours = ProofProcessEnding.MemoryCapped;
-                else if (ours == null && token.IsCancellationRequested)
-                    ours = ProofProcessEnding.Cancelled;
-                else if (ours == null && now >= request.WallCap)
-                    ours = ProofProcessEnding.TimedOut;
-
+                ours = ProofProcessStops.First(token.IsCancellationRequested, over || tree.MemoryCapActed || request.Meter?.CapActed == true, now >= request.WallCap);
                 if (ours != null)
                 {
                     killedAt = now;
                     tree.Kill();
+                    request.Meter?.Sweep();
                 }
             }
             else if (now - killedAt > KILL_GRACE)

@@ -5,7 +5,8 @@ namespace OutWit.Controller.AI.Proof.Model.Export;
 /// expression gets the next index of its kind, once, and is used only after it is bound; no
 /// constant is declared twice; no term is deeper than allowed. For every name it keeps where
 /// the name stands among the expected theorems and whether a constant was declared under it
-/// (two bytes a name), for every expression its depth (two bytes an expression).
+/// (two bytes a name), for every expression its depth (two bytes an expression); and the names
+/// and the uses the axioms used are found by (<see cref="ProofExportAxioms"/>).
 /// </summary>
 internal sealed class ProofExportBook
 {
@@ -137,6 +138,20 @@ internal sealed class ProofExportBook
         return true;
     }
 
+    /// <summary>Notes an axiom declared under a bound name.</summary>
+    /// <param name="name">The index of the axiom's name.</param>
+    public void DeclareAxiom(ulong name)
+    {
+        Axioms.Declare(name);
+    }
+
+    /// <summary>Notes a constant expression's reference to a bound name.</summary>
+    /// <param name="name">The index of the name the expression refers to.</param>
+    public void Refer(ulong name)
+    {
+        Axioms.Refer(name);
+    }
+
     /// <summary>Counts a theorem among the constants, and notes it when it is an expected one.</summary>
     /// <param name="name">The index of the theorem's name.</param>
     public void DeclareTheorem(ulong name)
@@ -165,6 +180,7 @@ internal sealed class ProofExportBook
             return OutOfOrder(NAME, index, Names);
 
         m_nameStates.Add(NameNode);
+        Axioms.Bind();
         Names++;
         return Bound(NAME, index);
     }
@@ -224,6 +240,9 @@ internal sealed class ProofExportBook
 
     /// <summary>The repeated-entry rule.</summary>
     public ProofExportEntries Entries { get; }
+
+    /// <summary>The names, and the axioms declared and referred to.</summary>
+    public ProofExportAxioms Axioms { get; } = new();
 
     /// <summary>The names bound, the anonymous name counted: the next name's index.</summary>
     public long Names { get; private set; } = 1;

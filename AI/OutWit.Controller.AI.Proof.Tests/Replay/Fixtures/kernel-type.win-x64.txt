@@ -1,0 +1,6 @@
+exit 101
+stderr thread 'thread_N' panicked at src\tc.rs:955:71:
+stderr assertion failed: self.def_eq(u, v)
+stderr note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+stderr thread 'main' panicked at src\tc.rs:173:26:
+stderr A thread in `check_all_declars` panicked while being joined: Any { .. }

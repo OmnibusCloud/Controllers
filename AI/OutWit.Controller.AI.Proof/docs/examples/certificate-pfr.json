@@ -120,7 +120,12 @@
         "largest_literal_digits": 20,
         "deepest_term": 354,
         "duplicates_checked": true,
-        "duplicates_skipped_reason": null
+        "duplicates_skipped_reason": null,
+        "axioms_used": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
       }
     },
     "compiled": null
@@ -172,7 +177,7 @@
           "seconds": 115.2,
           "peak_bytes": 1449551462,
           "caps": {
-            "memory_bytes": 2147483648,
+            "memory_bytes": 3221225472,
             "wall_seconds": 725
           },
           "sandboxes": {
@@ -278,7 +283,7 @@
         ],
         "resources": {
           "threads": 1,
-          "memory_bytes": 2147483648,
+          "memory_bytes": 3221225472,
           "wall_seconds": 725
         }
       },
