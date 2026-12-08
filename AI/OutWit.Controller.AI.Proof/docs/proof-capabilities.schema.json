@@ -172,8 +172,8 @@
     "words": {
       "type": "object",
       "description": "Every closed list of words the documents are written with, in the order the documents give them.",
-      "required": ["outcomes", "executions", "assurances", "assurance_reasons", "statement_integrity", "axiom_integrity", "kernel_verification", "kernel_scopes", "execution_integrity", "source_provenance", "challenge_sources", "statuses", "verdicts", "row_executions", "paths", "confirmations", "confirmation_codes", "confirmation_scopes", "counted", "rechecks", "expected", "expected_agreements", "settled_by", "error_kinds", "export_refused", "sanitizer_codes", "certificate_refusals", "refusal_places", "bindings", "dispute_causes", "dispute_outcomes", "results_refused", "node_faults", "no_result_codes", "rounds", "verifications", "pipeline", "sandboxes", "stage_states", "stages", "forms", "confirm", "compressions", "profile_states", "cap_states", "duplicates_skipped_reasons", "alarms", "degree_reasons"],
-      "maxProperties": 48,
+      "required": ["outcomes", "executions", "assurances", "assurance_reasons", "statement_integrity", "axiom_integrity", "kernel_verification", "kernel_scopes", "execution_integrity", "source_provenance", "challenge_sources", "statuses", "verdicts", "row_executions", "paths", "confirmations", "confirmation_codes", "confirmation_scopes", "counted", "rechecks", "recheck_reasons", "expected", "expected_agreements", "settled_by", "error_kinds", "export_refused", "sanitizer_codes", "certificate_refusals", "refusal_places", "bindings", "dispute_causes", "dispute_outcomes", "results_refused", "node_faults", "no_result_codes", "rounds", "verifications", "pipeline", "sandboxes", "stage_states", "stages", "forms", "confirm", "compressions", "profile_states", "cap_states", "duplicates_skipped_reasons", "alarms", "degree_reasons"],
+      "maxProperties": 49,
       "additionalProperties": { "$ref": "#/$defs/words" }
     },
     "node": {

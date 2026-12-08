@@ -776,11 +776,25 @@ has none. The assurance is `disputed` when a dispute decided; otherwise `partial
 
 `ProofRowSettlement.Settle` does the same for a `check` row: a row no node answered has no verdict,
 execution or path (refused: `complete`, the refusal policy ran in full; without a result:
-`partial`); a re-check's two copies settle a non-accepted row; an acceptance they find against the
-first answer, and copies that split, go to the dispute round, whose package carries the
-confirmation of an accepted export; the verdict stays the elaborator's and `counted` is `verified`
-only when the confirmation is `confirmed`; two answers on either side of the budget are a flip,
-reported apart and never a lie.
+`partial`); two machines that gave the same answer settle a row, whether it went out again for want
+of an answer (a repair) or to be checked again (a re-check); an acceptance a re-check finds against
+the first answer or does not repeat, and answers that split or are short, go to three more machines, and two of those
+that agree with no tie settle it; where they do not, the row keeps its answer on one machine's word
+when nothing contradicts it, and is `disputed` otherwise; the verdict stays the elaborator's and
+`counted` is `verified` only when the confirmation is `confirmed`.
+
+`ProofAnswerKey` is the one place that says when two answers are the same: the verdict, the axioms
+as a set, and for an accepted item the export's SHA-256. Times, heartbeats, messages and the path
+are no part of it. Two answers that differ contradict each other unless both can be right: on either
+side of the budget they are a flip, reported apart and never a lie, and an acceptance whose export
+could not be made contradicts no other acceptance on the same axioms.
+
+`ProofSample` draws the samples of a run: which settled rows on one machine's word are checked again,
+the accepted ones and the others in two samples of their own, and with `confirm: sample` which
+accepted ones are confirmed. A row's rank is a SHA-256 over the sample's purpose, the
+run's seed and the row's index, and the rows of the lowest ranks are the sample: whoever has the
+seed, which the report names, makes it again. Each sample of re-checks takes at least
+`LEAST_RECHECKS` (50) rows, or all of them; `MostRechecked` is what the two take together at most.
 
 `ProofPresenceRules` is the one place that says which members a state leaves out: what a step
 computes is null when the step never ran or no copy of it completed, and a row without a path or
@@ -797,7 +811,7 @@ decimals and a count by word naming every word of its list:
 |---|---|---|
 | `proof-results/1` | `ProofResultsWriter` | a row's settled state (`ProofResultsRowData`): every word from `ProofRowSettlement`, what `ProofPresenceRules.Row` leaves out written null, `none` or empty; each row counted into the run's `ProofCheckTally` as it is written |
 | `proof-certificate/1` | `ProofCertificateWriter` | the certificate as `ProofCertificateDocument.Settle` makes it of the run's data and the settled state: every word, count and fixed sentence from the settlement, every member the presence rules leave out null; anything else is refused |
-| `proof-report/1` | `ProofReportWriter` | a `check` run's tally, or a `replay`'s certificate and its copies' results, numbered, never a machine |
+| `proof-report/1` | `ProofReportWriter` | a `check` run's tally, with its samples' seed and the bytes it moved (`ProofCheckRunData`), or a `replay`'s certificate and its copies' results, numbered, never a machine |
 | `proof-integrity/1` | `ProofIntegrityWriter` | the same tally or settled steps, and the run's ledger (`ProofIntegrityData`); the alarms of a `replay` are its settlement's |
 | `proof-provenance/1` | `ProofProvenanceWriter` | what the run ran with (`ProofProvenanceData`), the profile, the options as resolved |
 | `proof-profile/1` | `ProofProfileWriter` | a `ProofProfileData` |
@@ -813,11 +827,13 @@ keeps it: the known roots become tokens, other absolute paths their last part).
 `ProofDocumentsValidator` holds the documents of one run to each other where a schema cannot: the
 report counts the rows the results carry, no acceptance is counted verified without its
 confirmation, `counted` follows from the verdict and the confirmation, `fully_confirmed` and the
-alarms follow from the rows, a certificate claims two kernels only when nanoda settled acceptance,
+alarms follow from the rows, the disputes are the rows' own, the samples are those the report's seed
+chooses, a certificate claims two kernels only when nanoda settled acceptance,
 the alarms, the outcome and the sentences agree with the stages and the kernels, one binding
 throughout, the provenance names the certificate's profile and versions, and no message names a
 path. It reads documents of any shape without an exception; each violation names its rule by a
-fixed word.
+fixed word. The rows of a `check` run are read once and not kept, so a run of any size can be held to
+its report from the file.
 
 The schemas of what a lab writes are under `docs/`: a line of a `check` item set
 (`proof-items.schema.json`), a `replay`'s manifest (`proof-replay-manifest.schema.json`) and its

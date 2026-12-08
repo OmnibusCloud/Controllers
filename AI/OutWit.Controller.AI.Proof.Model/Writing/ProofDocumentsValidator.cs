@@ -7,7 +7,8 @@ namespace OutWit.Controller.AI.Proof.Model.Writing;
 /// Holds the documents of one run to what a JSON Schema cannot say: that they agree with each other.
 /// A <c>check</c> run's report counts the rows its results carry, no acceptance is verified whose
 /// confirmation was not confirmed, <c>counted</c> agrees with the verdict and the confirmation, the
-/// alarms and the binding agree with the rows, and the provenance read the rows the results carry. A
+/// alarms and the binding agree with the rows, the disputes the integrity document lists are the rows'
+/// own, the samples are those the report's seed chooses, and the provenance read the rows the results carry. A
 /// <c>replay</c>'s report states its certificate, no certificate claims two kernels unless nanoda
 /// settled acceptance, the alarms agree with the stages and the kernels, and the binding and the
 /// profile are the certificate's. In both modes no message names a path of a machine. The documents
@@ -54,37 +55,46 @@ public static class ProofDocumentsValidator
     /// <summary>A message names a path of a machine.</summary>
     public const string MESSAGE_PATH = "message_path";
 
+    /// <summary>The samples are not those the report's seed chooses.</summary>
+    public const string SAMPLE = "sample";
+
+    /// <summary>The integrity document's disputes and counts are not those of the rows.</summary>
+    public const string INTEGRITY_ROWS = "integrity_rows";
+
+    /// <summary>The report lacks a sentence its rows ask for, or has one they do not.</summary>
+    public const string SENTENCES = "sentences";
+
+    /// <summary>The most violations that are listed: documents that hold together nowhere have one a row.</summary>
+    public const int MAX_VIOLATIONS = 1_000;
+
     /// <summary>Every rule's word.</summary>
     public static readonly IReadOnlyList<string> RULES =
-        [UNREADABLE, ROWS, REPORT_COUNTS, VERIFIED_UNCONFIRMED, COUNTED, FULLY_CONFIRMED, ALARMS_ROWS, TWO_KERNELS, ALARMS_STAGES, BINDING, PROVENANCE, MESSAGE_PATH];
+    [
+        UNREADABLE, ROWS, REPORT_COUNTS, VERIFIED_UNCONFIRMED, COUNTED, FULLY_CONFIRMED, ALARMS_ROWS, TWO_KERNELS, ALARMS_STAGES, BINDING, PROVENANCE, MESSAGE_PATH, SAMPLE, INTEGRITY_ROWS, SENTENCES
+    ];
 
     #endregion
 
     #region Functions
 
     /// <summary>Holds the documents of a <c>check</c> run to each other.</summary>
-    /// <param name="rows">The rows of the results, in the order they were written.</param>
+    /// <param name="rows">The rows of the results, in the order they were written: read once, and none is kept, so they can be read from a file as they are asked for.</param>
     /// <param name="report">The report.</param>
     /// <param name="integrity">The integrity document.</param>
     /// <param name="provenance">The provenance.</param>
-    /// <returns>Every violation; none when the documents agree.</returns>
+    /// <returns>The violations, at most <see cref="MAX_VIOLATIONS"/>; none when the documents agree.</returns>
     /// <exception cref="ArgumentNullException">There are no rows.</exception>
-    public static IReadOnlyList<ProofViolationData> CheckRun(IReadOnlyList<JsonElement> rows, JsonElement report, JsonElement integrity, JsonElement provenance)
+    public static IReadOnlyList<ProofViolationData> CheckRun(IEnumerable<JsonElement> rows, JsonElement report, JsonElement integrity, JsonElement provenance)
     {
         ArgumentNullException.ThrowIfNull(rows);
 
         var found = new List<ProofViolationData>();
-        ProofCheckRunRules.Rows(found, rows, report, provenance);
-        ProofCheckRunRules.ReportCounts(found, rows, report);
-        ProofCheckRunRules.Confirmations(found, rows, report, integrity);
+        var rules = new ProofCheckRunRules(found, report, integrity, provenance);
+        foreach (var row in rows)
+            rules.Add(row);
+
+        rules.Finish();
         Binding(found, Text(report, "run", "binding"), Text(integrity, "summary", "binding"), null, Texts(integrity, "alarms"));
-
-        foreach (var (row, index) in rows.Select((row, index) => (row, index)))
-        {
-            Message(found, $"results[{index}].message", Text(row, "message"));
-            Message(found, $"results[{index}].error.message", Text(row, "error", "message"));
-        }
-
         Messages(found, "report.messages", report);
         return found;
     }
@@ -94,7 +104,7 @@ public static class ProofDocumentsValidator
     /// <param name="report">The report.</param>
     /// <param name="integrity">The integrity document.</param>
     /// <param name="provenance">The provenance.</param>
-    /// <returns>Every violation; none when the documents agree.</returns>
+    /// <returns>The violations, at most <see cref="MAX_VIOLATIONS"/>; none when the documents agree.</returns>
     public static IReadOnlyList<ProofViolationData> ReplayRun(JsonElement certificate, JsonElement report, JsonElement integrity, JsonElement provenance)
     {
         var found = new List<ProofViolationData>();
@@ -118,10 +128,11 @@ public static class ProofDocumentsValidator
 
     #region Tools
 
-    /// <summary>Adds a violation.</summary>
+    /// <summary>Adds a violation, unless as many are listed as there may be.</summary>
     internal static void Add(List<ProofViolationData> found, string rule, string detail)
     {
-        found.Add(new ProofViolationData { Rule = rule, Detail = detail });
+        if (found.Count < MAX_VIOLATIONS)
+            found.Add(new ProofViolationData { Rule = rule, Detail = detail });
     }
 
     /// <summary>Adds a violation when two values differ, or an unreadable one when either is missing.</summary>
@@ -163,7 +174,8 @@ public static class ProofDocumentsValidator
             Message(found, $"{path}[{index}]", message);
     }
 
-    private static void Message(List<ProofViolationData> found, string path, string? message)
+    /// <summary>Adds a violation when a message names a path of a machine.</summary>
+    internal static void Message(List<ProofViolationData> found, string path, string? message)
     {
         if (ProofDocumentText.HoldsAbsolutePath(message))
             Add(found, MESSAGE_PATH, $"{path} names a path of a machine");

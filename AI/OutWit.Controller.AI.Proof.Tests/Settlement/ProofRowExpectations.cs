@@ -14,23 +14,26 @@ internal static class ProofRowExpectations
     #region Constants
 
     /// <summary>
-    /// The rows, first rule to last. <c>Answer</c> names the answer the verdict comes from
-    /// (<c>first</c>, <c>recheck</c>, <c>dispute</c>); <c>Process</c> the one whose process ended as
-    /// the row says; <c>Recheck</c> the re-check's result (<c>=dispute</c>: agree when the dispute
-    /// round gave the first verdict).
+    /// The rows, first rule to last. <c>Answer</c> names the answer the row is written from
+    /// (<c>first</c>, <c>recheck</c>, <c>dispute</c>; <c>=dispute</c>: the first one when it is the dispute round's);
+    /// <c>Recheck</c> the re-check's result (<c>=dispute</c>: agree when neither the re-check nor the dispute round
+    /// says otherwise than the first answer; <c>=answered</c>: agree when there was a re-check and either round
+    /// brought an answer); <c>Copies</c> the rounds whose answers the row rests on.
     /// </summary>
     private static readonly Rule[] RULES =
     [
         new("refused by the set", When: state => state.Status == "refused", Status: "refused", Assurance: "complete"),
         new("no node answered", When: state => state.Status != "ok" || state.First is null, Status: "no_result", Assurance: "partial"),
-        new("not re-checked", When: state => state.Recheck is null, Answer: "first", Process: "first", SettledBy: "one_copy", Copies: "first"),
-        new("the re-check agreed", When: state => state.Recheck!.Verdict == state.First!.Verdict, Answer: "first", Process: "first", SettledBy: "copies", Recheck: "agree",
-            Copies: "first+recheck"),
-        new("the re-check settled another verdict", When: state => state.Recheck!.Verdict is not ("" or "accepted"), Answer: "recheck", Process: "recheck", SettledBy: "copies",
-            Recheck: "disagree", Copies: "recheck"),
-        new("the dispute stands", When: state => state.Dispute is null || state.Dispute.Dispute != "resolved", Status: "disputed", Assurance: "disputed", SettledBy: "dispute",
-            Recheck: "disputed"),
-        new("the dispute round settled", When: _ => true, Answer: "dispute", Process: "dispute-or-first", SettledBy: "dispute", Recheck: "=dispute", Copies: "dispute")
+        new("two of three machines settled it", When: state => state.Dispute?.Dispute == "resolved", Answer: "=dispute", SettledBy: "dispute", Recheck: "=dispute", Copies: "dispute"),
+        new("the re-check's two machines agreed", When: state => state.Dispute is null && Of(state.Recheck) == (state.First!.Verdict, 2), Answer: "first", SettledBy: "copies",
+            Recheck: "agree", Copies: "first+recheck"),
+        new("the re-check's two machines settled another verdict", When: state => state.Dispute is null && state.First!.Verdict != "accepted" && Of(state.Recheck) is (not ("" or "accepted"), 2), Answer: "recheck",
+            SettledBy: "copies", Recheck: "disagree", Copies: "recheck"),
+        new("an answer contradicts another", When: state => state.First!.Verdict == "" || Other(state.First, state.Recheck) || Other(state.First, state.Dispute), Status: "disputed",
+            Assurance: "disputed", SettledBy: "dispute", Recheck: "disputed"),
+        new("the repair round's two machines agreed", When: state => state.Dispute is null && state.Recheck is null && state.First!.Machines == 2, Answer: "first", SettledBy: "copies",
+            Copies: "first"),
+        new("nothing contradicts the one answer", When: _ => true, Answer: "first", SettledBy: "one_copy", Recheck: "=answered", Copies: "first+recheck+dispute")
     ];
 
     /// <summary>The verdicts a label is held to: the settled mathematical ones.</summary>
@@ -49,21 +52,27 @@ internal static class ProofRowExpectations
         if (rule.Answer.Length == 0)
             return (Unanswered(state, rule), rule.Name);
 
-        var answer = rule.Answer switch { "first" => state.First!, "recheck" => state.Recheck!, _ => state.Dispute! };
+        var first = state.First!;
+        var source = rule.Answer != "=dispute" ? rule.Answer : state.Dispute!.Verdict == first.Verdict ? "first" : "dispute";
+        var answer = source switch { "first" => first, "recheck" => state.Recheck!, _ => state.Dispute! };
         var verdict = answer.Verdict;
-        var process = rule.Process == "dispute-or-first" && verdict == state.First!.Verdict ? state.First! : answer;
         var accepted = verdict == "accepted";
         var confirmation = accepted ? state.Confirmation ?? new ProofRowConfirmationData { Result = "unavailable" } : null;
         var bound = state.Binding == "bound";
-        var other = state.Recheck is null ? null : state.Recheck.Verdict.Length > 0 ? state.Recheck.Verdict : verdict;
+        var recheck = state.Recheck is null ? null : rule.Recheck switch
+        {
+            "=dispute" => verdict == first.Verdict && !(state.Recheck.Verdict != "" && state.Recheck.Verdict != first.Verdict) ? "agree" : "disagree",
+            "=answered" => state.Recheck.Copies + (state.Dispute?.Copies ?? 0) > 0 ? "agree" : null,
+            _ => rule.Recheck
+        };
 
         var expected = new ProofRowSettlementData
         {
             Status = "ok",
             Code = "",
             Verdict = verdict,
-            Execution = process.Execution,
-            Path = process.Path,
+            Execution = answer.Execution,
+            Path = answer.Path,
             ConfirmationResult = confirmation?.Result ?? "none",
             ConfirmationScope = "artifact",
             ConfirmationCode = confirmation?.Result == "refused" ? confirmation.Code : "",
@@ -71,19 +80,20 @@ internal static class ProofRowExpectations
             ConfirmationMachines = confirmation?.Machines ?? 0,
             ConfirmationSettledBy = confirmation?.SettledBy ?? "",
             Counted = !accepted ? "none" : confirmation!.Result == "confirmed" ? "verified" : "unverified",
-            RecheckResult = rule.Recheck == "=dispute" ? state.Recheck!.Verdict == "" && verdict == state.First!.Verdict ? "agree" : "disagree" : rule.Recheck.Length == 0 ? null : rule.Recheck,
-            RecheckVerdict = state.Recheck is null ? null : verdict,
-            Copies = rule.Copies switch { "first" => state.First!.Copies, "first+recheck" => state.First!.Copies + state.Recheck!.Copies, "recheck" => state.Recheck!.Copies, _ => state.Dispute!.Copies },
+            RecheckResult = recheck,
+            RecheckVerdict = recheck is null ? null : verdict,
+            Copies = rule.Copies.Split('+').Sum(round => round switch { "first" => first.Copies, "recheck" => state.Recheck?.Copies ?? 0, _ => state.Dispute?.Copies ?? 0 }),
             SettledBy = rule.SettledBy,
             Assurance = accepted
                 ? confirmation!.Result == "disputed" ? "disputed" : confirmation.Result == "confirmed" && confirmation.SettledBy is "copies" or "dispute" && bound ? "complete" : "partial"
-                : state.Recheck is not null && bound ? "complete" : "partial",
+                : rule.SettledBy != "one_copy" && bound ? "complete" : "partial",
             ExpectedAgreement = state.Expected is "accepted" or "not_accepted" && MATHEMATICAL.Contains(verdict)
                 ? (verdict == "accepted") == (state.Expected == "accepted") ? "agree" : "disagree"
                 : "n/a",
-            HeartbeatsKept = process.Execution == "completed",
-            Flip = other is not null && other != state.First!.Verdict && (other == "budget" || state.First!.Verdict == "budget"),
-            Alarms = accepted && confirmation!.Result == "refused" ? ["accepted_confirmation_refused"] : []
+            HeartbeatsKept = answer.Execution == "completed",
+            Flip = state.Flip,
+            Alarms = accepted && confirmation!.Result == "refused" ? ["accepted_confirmation_refused"] : [],
+            Answer = source
         };
 
         return (expected, rule.Name);
@@ -92,6 +102,17 @@ internal static class ProofRowExpectations
     #endregion
 
     #region Tools
+
+    private static (string Verdict, int Machines) Of(ProofRowAnswerData? answer)
+    {
+        return (answer?.Verdict ?? "", answer?.Machines ?? 0);
+    }
+
+    /// <summary>Whether a round brought answers that say something else than the first one.</summary>
+    private static bool Other(ProofRowAnswerData first, ProofRowAnswerData? round)
+    {
+        return round is { Copies: > 0 } && round.Verdict != first.Verdict;
+    }
 
     private static ProofRowSettlementData Unanswered(ProofRowStateData state, Rule rule)
     {
@@ -107,8 +128,8 @@ internal static class ProofRowExpectations
             ConfirmationScope = "artifact",
             ConfirmationCode = "",
             Counted = "none",
-            RecheckResult = disputed ? "disputed" : null,
-            RecheckVerdict = disputed ? "none" : null,
+            RecheckResult = disputed && state.Recheck is not null ? "disputed" : null,
+            RecheckVerdict = disputed && state.Recheck is not null ? "none" : null,
             SettledBy = rule.SettledBy,
             Assurance = rule.Assurance,
             ExpectedAgreement = "n/a"
@@ -126,7 +147,6 @@ internal static class ProofRowExpectations
         string Status = "ok",
         string Assurance = "",
         string Answer = "",
-        string Process = "",
         string SettledBy = "",
         string Recheck = "",
         string Copies = "");

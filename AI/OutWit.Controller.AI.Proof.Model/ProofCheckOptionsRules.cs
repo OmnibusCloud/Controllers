@@ -28,7 +28,7 @@ public static class ProofCheckOptionsRules
     /// <summary><c>confirm_rate</c> of a new instance: every accepted item, when <c>confirm</c> is <c>sample</c> and nothing else is said.</summary>
     public const double DEFAULT_CONFIRM_RATE = 1;
 
-    /// <summary><c>recheck_rate</c> of a new instance: one settled non-accepted item in fifty, at least 50 a job.</summary>
+    /// <summary><c>recheck_rate</c> of a new instance: one item in fifty of those settled on one machine's word, accepted ones and others apart, at least 50 a job of each.</summary>
     public const double DEFAULT_RECHECK_RATE = 0.02;
 
     /// <summary>The least share (<c>confirm_rate</c>, <c>recheck_rate</c>).</summary>

@@ -92,16 +92,23 @@
       "none": 4
     },
     "rechecks": {
-      "agree": 1,
+      "agree": 4,
       "disagree": 0,
       "disputed": 0
     },
     "sampled": [
-      2
+      2,
+      3,
+      4
     ],
+    "sampled_accepted": [
+      0
+    ],
+    "shared_exports": [],
+    "sample_seed": "20de8ba33b63115e0f6afb9639832b4bd6a4b9dcd89ce3e49ad6eab34324b3c2",
     "assurance": {
-      "complete": 3,
-      "partial": 2,
+      "complete": 5,
+      "partial": 0,
       "disputed": 0
     },
     "axiom_sets": [
@@ -147,10 +154,16 @@
       "agree": 0,
       "disagree": 0,
       "n/a": 5
+    },
+    "bytes_moved": {
+      "packages": 3712,
+      "results": 4981,
+      "exports_uploaded": 16400000,
+      "exports_downloaded": 20000000
     }
   },
   "replay": null,
   "messages": [
-    "A confirmation judged the returned export against the challenge\u0027s export on machines other than the one that checked the item; it did not elaborate the submitted text again, so it does not show that the export was made from that text."
+    "A confirmation judged the returned export against the challenge\u0027s export on two machines, at least one of them another than the one that checked the item; it did not elaborate the submitted text again, so it does not show that the export was made from that text."
   ]
 }

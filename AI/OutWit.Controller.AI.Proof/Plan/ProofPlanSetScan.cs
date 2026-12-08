@@ -43,10 +43,11 @@ internal sealed class ProofPlanSetScan
     /// <param name="path">The set's local file.</param>
     /// <param name="cancellation">The job's cancellation, looked at before every row.</param>
     /// <param name="taken">Told of every taken row, in the set's order; null to count only.</param>
+    /// <param name="refused">Told of every refused row, in the set's order among the taken ones; null to count only.</param>
     /// <returns>What the set came to.</returns>
     /// <exception cref="IOException">The file could not be read.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
-    public static ProofPlanSetScan Read(string path, CancellationToken cancellation = default, Action<ProofItemSetRow>? taken = null)
+    public static ProofPlanSetScan Read(string path, CancellationToken cancellation = default, Action<ProofItemSetRow>? taken = null, Action<ProofItemSetRow>? refused = null)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_BYTES, FileOptions.SequentialScan);
         using var reader = new ProofItemSetReader(stream, ProofProfilePins.MANIFEST_SHA256);
@@ -55,7 +56,10 @@ internal sealed class ProofPlanSetScan
         {
             cancellation.ThrowIfCancellationRequested();
             if (!row.IsAccepted)
+            {
+                refused?.Invoke(row);
                 continue;
+            }
 
             scan.m_keys.Add(UInt128.Parse(row.Key.AsSpan(0, KEY_DIGITS), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
             taken?.Invoke(row);

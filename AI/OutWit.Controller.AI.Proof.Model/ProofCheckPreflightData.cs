@@ -184,15 +184,15 @@ public sealed partial class ProofCheckPreflightData : ModelBase
     [MemoryPackOrder(16)]
     public double ConfirmRate { get; set; }
 
-    /// <summary>The share of settled non-accepted items checked again.</summary>
+    /// <summary>The share of the items settled on one machine's word checked again, accepted ones and others apart.</summary>
     [ToString]
     [MemoryPackOrder(17)]
     public double RecheckRate { get; set; }
 
     /// <summary>
-    /// Taken items times the hard cap: a nominal bound of the candidates' own budgets only, not an estimate
-    /// of the job's time; it leaves out the profile's fetch, the challenge exports, retries, confirmations
-    /// and disputes.
+    /// The taken items and, twice each, the most items the samples check again, times the hard cap: a nominal bound
+    /// of the candidates' own budgets only, not an estimate of the job's time; it leaves out the profile's fetch, the
+    /// challenge exports, retries, the accepted items re-checked for an export they share, confirmations and disputes.
     /// </summary>
     [ToString]
     [MemoryPackOrder(18)]

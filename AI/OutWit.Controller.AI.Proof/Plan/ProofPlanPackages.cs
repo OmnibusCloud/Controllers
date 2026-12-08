@@ -1,3 +1,5 @@
+using OutWit.Controller.AI.Proof.Delivery;
+
 namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
@@ -32,7 +34,7 @@ internal sealed class ProofPlanPackages
     #region Constants
 
     /// <summary>The most items of a package: what a node takes.</summary>
-    public const int MAX_ITEMS = ProofPlanChecks.MAX_PACKAGE;
+    public const int MAX_ITEMS = ProofPackageCodec.MAX_ENTRIES;
 
     /// <summary>The fewest items of a package, while there are that many.</summary>
     public const int LEAST_ITEMS = 64;

@@ -95,7 +95,7 @@ public static class ProofResultWords
     /// <summary>Verification: an accepted item's export judged against its challenge's export.</summary>
     public const string CONFIRM = "confirm";
 
-    /// <summary>Verification: a settled non-accepted item checked again.</summary>
+    /// <summary>Verification: an item settled on one machine's word checked again.</summary>
     public const string RECHECK = "recheck";
 
     /// <summary>Verification: the challenge elaborated and exported.</summary>

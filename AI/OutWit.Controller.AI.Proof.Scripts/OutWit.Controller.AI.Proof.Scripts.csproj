@@ -5,7 +5,7 @@
   <PropertyGroup>
     <ControllerName>Proof</ControllerName>
     <Version>0.2.0</Version>
-    <Description>Bundled .wit scripts for the OutWit Proof controller: ProofPreflight (what an item set and a check run's options come to before anything is sent), ProofPrepareProfile (the pinned Lean and Mathlib made ready on the machines of the pool ahead of a run) and ProofRuntimeDiagnostics (what the server's controller carries and can do, and the capabilities document).</Description>
+    <Description>Bundled .wit scripts for the OutWit Proof controller: ProofRun (a set of Lean 4 proofs checked on the machines of the pool, with its documents), ProofPreflight (what an item set and a check run's options come to before anything is sent), ProofPrepareProfile (the pinned Lean and Mathlib made ready on the machines of the pool ahead of a run) and ProofRuntimeDiagnostics (what the server's controller carries and can do, and the capabilities document).</Description>
     <PackageTags>lean;lean4;proof;mathlib;scripts;witengine;witcloud;controller</PackageTags>
   </PropertyGroup>
 
@@ -13,7 +13,9 @@
        ENABLE WHEN THE CONTROLLER IS FIRST PUBLISHED TO NUGET.ORG. No version of the Proof
        controller is there: until one is, the feed these packages are restored from has no
        controller package, and a reference to a package a feed does not have breaks restore.
-       The scripts need the activities the controller has since 0.2.0 (Proof.Preflight,
+       The scripts need the activities the controller has since 0.2.0: those of a run (Proof.Begin,
+       Proof.Split, Proof.Plan, Proof.Take, Proof.Settle, Proof.Collect, Proof.Forget, Proof.CheckBatch,
+       Proof.ChallengeExport, Proof.ConfirmBatch) and those around one (Proof.Preflight,
        Proof.PlanPreparations, Proof.PrepareProfile, Proof.RuntimeDiagnostics, Proof.Capabilities).
        The lower bound is the first controller version that feed will have (the decision record: a
        lower bound no feed has is noise at every restore), which is 1.0.0 at the earliest: a product

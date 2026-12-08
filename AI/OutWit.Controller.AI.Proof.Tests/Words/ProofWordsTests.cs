@@ -39,6 +39,7 @@ public sealed class ProofWordsTests
         yield return List("confirmation_scope", ProofRunWords.CONFIRMATION_SCOPES, "artifact", "source");
         yield return List("counted", ProofRunWords.COUNTED, "verified", "unverified", "none");
         yield return List("recheck_result", ProofRunWords.RECHECKS, "agree", "disagree", "disputed");
+        yield return List("recheck_reason", ProofRunWords.RECHECK_REASONS, "sample", "shared_export");
         yield return List("expected", ProofRunWords.EXPECTED, "accepted", "not_accepted", "none");
         yield return List("expected_agreement", ProofRunWords.EXPECTED_AGREEMENTS, "agree", "disagree", "n/a");
         yield return List("settled_by", ProofRunWords.SETTLED_BY, "one_copy", "copies", "dispute");
@@ -52,7 +53,7 @@ public sealed class ProofWordsTests
             "challenge_error", "challenge_mismatch", "load_error");
         yield return List("refusal_where", ProofRunRefusals.PLACES, "precheck", "caps", "profile", "challenge", "files");
         yield return List("binding", ProofRunWords.BINDINGS, "bound", "unbound", "mixed", "none");
-        yield return List("dispute_causes", ProofRunWords.DISPUTE_CAUSES, "outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus");
+        yield return List("dispute_causes", ProofRunWords.DISPUTE_CAUSES, "outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short", "lie_in_package");
         yield return List("dispute_outcomes", ProofRunWords.DISPUTE_OUTCOMES, "resolved", "no_majority", "too_few_copies", "surplus_copies");
         yield return List("results_refused", ProofRunRefusals.RESULTS_REFUSED, "unknown_ticket", "duplicate", "unreadable", "content", "surplus", "other_package");
         yield return List("node_faults", ProofResultWords.NODE_FAULTS, "version_mismatch", "package_invalid", "ticket_invalid", "package_too_large", "package_hash_mismatch",

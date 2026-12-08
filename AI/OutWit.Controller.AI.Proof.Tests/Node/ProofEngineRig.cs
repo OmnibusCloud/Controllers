@@ -140,9 +140,26 @@ internal sealed class ProofEngineRig : IDisposable
     /// <param name="name">The script's name, without its ending.</param>
     /// <param name="parameters">The job's parameters.</param>
     /// <returns>How the job ended, and its variables.</returns>
-    public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> ScriptAsync(string name, params object[] parameters)
+    public Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> ScriptAsync(string name, params object[] parameters)
     {
-        var job = Engine.Compile(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit")));
+        return TextAsync(ScriptOf(name), parameters);
+    }
+
+    /// <summary>The text of one of the scripts the controller comes with.</summary>
+    /// <param name="name">The script's name, without its ending.</param>
+    /// <returns>The text.</returns>
+    public string ScriptOf(string name)
+    {
+        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit"));
+    }
+
+    /// <summary>Runs a script to its end.</summary>
+    /// <param name="script">Its text.</param>
+    /// <param name="parameters">The job's parameters.</param>
+    /// <returns>How the job ended, and its variables.</returns>
+    public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> TextAsync(string script, params object[] parameters)
+    {
+        var job = Engine.Compile(script);
         return (await Engine.ScheduleAndWaitAsync(job, parameters), job.Variables);
     }
 

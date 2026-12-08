@@ -45,6 +45,7 @@ public static class ProofIntegrityWriter
         var alarms = new HashSet<string>(StringComparer.Ordinal);
         Raise(alarms, ProofRunWords.LIES, ledger.Lies > 0);
         Raise(alarms, ProofRunWords.DISPUTED, tally.Disputes);
+        Raise(alarms, ProofRunWords.CHALLENGE_EXPORT_DISAGREE, ledger.ChallengeExportsDisagree);
         Raise(alarms, ProofRunWords.MACHINES_BELOW_TWO, tally.MachinesBelowTwo);
         Raise(alarms, ProofRunWords.NOT_BOUND, tally.Binding != ProofRunWords.BOUND);
         Raise(alarms, ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED, tally.AcceptedConfirmationRefused);
@@ -203,6 +204,8 @@ public static class ProofIntegrityWriter
             writer.WriteString("cause", dispute.Cause);
             writer.WriteString("outcome", dispute.Outcome);
             writer.WriteNumber("copies", dispute.Copies);
+            if (check)
+                writer.WriteString("before", dispute.Before);
             writer.WriteEndObject();
         }
 

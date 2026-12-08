@@ -40,12 +40,12 @@
     "confirm": "all",
     "confirmRate": 1,
     "recheckRate": 0.02,
-    "nominalCheckBoundSeconds": 240,
+    "nominalCheckBoundSeconds": 720,
     "packages": 1,
     "itemsPerPackage": 4,
     "messages": [
-      "The nominal bound is the taken items times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, work that is sent again, and the confirmations.",
-      "If every taken item were accepted, the run would move about 65 MB of exports to the server, which keeps them until the job's files expire, and about 80 MB from it to the machines that confirm. How many items are accepted is not known before the run.",
+      "The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.",
+      "If every taken item were accepted, the run would move about 120 MB of exports to the server, which keeps them until the job's files expire, and about 80 MB from it to the machines that confirm. How many items are accepted is not known before the run.",
       "The sizes are typical figures and not a bound: an accepted item's export is 44 MB at the median (the largest measured 255 MB) and travels as 6.8 MB, a challenge's is 20 MB and travels as 3.2 MB; work that is sent again adds to them."
     ]
   }

@@ -116,7 +116,7 @@ public sealed class ProofConfirmDrillTests
         var result = ProofConfirmRun.Run(m_set.Setup, m_set.Request("native", ProofConfirmDrillSet.Of(m_set.Native), m_set.NativeChallenge, named, ProofConfirmDrillSet.NATIVE_THEOREM));
 
         TestContext.Out.WriteLine($"the native axioms: {string.Join(", ", m_set.NativeAxioms)}; the comparator: {result.Message}");
-        Assert.That(m_set.NativeAxioms, Is.Not.Empty.And.All.Matches<string>(ProofConfirmPolicy.IsNative));
+        Assert.That(m_set.NativeAxioms, Is.Not.Empty.And.All.Matches<string>(ProofAxioms.IsNative));
         AssertRefused(result, ProofResultWords.AXIOMS_REFUSED);
     }
 

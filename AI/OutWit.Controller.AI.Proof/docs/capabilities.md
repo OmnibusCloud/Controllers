@@ -8,9 +8,9 @@ what each document means, what a lab can rely on, and when a run is alarming. Th
 this page are the contract of the documents; the capabilities document (`proof-capabilities/1`)
 states the same figures and words for a form that has no run.
 
-The documents' contracts, their writers, the job document types and what comes before a run exist: the
-scripts `ProofPreflight`, `ProofPrepareProfile` and `ProofRuntimeDiagnostics`, the last of which gives the
-capabilities document. What runs a job does not yet.
+A `check` run exists: the script `ProofRun`, and `ProofPreflight`, `ProofPrepareProfile` and
+`ProofRuntimeDiagnostics` around it, the last of which gives the capabilities document. Of `replay` the
+documents' contracts and their writers exist; what runs it does not yet.
 
 ## Contents
 
@@ -44,7 +44,7 @@ admin or own user accepted it.
 | Output | `proof-results/1` (a row an item), `proof-report/1`, `proof-integrity/1`, `proof-provenance/1` | `proof-certificate/1`, `proof-report/1`, `proof-integrity/1`, `proof-provenance/1` |
 | Profile | the pinned check profile | the revision's, made on two machines |
 | Kernels | Lean's, in the elaboration and in the comparator that confirms | Lean's in `compare`, nanoda in `kernel` |
-| Settled by | one copy, a confirmation of two, a sampled re-check of two, a dispute round of three | two copies a verification, a dispute round of three |
+| Settled by | one copy, a confirmation of two, a re-check of two (sampled, or for an export two rows share), a dispute round of three | two copies a verification, a dispute round of three |
 | Platforms | `win-x64`, `linux-x64`, `osx-arm64` | the same |
 
 ## 3. The options
@@ -74,8 +74,9 @@ admin or own user accepted it.
 
 An empty list of permitted axioms permits none; `sorryAx` is refused whatever the list names, and
 a native-evaluation axiom is permitted only by `allow_native`. A share of 0 is a value of its own:
-`recheck_rate` 0 samples nothing; any other rate samples at least 50 rows a job (all, when fewer are
-eligible). A replay's caps at 0 are computed from the export's size, per verification (section 5).
+`recheck_rate` 0 samples nothing; any other rate samples at least 50 rows a job of the accepted
+rows on one machine's word and as many of the others (all, when fewer are eligible); 1 checks every
+such row again. An accepted row whose export another row has as well is checked again at any rate. A replay's caps at 0 are computed from the export's size, per verification (section 5).
 The export form takes `stages: full` only; the compiled form any. No option chooses a kernel or a
 sandbox.
 
@@ -137,7 +138,7 @@ Every closed list of words the documents are written with is in the capabilities
 | `challenge_sources` | who the job says wrote a challenge |
 | `statuses`, `verdicts`, `row_executions`, `paths` | a check row |
 | `confirmations`, `confirmation_codes`, `confirmation_scopes`, `counted` | a check row's confirmation and what a metric counts |
-| `rechecks`, `expected`, `expected_agreements` | a check row's re-check and label |
+| `rechecks`, `recheck_reasons`, `expected`, `expected_agreements` | a check row's re-check, why it was re-checked, and its label |
 | `settled_by` | how an answer was settled |
 | `error_kinds` | the class of a check row's first error |
 | `export_refused` | the structural pre-check's refusals |

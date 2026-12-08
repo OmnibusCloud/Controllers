@@ -109,7 +109,7 @@ public sealed class ProofChallengeExportPolicyTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ProofConfirmPolicy.IsNative(axiom), Is.True);
+            Assert.That(ProofAxioms.IsNative(axiom), Is.True);
             Assert.That(named.Axioms, Is.EqualTo(ProofConfirmPolicy.STANDARD.Axioms), "naming it permits nothing");
             Assert.That(allowed.Axioms, Is.EqualTo(ProofConfirmPolicy.STANDARD.Axioms), "the job's leave is not the comparator's");
             Assert.That(ProofConfirmRun.Configuration(Request(allowed)), Does.Not.Contain(axiom));
@@ -122,7 +122,7 @@ public sealed class ProofChallengeExportPolicyTests
     [TestCase("Acme._native_like.ax")]
     public void AnotherAxiomIsNotANativeOneTest(string axiom)
     {
-        Assert.That(ProofConfirmPolicy.IsNative(axiom), Is.False);
+        Assert.That(ProofAxioms.IsNative(axiom), Is.False);
     }
 
     [Test]

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
+using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Model.Writing;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
@@ -36,6 +37,7 @@ public sealed class ProofSchemaWordsTests
         ("proof-results.schema.json", "properties.confirmation.properties.code", ProofRunWords.CONFIRMATION_CODES, true),
         ("proof-results.schema.json", "properties.confirmation.properties.settled_by", ProofRunWords.SETTLED_BY, true),
         ("proof-results.schema.json", "properties.counted", ProofRunWords.COUNTED, false),
+        ("proof-results.schema.json", "properties.recheck.properties.reason", ProofRunWords.RECHECK_REASONS, false),
         ("proof-results.schema.json", "properties.recheck.properties.result", ProofRunWords.RECHECKS, false),
         ("proof-results.schema.json", "properties.recheck.properties.verdict", ProofResultWords.VERDICTS, false),
         ("proof-results.schema.json", "properties.settled_by", ProofRunWords.SETTLED_BY, true),
@@ -80,6 +82,7 @@ public sealed class ProofSchemaWordsTests
         ("proof-integrity.schema.json", "properties.disputes.items.properties.verification", ProofResultWords.VERIFICATIONS, false),
         ("proof-integrity.schema.json", "properties.disputes.items.properties.cause", ProofRunWords.DISPUTE_CAUSES, false),
         ("proof-integrity.schema.json", "properties.disputes.items.properties.outcome", ProofRunWords.DISPUTE_OUTCOMES, false),
+        ("proof-integrity.schema.json", "properties.disputes.items.properties.before", [ProofResultWords.ACCEPTED, .. ProofSample.ELIGIBLE], true),
         ("proof-integrity.schema.json", "properties.alarms.items", ProofRunWords.ALARMS, false),
         ("proof-provenance.schema.json", "properties.sandboxes.items", ProofResultWords.SANDBOXES, false),
         ("proof-capabilities.schema.json", "properties.platforms.items", ProofDocumentWords.PLATFORMS, false),

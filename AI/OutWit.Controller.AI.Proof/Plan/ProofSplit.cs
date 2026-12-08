@@ -1,4 +1,4 @@
-using OutWit.Controller.AI.Proof.Delivery;
+using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.ItemSet;
 using OutWit.Engine.Interfaces;
@@ -48,21 +48,12 @@ internal sealed class ProofSplit
     {
         ProofPlanOptions.EnsureRunnable(options);
 
-        using var spool = new ProofItemSpool(folder);
+        using var spool = new ProofEntrySpool<ProofItemData>(folder);
         var summary = ProofPlanSetScan.Read(path, cancellation, row => spool.Append(row.Item!)).Summary;
         if (summary.Rows == 0)
             throw new InvalidOperationException(EMPTY);
 
-        var resolved = ProofCheckOptionsRules.Resolve(options);
-        var plan = ProofPlanPackages.Of(spool.Count);
-        var packages = new List<ProofBatchData>(plan.Count);
-        for (var package = 0; package < plan.Count; package++)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            var items = plan.ItemsOf(package).Select(spool.Read).ToList();
-            packages.Add(await ProofPackages.PublishAsync(blobs, folder, ProofPackageKind.Items, ProofResultWords.CHECK, items, item => item.Index, resolved).ConfigureAwait(false));
-        }
-
+        var packages = await ProofDealtPackages.PublishAsync(spool, ProofFanOut.ITEMS, item => item.Index, ProofCheckOptionsRules.Resolve(options), blobs, folder, cancellation).ConfigureAwait(false);
         return new ProofSplit(summary, packages);
     }
 

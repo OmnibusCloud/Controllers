@@ -9,8 +9,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
 /// The data of the documents' examples and of the writers' tests: a small check run (an accepted,
-/// confirmed item; a refused one; a rejection the re-check agreed with; a budget reached; an axiom
-/// refused), the check profile, and what the controller states for the capabilities. Values a kit
+/// confirmed item; a refused one; a rejection, a budget reached and an axiom refused, which the
+/// re-checks agreed with), the check profile, and what the controller states for the capabilities. Values a kit
 /// or the profile pins in this repository are theirs (PFR's export, Lean's archive, Mathlib's
 /// commit); every other digest is the SHA-256 of a label, made for the example.
 /// </summary>
@@ -71,10 +71,12 @@ internal static class ProofDocumentSamples
             {
                 Index = 0,
                 Id = "numina-04217",
+                Sample = ProofSample.RECHECK_ACCEPTED,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
                     First = Answer(ProofResultWords.ACCEPTED, ProofResultWords.POOL),
+                    Recheck = Answer(ProofResultWords.ACCEPTED, ProofResultWords.POOL, 2),
                     Confirmation = new ProofRowConfirmationData { Result = ProofRunWords.CONFIRMED, SettledBy = ProofRunWords.COPIES, Copies = 2, Machines = 2 },
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
@@ -97,12 +99,12 @@ internal static class ProofDocumentSamples
                 Index = 2,
                 Id = "minif2f-amc12a-2002-p6",
                 Tags = "minif2f/test",
-                Sampled = true,
+                Sample = ProofSample.RECHECK,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
                     First = Answer(ProofResultWords.REJECTED, ProofResultWords.FRESH),
-                    Recheck = new ProofRowAnswerData { Verdict = ProofResultWords.REJECTED, Execution = ProofResultWords.COMPLETED, Path = ProofResultWords.FRESH, Copies = 2, Machines = 2 },
+                    Recheck = Answer(ProofResultWords.REJECTED, ProofResultWords.FRESH, 2),
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
                 },
@@ -112,10 +114,12 @@ internal static class ProofDocumentSamples
             {
                 Index = 3,
                 Id = "numina-11208",
+                Sample = ProofSample.RECHECK,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
                     First = Answer(ProofResultWords.BUDGET, ProofResultWords.POOL),
+                    Recheck = Answer(ProofResultWords.BUDGET, ProofResultWords.POOL, 2),
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
                 },
@@ -125,10 +129,12 @@ internal static class ProofDocumentSamples
             {
                 Index = 4,
                 Id = "native-gcd",
+                Sample = ProofSample.RECHECK,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
                     First = Answer(ProofResultWords.AXIOMS_REFUSED, ProofResultWords.POOL),
+                    Recheck = Answer(ProofResultWords.AXIOMS_REFUSED, ProofResultWords.POOL, 2),
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
                 },
@@ -153,19 +159,25 @@ internal static class ProofDocumentSamples
         };
     }
 
-    /// <summary>The check run's ledger: one fan-out of four packages, the confirmation's and the re-check's.</summary>
+    /// <summary>The check run's samples and the bytes it moved.</summary>
+    public static ProofCheckRunData CheckRun()
+    {
+        return new ProofCheckRunData { SampleSeed = Digest("numina sample seed"), PackageBytes = 3_712, ResultBytes = 4_981, UploadedBytes = 16_400_000, DownloadedBytes = 20_000_000 };
+    }
+
+    /// <summary>The check run's ledger: the items, the three re-checks, and the challenge's export and the confirmation of the accepted item, each answered by every machine that was asked.</summary>
     public static ProofIntegrityData CheckLedger()
     {
         return new ProofIntegrityData
         {
-            CopiesMade = 8,
-            Compared = 2,
-            Agreements = 2,
+            CopiesMade = 15,
+            Compared = 5,
+            Agreements = 5,
             ResultsBound = 8,
             FanOuts =
             [
-                new ProofFanOutData { Round = ProofRunWords.MAIN, Packages = 1, Copies = 1, Selected = 1, Complete = 1 },
-                new ProofFanOutData { Round = ProofRunWords.MAIN, Packages = 2, Copies = 2, Selected = 2, Complete = 2 }
+                FanOut(ProofRunWords.MAIN, 1, 1), FanOut(ProofRunWords.REPAIR, 2, 0), FanOut(ProofRunWords.MAIN, 2, 1), FanOut(ProofRunWords.DISPUTE, 3, 0),
+                FanOut(ProofRunWords.MAIN, 3, 1), FanOut(ProofRunWords.MAIN, 2, 1), FanOut(ProofRunWords.DISPUTE, 3, 0)
             ]
         };
     }
@@ -261,9 +273,15 @@ internal static class ProofDocumentSamples
 
     #region Tools
 
-    private static ProofRowAnswerData Answer(string verdict, string path)
+    /// <summary>A settled answer of as many machines as copies.</summary>
+    public static ProofRowAnswerData Answer(string verdict, string path, int copies = 1)
     {
-        return new ProofRowAnswerData { Verdict = verdict, Execution = ProofResultWords.COMPLETED, Path = path, Copies = 1, Machines = 1 };
+        return new ProofRowAnswerData { Verdict = verdict, Execution = ProofResultWords.COMPLETED, Path = path, Copies = copies, Machines = copies };
+    }
+
+    private static ProofFanOutData FanOut(string round, int copies, int packages)
+    {
+        return new ProofFanOutData { Round = round, Copies = copies, Packages = packages, Selected = packages, Complete = packages };
     }
 
     private static ProofResultData Row(int index, string id, string verdict, string path, List<string> axioms, long? heartbeats, string? export)
@@ -283,7 +301,8 @@ internal static class ProofDocumentSamples
         };
     }
 
-    private static ProofResultData Rejected()
+    /// <summary>The node's row of a rejected item, as the contract's example has it.</summary>
+    public static ProofResultData Rejected()
     {
         var row = Row(2, "minif2f-amc12a-2002-p6", ProofResultWords.REJECTED, ProofResultWords.FRESH, [], 121_044, null);
         row.Error = new ProofErrorData { Line = 2, Column = 2, Message = "linarith failed to find a contradiction" };

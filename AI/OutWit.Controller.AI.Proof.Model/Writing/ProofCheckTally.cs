@@ -27,6 +27,10 @@ public sealed class ProofCheckTally
     private readonly Dictionary<string, (List<string> Axioms, int Count)> m_axiomSets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<long>> m_heartbeats = new(StringComparer.Ordinal);
     private readonly List<int> m_sampled = [];
+
+    private readonly List<int> m_sampledAccepted = [];
+
+    private readonly List<int> m_shared = [];
     private readonly List<int> m_flips = [];
 
     private int m_bound;
@@ -62,8 +66,13 @@ public sealed class ProofCheckTally
         if (settled.RecheckResult is { } recheck)
             Count(m_rechecks, recheck);
 
-        if (row.Sampled)
+        if (row.Sample == ProofSample.RECHECK)
             m_sampled.Add(row.Index);
+        else if (row.Sample == ProofSample.RECHECK_ACCEPTED)
+            m_sampledAccepted.Add(row.Index);
+
+        if (row.SharedExport)
+            m_shared.Add(row.Index);
 
         if (settled.Flip)
             m_flips.Add(row.Index);
@@ -104,11 +113,11 @@ public sealed class ProofCheckTally
         if (settled.Status == ProofRunWords.OK && settled.SettledBy == ProofRunWords.ONE_COPY)
             OneCopy++;
 
-        if (settled.Status == ProofRunWords.OK && settled.SettledBy == ProofRunWords.DISPUTE)
-            Count(m_disputeOutcomes, ProofRunWords.RESOLVED);
-
+        // A row three more machines did not settle can still keep the answer it had: the round is counted by its own outcome.
         if (settled.Status == ProofRunWords.DISPUTED)
             Count(m_disputeOutcomes, settled.Code);
+        else if (settled.Status == ProofRunWords.OK && row.State.Dispute?.Dispute is { Length: > 0 } outcome)
+            Count(m_disputeOutcomes, outcome);
 
         if (settled.Status == ProofRunWords.NO_RESULT)
             Count(m_noResultByCode, settled.Code);
@@ -121,7 +130,10 @@ public sealed class ProofCheckTally
             if (settled.ConfirmationResult != ProofRunWords.CONFIRMED)
                 FullyConfirmed = false;
 
-            if (settled.ConfirmationResult != ProofRunWords.NOT_ASKED && settled.ConfirmationMachines < 2)
+            // A native row is asked of nobody: that is what its run allowed, not a machine that is missing.
+            if (axioms.Any(ProofAxioms.IsNative))
+                NativeAccepted = true;
+            else if (settled.ConfirmationResult != ProofRunWords.NOT_ASKED && settled.ConfirmationMachines < ProofRowSettlement.MACHINES)
                 MachinesBelowTwo = true;
         }
 
@@ -200,8 +212,14 @@ public sealed class ProofCheckTally
     /// <summary>Each set of axioms among the accepted rows, with its count, in the order first met.</summary>
     public IEnumerable<(IReadOnlyList<string> Axioms, int Count)> AxiomSets => m_axiomSets.Values.Select(set => ((IReadOnlyList<string>)set.Axioms, set.Count));
 
-    /// <summary>The indices the re-check sample chose, in order.</summary>
+    /// <summary>The indices the sample of re-checks of the rows that are no acceptance chose, in order.</summary>
     public IReadOnlyList<int> Sampled => m_sampled;
+
+    /// <summary>The indices the sample of re-checks of the accepted rows chose, in order.</summary>
+    public IReadOnlyList<int> SampledAccepted => m_sampledAccepted;
+
+    /// <summary>The indices of the accepted rows re-checked because another row's settled export is theirs, beside the samples, in order.</summary>
+    public IReadOnlyList<int> SharedExports => m_shared;
 
     /// <summary>The indices of the rows whose answers fell on either side of the budget.</summary>
     public IReadOnlyList<int> Flips => m_flips;
@@ -212,8 +230,11 @@ public sealed class ProofCheckTally
     /// <summary>Whether every accepted row was confirmed (true when none was accepted).</summary>
     public bool FullyConfirmed { get; private set; } = true;
 
-    /// <summary>Whether an accepted row whose confirmation was asked rests on fewer than two machines.</summary>
+    /// <summary>Whether an accepted row that is to be confirmed rests on fewer than two machines; a row that rests on a native evaluation is never to be.</summary>
     public bool MachinesBelowTwo { get; private set; }
+
+    /// <summary>Whether an accepted row rests on a native evaluation.</summary>
+    public bool NativeAccepted { get; private set; }
 
     /// <summary>Whether a row is accepted with its confirmation refused.</summary>
     public bool AcceptedConfirmationRefused { get; private set; }

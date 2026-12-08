@@ -6,8 +6,8 @@ namespace OutWit.Controller.AI.Proof.Model.Writing;
 
 /// <summary>
 /// One dispute of a run, as the integrity document records it: what it was about (a verification of a
-/// <c>replay</c>, the index of a <c>check</c> row), why it went to three more machines, how it ended
-/// and how many copies it had.
+/// <c>replay</c>, the index of a <c>check</c> row), why it went to three more machines, how it ended,
+/// how many copies it had and, of a <c>check</c> row, the verdict it stood on before.
 /// </summary>
 public sealed class ProofDisputeData : ModelBase
 {
@@ -26,7 +26,8 @@ public sealed class ProofDisputeData : ModelBase
                && Index.Is(other.Index)
                && Cause.Is(other.Cause)
                && Outcome.Is(other.Outcome)
-               && Copies.Is(other.Copies);
+               && Copies.Is(other.Copies)
+               && Before.Is(other.Before);
     }
 
     /// <summary>Deep copy.</summary>
@@ -39,7 +40,8 @@ public sealed class ProofDisputeData : ModelBase
             Index = Index,
             Cause = Cause,
             Outcome = Outcome,
-            Copies = Copies
+            Copies = Copies,
+            Before = Before
         };
     }
 
@@ -66,6 +68,14 @@ public sealed class ProofDisputeData : ModelBase
     /// <summary><c>copies</c>: the copies it had, every round together.</summary>
     [ToString]
     public int Copies { get; set; }
+
+    /// <summary>
+    /// <c>before</c>: of a <c>check</c> row, the verdict of the one machine's answer the row stood on before the round,
+    /// which is what decided the sample that could choose it; empty when no answer stood (the first ones differed, were
+    /// too few or too many), and in a <c>replay</c>.
+    /// </summary>
+    [ToString]
+    public string Before { get; set; } = "";
 
     #endregion
 }

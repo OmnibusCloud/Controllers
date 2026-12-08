@@ -93,8 +93,10 @@ public sealed partial class ProofProfileData : ModelBase
     public int MachinesAgreed { get; set; }
 
     /// <summary>
-    /// <c>reproduced_from_source</c>: the build server rebuilt the revision from source and found every
-    /// compiled file of the cache to the byte.
+    /// <c>reproduced_from_source</c>: the build server built the revision again from source with the profile's Lean
+    /// and found the compared files the same bytes: the <c>.olean</c>, <c>.olean.server</c>, <c>.olean.private</c>,
+    /// <c>.ilean</c> and <c>.ir</c> files of every module. The <c>.ir.sig</c> files, which the manifest lists as well,
+    /// are not compared.
     /// </summary>
     [ToString]
     [MemoryPackOrder(7)]

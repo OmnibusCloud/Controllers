@@ -12,7 +12,7 @@
     "status": {
       "type": "string",
       "enum": ["ok", "refused", "no_result", "disputed"],
-      "description": "ok: a settled answer. refused: the set's reader or the sanitizer refused the item, and no node saw it. no_result: no node answered, after the repair round either. disputed: the copies of a re-check disagreed and three more machines did not settle it."
+      "description": "ok: a settled answer. refused: the set's reader or the sanitizer refused the item, and no node saw it. no_result: no node answered, after the repair round either. disputed: the machines' answers contradict each other and three more did not settle it."
     },
     "code": {
       "type": "string",
@@ -73,7 +73,7 @@
     "heartbeats": {
       "type": ["integer", "null"],
       "minimum": 0,
-      "description": "The declaration's heartbeats, comparable only between rows of one path; null when nobody measured them."
+      "description": "The declaration's heartbeats in the unit of the option max_heartbeats (a thousand of Lean's counter), rounded up; comparable only between rows of one path; null when nobody measured them."
     },
     "path": {
       "type": "string",
@@ -83,18 +83,18 @@
     "export_sha256": {
       "type": ["string", "null"],
       "pattern": "^[0-9a-f]{64}$",
-      "description": "accepted: the SHA-256 of the declaration's export the confirmations judged (the same bytes on every platform); null otherwise."
+      "description": "accepted: the SHA-256 of the declaration's export the confirmations judged (the same bytes on every platform); null for an accepted row whose export could not be made, which nobody confirmed, and for any other row."
     },
     "confirmation": {
       "type": "object",
-      "description": "What machines other than the one that checked the item said of its returned export. confirmed means the returned export was judged against the challenge's export and accepted, not that it was made from the submitted text (scope artifact).",
+      "description": "What two machines, at least one of them another than the one that checked the item, said of its returned export. confirmed means the returned export was judged against the challenge's export and accepted, not that it was made from the submitted text (scope artifact).",
       "required": ["result", "scope", "code", "copies", "machines", "settled_by"],
       "additionalProperties": false,
       "properties": {
         "result": {
           "type": "string",
           "enum": ["confirmed", "refused", "disputed", "unavailable", "not_asked", "none"],
-          "description": "not_asked: confirm sample left the row out. none: a row that is not accepted."
+          "description": "confirmed, refused: what two machines said. disputed: the machines contradict each other. unavailable: two machines did not say the same, or nobody could be asked (the row rests on a native evaluation, which no kernel checks; its export could not be made; or the machines did not agree on the challenge's export). not_asked: confirm sample left the row out. none: a row that is not accepted."
         },
         "scope": {
           "type": "string",
@@ -129,10 +129,11 @@
     },
     "recheck": {
       "type": ["object", "null"],
-      "description": "The row's re-check, when the sample chose a settled non-accepted row: two copies elaborated it again. A re-check that settles accepted against the first verdict went to the dispute round, whose package also confirmed the accepted export. null when the row was not re-checked.",
-      "required": ["result", "verdict", "copies", "machines"],
+      "description": "The row's re-check: two machines elaborated again a row that stood on one machine's word, because a sample chose it (the accepted rows and the others are sampled apart) or because it was accepted with an export another row's settled answer has as well, and the two rows are not one solution under one challenge key. An acceptance they found against the first verdict, and a first acceptance they did not repeat, went to three more machines; a row those settled accepted was confirmed as any other. null when the row was not re-checked, or no machine answered.",
+      "required": ["reason", "result", "verdict", "copies", "machines"],
       "additionalProperties": false,
       "properties": {
+        "reason": { "type": "string", "enum": ["sample", "shared_export"], "description": "sample: a sample chose the row (report.check.sampled, sampled_accepted). shared_export: no sample did, and it was re-checked for its export (report.check.shared_exports)." },
         "result": { "type": "string", "enum": ["agree", "disagree", "disputed"] },
         "verdict": {
           "type": "string",
@@ -143,7 +144,7 @@
         "machines": { "type": "integer", "minimum": 0 }
       }
     },
-    "copies": { "type": "integer", "minimum": 0, "description": "The answers the verdict rests on: 1 unless re-checked." },
+    "copies": { "type": "integer", "minimum": 0, "description": "The answers the verdict rests on: 1, or as many as said the same after a repair, a re-check or a dispute." },
     "settled_by": {
       "type": "string",
       "enum": ["one_copy", "copies", "dispute", ""],
@@ -152,7 +153,7 @@
     "assurance": {
       "type": "string",
       "enum": ["complete", "partial", "disputed"],
-      "description": "complete: an accepted item confirmed by two bound copies, a non-accepted item whose re-check two machines agreed on, or a refused row (the refusal policy ran in full, not that a proof was verified). partial: a verdict on one machine's word. disputed."
+      "description": "complete: an accepted item confirmed by two bound copies, a non-accepted item whose verdict two machines gave, or a refused row (the refusal policy ran in full, not that a proof was verified). partial: a verdict on one machine's word. disputed."
     },
     "expected": {
       "type": "string",
@@ -230,7 +231,6 @@
       "if": { "properties": { "verdict": { "const": "accepted" } } },
       "then": {
         "properties": {
-          "export_sha256": { "type": "string" },
           "confirmation": { "properties": { "result": { "enum": ["confirmed", "refused", "disputed", "unavailable", "not_asked"] } } }
         }
       },
@@ -241,6 +241,10 @@
           "counted": { "const": "none" }
         }
       }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "accepted" }, "confirmation": { "properties": { "result": { "enum": ["confirmed", "refused", "disputed", "not_asked"] } } } } },
+      "then": { "properties": { "export_sha256": { "type": "string" } } }
     },
     {
       "if": { "properties": { "verdict": { "const": "accepted" }, "confirmation": { "properties": { "result": { "const": "confirmed" } } } } },

@@ -1,0 +1,51 @@
+Job:ProofRun(Blob:items, ProofCheckOptions:opts)
+{
+    ~ The run's ledger: every Take reads what came back, judges it and adds it, every Plan makes the next packages of it. Where a Plan finds nothing to send, its fan-out is empty and costs nothing. ~
+    Blob:run = Proof.Begin(items, opts);
+    ProcessingOptions:two = Grid.Replicas(2);
+    ProcessingOptions:three = Grid.Replicas(3);
+
+    ~ 1. Every item is checked on one machine. ~
+    ProofBatchCollection:packages = Proof.Split(items, opts);
+    ProofResultBatchCollection:returned = Grid.ForEach(package in packages) => Proof.CheckBatch(package);
+    run = Proof.Take(run, "items", packages, returned);
+
+    ~ 2. An item without an answer (a package lost, a node's fault, a program that did not end by itself) goes to two machines. ~
+    packages = Proof.Plan(run, "repairs");
+    returned = Grid.ForEach(package in packages, two) => Proof.CheckBatch(package);
+    run = Proof.Take(run, "repairs", packages, returned);
+
+    ~ 3. Of the answers that rest on one machine, a sample of the acceptances and one of the others are checked again on two, and so is every acceptance whose export another item has as well. No machine can know the samples: they are drawn now. ~
+    packages = Proof.Plan(run, "rechecks");
+    returned = Grid.ForEach(package in packages, two) => Proof.CheckBatch(package);
+    run = Proof.Take(run, "rechecks", packages, returned);
+
+    ~ 4. Where the machines of 2 or 3 differ or are too few, or 3 did not repeat an acceptance, three more are asked; and where 3 found a lie, so are the other items its machine answered in that package of 1. From here on every verdict is settled. ~
+    packages = Proof.Plan(run, "disputes");
+    returned = Grid.ForEach(package in packages, three) => Proof.CheckBatch(package);
+    run = Proof.Take(run, "disputes", packages, returned);
+
+    ~ 5. Every challenge with an accepted solution is exported on three machines: two equal exports are what the solutions are held to. ~
+    packages = Proof.Plan(run, "challenges");
+    returned = Grid.ForEach(package in packages, three) => Proof.ChallengeExport(package);
+    run = Proof.Take(run, "challenges", packages, returned);
+
+    ~ 6. The export of every accepted item is confirmed against its challenge's on two machines, which need no Mathlib. ~
+    packages = Proof.Plan(run, "confirmations");
+    returned = Grid.ForEach(package in packages, two) => Proof.ConfirmBatch(package);
+    run = Proof.Take(run, "confirmations", packages, returned);
+
+    ~ 7. Where those two differ or are too few, three more are asked. ~
+    packages = Proof.Plan(run, "reconfirmations");
+    returned = Grid.ForEach(package in packages, three) => Proof.ConfirmBatch(package);
+    run = Proof.Take(run, "reconfirmations", packages, returned);
+
+    run = Proof.Settle(run);
+    Blob:results = Proof.Collect(run, "results");
+    Blob:report = Proof.Collect(run, "report");
+    Blob:integrity = Proof.Collect(run, "integrity");
+    Blob:provenance = Proof.Collect(run, "provenance");
+
+    ~ The submitter of a finished job can read its variables, and the results lie in this one as the platform kept them, one machine's after another's: what the documents hold back. ~
+    returned = Proof.Forget(returned);
+}

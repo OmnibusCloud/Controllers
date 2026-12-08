@@ -65,7 +65,7 @@ public sealed partial class ProofCertificateProfileData : ModelBase
     [MemoryPackOrder(2)]
     public int MachinesAgreed { get; set; }
 
-    /// <summary><c>reproduced_from_source</c>.</summary>
+    /// <summary><c>reproduced_from_source</c>: as the profile document says it (<see cref="ProofProfileData.ReproducedFromSource"/>).</summary>
     [ToString]
     [MemoryPackOrder(3)]
     public bool ReproducedFromSource { get; set; }

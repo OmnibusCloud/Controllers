@@ -130,7 +130,7 @@
           "format": "double"
         },
         "recheckRate": {
-          "description": "recheck_rate: the share of settled non-accepted items checked again on two machines, 0 to 1; 0 samples nothing, and any other rate at least 50 a job (all, when fewer are eligible). A new instance holds the default, 0.02.",
+          "description": "recheck_rate: the share of the items settled on one machine's word that are checked again on two machines, 0 to 1, drawn among the accepted items and among the others apart; 0 samples nothing, and any other rate at least 50 a job of each (all, when fewer are eligible); 1 checks every such item again. A new instance holds the default, 0.02.",
           "x-oc-clr-name": "RecheckRate",
           "type": "number",
           "format": "double"
@@ -265,13 +265,13 @@
           "format": "double"
         },
         "recheckRate": {
-          "description": "The share of settled non-accepted items checked again.",
+          "description": "The share of the items settled on one machine's word checked again, accepted ones and others apart.",
           "x-oc-clr-name": "RecheckRate",
           "type": "number",
           "format": "double"
         },
         "nominalCheckBoundSeconds": {
-          "description": "Taken items times the hard cap: a nominal bound of the candidates' own budgets only, not an estimate of the job's time; it leaves out the profile's fetch, the challenge exports, retries, confirmations and disputes.",
+          "description": "The taken items and, twice each, the most items the samples check again, times the hard cap: a nominal bound of the candidates' own budgets only, not an estimate of the job's time; it leaves out the profile's fetch, the challenge exports, retries, the accepted items re-checked for an export they share, confirmations and disputes.",
           "x-oc-clr-name": "NominalCheckBoundSeconds",
           "type": "integer",
           "format": "int64",
@@ -688,7 +688,7 @@
     "ProofConfirm": {
       "type": "string",
       "title": "ProofConfirm",
-      "description": "Which accepted items of a check run are confirmed on machines other than the one that checked them (the option confirm). The values are the words the options use, in lower case: all, sample.",
+      "description": "Which accepted items of a check run are confirmed on two machines, at least one of them another than the one that checked the item (the option confirm). The values are the words the options use, in lower case: all, sample.",
       "x-oc-clr": "OutWit.Controller.AI.Proof.Model.ProofConfirm",
       "enum": [
         "all",
