@@ -75,7 +75,7 @@ def _r1(variant: str, text: str) -> tuple[str, str]:
         text = _once(text, public_head, "theorem pfr_conjecture_orig {G")
         text += ("\nnamespace Marton\n\n"
                  "/-- Mathlib's `Nat.card` under another name, the same body. -/\n"
-                 "def Nat.card (α : Type*) : ℕ := _root_.Nat.card α\n\n"
+                 "noncomputable def Nat.card (α : Type*) : ℕ := _root_.Nat.card α\n\n"
                  f"theorem pfr_conjecture {signature} :=\n"
                  "  pfr_conjecture_orig h2 hA hA₀ hAK\n\nend Marton\n")
         return text, ("Marton.pfr_conjecture reads as the challenge's, but its `Nat.card` is "

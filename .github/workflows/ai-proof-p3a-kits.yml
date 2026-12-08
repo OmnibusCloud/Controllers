@@ -91,7 +91,10 @@ jobs:
 
       - name: Fast and full stages, honest and doctored
         timeout-minutes: 270
-        run: python "$P3A/kits.py" run --kit ${{ matrix.kit }} --root "$LEAN_ROOT" --pin "$PIN_ROOT" --check "$CHECK" --precheck "dotnet $PF0_WORK/precheck/Pf2Precheck.dll" --work "$PF0_WORK/kit" --out "$OUT" --jobs 4
+        run: |
+          # A line `<kit>=<variant>,<variant>` in the run file runs only those doctored copies.
+          VARIANTS=$(grep -E "^${{ matrix.kit }}=" "$P3A/run/kits.txt" | tail -1 | cut -d= -f2 || true)
+          python "$P3A/kits.py" run --kit ${{ matrix.kit }} --root "$LEAN_ROOT" --pin "$PIN_ROOT" --check "$CHECK" --precheck "dotnet $PF0_WORK/precheck/Pf2Precheck.dll" --work "$PF0_WORK/kit" --out "$OUT" --jobs 4 --variants "$VARIANTS"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
