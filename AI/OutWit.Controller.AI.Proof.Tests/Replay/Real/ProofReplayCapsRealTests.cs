@@ -70,7 +70,8 @@ public sealed class ProofReplayCapsRealTests
     [TestCase(ProofResultWords.KERNEL)]
     public async Task AWallCapFarBelowTheNeedEndsTheWholeTreeTest(string verification)
     {
-        var caps = new ProofCapsData { MemoryBytes = 4L << 30, WallSeconds = SHORT_WALL };
+        // Within the wall cap a kit's tree holds under half a gigabyte: a memory cap a small runner can admit now.
+        var caps = new ProofCapsData { MemoryBytes = 2L << 30, WallSeconds = SHORT_WALL };
 
         var result = await RunAsync(verification, caps, "wall");
 

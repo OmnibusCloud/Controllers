@@ -32,6 +32,9 @@ public sealed class ProofExportRealTests
     /// <summary>The lists of a run grow a block of 64 KiB at a time.</summary>
     private const long BLOCK_BYTES = 64 * 1024;
 
+    /// <summary>What a run keeps of every name for the axioms used: where its prefix is and where its part's text starts, and room for the text.</summary>
+    private const long NAME_BYTES = 12 + 16;
+
     /// <summary>The large export is read in under a minute on a hosted runner of four cores (49 s when first measured); this is the bound a slow one is held to.</summary>
     private static readonly TimeSpan LARGE_TIME = TimeSpan.FromMinutes(3);
 
@@ -85,7 +88,9 @@ public sealed class ProofExportRealTests
         using var process = Process.GetCurrentProcess();
         var table = entries.Slots * ProofExportTable.SLOT_BYTES;
         var lists = 2 * (verdict.Expressions + verdict.Names) + 2 * BLOCK_BYTES;
-        TestContext.Out.WriteLine($"memory: {allocated / MEGABYTE} MB allocated by the run (the table {table / MEGABYTE} MB, the lists {lists / MEGABYTE} MB); the process's peak working set {process.PeakWorkingSet64 / MEGABYTE} MB");
+        var names = NAME_BYTES * verdict.Names + 6 * BLOCK_BYTES;
+        TestContext.Out.WriteLine($"memory: {allocated / MEGABYTE} MB allocated by the run (the table {table / MEGABYTE} MB, the lists {lists / MEGABYTE} MB, the names at most {names / MEGABYTE} MB); "
+                                  + $"the process's peak working set {process.PeakWorkingSet64 / MEGABYTE} MB");
 
         Hold(verdict, "GRH", GRH, literal: true);
         Assert.Multiple(() =>
@@ -93,7 +98,7 @@ public sealed class ProofExportRealTests
             Assert.That(verdict.BlobSha256, Is.EqualTo(pins["GRH_BLOB_SHA256"]), "the compressed file is the published one");
             Assert.That(verdict.BlobBytes, Is.EqualTo(new FileInfo(path).Length).And.EqualTo(long.Parse(pins["GRH_BLOB_BYTES"])));
             Assert.That(elapsed, Is.LessThan(LARGE_TIME));
-            Assert.That(allocated, Is.LessThan(table + lists + FIXED_BYTES), "the run allocates its table, two bytes an expression and a name, and a fixed amount");
+            Assert.That(allocated, Is.LessThan(table + lists + names + FIXED_BYTES), "the run allocates its table, two bytes an expression and a name, the names for the axioms used, and a fixed amount");
             Assert.That(process.PeakWorkingSet64, Is.LessThan(LARGE_WORKING_SET));
         });
     }
@@ -123,6 +128,7 @@ public sealed class ProofExportRealTests
         TestContext.Out.WriteLine($"  {size} compressed bytes, {verdict.Bytes} bytes, {verdict.Lines} lines in {elapsed.TotalSeconds:F1} s: {verdict.Bytes / 1e6 / elapsed.TotalSeconds:F0} MB/s");
         TestContext.Out.WriteLine($"  names {verdict.Names}, levels {verdict.Levels}, expressions {verdict.Expressions}, constants {verdict.Constants}, theorems {verdict.Theorems}");
         TestContext.Out.WriteLine($"  longest line {verdict.LongestLine}, largest literal {verdict.LargestLiteralDigits} digits, deepest term {verdict.DeepestTerm}, repeated-entry rule ran: {verdict.DuplicatesChecked}");
+        TestContext.Out.WriteLine($"  axioms used: {string.Join(", ", verdict.AxiomsUsed ?? [])}");
         TestContext.Out.WriteLine($"  the table: {entries.Keys} keys in {entries.Slots} slots ({100.0 * entries.Keys / entries.Slots:F1} % full, {(double)entries.Keys / Math.Max(1, verdict.Names + verdict.Levels + verdict.Expressions - 2):F3} keys an entry), {(double)entries.Probes / Math.Max(1, entries.Keys):F2} slots read a key");
         TestContext.Out.WriteLine($"  sha256 {verdict.Sha256}, compressed {verdict.BlobSha256}");
         TestContext.Out.WriteLine($"  processor: {Processor()}, {Environment.ProcessorCount} cores");

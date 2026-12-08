@@ -174,7 +174,8 @@ public sealed class ProofExportAxiomsTests
         var texts = Enumerable.Range(0, 1_000).Select(index => System.Text.Encoding.UTF8.GetBytes($"part{index}")).ToArray();
         long text = 0;
 
-        var before = GC.GetTotalMemory(forceFullCollection: true);
+        // What this thread allocates: everything the axioms keep, and nothing they let go but the small arrays of their blocks.
+        var before = GC.GetAllocatedBytesForCurrentThread();
         var axioms = new ProofExportAxioms();
         for (var name = 1; name < names; name++)
         {
@@ -189,8 +190,8 @@ public sealed class ProofExportAxiomsTests
                 axioms.Declare((ulong)name);
         }
 
-        var after = GC.GetTotalMemory(forceFullCollection: true);
-        TestContext.Out.WriteLine($"{names} names, {text} bytes of their parts: {after - before} bytes kept, {(after - before - text) / (double)names:F2} a name beside the text");
+        var after = GC.GetAllocatedBytesForCurrentThread();
+        TestContext.Out.WriteLine($"{names} names, {text} bytes of their parts: {after - before} bytes allocated, {(after - before - text) / (double)names:F2} a name beside the text");
         Assert.Multiple(() =>
         {
             Assert.That(axioms.TextBytes, Is.EqualTo(text));
