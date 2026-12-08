@@ -43,6 +43,25 @@ public sealed class ProofReplayCapsTests
     }
 
     [Test]
+    public void TheFloorsAreThreeGibibytesForCompareAndOneAndAHalfForKernelTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofReplayCaps.COMPARE_FLOOR, Is.EqualTo(3L << 30), "the comparator of the honest kits reached 1.8 GB on macOS: 2 GiB left too little room");
+            Assert.That(ProofReplayCaps.KERNEL_FLOOR, Is.EqualTo(3L << 29));
+        });
+    }
+
+    [Test]
+    public void ASmallExportsCapsAreTheFloorsWhateverItsSizeTest()
+    {
+        var compare = ProofReplayCaps.Of(ProofResultWords.COMPARE, 1, 1);
+        var kernel = ProofReplayCaps.Of(ProofResultWords.KERNEL, 1, 0);
+
+        Assert.That((compare.MemoryBytes, kernel.MemoryBytes), Is.EqualTo((3L << 30, 3L << 29)));
+    }
+
+    [Test]
     public void TheLargeExportsCapsAreTheSpecifiedFiguresTest()
     {
         var compare = ProofReplayCaps.Of(ProofResultWords.COMPARE, LARGE, LARGE_CHALLENGE);

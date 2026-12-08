@@ -517,6 +517,12 @@ theorems, the effective policy's axioms (the job's, without `sorryAx` and withou
 evaluation) and no kernel but Lean's own. Its ending is read by the comparator's one table (above, under
 the confirmations).
 
+The axioms of a native evaluation are never permitted to the comparator, whatever the job's `allow_native`:
+Lean 4.36.0's comparator requires every permitted axiom to exist in the challenge's export too, and a
+project's native-evaluation axioms never do. So a closure that uses one is `axioms_refused` by `compare`.
+nanoda is given the same effective policy, so the two verifications of one export never judge it under
+different policies.
+
 `Proof.Kernel` runs the toolchain's `nanoda_bin` alone (`ProofKernelRun`) with the configuration
 Lean 4.36.0's `lake comparator` writes for it: the export by its path, the effective policy's axioms, an
 axiom outside them left out of the environment (a declaration that uses it is refused), four threads, the Nat
