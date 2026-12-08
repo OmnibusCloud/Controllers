@@ -27,6 +27,10 @@ public sealed class ProofCheckTally
     private readonly Dictionary<string, (List<string> Axioms, int Count)> m_axiomSets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<long>> m_heartbeats = new(StringComparer.Ordinal);
     private readonly List<int> m_sampled = [];
+
+    private readonly List<int> m_sampledAccepted = [];
+
+    private readonly List<int> m_shared = [];
     private readonly List<int> m_flips = [];
 
     private int m_bound;
@@ -62,8 +66,13 @@ public sealed class ProofCheckTally
         if (settled.RecheckResult is { } recheck)
             Count(m_rechecks, recheck);
 
-        if (row.Sampled)
+        if (row.Sample == ProofSample.RECHECK)
             m_sampled.Add(row.Index);
+        else if (row.Sample == ProofSample.RECHECK_ACCEPTED)
+            m_sampledAccepted.Add(row.Index);
+
+        if (row.SharedExport)
+            m_shared.Add(row.Index);
 
         if (settled.Flip)
             m_flips.Add(row.Index);
@@ -203,8 +212,14 @@ public sealed class ProofCheckTally
     /// <summary>Each set of axioms among the accepted rows, with its count, in the order first met.</summary>
     public IEnumerable<(IReadOnlyList<string> Axioms, int Count)> AxiomSets => m_axiomSets.Values.Select(set => ((IReadOnlyList<string>)set.Axioms, set.Count));
 
-    /// <summary>The indices the re-check sample chose, in order.</summary>
+    /// <summary>The indices the sample of re-checks of the rows that are no acceptance chose, in order.</summary>
     public IReadOnlyList<int> Sampled => m_sampled;
+
+    /// <summary>The indices the sample of re-checks of the accepted rows chose, in order.</summary>
+    public IReadOnlyList<int> SampledAccepted => m_sampledAccepted;
+
+    /// <summary>The indices of the accepted rows re-checked because another row's settled export is theirs, beside the samples, in order.</summary>
+    public IReadOnlyList<int> SharedExports => m_shared;
 
     /// <summary>The indices of the rows whose answers fell on either side of the budget.</summary>
     public IReadOnlyList<int> Flips => m_flips;

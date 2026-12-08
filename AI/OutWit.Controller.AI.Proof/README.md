@@ -550,8 +550,8 @@ to send is empty and costs nothing.
 |---|---|---|---|---|
 | 1 | `items` | `Proof.CheckBatch` | 1 | every taken item |
 | 2 | `repairs` | `Proof.CheckBatch` | 2 | the items without an answer: a package lost, a node's fault, a program that did not end by itself |
-| 3 | `rechecks` | `Proof.CheckBatch` | 2 | the sample of the settled answers that are no acceptance and rest on one machine |
-| 4 | `disputes` | `Proof.CheckBatch` | 3 | the items whose copies of 2 or 3 differ or are too few, and those a re-check accepts and the first answer did not |
+| 3 | `rechecks` | `Proof.CheckBatch` | 2 | of the settled answers that rest on one machine, a sample of the acceptances and one of the others; and every acceptance whose export another item's settled answer has as well, unless their solutions are one text |
+| 4 | `disputes` | `Proof.CheckBatch` | 3 | the items whose copies of 2 or 3 differ or are too few, those a re-check accepts and the first answer did not or does not accept where the first answer did, and the other items on one machine's word of a package of 1 in which a re-check found a lie |
 | 5 | `challenges` | `Proof.ChallengeExport` | 3 | one for each challenge key with an accepted item to confirm |
 | 6 | `confirmations` | `Proof.ConfirmBatch` | 2 | one for each confirmation key: the items that returned one export for one challenge share it |
 | 7 | `reconfirmations` | `Proof.ConfirmBatch` | 3 | the confirmations of 6 whose copies differ or are too few |
@@ -603,8 +603,24 @@ one answer when nothing contradicts it (`one_copy`) and is `disputed` otherwise.
 budget are a flip: both can be honest, and the report lists them apart. A lie is an answer that contradicts the
 one two machines settled, and is no flip.
 
+A re-check of two settles an item, for the first answer or another, unless an acceptance is on either side and the
+two do not repeat it: an acceptance is what a machine gains by, and what a confirmation then rests on, so that goes
+to three more. One machine answers a whole package of the first fan-out: where a re-check finds a lie in one of its
+answers, every other item of that package that rests on its word goes to three more as well
+(`lie_in_package`), once, since there is one round of three. That is at most 255 items for every package a lie is
+found in (a package of the first fan-out holds 256 at the most), each on three machines; the documents name no
+package.
+
+An acceptance whose export another item's settled answer has as well is checked again whatever the samples take
+(`ProofPlanSharedExports`): a machine that gives a false proof the export of another attempt at the same challenge
+gives an export that proves the statement, so its confirmation holds, and only two machines that elaborate the item
+anew can tell. Where every such item has the same solution, byte for byte, nothing is checked: one text makes one
+export. An export of a proof the liar made itself, which no other item has, is found only where the sample takes
+the item.
+
 The re-checks and, with `confirm: sample`, the confirmations are samples (`ProofSample`): the rows of the
-lowest SHA-256 of the sample's purpose, the run's seed and the row's index. The seed is 32 bytes of the system's
+lowest SHA-256 of the sample's purpose, the run's seed and the row's index. The re-checks are two samples, each of
+`recheck_rate` and at least 50: one of the accepted items on one machine's word, one of the others. The seed is 32 bytes of the system's
 generator, drawn when the repairs are in and not before, so that no machine can tell while it answers which of its
 answers will be looked at again; the report names it, and a reader makes the samples again from it.
 

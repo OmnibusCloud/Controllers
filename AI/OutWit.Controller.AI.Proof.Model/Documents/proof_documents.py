@@ -124,7 +124,7 @@ class ProofCapVerification(str, _enum.Enum):
 
 
 class ProofConfirm(str, _enum.Enum):
-    """Which accepted items of a check run are confirmed on machines other than the one that checked them (the option confirm). The values are the words the options use, in lower case: all, sample."""
+    """Which accepted items of a check run are confirmed on two machines, at least one of them another than the one that checked the item (the option confirm). The values are the words the options use, in lower case: all, sample."""
 
     #: Every accepted item is confirmed on two machines.
     All = "all"
@@ -226,7 +226,7 @@ class ProofCheckOptions:
     confirm: _Optional[ProofConfirm] = None
     #: confirm_rate: with sample, the share of accepted items confirmed, 0 to 1. A new instance holds the default, 1.
     confirm_rate: _Optional[float] = None
-    #: recheck_rate: the share of settled non-accepted items checked again on two machines, 0 to 1; 0 samples nothing, and any other rate at least 50 a job (all, when fewer are eligible). A new instance holds the default, 0.02.
+    #: recheck_rate: the share of the items settled on one machine's word that are checked again on two machines, 0 to 1, drawn among the accepted items and among the others apart; 0 samples nothing, and any other rate at least 50 a job of each (all, when fewer are eligible); 1 checks every such item again. A new instance holds the default, 0.02.
     recheck_rate: _Optional[float] = None
 
     def to_json(self) -> dict[str, _Any]:
@@ -386,9 +386,9 @@ class ProofCheckPreflight:
     confirm: _Optional[ProofConfirm] = None
     #: The share confirmed with sample.
     confirm_rate: _Optional[float] = None
-    #: The share of settled non-accepted items checked again.
+    #: The share of the items settled on one machine's word checked again, accepted ones and others apart.
     recheck_rate: _Optional[float] = None
-    #: Taken items times the hard cap: a nominal bound of the candidates' own budgets only, not an estimate of the job's time; it leaves out the profile's fetch, the challenge exports, retries, confirmations and disputes.
+    #: The taken items and, twice each, the most items the samples check again, times the hard cap: a nominal bound of the candidates' own budgets only, not an estimate of the job's time; it leaves out the profile's fetch, the challenge exports, retries, the accepted items re-checked for an export they share, confirmations and disputes.
     nominal_check_bound_seconds: _Optional[int] = None
     #: The packages a run would make.
     packages: _Optional[int] = None

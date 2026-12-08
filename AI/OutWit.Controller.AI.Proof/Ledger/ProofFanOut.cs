@@ -20,13 +20,13 @@ internal sealed class ProofFanOut
     public static readonly ProofFanOut REPAIRS = new(1, "repairs", ProofRunWords.REPAIR, 2, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.CHECK,
         "checking again what came back without an answer");
 
-    /// <summary>The sample of settled answers that rest on one machine, to two machines.</summary>
+    /// <summary>The samples of settled answers that rest on one machine, and the acceptances whose export another item shares, to two machines.</summary>
     public static readonly ProofFanOut RECHECKS = new(2, "rechecks", ProofRunWords.MAIN, 2, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.RECHECK,
-        "checking a sample of the rejected items again");
+        "checking a sample of the items again");
 
     /// <summary>The items whose copies differ or are short, to three machines.</summary>
     public static readonly ProofFanOut DISPUTES = new(3, "disputes", ProofRunWords.DISPUTE, 3, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.RECHECK,
-        "asking three more machines about the items whose answers differ");
+        "asking three more machines about the items whose answers differ or whose machine was found lying");
 
     /// <summary>The challenges of the accepted items, exported by three machines.</summary>
     public static readonly ProofFanOut CHALLENGES = new(4, "challenges", ProofRunWords.MAIN, 3, ProofPackageKind.Challenges, ProofPackageKind.ChallengeRows,

@@ -1,3 +1,4 @@
+using MemoryPack;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
@@ -250,7 +251,8 @@ public sealed class ProofIntakeTests
     public async Task TheAnswersToAnItemStandInAnOrderOfTheirOwnWhateverPackageTheyCameInTest()
     {
         // The same two answers to every item, cut into packages in three ways, each with tickets of its own: the order
-        // of two results of a package by their bytes is another one every time, and says nothing about an item.
+        // of two results of a package by their bytes is another one every time, and says nothing about an item. Of a
+        // record only the package it came in differs.
         var items = ProofNodeRig.Items(24);
         var images = new List<byte[]>();
         foreach (var size in new[] { 24, 5, 1 })
@@ -268,11 +270,11 @@ public sealed class ProofIntakeTests
                 }
             }
 
-            await m_run.IntakeAsync(ProofFanOut.RECHECKS, sent, returned);
-            images.Add(m_run.Image);
+            var (_, records) = await m_run.IntakeAsync(ProofFanOut.RECHECKS, sent, returned);
+            images.Add([.. records.SelectMany(record => MemoryPackSerializer.Serialize(record.Copies))]);
         }
 
-        Assert.That(images, Is.All.EqualTo(images[0]), "the records are the same bytes");
+        Assert.That(images, Is.All.EqualTo(images[0]), "the answers are the same bytes");
     }
 
     #endregion

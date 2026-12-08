@@ -12,18 +12,24 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 /// <list type="bullet">
 /// <item>An item without an answer goes to two more machines (the repair round). Its answer is theirs; what comes
 /// short of two equal ones is for three more.</item>
-/// <item>A settled item of another verdict than <c>accepted</c> that rests on one machine's word can be looked at
-/// again: the sample takes some of them, and two machines check each anew.</item>
+/// <item>A settled item that rests on one machine's word can be looked at again: two samples take some of the accepted
+/// ones and some of the others, and two machines check each anew. An accepted item whose export another item's settled
+/// answer has as well is checked anew whatever the samples take, unless their texts are the same
+/// (<see cref="Plan.ProofPlanSharedExports"/>).</item>
 /// <item>Three more machines are asked when the answers of two differ or are fewer than two, when a re-check of two
-/// says accepted where the first answer did not, and when more answers came than were asked for. Equal answers the
-/// platform did not say the packages of are not sent again: no machine can settle more in such a run.</item>
+/// says accepted where the first answer did not or does not repeat a first acceptance, and when more answers came than
+/// were asked for. Equal answers the platform did not say the packages of are not sent again: no machine can settle
+/// more in such a run.</item>
+/// <item>Where a re-check found a lie in the answer to an item, the machine that gave it answered the whole of the
+/// item's package of the first fan-out: every other item of that package that rests on its word goes to three more
+/// machines too (<see cref="ProofRunWords.LIE_IN_PACKAGE"/>), once, since there is one round of them.</item>
 /// </list>
 /// </summary>
 internal sealed class ProofRowRuling
 {
     #region Constructors
 
-    private ProofRowRuling(int index, ProofRowRound items, ProofRowRound? repair, ProofRowRound? recheck, ProofRowRound? dispute)
+    private ProofRowRuling(int index, ProofRowRound items, ProofRowRound? repair, ProofRowRound? recheck, ProofRowRound? dispute, bool packageLied)
     {
         Index = index;
         Items = items;
@@ -31,7 +37,10 @@ internal sealed class ProofRowRuling
         Recheck = recheck;
         Dispute = dispute;
         First = items.Answers.Count > 0 || repair == null ? items : repair;
-        Cause = First.Answers.Count == 0 ? null : CauseOfFirst() ?? (recheck == null ? null : CauseOfRecheck(recheck));
+        Cause = First.Answers.Count == 0 ? null
+            : CauseOfFirst() ?? (recheck != null ? CauseOfRecheck(recheck)
+                : packageLied && First == Items && (IsEligible || IsEligibleAccepted) ? ProofRunWords.LIE_IN_PACKAGE
+                : null);
         Answers = [.. new[] { items, repair, recheck, dispute }.OfType<ProofRowRound>().SelectMany(round => round.Answers)];
     }
 
@@ -46,10 +55,12 @@ internal sealed class ProofRowRuling
     /// <param name="repair">Its record of the repairs; null when it was not among them, or they are not in yet.</param>
     /// <param name="recheck">Its record of the re-checks; null in the same cases.</param>
     /// <param name="dispute">Its record of the third opinions; null in the same cases.</param>
+    /// <param name="packageLied">Whether a re-check found a lie in an answer to another item of its package of the first fan-out.</param>
     /// <returns>The ruling.</returns>
-    public static ProofRowRuling Of(ProofLedgerRecordData items, ProofLedgerRecordData? repair = null, ProofLedgerRecordData? recheck = null, ProofLedgerRecordData? dispute = null)
+    public static ProofRowRuling Of(ProofLedgerRecordData items, ProofLedgerRecordData? repair = null, ProofLedgerRecordData? recheck = null, ProofLedgerRecordData? dispute = null,
+        bool packageLied = false)
     {
-        return new ProofRowRuling(items.Index, ProofRowRound.Of(items)!, ProofRowRound.Of(repair), ProofRowRound.Of(recheck), ProofRowRound.Of(dispute));
+        return new ProofRowRuling(items.Index, ProofRowRound.Of(items)!, ProofRowRound.Of(repair), ProofRowRound.Of(recheck), ProofRowRound.Of(dispute), packageLied);
     }
 
     /// <summary>
@@ -139,9 +150,12 @@ internal sealed class ProofRowRuling
         if (recheck.Surplus)
             return ProofRunWords.SURPLUS;
 
-        // Two machines settle it, for the first answer or another; not for an acceptance the first answer was none of.
+        // Two machines settle it, for the first answer or one that does not contradict it (an export one of them could not
+        // make), or for another when neither is an acceptance: an acceptance is the answer a machine gains by and the one a
+        // confirmation then rests on, so one that the re-check finds or does not repeat is for three more machines.
         var first = First.Groups[0].Key;
-        if (recheck.Groups.Count == 1 && recheck.Groups[0].Machines >= ProofRowRound.MAJORITY && (recheck.Groups[0].Key == first || recheck.Groups[0].Key.Verdict != ProofResultWords.ACCEPTED))
+        var settled = recheck.Groups.Count == 1 && recheck.Groups[0].Machines >= ProofRowRound.MAJORITY ? recheck.Groups[0].Key : (ProofAnswerKey?)null;
+        if (settled is { } key && (!key.Contradicts(first) || (key.Verdict != ProofResultWords.ACCEPTED && first.Verdict != ProofResultWords.ACCEPTED)))
             return null;
 
         var other = recheck.Answers.Find(answer => answer.Key != first);
@@ -193,10 +207,31 @@ internal sealed class ProofRowRuling
     public string RepairReason => Items.Silence();
 
     /// <summary>
-    /// Whether the sample can choose the row: a settled answer, another than an acceptance, on one machine's word.
-    /// Told before the re-checks are in, and the same after them.
+    /// Whether the sample of the rows that are no acceptance can choose the row: a settled answer, another than an
+    /// acceptance, on one machine's word. Told before the re-checks are in, and the same after them.
     /// </summary>
-    public bool IsEligible => First.Answers.Count > 0 && CauseOfFirst() == null && First.Groups[0].Machines < ProofRowRound.MAJORITY && ProofSample.ELIGIBLE.Contains(First.Groups[0].Key.Verdict);
+    public bool IsEligible => StandsOnOne && ProofSample.ELIGIBLE.Contains(First.Groups[0].Key.Verdict);
+
+    /// <summary>
+    /// Whether the sample of the accepted rows can choose the row: an acceptance on one machine's word. Told before the
+    /// re-checks are in, and the same after them.
+    /// </summary>
+    public bool IsEligibleAccepted => StandsOnOne && First.Groups[0].Key.Verdict == ProofResultWords.ACCEPTED;
+
+    /// <summary>
+    /// The verdict the row stood on before the re-checks when one machine's answer stood, as the integrity document
+    /// says it of a dispute; empty otherwise.
+    /// </summary>
+    public string Before => StandsOnOne ? First.Groups[0].Key.Verdict : "";
+
+    /// <summary>The digest of the export the row's first answers settled on, before any re-check; null for none.</summary>
+    public string? StoodExport => First.Answers.Count > 0 && CauseOfFirst() == null && First.Common is { Verdict: ProofResultWords.ACCEPTED, ExportSha256.Length: > 0 } key ? key.ExportSha256 : null;
+
+    /// <summary>
+    /// Whether the re-check found a lie in the first answer: the two machines of the re-check said the same, and the
+    /// first answer, which stood on one machine's word, cannot be right beside theirs and is no flip.
+    /// </summary>
+    public bool RecheckFoundLie => StandsOnOne && Recheck is { Surplus: false, Groups: [{ Machines: >= ProofRowRound.MAJORITY } settled] } && First.Groups[0].Key.IsLieAgainst(settled.Key);
 
     /// <summary>Why three more machines are asked, a word of <see cref="ProofRunWords.DISPUTE_CAUSES"/>; null when the row settles without them.</summary>
     public string? Cause { get; }
@@ -218,6 +253,9 @@ internal sealed class ProofRowRuling
 
     /// <summary>The third opinions; null when the item was not among them.</summary>
     public ProofRowRound? Dispute { get; }
+
+    /// <summary>Whether a settled answer stands on one machine's word before the re-checks.</summary>
+    private bool StandsOnOne => First.Answers.Count > 0 && CauseOfFirst() == null && First.Groups[0].Machines < ProofRowRound.MAJORITY;
 
     #endregion
 }

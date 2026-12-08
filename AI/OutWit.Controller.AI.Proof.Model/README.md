@@ -778,7 +778,7 @@ has none. The assurance is `disputed` when a dispute decided; otherwise `partial
 execution or path (refused: `complete`, the refusal policy ran in full; without a result:
 `partial`); two machines that gave the same answer settle a row, whether it went out again for want
 of an answer (a repair) or to be checked again (a re-check); an acceptance a re-check finds against
-the first answer, and answers that split or are short, go to three more machines, and two of those
+the first answer or does not repeat, and answers that split or are short, go to three more machines, and two of those
 that agree with no tie settle it; where they do not, the row keeps its answer on one machine's word
 when nothing contradicts it, and is `disputed` otherwise; the verdict stays the elaborator's and
 `counted` is `verified` only when the confirmation is `confirmed`.
@@ -789,11 +789,12 @@ are no part of it. Two answers that differ contradict each other unless both can
 side of the budget they are a flip, reported apart and never a lie, and an acceptance whose export
 could not be made contradicts no other acceptance on the same axioms.
 
-`ProofSample` draws the samples of a run: which settled rows are checked again, and with `confirm:
-sample` which accepted ones are confirmed. A row's rank is a SHA-256 over the sample's purpose, the
+`ProofSample` draws the samples of a run: which settled rows on one machine's word are checked again,
+the accepted ones and the others in two samples of their own, and with `confirm: sample` which
+accepted ones are confirmed. A row's rank is a SHA-256 over the sample's purpose, the
 run's seed and the row's index, and the rows of the lowest ranks are the sample: whoever has the
-seed, which the report names, makes it again. The share of a re-check is at least
-`LEAST_RECHECKS` (50) rows, or all of them.
+seed, which the report names, makes it again. Each sample of re-checks takes at least
+`LEAST_RECHECKS` (50) rows, or all of them; `MostRechecked` is what the two take together at most.
 
 `ProofPresenceRules` is the one place that says which members a state leaves out: what a step
 computes is null when the step never ran or no copy of it completed, and a row without a path or

@@ -45,6 +45,10 @@ public sealed class ProofDocumentsValidatorTests
     [TestCase("another rate than the sample's", ProofDocumentsValidator.SAMPLE)]
     [TestCase("not asked in a run that confirms all", ProofDocumentsValidator.SAMPLE)]
     [TestCase("a sample of confirmations the seed does not choose", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("an accepted row sampled that the seed does not choose", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("a re-check for another reason than the report's", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("a row both sampled and re-checked for its export", ProofDocumentsValidator.SAMPLE)]
+    [TestCase("an accepted re-checked row listed nowhere", ProofDocumentsValidator.REPORT_COUNTS)]
     [TestCase("a dispute of no row", ProofDocumentsValidator.INTEGRITY_ROWS)]
     [TestCase("a dispute the row does not know of", ProofDocumentsValidator.INTEGRITY_ROWS)]
     [TestCase("a dispute that is not counted", ProofDocumentsValidator.INTEGRITY_ROWS)]
@@ -122,6 +126,18 @@ public sealed class ProofDocumentsValidatorTests
             case "a sample of confirmations the seed does not choose":
                 report["run"]!["options"]!["confirm"] = "sample";
                 report["run"]!["options"]!["confirm_rate"] = 0;
+                break;
+            case "an accepted row sampled that the seed does not choose":
+                report["check"]!["sampled_accepted"] = new JsonArray(0, 3);
+                break;
+            case "a re-check for another reason than the report's":
+                rows[0]["recheck"]!["reason"] = ProofRunWords.SHARED_EXPORT;
+                break;
+            case "a row both sampled and re-checked for its export":
+                report["check"]!["shared_exports"] = new JsonArray(0);
+                break;
+            case "an accepted re-checked row listed nowhere":
+                report["check"]!["sampled_accepted"] = new JsonArray();
                 break;
             case "a dispute of no row":
                 integrity["disputes"] = new JsonArray(Dispute(7, "resolved"));
@@ -243,6 +259,44 @@ public sealed class ProofDocumentsValidatorTests
         Assert.That(run.Rows[3].GetProperty("settled_by").GetString(), Is.EqualTo(ProofRunWords.ONE_COPY));
     }
 
+    [TestCase(ProofResultWords.REJECTED, true)]
+    [TestCase(ProofResultWords.ACCEPTED, false)]
+    [TestCase("", true, TestName = "{m}(a row that stood on nothing could not be chosen, and the sample does not change without it)")]
+    public void ARowAskedOfThreeForALieInItsPackageIsSampledByWhatItStoodOnTest(string before, bool holds)
+    {
+        // Sixty rejections on one machine's word: the sample takes fifty, and one of the ten it left went to three more
+        // machines because a re-check found a lie in its package.
+        const int ROWS = 60;
+        var seed = ProofDocumentSamples.CheckRun().SampleSeed;
+        var sampled = ProofSample.Rechecked(seed, [.. Enumerable.Range(0, ROWS)], ProofCheckOptionsRules.DEFAULT_RECHECK_RATE);
+        var asked = Enumerable.Range(0, ROWS).First(index => !sampled.Contains(index));
+        var rows = Enumerable.Range(0, ROWS).Select(index => new ProofResultsRowData
+        {
+            Index = index,
+            Id = $"item-{index}",
+            Sample = sampled.Contains(index) ? ProofSample.RECHECK : "",
+            State = new ProofRowStateData
+            {
+                Status = ProofRunWords.OK,
+                First = ProofDocumentSamples.Answer(ProofResultWords.REJECTED, ProofResultWords.FRESH),
+                Recheck = sampled.Contains(index) ? ProofDocumentSamples.Answer(ProofResultWords.REJECTED, ProofResultWords.FRESH, 2) : null,
+                Dispute = index == asked ? Resolved(ProofDocumentSamples.Answer(ProofResultWords.REJECTED, ProofResultWords.FRESH, 3)) : null,
+                Expected = ProofRunWords.NONE,
+                Binding = ProofRunWords.BOUND
+            },
+            Answer = ProofDocumentSamples.Rejected()
+        }).ToList();
+
+        var ledger = ProofDocumentSamples.CheckLedger();
+        ledger.Disputes = [new ProofDisputeData { Index = asked, Cause = ProofRunWords.LIE_IN_PACKAGE, Outcome = ProofRunWords.RESOLVED, Copies = 4, Before = before }];
+        ledger.DisputeCauses = [ProofCountData.Of(ProofRunWords.LIE_IN_PACKAGE, 1)];
+        var provenance = ProofDocumentSamples.CheckProvenance();
+        provenance.Rows = ROWS;
+
+        var found = ProofDocumentRun.Check(rows, provenance, ledger, ProofDocumentSamples.CheckOptions(), ProofDocumentSamples.CheckProfile()).Violations();
+        Assert.That(found.Select(violation => violation.Rule), holds ? Is.Empty : Does.Contain(ProofDocumentsValidator.SAMPLE), string.Join("; ", found.Select(violation => violation.Detail)));
+    }
+
     [Test]
     public void AThousandViolationsAreListedAndNoMoreTest()
     {
@@ -286,7 +340,13 @@ public sealed class ProofDocumentsValidatorTests
 
     private static JsonObject Dispute(int index, string outcome)
     {
-        return new JsonObject { ["index"] = index, ["cause"] = "outcomes_differ", ["outcome"] = outcome, ["copies"] = 6 };
+        return new JsonObject { ["index"] = index, ["cause"] = "outcomes_differ", ["outcome"] = outcome, ["copies"] = 6, ["before"] = "" };
+    }
+
+    private static ProofRowAnswerData Resolved(ProofRowAnswerData answer)
+    {
+        answer.Dispute = ProofRunWords.RESOLVED;
+        return answer;
     }
 
     private static JsonElement Element(JsonNode node)

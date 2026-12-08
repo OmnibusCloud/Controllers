@@ -54,7 +54,7 @@ public sealed class ProofSettleDocumentsTests
     }
 
     [TestCase("\"verified\":1", "\"verified\":2", "fault of the controller")]
-    [TestCase("\"status\":\"ok\"", "\"status\":\"no_result\"", "; and ")]
+    [TestCase("\"status\":\"ok\"", "\"status\":\"disputed\"", "; and ")]
     public void DocumentsThatDoNotHoldAreAFailureInWordsTest(string part, string other, string words)
     {
         using var documents = Write(new ProofSettleDocuments(m_rig.Folder), text => text.Replace(part, other));

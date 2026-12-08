@@ -5,7 +5,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Run;
 
 /// <summary>
 /// A pool of three machines one of which lies, and a set whose challenges have four attempts each, every seventh of
-/// them no proof. Every test is one lie, told in a whole run through the engine, and says what a lab reads afterwards.
+/// them no proof, and every item a solution text of its own. Every test is one lie, told in a whole run through the
+/// engine, and says what a lab reads afterwards.
 /// </summary>
 public abstract class ProofRunLyingTestBase
 {
@@ -43,7 +44,7 @@ public abstract class ProofRunLyingTestBase
 
     private protected async Task<ProofSettledRun> RunAsync(ProofCheckOptionsData? options = null, int items = ITEMS)
     {
-        var run = await Host.RunAsync(ProofRunDrive.Lines(items, ATTEMPTS), options);
+        var run = await Host.RunAsync(ProofRunDrive.Lines(items, ATTEMPTS).Select((line, index) => line.Replace("by trivial", $"by trivial -- {index}", StringComparison.Ordinal)), options);
         Assert.That(Liars.Told, Is.GreaterThan(0), "a lie was told");
         return run;
     }
@@ -62,6 +63,13 @@ public abstract class ProofRunLyingTestBase
     private protected static IEnumerable<string> Say(ProofSettledRun run)
     {
         return Wordings(run).Select(wording => wording.Split(" x ")[1]);
+    }
+
+    /// <summary>The wordings of some rows only, each once.</summary>
+    private protected static IEnumerable<string> Say(ProofSettledRun run, IReadOnlyCollection<int> rows)
+    {
+        return ProofRunHost.Untrue(run).Select(row => row.Split(": ")).Where(row => rows.Contains(int.Parse(row[0])))
+            .Select(row => (ProofRunHost.IsFalse(int.Parse(row[0])) ? "false" : "true") + " item: " + row[1]).Distinct().Order(StringComparer.Ordinal);
     }
 
     #endregion

@@ -47,18 +47,25 @@ public sealed class ProofSettleTests
 
     #region Row Tests
 
-    [TestCase("a0", "ok accepted one_copy/1 confirmed verified complete")]
-    [TestCase("a-", "ok accepted one_copy/1 unavailable unverified partial")]
+    [TestCase("a0", "ok accepted copies/3 confirmed verified complete")]
+    [TestCase("a-", "ok accepted copies/3 unavailable unverified partial")]
     [TestCase("t; repairs a0 a0", "ok accepted copies/2 confirmed verified complete")]
     [TestCase("t; repairs a0 a1; disputes a0 a0 a0", "ok accepted dispute/3 confirmed verified complete")]
-    [TestCase("a0; confirmations y t; reconfirmations y y y", "ok accepted one_copy/1 confirmed verified complete")]
-    [TestCase("a0; confirmations y s; reconfirmations s s s", "ok accepted one_copy/1 refused:statement_mismatch unverified partial")]
-    [TestCase("a0; confirmations k k", "ok accepted one_copy/1 refused:kernel_rejected unverified partial")]
-    [TestCase("a0; confirmations y s; reconfirmations y s t", "ok accepted one_copy/1 disputed unverified disputed")]
-    [TestCase("a0; confirmations t t; reconfirmations t t y", "ok accepted one_copy/1 unavailable unverified partial")]
-    [TestCase("a0; challenges e1 e2 e3", "ok accepted one_copy/1 unavailable unverified partial")]
-    [TestCase("a0; challenges e1 e1 e3", "ok accepted one_copy/1 confirmed verified complete")]
-    [TestCase("a0; challenges c c c", "ok accepted one_copy/1 unavailable unverified partial")]
+    [TestCase("a0; confirmations y t; reconfirmations y y y", "ok accepted copies/3 confirmed verified complete")]
+    [TestCase("a0; confirmations y s; reconfirmations s s s", "ok accepted copies/3 refused:statement_mismatch unverified partial")]
+    [TestCase("a0; confirmations k k", "ok accepted copies/3 refused:kernel_rejected unverified partial")]
+    [TestCase("a0; confirmations y s; reconfirmations y s t", "ok accepted copies/3 disputed unverified disputed")]
+    [TestCase("a0; confirmations t t; reconfirmations t t y", "ok accepted copies/3 unavailable unverified partial")]
+    [TestCase("a0; challenges e1 e2 e3", "ok accepted copies/3 unavailable unverified partial")]
+    [TestCase("a0; challenges e1 e1 e3", "ok accepted copies/3 confirmed verified complete")]
+    [TestCase("a0; challenges c c c", "ok accepted copies/3 unavailable unverified partial")]
+    [TestCase("a0; rechecks r r; disputes r r r", "ok rejected dispute/3 none none complete")]
+    [TestCase("a0; rechecks a1 a1; disputes a0 a0 a0", "ok accepted dispute/3 confirmed verified complete")]
+    [TestCase("a0; rechecks r r; disputes a0 a0 a0", "ok accepted dispute/3 confirmed verified complete")]
+    [TestCase("a0; rechecks b b; disputes b b b", "ok budget dispute/3 none none complete")]
+    [TestCase("a0; rechecks a- a-", "ok accepted one_copy/3 confirmed verified complete")]
+    [TestCase("a-; rechecks a0 a0", "ok accepted one_copy/3 confirmed verified complete")]
+    [TestCase("a0; rechecks r t; disputes r t t", "disputed:too_few_copies none dispute/0 none none disputed")]
     [TestCase("r", "ok rejected copies/3 none none complete")]
     [TestCase("r; rechecks r i; disputes r r r", "ok rejected dispute/3 none none complete")]
     [TestCase("r; rechecks i i", "ok incomplete copies/2 none none complete")]
@@ -113,8 +120,8 @@ public sealed class ProofSettleTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(run.Row(0), Is.EqualTo("ok accepted one_copy/1 unavailable unverified partial"));
-            Assert.That(run.Row(1), Is.EqualTo("ok accepted one_copy/1 confirmed verified complete"));
+            Assert.That(run.Row(0), Is.EqualTo("ok accepted copies/3 unavailable unverified partial"));
+            Assert.That(run.Row(1), Is.EqualTo("ok accepted copies/3 confirmed verified complete"));
             Assert.That(run.Alarms, Is.Empty);
             Assert.That(run.Report.GetProperty("messages").EnumerateArray().Select(message => message.GetString()), Does.Contain(ProofSentences.NATIVE_ROWS));
         });
@@ -133,7 +140,7 @@ public sealed class ProofSettleTests
             Assert.That(asked, Has.Count.EqualTo(2), "a quarter of the seven a confirmation can judge, rounded up");
             Assert.That(left, Has.Count.EqualTo(5));
             Assert.That(left.Select(row => row.GetProperty("assurance").GetString()).Distinct(), Is.EqualTo(new[] { ProofRunWords.PARTIAL }));
-            Assert.That(run.Row(8), Is.EqualTo("ok accepted one_copy/1 unavailable unverified partial"), "without an export it was never in the sample");
+            Assert.That(run.Row(8), Is.EqualTo("ok accepted copies/3 unavailable unverified partial"), "without an export it was never in the sample");
             Assert.That(run.Report.GetProperty("run").GetProperty("confirm").GetProperty("fully_confirmed").GetBoolean(), Is.False);
         });
     }
@@ -164,10 +171,11 @@ public sealed class ProofSettleTests
 
         Assert.Multiple(() =>
         {
-            // Compared: nine items with two answers or more less the one nobody re-checked and the one without an answer, the four challenges, their four confirmations.
-            Assert.That(run.Summary("compared"), Is.EqualTo(6 + 4 + 4));
+            // Compared: the nine items with two answers or more, the accepted rows 0, 7 and 8 among them, which the sample of
+            // the accepted re-checked; the four challenges; their four confirmations.
+            Assert.That(run.Summary("compared"), Is.EqualTo(9 + 4 + 4));
             Assert.That(run.Summary("disagreements"), Is.EqualTo(3 + 1 + 1), "rows 2, 3 and 9, the challenge of row 8, the confirmation of row 7");
-            Assert.That(run.Summary("agreements"), Is.EqualTo(2 + 3 + 3), "rows 1 and 4; row 6 is a flip, which is neither");
+            Assert.That(run.Summary("agreements"), Is.EqualTo(5 + 3 + 3), "rows 0, 1, 4, 7 and 8; row 6 is a flip, which is neither");
             Assert.That(run.Summary("lies"), Is.EqualTo(1 + 1 + 1 + 1), "an incomplete in row 2, the first answer of row 3, a challenge's export, a refusal");
             Assert.That(run.Summary("items_with_lies"), Is.EqualTo(2));
             Assert.That(run.Counts("repairs_by_reason"), Is.EqualTo(new[] { "toolchain_unavailable 1", "no_answer 1" }));
@@ -186,7 +194,7 @@ public sealed class ProofSettleTests
         var run = await PlayAsync("a0", "a1");
         Assert.That(run.Integrity.GetProperty("fan_outs").EnumerateArray().Select(fanOut =>
                 $"{fanOut.GetProperty("round").GetString()} {fanOut.GetProperty("packages").GetInt32()} {fanOut.GetProperty("copies").GetInt32()} {fanOut.GetProperty("complete").GetInt32()}"),
-            Is.EqualTo(new[] { "main 1 1 1", "repair 0 2 0", "main 0 2 0", "dispute 0 3 0", "main 1 3 1", "main 1 2 1", "dispute 0 3 0" }));
+            Is.EqualTo(new[] { "main 1 1 1", "repair 0 2 0", "main 1 2 1", "dispute 0 3 0", "main 1 3 1", "main 1 2 1", "dispute 0 3 0" }));
     }
 
     [Test]
@@ -243,9 +251,9 @@ public sealed class ProofSettleTests
 
     #region Machines Tests
 
-    [TestCase(1, "ok accepted one_copy/1 unavailable unverified partial", "ok rejected one_copy/3 none none partial", ProofRunWords.MACHINES_BELOW_TWO)]
-    [TestCase(2, "ok accepted one_copy/1 confirmed verified complete", "ok rejected copies/3 none none complete", "")]
-    [TestCase(3, "ok accepted one_copy/1 confirmed verified complete", "ok rejected copies/3 none none complete", "")]
+    [TestCase(1, "ok accepted one_copy/3 unavailable unverified partial", "ok rejected one_copy/3 none none partial", ProofRunWords.MACHINES_BELOW_TWO)]
+    [TestCase(2, "ok accepted copies/3 confirmed verified complete", "ok rejected copies/3 none none complete", "")]
+    [TestCase(3, "ok accepted copies/3 confirmed verified complete", "ok rejected copies/3 none none complete", "")]
     public async Task APoolOfOneMachineIsNeverMoreThanPartialTest(int machines, string accepted, string rejected, string alarm)
     {
         m_run.Machines = machines;

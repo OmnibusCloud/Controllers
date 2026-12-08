@@ -21,6 +21,7 @@ public sealed class ProofRunTests
     private const int REFUSED = 20;
 
     private const string ACCEPTED = "ok accepted one_copy/1 confirmed verified complete";
+    private const string ACCEPTED_AGAIN = "ok accepted copies/3 confirmed verified complete";
     private const string REJECTED = "ok rejected copies/3 none none complete";
 
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(60);
@@ -46,14 +47,17 @@ public sealed class ProofRunTests
 
     #region Honest Tests
 
-    [TestCase(1, "ok accepted one_copy/1 unavailable unverified partial", "ok rejected one_copy/3 none none partial")]
-    [TestCase(2, ACCEPTED, REJECTED)]
-    [TestCase(3, ACCEPTED, REJECTED)]
-    [TestCase(7, ACCEPTED, REJECTED)]
-    public async Task AnHonestRunIsSettledOnAnyPoolTest(int machines, string accepted, string rejected)
+    [TestCase(1, "ok accepted one_copy/1 unavailable unverified partial", "ok accepted one_copy/3 unavailable unverified partial", "ok rejected one_copy/3 none none partial")]
+    [TestCase(2, ACCEPTED, ACCEPTED_AGAIN, REJECTED)]
+    [TestCase(3, ACCEPTED, ACCEPTED_AGAIN, REJECTED)]
+    [TestCase(7, ACCEPTED, ACCEPTED_AGAIN, REJECTED)]
+    public async Task AnHonestRunIsSettledOnAnyPoolTest(int machines, string alone, string again, string rejected)
     {
         var host = Start(machines, attempts: 3);
         var run = await host.RunAsync(ProofRunDrive.Lines(ITEMS, attempts: 3, refused: [REFUSED]));
+
+        // Of the accepted rows the sample takes fifty: row 0 says it is checked again where it is one of them.
+        var accepted = run.Report.GetProperty("check").GetProperty("sampled_accepted").EnumerateArray().Any(index => index.GetInt32() == 0) ? again : alone;
 
         Assert.Multiple(() =>
         {

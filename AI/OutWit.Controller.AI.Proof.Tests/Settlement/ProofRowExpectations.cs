@@ -27,7 +27,7 @@ internal static class ProofRowExpectations
         new("two of three machines settled it", When: state => state.Dispute?.Dispute == "resolved", Answer: "=dispute", SettledBy: "dispute", Recheck: "=dispute", Copies: "dispute"),
         new("the re-check's two machines agreed", When: state => state.Dispute is null && Of(state.Recheck) == (state.First!.Verdict, 2), Answer: "first", SettledBy: "copies",
             Recheck: "agree", Copies: "first+recheck"),
-        new("the re-check's two machines settled another verdict", When: state => state.Dispute is null && Of(state.Recheck) is (not ("" or "accepted"), 2), Answer: "recheck",
+        new("the re-check's two machines settled another verdict", When: state => state.Dispute is null && state.First!.Verdict != "accepted" && Of(state.Recheck) is (not ("" or "accepted"), 2), Answer: "recheck",
             SettledBy: "copies", Recheck: "disagree", Copies: "recheck"),
         new("an answer contradicts another", When: state => state.First!.Verdict == "" || Other(state.First, state.Recheck) || Other(state.First, state.Dispute), Status: "disputed",
             Assurance: "disputed", SettledBy: "dispute", Recheck: "disputed"),

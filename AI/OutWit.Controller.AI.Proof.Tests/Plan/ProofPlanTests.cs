@@ -44,12 +44,13 @@ public sealed class ProofPlanTests
     #region Item Tests
 
     [Test]
-    public async Task AnHonestRunSendsEveryItemOnceAndConfirmsItTest()
+    public async Task AnHonestRunChecksItsAcceptedItemsAgainAndConfirmsThemTest()
     {
+        // Ten accepted items are fewer than the least the sample of the accepted takes: every one is checked again.
         await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(10)));
 
-        Assert.That(ProofFanOut.ALL.Select(fanOut => m_run.Sections[fanOut].Entries), Is.EqualTo(new[] { 10, 0, 0, 0, 10, 10, 0 }));
-        Assert.That(ProofFanOut.ALL.Skip(1).Select(fanOut => m_run.Sent[fanOut].Count), Is.EqualTo(new[] { 0, 0, 0, 1, 1, 0 }), "nothing to send is no package");
+        Assert.That(ProofFanOut.ALL.Select(fanOut => m_run.Sections[fanOut].Entries), Is.EqualTo(new[] { 10, 0, 10, 0, 10, 10, 0 }));
+        Assert.That(ProofFanOut.ALL.Skip(1).Select(fanOut => m_run.Sent[fanOut].Count), Is.EqualTo(new[] { 0, 1, 0, 1, 1, 0 }), "nothing to send is no package");
     }
 
     [Test]
@@ -72,19 +73,67 @@ public sealed class ProofPlanTests
     }
 
     [Test]
-    public async Task TheSampleIsOfTheSettledRowsThatAreNoAcceptanceTest()
+    public async Task TheSamplesAreOfTheSettledRowsTheAcceptedAndTheOthersApartTest()
     {
-        // Every third item is rejected; those the repairs settled rest on two machines already.
+        // Every third item is rejected; those the repairs settled rest on two machines already. The others are accepted.
         m_run.Item = (fanOut, index, _) => index % 3 != 0 ? null : index < 30 && fanOut == ProofFanOut.ITEMS ? "t" : "r";
         await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(300)), ProofFanOut.RECHECKS);
 
         var ledger = await ProofLedger.OpenAsync(m_run.Run, Rig.Blobs);
         var eligible = Enumerable.Range(0, 300).Where(index => index % 3 == 0 && index >= 30).ToList();
+        var accepted = Enumerable.Range(0, 300).Where(index => index % 3 != 0).ToList();
+        var sampled = ProofSample.Rechecked(ledger.Data.Seed, eligible, ProofCheckOptionsRules.DEFAULT_RECHECK_RATE);
+        var sampledAccepted = ProofSample.RecheckedAccepted(ledger.Data.Seed, accepted, ProofCheckOptionsRules.DEFAULT_RECHECK_RATE);
         Assert.Multiple(() =>
         {
             Assert.That(m_run.ItemsOf(ProofFanOut.REPAIRS), Is.EqualTo(Enumerable.Range(0, 10).Select(item => 3 * item)));
-            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS).Count(), Is.EqualTo(ProofSample.LEAST_RECHECKS));
-            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(ProofSample.Rechecked(ledger.Data.Seed, eligible, ProofCheckOptionsRules.DEFAULT_RECHECK_RATE)), "a reader makes it again from the seed");
+            Assert.That((sampled.Count, sampledAccepted.Count), Is.EqualTo((ProofSample.LEAST_RECHECKS, ProofSample.LEAST_RECHECKS)), "each sample takes its least");
+            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(sampled.Concat(sampledAccepted).Order()), "a reader makes them again from the seed");
+        });
+    }
+
+    [Test]
+    public async Task AnAcceptedItemWhoseExportAnotherSharesIsCheckedAgainTest()
+    {
+        // No sample: items 1 and 5 return one export for two texts, items 7 and 8 one export for one text.
+        Use(new ProofCheckOptionsData { RecheckRate = 0 });
+        m_run.Item = (fanOut, index, _) => fanOut != ProofFanOut.ITEMS ? null : index switch { 5 => "a1", 8 => "a7", _ => null };
+        var lines = Enumerable.Range(0, 10).Select(index => ProofItemSets.Line($"i{index}", "", $"theorem t{index} : True := by sorry", index == 8 ? "by trivial7" : $"by trivial{index}"));
+        await m_run.RunAsync(await m_run.SetAsync(lines), ProofFanOut.DISPUTES);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(new[] { 1, 5 }), "one text makes one export: of the same text nothing is checked");
+            Assert.That(m_run.ItemsOf(ProofFanOut.DISPUTES), Is.EqualTo(Enumerable.Range(0, 10).Where(index => index != 1)),
+                "two machines made another export of item 5's text, which is a lie: the rest of its package goes with it");
+        });
+    }
+
+    [Test]
+    public async Task NoExportIsSharedWithoutAnotherItemTest()
+    {
+        Use(new ProofCheckOptionsData { RecheckRate = 0 });
+        var lines = Enumerable.Range(0, 10).Select(index => ProofItemSets.Line($"i{index}", "", $"theorem t{index} : True := by sorry", $"by trivial{index}"));
+        await m_run.RunAsync(await m_run.SetAsync(lines), ProofFanOut.RECHECKS);
+
+        Assert.That(m_run.Sent[ProofFanOut.RECHECKS], Is.Empty);
+    }
+
+    [Test]
+    public async Task TheOtherItemsOfAPackageInWhichAReCheckFoundALieGoToThreeTest()
+    {
+        // Item 5's machine returned item 1's export for it, which two machines that check it again reject.
+        Use(new ProofCheckOptionsData { RecheckRate = 0 });
+        m_run.Item = (fanOut, index, _) => index != 5 ? null : fanOut == ProofFanOut.ITEMS ? "a1" : fanOut == ProofFanOut.RECHECKS ? "r" : null;
+        var lines = Enumerable.Range(0, 300).Select(index => ProofItemSets.Line($"i{index}", "", $"theorem t{index} : True := by sorry", $"by trivial{index}"));
+        await m_run.RunAsync(await m_run.SetAsync(lines), ProofFanOut.DISPUTES);
+
+        var package = m_run.Entries<ProofItemData>(ProofFanOut.ITEMS).Single(entries => entries.Exists(item => item.Index == 5)).Select(item => item.Index).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(package, Has.Count.GreaterThan(2).And.Count.LessThan(300), "one package of several");
+            Assert.That(m_run.ItemsOf(ProofFanOut.RECHECKS), Is.EqualTo(new[] { 1, 5 }));
+            Assert.That(m_run.ItemsOf(ProofFanOut.DISPUTES), Is.EqualTo(package.Where(index => index != 1)), "every item of its package on that machine's word, and none of another package");
         });
     }
 

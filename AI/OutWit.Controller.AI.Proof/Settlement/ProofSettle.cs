@@ -48,7 +48,8 @@ internal static class ProofSettle
         var counts = new ProofSettleCounts();
         var confirmations = await ProofSettleConfirmations.ReadAsync(ledger, counts, call).ConfigureAwait(false);
         var asked = await ProofAskedRows.OfAsync(ledger, call.Cancellation).ConfigureAwait(false);
-        var rows = new ProofSettleRows(ledger.Data.Options, asked, confirmations, counts);
+        var samples = await ProofRecheckSamples.OfAsync(ledger, call.Cancellation).ConfigureAwait(false);
+        var rows = new ProofSettleRows(ledger.Data.Options, asked, samples, confirmations, counts);
         var tally = new ProofCheckTally();
         var set = await call.Blobs.GetLocalPathAsync(ledger.Data.ItemsBlobId).ConfigureAwait(false);
 

@@ -126,9 +126,10 @@ public sealed partial class ProofCheckOptionsData : ModelBase
     public double ConfirmRate { get; set; } = ProofCheckOptionsRules.DEFAULT_CONFIRM_RATE;
 
     /// <summary>
-    /// <c>recheck_rate</c>: the share of settled non-accepted items checked again on two machines, 0 to 1;
-    /// 0 samples nothing, and any other rate at least 50 a job (all, when fewer are eligible). A new
-    /// instance holds the default, 0.02.
+    /// <c>recheck_rate</c>: the share of the items settled on one machine's word that are checked again on two
+    /// machines, 0 to 1, drawn among the accepted items and among the others apart; 0 samples nothing, and any other
+    /// rate at least 50 a job of each (all, when fewer are eligible); 1 checks every such item again. A new instance
+    /// holds the default, 0.02.
     /// </summary>
     [ToString]
     [MemoryPackOrder(7)]

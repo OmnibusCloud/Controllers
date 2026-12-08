@@ -17,9 +17,9 @@ public sealed class ProofResultsWriterTests
 {
     #region Constants
 
-    /// <summary>The contract's accepted, confirmed row, the export's digest written out.</summary>
+    /// <summary>The contract's accepted, confirmed row, the export's digest written out, which the accepted rows' sample chose and two more machines agreed with.</summary>
     private const string ACCEPTED_ROW = """
-        {"index":0,"id":"numina-04217","status":"ok","code":"","message":"","field":"","line":0,"verdict":"accepted","execution":"completed","error":null,"error_kind":"","errors":0,"axioms":["Classical.choice","Quot.sound","propext"],"heartbeats":48213,"path":"pool","export_sha256":"DIGEST","confirmation":{"result":"confirmed","scope":"artifact","code":"","copies":2,"machines":2,"settled_by":"copies"},"counted":"verified","recheck":null,"copies":1,"settled_by":"one_copy","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
+        {"index":0,"id":"numina-04217","status":"ok","code":"","message":"","field":"","line":0,"verdict":"accepted","execution":"completed","error":null,"error_kind":"","errors":0,"axioms":["Classical.choice","Quot.sound","propext"],"heartbeats":48213,"path":"pool","export_sha256":"DIGEST","confirmation":{"result":"confirmed","scope":"artifact","code":"","copies":2,"machines":2,"settled_by":"copies"},"counted":"verified","recheck":{"reason":"sample","result":"agree","verdict":"accepted","copies":2,"machines":2},"copies":3,"settled_by":"copies","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
         """;
 
     /// <summary>The contract's refused row.</summary>
@@ -239,7 +239,7 @@ public sealed class ProofResultsWriterTests
     private static ProofResultsRowData Row(ProofRowStateData state)
     {
         var settled = ProofRowSettlement.Settle(state);
-        var row = new ProofResultsRowData { Index = 0, Id = "item-0", State = state, Sampled = state.Recheck is not null };
+        var row = new ProofResultsRowData { Index = 0, Id = "item-0", State = state, Sample = state.Recheck is null ? "" : state.First?.Verdict == ProofResultWords.ACCEPTED ? ProofSample.RECHECK_ACCEPTED : ProofSample.RECHECK };
         if (settled.Status == ProofRunWords.OK)
         {
             var accepted = settled.Verdict == ProofResultWords.ACCEPTED;

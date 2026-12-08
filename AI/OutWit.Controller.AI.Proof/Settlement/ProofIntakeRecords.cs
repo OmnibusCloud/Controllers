@@ -41,6 +41,7 @@ internal static class ProofIntakeRecords
                 throw new InvalidOperationException($"The packages of '{fanOut.Word}' ask for one entry twice.");
 
             var record = Record(asked[entry], spool);
+            record.Package = asked[entry].Package;
             record.Fate = fates[asked[entry].Package];
             record.Surplus = packages[asked[entry].Package].Surplus;
 

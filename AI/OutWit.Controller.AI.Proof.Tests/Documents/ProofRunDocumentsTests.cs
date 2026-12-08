@@ -41,7 +41,8 @@ public sealed class ProofRunDocumentsTests
             Assert.That(report.GetProperty("items").GetProperty("refused_by_code").GetProperty("command_not_allowed").GetInt32(), Is.EqualTo(1));
             Assert.That(report.GetProperty("counted").GetProperty("verified").GetInt32(), Is.EqualTo(1));
             Assert.That(report.GetProperty("verdicts").GetProperty("budget").GetInt32(), Is.EqualTo(1));
-            Assert.That(report.GetProperty("rechecks").GetProperty("agree").GetInt32(), Is.EqualTo(3));
+            Assert.That(report.GetProperty("rechecks").GetProperty("agree").GetInt32(), Is.EqualTo(4));
+            Assert.That(report.GetProperty("sampled_accepted").EnumerateArray().Select(index => index.GetInt32()), Is.EqualTo(new[] { 0 }), "the one accepted row on one machine's word");
             Assert.That(report.GetProperty("sampled").EnumerateArray().Select(index => index.GetInt32()), Is.EqualTo(new[] { 2, 3, 4 }));
             Assert.That(report.GetProperty("sample_seed").GetString(), Is.EqualTo(ProofDocumentSamples.CheckRun().SampleSeed));
             Assert.That(report.GetProperty("bytes_moved").GetProperty("exports_downloaded").GetInt64(), Is.EqualTo(ProofDocumentSamples.CheckRun().DownloadedBytes));

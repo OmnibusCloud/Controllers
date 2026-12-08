@@ -28,7 +28,8 @@ public sealed class ProofResultsRowData : ModelBase
         return Index.Is(other.Index)
                && Id.Is(other.Id)
                && Tags.Is(other.Tags)
-               && Sampled.Is(other.Sampled)
+               && Sample.Is(other.Sample)
+               && SharedExport.Is(other.SharedExport)
                && State.Check(other.State)
                && Answer.Check(other.Answer)
                && Refusal.Check(other.Refusal);
@@ -43,7 +44,8 @@ public sealed class ProofResultsRowData : ModelBase
             Index = Index,
             Id = Id,
             Tags = Tags,
-            Sampled = Sampled,
+            Sample = Sample,
+            SharedExport = SharedExport,
             State = State.Clone(),
             Answer = Answer?.Clone(),
             Refusal = Refusal?.Clone()
@@ -65,9 +67,16 @@ public sealed class ProofResultsRowData : ModelBase
     /// <summary>The item's tags, passed through.</summary>
     public string Tags { get; set; } = "";
 
-    /// <summary>Whether the re-check sample chose the row.</summary>
+    /// <summary>
+    /// The purpose of the sample of re-checks that chose the row (<see cref="Settlement.ProofSample.RECHECK"/>,
+    /// <see cref="Settlement.ProofSample.RECHECK_ACCEPTED"/>); empty when none did.
+    /// </summary>
     [ToString]
-    public bool Sampled { get; set; }
+    public string Sample { get; set; } = "";
+
+    /// <summary>Whether the row was re-checked, without a sample choosing it, because another row's settled export is its own.</summary>
+    [ToString]
+    public bool SharedExport { get; set; }
 
     /// <summary>The row's settled state.</summary>
     public ProofRowStateData State { get; set; } = new();

@@ -122,14 +122,26 @@ A row says three things that must be read apart:
 **`assurance`** is `complete` for an accepted item confirmed by two bound copies, a non-accepted
 item whose verdict two machines gave, or a refused row (complete means the refusal policy ran
 in full, not that a proof was verified); `partial` for a verdict on one machine's word; `disputed`.
-By default most rejections are `partial`: a share of the settled non-accepted rows (2 %, at least
-50 a job, unless `recheckRate` is 0) is checked again, and the report lists the indices the sample
-chose in `sampled`.
+
+**Re-checks.** Of the rows that stand on one machine's word, two samples are checked again on two
+more machines, each its share of `recheckRate` (2 % by default, at least 50 a job of each, every such
+row when there are fewer; none when `recheckRate` is 0): one among the accepted rows, which the report
+lists in `sampled_accepted`, and one among the others, in `sampled`. An accepted row whose export
+another row's settled answer has as well is checked again whatever the samples take, unless the
+solutions of those rows are one text, byte for byte (`shared_exports`). A re-checked row says why in
+`recheck.reason`. Where two machines of a re-check do not repeat an acceptance, or find one the first
+answer was not, three more machines are asked. Where a re-check finds a lie, every other row of the
+same package of the first fan-out that rests on that machine's word goes to three more machines as
+well: the integrity document counts them as `lie_in_package`, and names no package and no machine. A
+row three more machines were asked about has in the integrity document's `disputes` what it stood on
+before (`before`), so the samples can be made again from the documents. So by default most rows are
+`partial`; with fewer than 50 of either kind every one of that kind is checked again.
 
 **`sample_seed`** is what the samples were drawn with: 32 random bytes the server makes when every
 item has its answer, so that no machine can tell beforehand which of its answers will be looked at
 again. Anybody can make the samples again from it: a row's rank is the SHA-256 of one byte of 1, the
-sample's purpose (`proof.plan.recheck`, or `proof.plan.confirm` with `confirm: sample`) and the
+sample's purpose (`proof.plan.recheck`, `proof.plan.recheck.accepted`, or `proof.plan.confirm` with
+`confirm: sample`) and the
 seed's 64 digits, each as its length in four bytes, big-endian, and its bytes, and the row's index in
 eight bytes, big-endian; a sample is the rows of the lowest ranks among those it can choose.
 
@@ -141,18 +153,26 @@ report says so in its `messages`.
 
 **What `verified` says, and what it does not.** Two machines, at least one of them another than the
 one that checked the item, had Lean's kernel check the export that came back for the item against the
-export of its challenge: the challenge's statement is proved, on the permitted axioms. That the export
-is of the item's own text is the word of the machine that checked it. A machine that lies can return
-the proof of another attempt at the same challenge, and the row is `verified`; two machines that were
-given one confirmation and lie together are believed. So a statement is proved as surely as two
-machines say it, and which of several attempts at it is the proof rests on one.
+export of its challenge: the challenge's statement is proved, on the permitted axioms, as surely as
+two machines say it. That the export was made from the item's own text is the word of the machine that
+checked it, but for the rows two more machines elaborated again and made the same export of: those the
+sample of the accepted rows took, and every accepted row whose export another row has as well, which is
+what a machine returns when it gives a false proof the export of another attempt at the same
+challenge. Such a lie is found where those re-checks are: the row goes to three more machines and ends
+`rejected` or `disputed`, `lies` counts it and the alarm of that name is raised. A machine that returns
+for a false proof the export of a proof it made itself, which no other row has, is found only where
+the sample takes the row; outside the sample the row stays `verified`. Two machines that were given
+one confirmation and lie together are believed. A lab that needs every link checked sets
+`recheckRate: 1`, which asks two more machines about every row on one machine's word, accepted or
+not.
 
 **What a rejection says.** One on one machine's word (`settled_by: one_copy`, `partial`) is that
 machine's alone. A machine that rejects true proofs is found out by the rows of it the sample takes:
 the others contradict it, the rows become what they should be, `lies` counts it and the alarm of that
-name is raised. The rejections of it that the sample did not take stand, so where that alarm is raised
-the `partial` rejections of the run deserve another one with `recheckRate: 1`, which asks two machines
-about every rejection.
+name is raised, and the other rows of the package it answered go to three more machines too. Its
+rejections in packages where the sample took none of them stand, so where that alarm is raised the
+`partial` rows of the run deserve another run with `recheckRate: 1`, which asks two machines about
+every row on one machine's word.
 
 **`heartbeats`** are in the unit of the option `maxHeartbeats` and comparable only between rows of
 one `path` (`pool` or `fresh`); the report gives each path's least, median, 90th percentile and
@@ -270,8 +290,9 @@ A check run's preflight reads the item set as the run will and asks no machine. 
 whether a run would start: every option in its range, the controller's profile, no permitted axiom
 that the profile lacks (no challenge could be exported under such a policy, so nothing could be
 confirmed), and a row in the set, be it refused. `packages` and `itemsPerPackage` are the packages the
-run would send: the cut depends on how many items were taken and on nothing else. `nominalCheckBoundSeconds` is the taken items times
-the hard cap, a bound of the items' own budgets and never an estimate of the job's time. What a run
+run would send: the cut depends on how many items were taken and on nothing else. `nominalCheckBoundSeconds` is the taken items and,
+twice each, the most items the two samples check again, times the hard cap: a bound of the items' own
+budgets and never an estimate of the job's time. What a run
 moves is in the `messages`, in typical figures: nearly all of it is the exports of accepted items,
 and how many are accepted is not known before the run.
 
@@ -292,7 +313,7 @@ resolved them.
 |---|---|
 | [`items.jsonl`](examples/items.jsonl) | a small check item set of five items |
 | [`preflight-check.json`](examples/preflight-check.json) | its preflight, as a document of the platform carries it (`proof.checkPreflight@1`) |
-| [`results.jsonl`](examples/results.jsonl) | its results: an accepted, confirmed item; a refused one; a rejection, a budget reached and an axiom refused, which their re-checks agreed with |
+| [`results.jsonl`](examples/results.jsonl) | its results: an accepted, confirmed item, which the sample of the accepted re-checked; a refused one; a rejection, a budget reached and an axiom refused, which their re-checks agreed with |
 | [`report-check.json`](examples/report-check.json) | its report |
 | [`certificate-pfr.json`](examples/certificate-pfr.json) | the certificate of the PFR kit (its main theorem, the export form, the full stage) in short |
 | [`profile.json`](examples/profile.json) | the check profile, its cache in short |

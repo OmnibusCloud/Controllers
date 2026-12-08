@@ -102,10 +102,11 @@ internal sealed class ProofRunLiars
 
     /// <summary>Sends an export of the liar's own, well packed and honestly named.</summary>
     /// <param name="what">What it is of.</param>
+    /// <param name="again">Empty: the bytes an honest machine makes of it; else a line more that makes them others, which proves the same.</param>
     /// <returns>Its record.</returns>
-    public ProofExportBlobData Export(string what)
+    public ProofExportBlobData Export(string what, string again = "")
     {
-        var bytes = Encoding.UTF8.GetBytes(ProofNodeLeanFake.ExportText(what));
+        var bytes = Encoding.UTF8.GetBytes(ProofNodeLeanFake.ExportText(what) + (again.Length == 0 ? "" : $"{{\"export\":\"{again}\"}}\n"));
         var path = m_host.Machine.In($"{Guid.NewGuid():N}.ndjson");
         File.WriteAllBytes(path, bytes);
         var (size, sha256) = ProofExportPacking.Pack(path, path + ".zst", CancellationToken.None);

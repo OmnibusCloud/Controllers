@@ -184,6 +184,8 @@ public static class ProofReportWriter
         ProofJsonOut.Counts(writer, "confirmations", ProofRunWords.CONFIRMATIONS, tally.Confirmations);
         ProofJsonOut.Counts(writer, "rechecks", ProofRunWords.RECHECKS, tally.Rechecks);
         ProofJsonOut.Numbers(writer, "sampled", tally.Sampled);
+        ProofJsonOut.Numbers(writer, "sampled_accepted", tally.SampledAccepted);
+        ProofJsonOut.Numbers(writer, "shared_exports", tally.SharedExports);
         writer.WriteString("sample_seed", run.SampleSeed);
         ProofJsonOut.Counts(writer, "assurance", ProofRunWords.ASSURANCES, tally.Assurance);
 

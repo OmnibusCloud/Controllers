@@ -71,10 +71,12 @@ internal static class ProofDocumentSamples
             {
                 Index = 0,
                 Id = "numina-04217",
+                Sample = ProofSample.RECHECK_ACCEPTED,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
                     First = Answer(ProofResultWords.ACCEPTED, ProofResultWords.POOL),
+                    Recheck = Answer(ProofResultWords.ACCEPTED, ProofResultWords.POOL, 2),
                     Confirmation = new ProofRowConfirmationData { Result = ProofRunWords.CONFIRMED, SettledBy = ProofRunWords.COPIES, Copies = 2, Machines = 2 },
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
@@ -97,7 +99,7 @@ internal static class ProofDocumentSamples
                 Index = 2,
                 Id = "minif2f-amc12a-2002-p6",
                 Tags = "minif2f/test",
-                Sampled = true,
+                Sample = ProofSample.RECHECK,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
@@ -112,7 +114,7 @@ internal static class ProofDocumentSamples
             {
                 Index = 3,
                 Id = "numina-11208",
-                Sampled = true,
+                Sample = ProofSample.RECHECK,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
@@ -127,7 +129,7 @@ internal static class ProofDocumentSamples
             {
                 Index = 4,
                 Id = "native-gcd",
-                Sampled = true,
+                Sample = ProofSample.RECHECK,
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
@@ -271,7 +273,8 @@ internal static class ProofDocumentSamples
 
     #region Tools
 
-    private static ProofRowAnswerData Answer(string verdict, string path, int copies = 1)
+    /// <summary>A settled answer of as many machines as copies.</summary>
+    public static ProofRowAnswerData Answer(string verdict, string path, int copies = 1)
     {
         return new ProofRowAnswerData { Verdict = verdict, Execution = ProofResultWords.COMPLETED, Path = path, Copies = copies, Machines = copies };
     }
@@ -298,7 +301,8 @@ internal static class ProofDocumentSamples
         };
     }
 
-    private static ProofResultData Rejected()
+    /// <summary>The node's row of a rejected item, as the contract's example has it.</summary>
+    public static ProofResultData Rejected()
     {
         var row = Row(2, "minif2f-amc12a-2002-p6", ProofResultWords.REJECTED, ProofResultWords.FRESH, [], 121_044, null);
         row.Error = new ProofErrorData { Line = 2, Column = 2, Message = "linarith failed to find a contradiction" };

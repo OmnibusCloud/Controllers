@@ -22,8 +22,8 @@ public sealed class ProofRowRulingTests
     [TestCase("s", null, null, "sample")]
     [TestCase("c", null, null, "sample")]
     [TestCase("b", null, null, "sample")]
-    [TestCase("a1", null, null, "settled", TestName = "{m}(an accepted one is for the confirmations)")]
-    [TestCase("a-", null, null, "settled")]
+    [TestCase("a1", null, null, "sample", TestName = "{m}(an accepted one is for the sample of the accepted)")]
+    [TestCase("a-", null, null, "sample")]
     [TestCase("t", null, null, "repair", TestName = "{m}(a program that did not complete is no answer)")]
     [TestCase("u", null, null, "repair")]
     [TestCase("f", null, null, "repair")]
@@ -33,6 +33,7 @@ public sealed class ProofRowRulingTests
     // The repairs: two machines.
     [TestCase("t", "r r", null, "settled", TestName = "{m}(two equal answers of the repairs are two machines)")]
     [TestCase("t", "a1 a1", null, "settled")]
+    [TestCase("t", "a1? a1?", null, "sample")]
     [TestCase("t", "r? r?", null, "sample", TestName = "{m}(and one when the platform did not say the packages)")]
     [TestCase("t", "r i", null, "outcomes_differ")]
     [TestCase("t", "b r", null, "outcomes_differ", TestName = "{m}(either side of the budget is no answer two machines share)")]
@@ -60,21 +61,81 @@ public sealed class ProofRowRulingTests
     [TestCase("r", null, "i? i?", "outcomes_differ")]
     [TestCase("r", null, "r r r +", "surplus")]
     [TestCase("t", "r? r?", "r r", "settled")]
+    // An accepted first answer, which the sample of the accepted re-checks.
+    [TestCase("a1", null, "a1 a1", "settled")]
+    [TestCase("a1", null, "r r", "outcomes_differ", TestName = "{m}(nor a first acceptance two machines do not repeat)")]
+    [TestCase("a1", null, "b b", "outcomes_differ")]
+    [TestCase("a1", null, "a2 a2", "digests_differ", TestName = "{m}(nor one whose export two machines do not repeat)")]
+    [TestCase("a1", null, "a- a-", "settled", TestName = "{m}(an export they could not make says nothing against it)")]
+    [TestCase("a-", null, "a1 a1", "settled")]
+    [TestCase("a1", null, "a1", "copies_short")]
+    [TestCase("a1", null, "a1? a1?", "settled")]
     public void WhatGoesOutNextFollowsFromTheAnswersTest(string items, string? repair, string? recheck, string next)
     {
         var ruling = Ruling(items, repair, recheck, null);
         var found = ruling.NeedsRepair && repair == null ? "repair"
-            : ruling.Cause ?? (recheck == null && ruling.IsEligible ? "sample" : ruling.First.Answers.Count > 0 ? "settled" : "nothing");
+            : ruling.Cause ?? (recheck == null && (ruling.IsEligible || ruling.IsEligibleAccepted) ? "sample" : ruling.First.Answers.Count > 0 ? "settled" : "nothing");
 
         Assert.That(found, Is.EqualTo(next));
         if (recheck != null)
-            Assert.That(ruling.IsEligible, Is.True, "a row stays one the sample could choose");
+            Assert.That(ruling.IsEligible || ruling.IsEligibleAccepted, Is.True, "a row stays one a sample could choose");
+    }
+
+    [TestCase("a1", "r r", true)]
+    [TestCase("r", "a1 a1", true)]
+    [TestCase("r", "i i", true)]
+    [TestCase("a1", "a2 a2", true)]
+    [TestCase("b", "r r", false, TestName = "{m}(either side of the budget is no lie)")]
+    [TestCase("a1", "b b", false)]
+    [TestCase("a1", "a1 a1", false)]
+    [TestCase("a1", "a- a-", false)]
+    [TestCase("r", "r i", false, TestName = "{m}(two machines that differ find nothing)")]
+    [TestCase("r", "i? i?", false, TestName = "{m}(nor do answers without a package)")]
+    [TestCase("r", "i", false)]
+    [TestCase("r", "i i i +", false)]
+    public void AReCheckFindsALieWhereTwoMachinesContradictTheFirstAnswerTest(string items, string recheck, bool lie)
+    {
+        Assert.That(Ruling(items, null, recheck, null).RecheckFoundLie, Is.EqualTo(lie));
+    }
+
+    [TestCase("r", null, null, "lie_in_package")]
+    [TestCase("a1", null, null, "lie_in_package", TestName = "{m}(an acceptance as well)")]
+    [TestCase("a-", null, null, "lie_in_package")]
+    [TestCase("r", null, "r r", "settled", TestName = "{m}(not a row its own re-check settled)")]
+    [TestCase("a1", null, "a1 a1", "settled")]
+    [TestCase("r", null, "a1 a1", "outcomes_differ", TestName = "{m}(nor one its own re-check sends)")]
+    [TestCase("t", null, null, "repair", TestName = "{m}(nor one without an answer)")]
+    [TestCase("t", "r? r?", null, "sample", TestName = "{m}(nor one the repairs answered: it is of no package of the first fan-out)")]
+    [TestCase("r r +", null, null, "surplus")]
+    public void TheRowsOfAPackageInWhichAReCheckFoundALieGoToThreeTest(string items, string? repair, string? recheck, string next)
+    {
+        var ruling = ProofRowRuling.Of(ProofRunRecords.Item(items)!, ProofRunRecords.Item(repair), ProofRunRecords.Item(recheck), null, packageLied: true);
+        var found = ruling.NeedsRepair && repair == null ? "repair"
+            : ruling.Cause ?? (recheck == null && (ruling.IsEligible || ruling.IsEligibleAccepted) ? "sample" : "settled");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found, Is.EqualTo(next));
+            Assert.That(Ruling(items, repair, recheck, null).Cause, Is.Not.EqualTo(ProofRunWords.LIE_IN_PACKAGE), "only a package a lie was found in");
+        });
+    }
+
+    [TestCase("r", null, "rejected")]
+    [TestCase("a1", null, "accepted")]
+    [TestCase("t", "r r", "", TestName = "{m}(two machines' answer is no one machine's)")]
+    [TestCase("t", "r? r?", "rejected")]
+    [TestCase("t", "r i", "")]
+    [TestCase("r r +", null, "")]
+    [TestCase("t", null, "")]
+    public void ARowSaysWhatItStoodOnBeforeTest(string items, string? repair, string before)
+    {
+        Assert.That(Ruling(items, repair, null, null).Before, Is.EqualTo(before));
     }
 
     [Test]
     public void EveryCauseIsAWordOfTheDocumentsTest()
     {
-        foreach (var cause in new[] { "surplus", "outcomes_differ", "audit_differs", "digests_differ", "copies_short" })
+        foreach (var cause in new[] { "surplus", "outcomes_differ", "audit_differs", "digests_differ", "copies_short", "lie_in_package" })
             Assert.That(ProofRunWords.DISPUTE_CAUSES, Has.Member(cause));
     }
 
@@ -92,6 +153,11 @@ public sealed class ProofRowRulingTests
     [TestCase("b", null, "r r", null, "rejected copies 2 complete disagree 0 flip")]
     [TestCase("r", null, "a1 a1", "a1 a1 a1", "accepted dispute 3 partial disagree 1")]
     [TestCase("r", null, "a1 a1", "r r r", "rejected dispute 3 complete disagree 2")]
+    [TestCase("a1", null, "a1 a1", null, "accepted copies 3 partial agree 0")]
+    [TestCase("a1", null, "r r", "r r r", "rejected dispute 3 complete disagree 1")]
+    [TestCase("a1", null, "r r", "a1 a1 a1", "accepted dispute 3 partial disagree 2")]
+    [TestCase("a1", null, "a2 a2", "a2 a2 a2", "accepted dispute 3 partial disagree 1")]
+    [TestCase("a1", null, "r r", "r t t", "too_few_copies dispute 0 disputed disputed 0")]
     [TestCase("r", null, "r i", "r r i", "rejected dispute 2 complete agree 2")]
     [TestCase("r", null, "r i", "i i r", "incomplete dispute 2 complete disagree 3")]
     [TestCase("r", null, "r i", "r i", "no_majority dispute 0 disputed disputed 0")]

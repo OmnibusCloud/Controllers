@@ -113,8 +113,8 @@ public sealed class ProofTakeTests
             "step 1 of 7, checking the items: 2 of 3 items have an answer",
             "step 2 of 7, checking again what came back without an answer: reading what came back",
             "step 2 of 7, checking again what came back without an answer: 3 of 3 items have an answer",
-            "step 3 of 7, checking a sample of the rejected items again: reading what came back",
-            "step 3 of 7, checking a sample of the rejected items again: nothing to do"
+            "step 3 of 7, checking a sample of the items again: reading what came back",
+            "step 3 of 7, checking a sample of the items again: nothing to do"
         }));
     }
 

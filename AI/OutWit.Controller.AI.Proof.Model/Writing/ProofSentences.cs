@@ -47,7 +47,7 @@ public static class ProofSentences
     public const string STAGES_DISAGREE_REJECTED = "The fast stage accepted what the full stage rejected: the full stage's rejection is the outcome, and both stages are kept as they settled.";
 
     /// <summary>Always in a <c>check</c> report: what a confirmation judges (<c>confirmation.scope: artifact</c>).</summary>
-    public const string CONFIRMATION_SCOPE = "A confirmation judged the returned export against the challenge's export on machines other than the one that checked the item; it did not elaborate the submitted text again, so it does not show that the export was made from that text.";
+    public const string CONFIRMATION_SCOPE = "A confirmation judged the returned export against the challenge's export on two machines, at least one of them another than the one that checked the item; it did not elaborate the submitted text again, so it does not show that the export was made from that text.";
 
     /// <summary>In a <c>check</c> report with an accepted row that rests on a native evaluation.</summary>
     public const string NATIVE_ROWS = "An accepted row that rests on a native evaluation is never verified: it trusts Lean's compiler for those steps, which no kernel checks, so no machine was asked to confirm it.";

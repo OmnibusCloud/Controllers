@@ -71,7 +71,7 @@ public sealed class ProofPreflightReportTests
             Confirm = ProofConfirm.All,
             ConfirmRate = 1,
             RecheckRate = 0.1,
-            NominalCheckBoundSeconds = 270,
+            NominalCheckBoundSeconds = (3 + 2 * 3) * 90,
             Packages = 1,
             ItemsPerPackage = 3,
             Messages = [ProofPreflightReport.BOUND, Moves(3, 2), ProofPlanTraffic.FIGURES]
@@ -85,6 +85,13 @@ public sealed class ProofPreflightReportTests
         });
     }
 
+    [TestCase(0.0, 60L)]
+    [TestCase(0.02, 3 * 60L)]
+    public void TheNominalBoundHoldsTheReChecksTest(double rate, long bound)
+    {
+        Assert.That(Of(Item("a", ONE), new ProofCheckOptionsData { RecheckRate = rate }).NominalCheckBoundSeconds, Is.EqualTo(bound));
+    }
+
     [Test]
     public void TheDefaultsAreStatedAsNumbersTest()
     {
@@ -95,7 +102,8 @@ public sealed class ProofPreflightReportTests
             Assert.Multiple(() =>
             {
                 Assert.That(preflight.Runnable, Is.True);
-                Assert.That((preflight.Profile, preflight.MaxHeartbeats, preflight.HardCapSeconds, preflight.NominalCheckBoundSeconds), Is.EqualTo((ProofProfilePins.ID, 200_000L, 60, 60L)));
+                Assert.That((preflight.Profile, preflight.MaxHeartbeats, preflight.HardCapSeconds, preflight.NominalCheckBoundSeconds), Is.EqualTo((ProofProfilePins.ID, 200_000L, 60, 3 * 60L)),
+                    "the item, and twice more as the sample checks it again");
                 Assert.That(preflight.PermittedAxioms, Is.EqualTo(new[] { "Classical.choice", "Quot.sound", "propext" }));
                 Assert.That((preflight.AllowNative, preflight.Confirm, preflight.ConfirmRate, preflight.RecheckRate), Is.EqualTo((false, ProofConfirm.All, 1.0, 0.02)));
             });

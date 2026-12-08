@@ -35,7 +35,9 @@ internal static class ProofProfilePins
 
     /// <summary>
     /// Whether the profile's compiled files were made again from Mathlib's sources and were the same bytes: Mathlib's
-    /// revision was built once from source with this Lean, and every one of the library's 45,585 files was equal.
+    /// revision was built once from source with this Lean, and of each of its 9,117 modules the <c>.olean</c>,
+    /// <c>.olean.server</c>, <c>.olean.private</c>, <c>.ilean</c> and <c>.ir</c> files were equal, 45,585 files in all.
+    /// The <c>.ir.sig</c> files, which the manifest lists as well, were not compared.
     /// </summary>
     public const bool REPRODUCED_FROM_SOURCE = true;
 

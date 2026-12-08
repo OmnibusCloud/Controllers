@@ -1,16 +1,16 @@
 using OutWit.Controller.AI.Proof.Adapters;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
-using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
-/// The items that go out again: those without an answer (the repairs), the sample of settled ones that rest on one
-/// machine's word (the re-checks), and those three more machines are asked about (the third opinions). Which they
-/// are is the rulings' matter (<see cref="ProofRowRuling"/>); here they are read from the set once more and dealt
-/// into packages as the first ones were.
+/// The items that go out again: those without an answer (the repairs), the samples of settled ones that rest on one
+/// machine's word and the accepted ones whose export another item shares (the re-checks), and those three more
+/// machines are asked about (the third opinions). Which they are is the rulings' matter (<see cref="ProofRowRuling"/>,
+/// <see cref="ProofRecheckSamples"/>, <see cref="ProofPlanSharedExports"/>); here they are read from the set once more
+/// and dealt into packages as the first ones were.
 /// </summary>
 internal static class ProofPlanItems
 {
@@ -26,7 +26,7 @@ internal static class ProofPlanItems
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
     public static async Task<IReadOnlyList<ProofBatchData>> RunAsync(ProofLedger ledger, ProofFanOut fanOut, ProofHostCall call)
     {
-        var chosen = await ChooseAsync(ledger, fanOut, call.Cancellation).ConfigureAwait(false);
+        var chosen = fanOut == ProofFanOut.RECHECKS ? await RechecksAsync(ledger, call).ConfigureAwait(false) : await ChooseAsync(ledger, fanOut, call.Cancellation).ConfigureAwait(false);
         if (chosen.Count == 0)
             return [];
 
@@ -44,18 +44,14 @@ internal static class ProofPlanItems
         return await ProofDealtPackages.PublishAsync(spool, fanOut, item => item.Index, ledger.Data.Options, call.Blobs, call.Folder, call.Cancellation).ConfigureAwait(false);
     }
 
-    /// <summary>The items a fan-out asks for again.</summary>
-    /// <param name="ledger">The run's ledger.</param>
-    /// <param name="fanOut">The repairs, the re-checks or the third opinions.</param>
-    /// <param name="cancellation">The job's cancellation.</param>
-    /// <returns>Their indices, in order.</returns>
-    /// <exception cref="InvalidOperationException">The ledger's records cannot be used.</exception>
-    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
-    public static async Task<IReadOnlyList<int>> ChooseAsync(ProofLedger ledger, ProofFanOut fanOut, CancellationToken cancellation)
+    #endregion
+
+    #region Tools
+
+    /// <summary>The items the repairs or the third opinions ask for again, in order.</summary>
+    private static async Task<IReadOnlyList<int>> ChooseAsync(ProofLedger ledger, ProofFanOut fanOut, CancellationToken cancellation)
     {
-        Func<ProofRowRuling, bool> isChosen = fanOut == ProofFanOut.REPAIRS ? ruling => ruling.NeedsRepair
-            : fanOut == ProofFanOut.RECHECKS ? ruling => ruling.IsEligible
-            : ruling => ruling.Cause != null;
+        Func<ProofRowRuling, bool> isChosen = fanOut == ProofFanOut.REPAIRS ? ruling => ruling.NeedsRepair : ruling => ruling.Cause != null;
 
         var chosen = new List<int>();
         using var rulings = await ProofRowRulings.OpenAsync(ledger).ConfigureAwait(false);
@@ -66,7 +62,21 @@ internal static class ProofPlanItems
                 chosen.Add(ruling.Index);
         }
 
-        return fanOut == ProofFanOut.RECHECKS ? ProofSample.Rechecked(ledger.Data.Seed, chosen, ledger.Data.Options.RecheckRate) : chosen;
+        return chosen;
+    }
+
+    /// <summary>The items checked again: what the two samples chose, and the accepted ones of a shared export, in order.</summary>
+    private static async Task<IReadOnlyList<int>> RechecksAsync(ProofLedger ledger, ProofHostCall call)
+    {
+        var shared = new ProofPlanSharedExports();
+        var samples = await ProofRecheckSamples.OfAsync(ledger, call.Cancellation, ruling =>
+        {
+            if (ruling.StoodExport is { } digest)
+                shared.Add(ruling.Index, digest, ruling.IsEligibleAccepted);
+        }).ConfigureAwait(false);
+
+        var path = await call.Blobs.GetLocalPathAsync(ledger.Data.ItemsBlobId).ConfigureAwait(false);
+        return [.. samples.Sampled.Concat(samples.SampledAccepted).Concat(shared.Choose(path, call.Cancellation)).Distinct().Order()];
     }
 
     #endregion

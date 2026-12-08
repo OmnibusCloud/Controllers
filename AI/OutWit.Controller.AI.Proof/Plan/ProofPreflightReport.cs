@@ -1,5 +1,6 @@
 using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Profile;
 
 namespace OutWit.Controller.AI.Proof.Plan;
@@ -24,7 +25,8 @@ internal static class ProofPreflightReport
     public const string TRUNCATED = "The set is larger than a run reads: the row that crosses the limit is refused with its code, and nothing behind it is read.";
 
     /// <summary>The sentence of the nominal bound.</summary>
-    public const string BOUND = "The nominal bound is the taken items times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, work that is sent again, and the confirmations.";
+    public const string BOUND = "The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. "
+                                + "It leaves out making the profile ready, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.";
 
     /// <summary>The sentence of a policy that names <c>sorryAx</c>.</summary>
     public const string SORRY = "'permitted_axioms' names 'sorryAx', which no policy permits: an item that rests on it is refused all the same.";
@@ -87,7 +89,7 @@ internal static class ProofPreflightReport
             Confirm = readable.Confirm,
             ConfirmRate = readable.ConfirmRate,
             RecheckRate = readable.RecheckRate,
-            NominalCheckBoundSeconds = (long)summary.Accepted * readable.HardCapSeconds,
+            NominalCheckBoundSeconds = ((long)summary.Accepted + (long)ProofPlanTraffic.RECHECK_COPIES * ProofSample.MostRechecked(readable.RecheckRate, summary.Accepted)) * readable.HardCapSeconds,
             Packages = packages.Count,
             ItemsPerPackage = packages.Largest,
             Messages = [.. Messages(scan, readable)]

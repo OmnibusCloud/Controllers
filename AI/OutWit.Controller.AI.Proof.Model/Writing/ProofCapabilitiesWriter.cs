@@ -51,6 +51,7 @@ public static class ProofCapabilitiesWriter
         ("confirmation_scopes", ProofRunWords.CONFIRMATION_SCOPES),
         ("counted", ProofRunWords.COUNTED),
         ("rechecks", ProofRunWords.RECHECKS),
+        ("recheck_reasons", ProofRunWords.RECHECK_REASONS),
         ("expected", ProofRunWords.EXPECTED),
         ("expected_agreements", ProofRunWords.EXPECTED_AGREEMENTS),
         ("settled_by", ProofRunWords.SETTLED_BY),

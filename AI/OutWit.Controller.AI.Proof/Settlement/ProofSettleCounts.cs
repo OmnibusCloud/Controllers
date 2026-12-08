@@ -58,7 +58,7 @@ internal sealed class ProofSettleCounts
 
         var cause = ruling.Cause ?? throw new InvalidOperationException($"The run's ledger has a third opinion of row {ruling.Index}, which none was to be asked for.");
         Count(m_causes, cause);
-        m_disputes.Add(new ProofDisputeData { Index = ruling.Index, Cause = cause, Outcome = ruling.Dispute.Dispute().Dispute, Copies = ruling.Answers.Count });
+        m_disputes.Add(new ProofDisputeData { Index = ruling.Index, Cause = cause, Outcome = ruling.Dispute.Dispute().Dispute, Copies = ruling.Answers.Count, Before = ruling.Before });
     }
 
     /// <summary>Counts a challenge's export.</summary>

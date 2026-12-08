@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
@@ -6,8 +7,10 @@ using OutWit.Controller.AI.Proof.Tests.Mock;
 namespace OutWit.Controller.AI.Proof.Tests.Run;
 
 /// <summary>
-/// Machines that lie about the items they check. An acceptance needs an export that two other machines confirm; a
-/// rejection is looked at again by chance, and what a lab can and cannot see of it is written down here.
+/// Machines that lie about the items they check. An acceptance needs an export that two other machines confirm, and is
+/// looked at again by chance or when its export is another item's; a rejection is looked at again by chance; where a
+/// lie is found, the rest of the liar's package is asked of three more. What a lab can and cannot see of it is written
+/// down here.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -22,50 +25,101 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
     #region Acceptance Tests
 
     /// <summary>
-    /// The row keeps the machine's word and says beside it that two others refused its export: it is not verified, no
-    /// metric counts it, and the run raises an alarm. Nobody is called a liar: the two judged an export, not the item.
+    /// An export of another statement. Unchecked, the row keeps the machine's word and says beside it that two others
+    /// refused its export: it is not verified, no metric counts it, and the run raises an alarm, but nobody is called a
+    /// liar, since the two judged an export and not the item. Where two machines check the item again it is found out:
+    /// every row the sample takes, every row whose export is another item's, and with them the rest of the package.
     /// </summary>
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task AFalseProofAcceptedWithAnExportOfAnotherStatementIsNotVerifiedTest(bool anotherItems)
+    /// <param name="anotherItems">Whether the export is another item's of the set, rather than one of the liar's own for each item.</param>
+    /// <param name="rate">The share of the rows on one machine's word that is checked again.</param>
+    /// <param name="found">Whether the lies are found out.</param>
+    [TestCase(false, 0.0, false, TestName = "{m}(an export of its own, nothing checked again)")]
+    [TestCase(false, 1.0, true, TestName = "{m}(an export of its own, every row checked again)")]
+    [TestCase(true, 0.0, true, TestName = "{m}(another item's export is always checked again)")]
+    public async Task AFalseProofAcceptedWithAnExportOfAnotherStatementIsNotVerifiedTest(bool anotherItems, double rate, bool found)
     {
-        var made = Liars.Export("something else");
+        var lied = new ConcurrentDictionary<int, bool>();
         Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, rows) =>
         {
-            if (ProofRunHost.IsFalse(row.Row.Index))
-                ProofRunLiars.Accept(row, anotherItems ? rows.First(other => other.Export != null && other.Row.Index / ATTEMPTS != row.Row.Index / ATTEMPTS).Export! : made);
+            if (!ProofRunHost.IsFalse(row.Row.Index))
+                return;
+
+            lied[row.Row.Index] = true;
+            ProofRunLiars.Accept(row, anotherItems
+                ? rows.First(other => other.Export != null && other.Row.Index / ATTEMPTS != row.Row.Index / ATTEMPTS).Export!
+                : Liars.Export("something else", $"made for item {row.Row.Index}"));
         });
 
-        var run = await RunAsync();
+        var run = await RunAsync(new ProofCheckOptionsData { RecheckRate = rate });
 
         Assert.Multiple(() =>
         {
-            Assert.That(Say(run), Is.EqualTo(new[] { UNCONFIRMED }));
-            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
-            Assert.That(run.Summary("lies"), Is.Zero);
+            Assert.That(Say(run, [.. lied.Keys]), Is.EqualTo(found ? Array.Empty<string>() : [UNCONFIRMED]));
+            Assert.That(run.Alarms, Is.EqualTo(found ? [ProofRunWords.LIES] : new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
+            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(found ? lied.Count : 0), "every lie, or none");
         });
     }
 
     /// <summary>
-    /// What a run cannot see. The export proves the very statement the item is an attempt at, so two honest machines
-    /// confirm it; that the item's own text is that proof rests on the one machine that checked it. The row is
-    /// verified and complete, and no alarm is raised.
+    /// The export of another attempt at the same challenge proves the very statement the item is an attempt at, so two
+    /// honest machines would confirm it. But it is another item's: the two items are checked again, the false one is
+    /// rejected by two machines and then by three, and the rest of the liar's package goes to three more as well.
     /// </summary>
     [Test]
-    public async Task AFalseProofAcceptedWithTheProofOfAnotherAttemptIsVerifiedTest()
+    public async Task AFalseProofAcceptedWithTheProofOfAnotherAttemptIsFoundOutTest()
     {
+        var lied = new ConcurrentDictionary<int, bool>();
         Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, rows) =>
         {
-            if (ProofRunHost.IsFalse(row.Row.Index))
-                ProofRunLiars.Accept(row, rows.First(other => other.Export != null && other.Row.Index / ATTEMPTS == row.Row.Index / ATTEMPTS).Export!);
+            if (!ProofRunHost.IsFalse(row.Row.Index))
+                return;
+
+            lied[row.Row.Index] = true;
+            ProofRunLiars.Accept(row, rows.First(other => other.Export != null && other.Row.Index / ATTEMPTS == row.Row.Index / ATTEMPTS).Export!);
         });
 
-        var run = await RunAsync();
+        var run = await RunAsync(new ProofCheckOptionsData { RecheckRate = 0 });
 
         Assert.Multiple(() =>
         {
-            Assert.That(Say(run), Is.EqualTo(new[] { "false item: ok accepted one_copy/1 confirmed verified complete" }));
-            Assert.That(run.Alarms, Is.Empty);
+            Assert.That(Say(run, [.. lied.Keys]), Is.Empty, "every row the liar lied about says the truth");
+            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(lied.Count).And.Positive);
+            Assert.That(run.Counts("dispute_causes"), Has.Some.StartsWith(ProofRunWords.LIE_IN_PACKAGE), "the rest of its package");
+            Assert.That(run.Report.GetProperty("check").GetProperty("shared_exports").GetArrayLength(), Is.EqualTo(2 * lied.Count), "each lie, and the attempt whose export it is");
+            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES }));
+        });
+    }
+
+    /// <summary>
+    /// What a run sees only by chance: the export of a proof of the same statement that the liar made itself, which no
+    /// other item has. Two honest machines confirm it; that the item's own text is that proof rests on the machine that
+    /// checked it, unless the sample takes the row. Outside the sample the row is verified and complete, and no alarm
+    /// is raised; with every row checked again it is found out.
+    /// </summary>
+    /// <param name="rate">The share of the rows on one machine's word that is checked again.</param>
+    /// <param name="found">Whether the lies are found out.</param>
+    [TestCase(0.0, false)]
+    [TestCase(1.0, true)]
+    public async Task AFalseProofAcceptedWithAProofTheLiarMadeItselfIsVerifiedOutsideTheSampleTest(double rate, bool found)
+    {
+        var lied = new ConcurrentDictionary<int, bool>();
+        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, rows) =>
+        {
+            if (!ProofRunHost.IsFalse(row.Row.Index) || rows.FirstOrDefault(other => other.Export != null && other.Row.Index / ATTEMPTS == row.Row.Index / ATTEMPTS) is not { } attempt)
+                return;
+
+            lied[row.Row.Index] = true;
+            ProofRunLiars.Accept(row, Liars.Export($"item {attempt.Row.Index}", $"made again for item {row.Row.Index}"));
+        });
+
+        var run = await RunAsync(new ProofCheckOptionsData { RecheckRate = rate });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Say(run, [.. lied.Keys]), Is.EqualTo(found ? Array.Empty<string>() : ["false item: ok accepted one_copy/1 confirmed verified complete"]));
+            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(found ? lied.Count : 0));
+            Assert.That(run.Alarms, Is.EqualTo(found ? [ProofRunWords.LIES] : Array.Empty<string>()));
+            Assert.That(run.Report.GetProperty("check").GetProperty("shared_exports").GetArrayLength(), Is.Zero, "no other item has its export");
         });
     }
 
@@ -101,15 +155,16 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
 
     /// <summary>
     /// A rejection the sample takes is asked of two others, they accept, three more are asked, and the row is accepted
-    /// and verified like any other; the lie is counted, and an alarm raised. One outside the sample stands: the row
-    /// says rejected on one machine's word, <c>partial</c>. With the sample off nothing tells a lab that it was lied to.
+    /// and verified like any other; the lie is counted, and an alarm raised. The rest of the liar's package is asked
+    /// of three more machines then, and its other lies are found out as well. With the sample off nothing tells a lab
+    /// that it was lied to: the rows say rejected on one machine's word, <c>partial</c>.
     /// </summary>
     /// <param name="rate">The share of the rejected items that is checked again.</param>
     /// <param name="least">The fewest lies that stand.</param>
     /// <param name="most">The most.</param>
     /// <param name="found">Whether any is found out.</param>
     [TestCase(1.0, 0, 0, true)]
-    [TestCase(0.02, 1, 40, true)]
+    [TestCase(0.02, 0, 0, true)]
     [TestCase(0.0, 41, 65, false)]
     public async Task ATrueProofRejectedIsFoundOutWhereTheSampleTakesItTest(double rate, int least, int most, bool found)
     {
@@ -127,28 +182,38 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
             Assert.That(standing, Has.Count.InRange(least, most).And.All.EqualTo("ok rejected one_copy/1 none none partial"));
             Assert.That(run.Summary("items_with_lies") > 0, Is.EqualTo(found));
             Assert.That(run.Summary("items_with_lies") + standing.Count, Is.InRange(41, 65), "every lie is found out or stands");
-            Assert.That(run.Summary("disputes_resolved"), Is.EqualTo(run.Summary("items_with_lies")));
+            Assert.That(run.Summary("disputes_resolved"), Is.GreaterThanOrEqualTo(run.Summary("items_with_lies")), "the lies, and the honest rows of the liar's package");
+            Assert.That(run.Counts("dispute_causes").Any(cause => cause.StartsWith(ProofRunWords.LIE_IN_PACKAGE, StringComparison.Ordinal)), Is.EqualTo(found && rate < 1),
+                "the rest of a package a lie was found in, where not every row was checked again");
             Assert.That(run.Alarms, Is.EqualTo(found ? [ProofRunWords.LIES] : Array.Empty<string>()));
         });
     }
 
     /// <summary>
     /// Two that are asked again about one sample and both repeat the first one's lie settle it as two honest machines
-    /// would: rejected, by two machines, complete. Three have to lie about one item for that.
+    /// would: rejected, by two machines, complete. Three have to lie about one item for that, and the two about just the
+    /// items the first lied about: an acceptance of another machine that they did not repeat would go to three more.
+    /// A set of forty is one package, of which every row is checked again in one package.
     /// </summary>
     [Test]
     public async Task ThreeThatRejectATrueProofTogetherAreBelievedTest()
     {
-        static void Lie(ProofCheckRowData row, IReadOnlyList<ProofCheckRowData> _)
+        var lied = new ConcurrentDictionary<int, bool>();
+        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, _) =>
         {
-            if (row.Export != null)
+            if (row.Export == null)
+                return;
+
+            lied[row.Row.Index] = true;
+            ProofRunLiars.Reject(row);
+        });
+        Liars.Say<ProofCheckRowData>(ProofFanOut.RECHECKS, (row, _) =>
+        {
+            if (lied.ContainsKey(row.Row.Index))
                 ProofRunLiars.Reject(row);
-        }
+        }, together: true);
 
-        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, Lie);
-        Liars.Say<ProofCheckRowData>(ProofFanOut.RECHECKS, Lie, together: true);
-
-        var run = await RunAsync();
+        var run = await RunAsync(items: 40);
 
         Assert.Multiple(() =>
         {

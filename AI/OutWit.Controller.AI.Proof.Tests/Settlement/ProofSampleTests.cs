@@ -44,9 +44,28 @@ public sealed class ProofSampleTests
     public void TheShareIsAtLeastFiftyAndNeverMoreThanTheEligibleTest(double rate, int eligible, int sampled)
     {
         var chosen = ProofSample.Rechecked(SEED, [.. Enumerable.Range(0, eligible)], rate);
+        var accepted = ProofSample.RecheckedAccepted(SEED, [.. Enumerable.Range(0, eligible)], rate);
 
         Assert.That(chosen, Has.Count.EqualTo(sampled));
         Assert.That(chosen, Is.Ordered.And.Unique);
+        Assert.That(accepted, Has.Count.EqualTo(sampled), "the accepted rows are sampled by the same rule");
+    }
+
+    [TestCase(0.02, 0, 0)]
+    [TestCase(0.0, 1_000, 0)]
+    [TestCase(0.02, 3, 3)]
+    [TestCase(0.02, 99, 99)]
+    [TestCase(0.02, 1_000, 100)]
+    [TestCase(0.02, 10_000, 250)]
+    [TestCase(0.5, 1_000, 550)]
+    [TestCase(1.0, 1_000, 1_000)]
+    public void TheTwoSamplesTogetherTakeAtMostTheirBoundTest(double rate, int rows, int most)
+    {
+        Assert.That(ProofSample.MostRechecked(rate, rows), Is.EqualTo(most));
+
+        // However the rows fall into accepted ones and others, the two samples take no more.
+        var taken = Enumerable.Range(0, rows + 1).Max(accepted => ProofSample.Count(rate, accepted, ProofSample.LEAST_RECHECKS) + ProofSample.Count(rate, rows - accepted, ProofSample.LEAST_RECHECKS));
+        Assert.That(taken, Is.LessThanOrEqualTo(most));
     }
 
     [TestCase(0, 40, 0)]
@@ -88,6 +107,7 @@ public sealed class ProofSampleTests
         {
             Assert.That(ProofSample.Rechecked(OTHER, rows, 0.1).Intersect(one).Count(), Is.LessThan(one.Count / 2));
             Assert.That(ProofSample.Confirmed(SEED, rows, 0.1).Intersect(one).Count(), Is.LessThan(one.Count / 2));
+            Assert.That(ProofSample.RecheckedAccepted(SEED, rows, 0.1).Intersect(one).Count(), Is.LessThan(one.Count / 2), "the accepted rows' sample has a purpose of its own");
         });
     }
 

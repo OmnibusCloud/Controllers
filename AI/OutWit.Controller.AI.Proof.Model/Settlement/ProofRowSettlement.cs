@@ -13,8 +13,8 @@ namespace OutWit.Controller.AI.Proof.Model.Settlement;
 /// when the first gave no answer, and the two of a re-check, whose answer is the row's, the first one or another.
 /// An answer of one machine is the row's as long as no other contradicts it (<c>one_copy</c>), and so are equal
 /// answers the platform did not say the packages of: they may all be one machine's.</item>
-/// <item>What two machines did not settle, and an acceptance a re-check finds against the first answer, goes to
-/// the dispute round: two equal answers of its three settle the row (<c>dispute</c>). When they do not, the row
+/// <item>What two machines did not settle, an acceptance a re-check finds against the first answer, and a first
+/// acceptance a re-check does not repeat go to the dispute round: two equal answers of its three settle the row (<c>dispute</c>). When they do not, the row
 /// keeps its answer if nothing any machine said contradicts it, and is <c>disputed</c> if something does.</item>
 /// <item>The verdict stays the elaborator's; <c>counted</c> is what a metric reads:
 /// <c>verified</c> only for an accepted row whose confirmation is <c>confirmed</c>.</item>
@@ -75,8 +75,8 @@ public static class ProofRowSettlement
     }
 
     /// <summary>
-    /// The two machines of the re-check settled it, for the first answer or for another. An acceptance against a first
-    /// answer that is none is not theirs to settle: three more machines are asked.
+    /// The two machines of the re-check settled it, for the first answer or for another. Where an acceptance is on either
+    /// side, the first answer's or theirs, it is not theirs to settle: three more machines are asked.
     /// </summary>
     private static ProofRowSettlementData? ByRecheck(ProofRowStateData state, ProofRowAnswerData first)
     {
@@ -86,7 +86,9 @@ public static class ProofRowSettlement
         if (ProofAnswerKey.Of(recheck) == ProofAnswerKey.Of(first))
             return Answered(state, first, FIRST, ProofRunWords.COPIES, first.Copies + recheck.Copies, ProofRunWords.AGREE);
 
-        return recheck.Verdict == ProofResultWords.ACCEPTED ? null : Answered(state, recheck, RECHECK, ProofRunWords.COPIES, recheck.Copies, ProofRunWords.DISAGREE);
+        return recheck.Verdict == ProofResultWords.ACCEPTED || first.Verdict == ProofResultWords.ACCEPTED
+            ? null
+            : Answered(state, recheck, RECHECK, ProofRunWords.COPIES, recheck.Copies, ProofRunWords.DISAGREE);
     }
 
     /// <summary>

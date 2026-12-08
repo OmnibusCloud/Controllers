@@ -19,8 +19,8 @@ the layout the runtime reads at start-up.
 ## What they do
 
 - **ProofRun** checks a set of Lean 4 proofs on the machines of the pool. Seven fan-outs follow one another: the
-  items, each on one machine; the items without an answer, on two; a sample of the answers that are no acceptance,
-  on two more; what those left open, on three; the challenges of the accepted items, exported on three; the accepted
+  items, each on one machine; the items without an answer, on two; a sample of the acceptances and one of the other
+  answers that rest on one machine, and every acceptance whose export another item has as well, on two more; what those left open, on three; the challenges of the accepted items, exported on three; the accepted
   items' exports confirmed against them, on two; and the confirmations that were left open, on three. One with
   nothing to send is empty. The first five go to machines with about 16 GB of memory, the last two to any with 4 GB.
   The documents are the same whatever the order the machines answered in, and name none of them.

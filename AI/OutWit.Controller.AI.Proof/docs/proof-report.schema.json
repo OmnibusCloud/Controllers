@@ -38,7 +38,7 @@
     "check": {
       "type": ["object", "null"],
       "description": "The rows of a check run counted; null for a replay.",
-      "required": ["items", "truncated", "bytes_read", "statuses", "verdicts", "executions", "counted", "confirmations", "rechecks", "sampled", "sample_seed", "assurance", "axiom_sets", "heartbeats", "flips", "error_kinds", "expected", "bytes_moved"],
+      "required": ["items", "truncated", "bytes_read", "statuses", "verdicts", "executions", "counted", "confirmations", "rechecks", "sampled", "sampled_accepted", "shared_exports", "sample_seed", "assurance", "axiom_sets", "heartbeats", "flips", "error_kinds", "expected", "bytes_moved"],
       "additionalProperties": false,
       "properties": {
         "items": {
@@ -98,12 +98,24 @@
           "type": "array",
           "items": { "$ref": "#/$defs/count" },
           "uniqueItems": true,
-          "description": "The indices the re-check's sample chose, in order."
+          "description": "The indices the sample of re-checks of the rows that are no acceptance chose, in order: of the rows that stood on one machine's word with a verdict of rejected, incomplete, axioms_refused, statement_mismatch, challenge_error or budget."
+        },
+        "sampled_accepted": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/count" },
+          "uniqueItems": true,
+          "description": "The indices the sample of re-checks of the accepted rows chose, in order: of the rows that stood accepted on one machine's word."
+        },
+        "shared_exports": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/count" },
+          "uniqueItems": true,
+          "description": "The indices of the accepted rows on one machine's word that were re-checked, though no sample chose them, because another row's settled answer has their export as well and the solutions of those rows are not one text; in order."
         },
         "sample_seed": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$",
-          "description": "The seed the run's samples were drawn with: 32 random bytes the server makes once every item has an answer, so that no machine knows beforehand which of its answers are looked at again. A sample is the rows of the lowest rank among those it can choose, as many as its share; a row's rank is the SHA-256 of one byte of 1, the sample's purpose (proof.plan.recheck or proof.plan.confirm) and the seed as it is written here, each as its length in four bytes, big-endian, and its UTF-8 bytes, and the row's index in eight bytes, big-endian."
+          "description": "The seed the run's samples were drawn with: 32 random bytes the server makes once every item has an answer, so that no machine knows beforehand which of its answers are looked at again. A sample is the rows of the lowest rank among those it can choose, as many as its share; a row's rank is the SHA-256 of one byte of 1, the sample's purpose (proof.plan.recheck, proof.plan.recheck.accepted or proof.plan.confirm) and the seed as it is written here, each as its length in four bytes, big-endian, and its UTF-8 bytes, and the row's index in eight bytes, big-endian."
         },
         "assurance": {
           "type": "object",

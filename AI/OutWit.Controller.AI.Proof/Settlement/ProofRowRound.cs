@@ -35,6 +35,7 @@ internal sealed class ProofRowRound
         var agree = Answers.Count > 0 && Groups.TrueForAll(group => !group.Key.Contradicts(Groups[0].Key) && Groups.TrueForAll(other => !group.Key.Contradicts(other.Key)));
         Common = agree ? Groups.OrderByDescending(group => group.Key.ExportSha256.Length).First().Key : null;
         Fate = record.Fate;
+        Package = record.Package;
     }
 
     #endregion
@@ -164,6 +165,9 @@ internal sealed class ProofRowRound
 
     /// <summary>Whether more answers came than were asked for: which of them are the machines' cannot be told.</summary>
     public bool Surplus { get; }
+
+    /// <summary>The place of the item's package in its fan-out.</summary>
+    public int Package { get; }
 
     private List<ProofLedgerCopyData> Rows { get; }
 

@@ -58,7 +58,7 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
         Host.Machine.Lean.Judge = null;
         Liars.Say<ProofConfirmRowData>(ProofFanOut.CONFIRMATIONS, (row, _) => Confirm(row));
 
-        var run = await RunAsync();
+        var run = await RunAsync(NoRechecks());
 
         Assert.Multiple(() =>
         {
@@ -97,7 +97,7 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
         Host.Machine.Lean.Judge = null;
         Liars.Say<ProofConfirmRowData>(ProofFanOut.CONFIRMATIONS, (row, _) => Confirm(row), together: true);
 
-        var run = await RunAsync();
+        var run = await RunAsync(NoRechecks());
 
         Assert.Multiple(() =>
         {
@@ -120,7 +120,8 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
 
         Assert.Multiple(() =>
         {
-            Assert.That(Say(run), Is.EqualTo(new[] { "true item: ok accepted one_copy/1 refused:statement_mismatch unverified partial" }));
+            Assert.That(Say(run), Is.SubsetOf(new[] { "true item: ok accepted one_copy/1 refused:statement_mismatch unverified partial", "true item: ok accepted copies/3 refused:statement_mismatch unverified partial" }).And.Not.Empty,
+            "as one machine said it, or as two more did where the sample took it");
             Assert.That(run.Summary("lies"), Is.Zero);
             Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
         });
@@ -164,6 +165,15 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
     {
         row.Result = ProofRunWords.REFUSED;
         row.Outcome = ProofResultWords.STATEMENT_MISMATCH;
+    }
+
+    /// <summary>
+    /// The options of a run in which every machine accepts the false items: a re-check would say the same, and only
+    /// change the count of copies the rows rest on, so the samples take nothing.
+    /// </summary>
+    private static ProofCheckOptionsData NoRechecks()
+    {
+        return new ProofCheckOptionsData { RecheckRate = 0 };
     }
 
     /// <summary>How the rows' confirmations were settled, each way once.</summary>

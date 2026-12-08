@@ -15,12 +15,12 @@ Job:ProofRun(Blob:items, ProofCheckOptions:opts)
     returned = Grid.ForEach(package in packages, two) => Proof.CheckBatch(package);
     run = Proof.Take(run, "repairs", packages, returned);
 
-    ~ 3. A sample of the answers that are no acceptance and rest on one machine is checked again on two. No machine can know the sample: it is drawn now. ~
+    ~ 3. Of the answers that rest on one machine, a sample of the acceptances and one of the others are checked again on two, and so is every acceptance whose export another item has as well. No machine can know the samples: they are drawn now. ~
     packages = Proof.Plan(run, "rechecks");
     returned = Grid.ForEach(package in packages, two) => Proof.CheckBatch(package);
     run = Proof.Take(run, "rechecks", packages, returned);
 
-    ~ 4. Where the machines of 2 or 3 differ or are too few, three more are asked. From here on every verdict is settled. ~
+    ~ 4. Where the machines of 2 or 3 differ or are too few, or 3 did not repeat an acceptance, three more are asked; and where 3 found a lie, so are the other items its machine answered in that package of 1. From here on every verdict is settled. ~
     packages = Proof.Plan(run, "disputes");
     returned = Grid.ForEach(package in packages, three) => Proof.CheckBatch(package);
     run = Proof.Take(run, "disputes", packages, returned);

@@ -25,6 +25,8 @@ internal sealed class ProofSettleRows
 
     private readonly ProofAskedRows m_asked;
 
+    private readonly ProofRecheckSamples m_samples;
+
     private readonly ProofSettleConfirmations m_confirmations;
 
     private readonly ProofSettleCounts m_counts;
@@ -38,11 +40,13 @@ internal sealed class ProofSettleRows
     /// <summary>Makes the rows of a run.</summary>
     /// <param name="options">The run's options, resolved.</param>
     /// <param name="asked">The rows whose confirmation was asked for.</param>
+    /// <param name="samples">The samples of the re-checks.</param>
     /// <param name="confirmations">What the confirmations came to.</param>
     /// <param name="counts">Where the rows' answers are counted.</param>
-    public ProofSettleRows(ProofCheckOptionsData options, ProofAskedRows asked, ProofSettleConfirmations confirmations, ProofSettleCounts counts)
+    public ProofSettleRows(ProofCheckOptionsData options, ProofAskedRows asked, ProofRecheckSamples samples, ProofSettleConfirmations confirmations, ProofSettleCounts counts)
     {
         m_asked = asked;
+        m_samples = samples;
         m_confirmations = confirmations;
         m_counts = counts;
         m_policy = ProofConfirmPolicy.Of(options.PermittedAxioms, options.AllowNative);
@@ -66,12 +70,15 @@ internal sealed class ProofSettleRows
         if (settled.Verdict == ProofResultWords.ACCEPTED)
             Confirm(state, row, ruling.Exports(settled));
 
+        // A row re-checked that no sample chose was re-checked for the export it shares with another.
+        var sample = m_samples.Of(row.Index);
         return new ProofResultsRowData
         {
             Index = row.Index,
             Id = row.Id,
             Tags = row.Tags,
-            Sampled = ruling.Recheck != null,
+            Sample = sample,
+            SharedExport = ruling.Recheck != null && sample.Length == 0,
             State = state,
             Answer = Answer(ruling.RowOf(settled))
         };

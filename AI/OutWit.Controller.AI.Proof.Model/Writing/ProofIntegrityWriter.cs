@@ -204,6 +204,8 @@ public static class ProofIntegrityWriter
             writer.WriteString("cause", dispute.Cause);
             writer.WriteString("outcome", dispute.Outcome);
             writer.WriteNumber("copies", dispute.Copies);
+            if (check)
+                writer.WriteString("before", dispute.Before);
             writer.WriteEndObject();
         }
 

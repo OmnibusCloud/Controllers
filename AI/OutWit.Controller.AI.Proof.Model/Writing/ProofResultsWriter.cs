@@ -73,7 +73,7 @@ public static class ProofResultsWriter
 
             WriteConfirmation(writer, settled);
             writer.WriteString("counted", settled.Counted);
-            WriteRecheck(writer, settled, row.State.Recheck);
+            WriteRecheck(writer, settled, row);
             writer.WriteNumber("copies", settled.Copies);
             writer.WriteString("settled_by", settled.SettledBy);
             writer.WriteString("assurance", settled.Assurance);
@@ -162,8 +162,9 @@ public static class ProofResultsWriter
         writer.WriteEndObject();
     }
 
-    private static void WriteRecheck(Utf8JsonWriter writer, ProofRowSettlementData settled, ProofRowAnswerData? recheck)
+    private static void WriteRecheck(Utf8JsonWriter writer, ProofRowSettlementData settled, ProofResultsRowData row)
     {
+        var recheck = row.State.Recheck;
         if (settled.RecheckResult is null)
         {
             writer.WriteNull("recheck");
@@ -171,6 +172,7 @@ public static class ProofResultsWriter
         }
 
         writer.WriteStartObject("recheck");
+        writer.WriteString("reason", row.SharedExport ? ProofRunWords.SHARED_EXPORT : ProofRunWords.SAMPLE);
         writer.WriteString("result", settled.RecheckResult);
         writer.WriteString("verdict", settled.RecheckVerdict ?? ProofResultWords.NONE);
         writer.WriteNumber("copies", recheck?.Copies ?? 0);

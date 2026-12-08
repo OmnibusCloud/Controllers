@@ -12,12 +12,13 @@ public sealed class ProofPlanTrafficTests
 {
     #region Tests
 
-    [TestCase(1, 1, 16, 20, "16 MB", "20 MB")]
-    [TestCase(100, 1, 689, 1_366, "689 MB", "1.4 GB")]
-    [TestCase(100, 100, 1_640, 2_000, "1.6 GB", "2.0 GB")]
-    [TestCase(636, 512, 9_240, 11_926, "9.2 GB", "12 GB")]
-    [TestCase(1_000, 1_000, 16_400, 20_000, "16 GB", "20 GB")]
-    [TestCase(1_000_000, 1_000_000, 16_400_000, 20_000_000, "16,400 GB", "20,000 GB")]
+    // An item the sample of the accepted checks again sends two more exports: fifty of a few hundred, two in a hundred of more.
+    [TestCase(1, 1, 30, 20, "30 MB", "20 MB")]
+    [TestCase(100, 1, 1_369, 1_366, "1.4 GB", "1.4 GB")]
+    [TestCase(100, 100, 2_320, 2_000, "2.3 GB", "2.0 GB")]
+    [TestCase(636, 512, 9_920, 11_926, "9.9 GB", "12 GB")]
+    [TestCase(1_000, 1_000, 17_080, 20_000, "17 GB", "20 GB")]
+    [TestCase(1_000_000, 1_000_000, 16_672_000, 20_000_000, "16,672 GB", "20,000 GB")]
     public void EveryTakenItemIsReckonedAsAcceptedTest(int items, int challenges, long sent, long fetched, string sentWords, string fetchedWords)
     {
         var traffic = ProofPlanTraffic.Of(items, challenges, new ProofCheckOptionsData());
@@ -36,10 +37,20 @@ public sealed class ProofPlanTrafficTests
         Assert.Multiple(() =>
         {
             Assert.That(tenth.FetchedMegabytes, Is.EqualTo(all.FetchedMegabytes / 10));
-            Assert.That(tenth.SentMegabytes, Is.EqualTo(6_800 + 960), "every accepted item's export goes to the server, whoever confirms it");
-            Assert.That((none.SentMegabytes, none.FetchedMegabytes), Is.EqualTo((6_800L, 0L)));
+            Assert.That(tenth.SentMegabytes, Is.EqualTo(6_800 + 680 + 960), "every accepted item's export goes to the server, whoever confirms it");
+            Assert.That((none.SentMegabytes, none.FetchedMegabytes), Is.EqualTo((6_800L + 680L, 0L)));
             Assert.That(ProofPlanTraffic.Of(1_000, 1_000, new ProofCheckOptionsData { ConfirmRate = 0.1 }).FetchedMegabytes, Is.EqualTo(all.FetchedMegabytes), "the share counts with 'sample' only");
         });
+    }
+
+    [TestCase(0.0, 6_800L)]
+    [TestCase(0.02, 6_800L + 680L)]
+    [TestCase(0.5, 6_800L + 6_800L)]
+    [TestCase(1.0, 3 * 6_800L)]
+    public void AnAcceptedItemCheckedAgainSendsTwoMoreExportsTest(double rate, long sent)
+    {
+        var options = new ProofCheckOptionsData { Confirm = ProofConfirm.Sample, ConfirmRate = 0, RecheckRate = rate };
+        Assert.That(ProofPlanTraffic.Of(1_000, 1_000, options).SentMegabytes, Is.EqualTo(sent));
     }
 
     [Test]

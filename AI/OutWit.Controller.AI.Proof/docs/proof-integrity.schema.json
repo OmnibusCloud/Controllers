@@ -23,8 +23,8 @@
         "disputed": { "$ref": "#/$defs/count", "description": "Disputes that stand." },
         "dispute_causes": {
           "type": "object",
-          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short"],
-          "maxProperties": 6,
+          "required": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short", "lie_in_package"],
+          "maxProperties": 7,
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
         "dispute_outcomes": {
@@ -127,7 +127,7 @@
     },
     "disputes": {
       "type": "array",
-      "description": "Every dispute, whatever came of it: by the row's index in a check run, in order; by the verification in a replay. cause: the answers differ (the outcome, the pre-check, a digest, the axioms), more came than were asked for, or too few did.",
+      "description": "Every dispute, whatever came of it: by the row's index in a check run, in order; by the verification in a replay. cause: the answers differ (the outcome, the pre-check, a digest, the axioms), more came than were asked for, or too few did; or, of a check row that stood on the word of the machine that answered its package of the first fan-out, a re-check found a lie in that machine's answer to another item of the package (lie_in_package). No package and no machine is named.",
       "items": {
         "type": "object",
         "required": ["cause", "outcome", "copies"],
@@ -138,11 +138,19 @@
             "type": "string",
             "enum": ["check", "confirm", "recheck", "challenge_export", "profile", "export_compiled", "fast", "compare", "kernel"]
           },
-          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short"] },
+          "cause": { "type": "string", "enum": ["outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short", "lie_in_package"] },
           "outcome": { "type": "string", "enum": ["resolved", "no_majority", "too_few_copies", "surplus_copies"] },
-          "copies": { "$ref": "#/$defs/count" }
+          "copies": { "$ref": "#/$defs/count" },
+          "before": {
+            "type": "string",
+            "enum": ["accepted", "rejected", "incomplete", "axioms_refused", "statement_mismatch", "challenge_error", "budget", ""],
+            "description": "check: the verdict of the one machine's answer the row stood on before the round, which is what decided the sample that could choose it; empty when no answer stood (the first ones differed, were too few or too many)."
+          }
         },
-        "oneOf": [{ "required": ["index"], "not": { "required": ["verification"] } }, { "required": ["verification"], "not": { "required": ["index"] } }]
+        "oneOf": [
+          { "required": ["index", "before"], "not": { "required": ["verification"] } },
+          { "required": ["verification"], "not": { "anyOf": [{ "required": ["index"] }, { "required": ["before"] }] } }
+        ]
       }
     },
     "alarms": {

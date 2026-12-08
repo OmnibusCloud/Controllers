@@ -5,8 +5,9 @@ using System.Text;
 namespace OutWit.Controller.AI.Proof.Model.Settlement;
 
 /// <summary>
-/// The seeded samples of a <c>check</c> run: which settled rows are checked again, and under <c>confirm: sample</c>
-/// which accepted ones are confirmed. Each row is ranked by the SHA-256 of a fixed encoding of the sample's
+/// The seeded samples of a <c>check</c> run: which rows settled on one machine's word are checked again (the accepted
+/// ones and the others in two samples of their own, each of the run's <c>recheck_rate</c>), and under
+/// <c>confirm: sample</c> which accepted ones are confirmed. Each row is ranked by the SHA-256 of a fixed encoding of the sample's
 /// purpose, the run's seed and the row's index (the byte 1, then each text as its length in four bytes and its UTF-8
 /// bytes, then the index in eight bytes, high byte first), and the rows of the lowest ranks are taken.
 /// <para>
@@ -25,13 +26,16 @@ public static class ProofSample
     /// <summary>The purpose of the sample of settled non-accepted rows checked again.</summary>
     public const string RECHECK = "proof.plan.recheck";
 
-    /// <summary>The fewest rows checked again when the rate is above 0 (all, when fewer are eligible).</summary>
+    /// <summary>The purpose of the sample of settled accepted rows checked again.</summary>
+    public const string RECHECK_ACCEPTED = "proof.plan.recheck.accepted";
+
+    /// <summary>The fewest rows each sample of re-checks takes when the rate is above 0 (all, when fewer are eligible).</summary>
     public const int LEAST_RECHECKS = 50;
 
     /// <summary>The digits of a seed.</summary>
     public const int SEED_DIGITS = 64;
 
-    /// <summary>The verdicts of a settled row a re-check may look at again.</summary>
+    /// <summary>The verdicts of a settled row the sample of the rows that are no acceptance may look at again.</summary>
     public static readonly IReadOnlyList<string> ELIGIBLE =
     [
         ProofResultWords.REJECTED, ProofResultWords.INCOMPLETE, ProofResultWords.AXIOMS_REFUSED, ProofResultWords.STATEMENT_MISMATCH,
@@ -62,6 +66,35 @@ public static class ProofSample
     {
         ArgumentNullException.ThrowIfNull(eligible);
         return Select(RECHECK, seed, eligible, Count(rate, eligible.Count, LEAST_RECHECKS));
+    }
+
+    /// <summary>The settled accepted rows checked again.</summary>
+    /// <param name="seed">The run's seed.</param>
+    /// <param name="eligible">The indices of the eligible rows: settled, accepted, on one machine's word.</param>
+    /// <param name="rate">The run's <c>recheck_rate</c>.</param>
+    /// <returns>The indices taken, in order.</returns>
+    /// <exception cref="ArgumentNullException">The seed or the indices are null.</exception>
+    public static IReadOnlyList<int> RecheckedAccepted(string seed, IReadOnlyCollection<int> eligible, double rate)
+    {
+        ArgumentNullException.ThrowIfNull(eligible);
+        return Select(RECHECK_ACCEPTED, seed, eligible, Count(rate, eligible.Count, LEAST_RECHECKS));
+    }
+
+    /// <summary>
+    /// The most rows the two samples of re-checks take together, however the rows fall into accepted ones and others:
+    /// each takes its share and at least <see cref="LEAST_RECHECKS"/>, so together they take at most that least more
+    /// than the larger of the least and the share of all the rows, and never more than there are.
+    /// </summary>
+    /// <param name="rate">The run's <c>recheck_rate</c>.</param>
+    /// <param name="rows">How many rows could be settled.</param>
+    /// <returns>The count.</returns>
+    public static int MostRechecked(double rate, int rows)
+    {
+        if (rows <= 0 || !(rate > 0))
+            return 0;
+
+        var share = Math.Ceiling((decimal)Math.Min(rate, 1) * rows);
+        return (int)Math.Min(rows, LEAST_RECHECKS + Math.Max(LEAST_RECHECKS, share));
     }
 
     /// <summary>The accepted rows confirmed under <c>confirm: sample</c>.</summary>
@@ -97,7 +130,7 @@ public static class ProofSample
     /// <summary>
     /// The rows a sample takes: the <paramref name="count"/> indices of the lowest ranks.
     /// </summary>
-    /// <param name="purpose">What the sample is for (<see cref="CONFIRM"/>, <see cref="RECHECK"/>).</param>
+    /// <param name="purpose">What the sample is for (<see cref="CONFIRM"/>, <see cref="RECHECK"/>, <see cref="RECHECK_ACCEPTED"/>).</param>
     /// <param name="seed">The run's seed.</param>
     /// <param name="indices">The indices that may be taken; a repeat counts once.</param>
     /// <param name="count">How many to take.</param>

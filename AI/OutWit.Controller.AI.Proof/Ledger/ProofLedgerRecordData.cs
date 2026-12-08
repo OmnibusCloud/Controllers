@@ -33,7 +33,8 @@ internal sealed partial class ProofLedgerRecordData : ModelBase
                && Fate.Is(other.Fate)
                && Surplus.Is(other.Surplus)
                && Asked.Check(other.Asked)
-               && Copies.Is(other.Copies);
+               && Copies.Is(other.Copies)
+               && Package.Is(other.Package);
     }
 
     /// <summary>Deep copy.</summary>
@@ -47,7 +48,8 @@ internal sealed partial class ProofLedgerRecordData : ModelBase
             Fate = Fate,
             Surplus = Surplus,
             Asked = Asked?.Clone(),
-            Copies = [.. Copies.Select(item => item.Clone())]
+            Copies = [.. Copies.Select(item => item.Clone())],
+            Package = Package
         };
     }
 
@@ -85,6 +87,14 @@ internal sealed partial class ProofLedgerRecordData : ModelBase
     /// <summary>The answers taken.</summary>
     [MemoryPackOrder(5)]
     public List<ProofLedgerCopyData> Copies { get; set; } = [];
+
+    /// <summary>
+    /// The place in its fan-out of the package the entry was sent in: the entries of one package of the first fan-out
+    /// were answered by one machine. It stays in the ledger; no document names a package.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(6)]
+    public int Package { get; set; }
 
     #endregion
 }

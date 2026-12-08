@@ -19,6 +19,8 @@ internal sealed class ProofCheckIntegrityRules
 
     private readonly Dictionary<long, string?> m_listed = [];
 
+    private readonly Dictionary<long, string?> m_before = [];
+
     private readonly Dictionary<string, long> m_causes = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, long> m_outcomes = new(StringComparer.Ordinal);
@@ -48,6 +50,9 @@ internal sealed class ProofCheckIntegrityRules
             if (index is not { } row || !m_listed.TryAdd(row, Text(dispute, "outcome")) || row <= m_last)
                 ProofDocumentsValidator.Add(found, INTEGRITY_ROWS, $"integrity.disputes[{m_disputes}] is of no row, or not in the rows' order");
 
+            if (index is { } listed)
+                m_before[listed] = Text(dispute, "before");
+
             m_last = index ?? m_last;
             m_disputes++;
             Count(m_causes, Text(dispute, "cause"));
@@ -65,6 +70,14 @@ internal sealed class ProofCheckIntegrityRules
     public bool IsListed(long position)
     {
         return m_listed.ContainsKey(position);
+    }
+
+    /// <summary>What a row three more machines were asked about stood on before, as the document says it.</summary>
+    /// <param name="position">The row.</param>
+    /// <returns>The verdict; empty when no answer stood; null when the document does not list the row or says nothing.</returns>
+    public string? Before(long position)
+    {
+        return m_before.GetValueOrDefault(position);
     }
 
     /// <summary>Looks at the next row.</summary>

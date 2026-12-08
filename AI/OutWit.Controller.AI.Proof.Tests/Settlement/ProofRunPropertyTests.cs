@@ -110,7 +110,10 @@ public sealed class ProofRunPropertyTests
         }
     }
 
-    /// <summary>What two machines said alike in one round is settled; the one exception is an acceptance against a first answer, which three more machines are asked about.</summary>
+    /// <summary>
+    /// What two machines said alike in one round is settled; the one exception is a re-check with an acceptance on either
+    /// side, the first answer's or its own, that differs from the first answer, which three more machines are asked about.
+    /// </summary>
     private void NoSettledRowIsSentAgain(ProofRunDrive run)
     {
         foreach (var fanOut in AGAIN)
@@ -124,9 +127,10 @@ public sealed class ProofRunPropertyTests
                 if (fanOut == ProofFanOut.REPAIRS)
                     Assert.That(first, Is.Empty, $"row {index} had an answer and was repaired");
                 else if (fanOut == ProofFanOut.RECHECKS)
-                    Assert.That(standing.Distinct().Count() == 1 && standing[0][0] != 'a' && !(run.IsBound && IsByTwo(standing)), Is.True, $"row {index} was checked again after {string.Join(' ', standing)}");
+                    Assert.That(standing.Distinct().Count() == 1 && !(run.IsBound && IsByTwo(standing)), Is.True, $"row {index} was checked again after {string.Join(' ', standing)}");
                 else
-                    Assert.That(run.IsBound && (IsByTwo(repair) || (IsByTwo(recheck) && (recheck[0][0] != 'a' || recheck[0] == standing[0]))), Is.False, $"row {index} was settled by two and went to three more");
+                    Assert.That(run.IsBound && (IsByTwo(repair) || (IsByTwo(recheck) && (recheck[0] == standing[0] || (recheck[0][0] != 'a' && standing[0][0] != 'a')))), Is.False,
+                        $"row {index} was settled by two and went to three more");
             }
         }
     }

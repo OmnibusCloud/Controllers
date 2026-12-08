@@ -24,7 +24,7 @@
             "asset_sha256": { "$ref": "#/$defs/digest" },
             "asset_bytes": { "$ref": "#/$defs/count" },
             "manifest_sha256": { "$ref": "#/$defs/digest" },
-            "reproduced_from_source": { "type": "boolean" }
+            "reproduced_from_source": { "type": "boolean", "description": "Whether the build server built the revision again from source with the profile's Lean and found the compared files the same bytes: the .olean, .olean.server, .olean.private, .ilean and .ir files of every module. The .ir.sig files, which the manifest lists as well, are not compared." }
           }
         },
         {

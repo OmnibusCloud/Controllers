@@ -165,8 +165,11 @@ public static class ProofRunWords
     /// <summary>Confirm: every accepted item.</summary>
     public const string ALL = "all";
 
-    /// <summary>Confirm: a share of the accepted items.</summary>
+    /// <summary>Confirm: a share of the accepted items; why a row was re-checked: a sample chose it.</summary>
     public const string SAMPLE = "sample";
+
+    /// <summary>Why a row was re-checked: it was accepted on one machine's word with an export that another row's settled answer has as well.</summary>
+    public const string SHARED_EXPORT = "shared_export";
 
     /// <summary>Compression: zstd.</summary>
     public const string ZSTD = "zstd";
@@ -206,6 +209,12 @@ public static class ProofRunWords
 
     /// <summary>A dispute's cause, and a result refused: more results than were asked for.</summary>
     public const string SURPLUS = "surplus";
+
+    /// <summary>
+    /// A dispute's cause: the row rests on the word of the machine that answered its package of the first fan-out, and
+    /// a re-check found a lie among that machine's answers to the package.
+    /// </summary>
+    public const string LIE_IN_PACKAGE = "lie_in_package";
 
     /// <summary>A dispute's outcome: no answer was given by more copies than any other, and by two at least.</summary>
     public const string NO_MAJORITY = "no_majority";
@@ -297,6 +306,9 @@ public static class ProofRunWords
     /// <summary>A re-check's result.</summary>
     public static readonly IReadOnlyList<string> RECHECKS = [AGREE, DISAGREE, DISPUTED];
 
+    /// <summary>Why a row was re-checked.</summary>
+    public static readonly IReadOnlyList<string> RECHECK_REASONS = [SAMPLE, SHARED_EXPORT];
+
     /// <summary>An item's label.</summary>
     public static readonly IReadOnlyList<string> EXPECTED = [ProofResultWords.ACCEPTED, NOT_ACCEPTED, NONE];
 
@@ -313,7 +325,7 @@ public static class ProofRunWords
     public static readonly IReadOnlyList<string> ROUNDS = [MAIN, REPAIR, DISPUTE];
 
     /// <summary>A dispute's cause.</summary>
-    public static readonly IReadOnlyList<string> DISPUTE_CAUSES = [OUTCOMES_DIFFER, PRECHECK_DIFFERS, DIGESTS_DIFFER, AUDIT_DIFFERS, SURPLUS, COPIES_SHORT];
+    public static readonly IReadOnlyList<string> DISPUTE_CAUSES = [OUTCOMES_DIFFER, PRECHECK_DIFFERS, DIGESTS_DIFFER, AUDIT_DIFFERS, SURPLUS, COPIES_SHORT, LIE_IN_PACKAGE];
 
     /// <summary>A dispute's outcome.</summary>
     public static readonly IReadOnlyList<string> DISPUTE_OUTCOMES = [RESOLVED, NO_MAJORITY, TOO_FEW_COPIES, SURPLUS_COPIES];

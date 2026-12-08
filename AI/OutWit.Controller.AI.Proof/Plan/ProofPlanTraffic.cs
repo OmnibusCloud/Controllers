@@ -7,8 +7,9 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// <summary>
 /// What a run moves between its machines and the server, in round numbers. Nearly all of it is exports: an
 /// accepted item's goes from the machine that checked it to the server, and from there to the machines that
-/// confirm it, with the export of its challenge, which three machines make. How many items will be accepted
-/// is not known before the run, so the figures are for a run in which every taken item is.
+/// confirm it, with the export of its challenge, which three machines make; and an accepted item the sample checks
+/// again sends two more. How many items will be accepted is not known before the run, so the figures are for a run in
+/// which every taken item is.
 /// <para>
 /// The sizes are typical ones and no bound. They are the medians over the 646 items the controller is measured
 /// with (333 accepted items' exports, 497 challenges'), made smaller by the factor a node's packing gives
@@ -49,6 +50,9 @@ internal sealed class ProofPlanTraffic
     /// <summary>The machines that confirm an accepted item.</summary>
     public const int CONFIRMATION_COPIES = 2;
 
+    /// <summary>The machines that check an item again.</summary>
+    public const int RECHECK_COPIES = 2;
+
     /// <summary>The sentence about the sizes the figures are made of.</summary>
     public static readonly string FIGURES = string.Create(CultureInfo.InvariantCulture,
         $"The sizes are typical figures and not a bound: an accepted item's export is {ITEM_EXPORT_MEGABYTES} MB at the median (the largest measured {LARGEST_ITEM_EXPORT_MEGABYTES} MB) and travels as {ITEM_PACKED_KILOBYTES / 1_000.0:F1} MB, "
@@ -73,9 +77,10 @@ internal sealed class ProofPlanTraffic
     {
         var confirmed = options.Confirm == ProofConfirm.Sample ? ProofSample.Count(options.ConfirmRate, items, 0) : items;
         var exported = Math.Min(confirmed, challenges);
+        var rechecked = (long)RECHECK_COPIES * ProofSample.Count(options.RecheckRate, items, ProofSample.LEAST_RECHECKS);
         return new ProofPlanTraffic
         {
-            SentMegabytes = ((long)items * ITEM_PACKED_KILOBYTES + (long)exported * CHALLENGE_COPIES * CHALLENGE_PACKED_KILOBYTES) / KILOBYTES_PER_MEGABYTE,
+            SentMegabytes = (((long)items + rechecked) * ITEM_PACKED_KILOBYTES + (long)exported * CHALLENGE_COPIES * CHALLENGE_PACKED_KILOBYTES) / KILOBYTES_PER_MEGABYTE,
             FetchedMegabytes = CONFIRMATION_COPIES * ((long)confirmed * ITEM_PACKED_KILOBYTES + (long)exported * CHALLENGE_PACKED_KILOBYTES) / KILOBYTES_PER_MEGABYTE
         };
     }
