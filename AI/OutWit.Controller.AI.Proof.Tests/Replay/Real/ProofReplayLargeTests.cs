@@ -17,8 +17,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Replay.Real;
 /// caps the rule gives: the seconds and the whole tree's peak against the caps are recorded. A machine that
 /// cannot hold the cap refuses the package before it fetches anything, and says why in numbers; on Windows,
 /// where the tree's commit at this size was not measured before, nanoda then runs once more in its Job
-/// Object under the cap without the floor, when the machine's commit holds the cap, to measure it. Run by
-/// hand: one verification a job (<c>PROOF_REPLAY_LARGE</c>: <c>compare</c> or <c>kernel</c>).
+/// Object under the cap without the floor, when the machine's commit holds the cap, to measure it. Before it,
+/// the structural pre-check of the packed export runs alone in a process of its own, as a node runs it, and
+/// its seconds, its peak and what it counted are recorded. Run by hand: one verification a job
+/// (<c>PROOF_REPLAY_LARGE</c>: <c>compare</c> or <c>kernel</c>).
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
@@ -50,6 +52,7 @@ public sealed class ProofReplayLargeTests
         var package = await node.PackageAsync(verification, solution, challenge, ProofReplayPins.GRH);
         var machine = ProofDegreeMachine.Current();
         ProofReplayRealNode.Keep("measures.txt", Figures("before", machine) + "\n");
+        Precheck(node, package, solution);
 
         var result = await node.RunAsync($"kit={NAME} copy=honest", package);
 
@@ -117,6 +120,32 @@ public sealed class ProofReplayLargeTests
             $"MEASURE kit={NAME} copy=without-floor platform={ProofProfilePlatforms.Current} verification=kernel execution={execution} outcome={outcome} "
             + $"seconds={process.Seconds:F1} peak={process.PeakMemory} cap={package.Caps.MemoryBytes} {Figures("after", ProofDegreeMachine.Current())} message=\"{message}\"\n"));
         OutWit.Controller.AI.Proof.Node.ProofNodeFolders.Remove(folder);
+    }
+
+    /// <summary>The pre-check of the packed export alone, in a process of its own: its line, and the tree's sampled peak beside the process's own.</summary>
+    private static void Precheck(ProofReplayRealNode node, ProofVerificationPackageData package, string solution)
+    {
+        var request = Mock.ProofProcessPrograms.TestProgram(
+            [ProofTestProgram.PRECHECK, solution, package.ExportBytes.ToString(CultureInfo.InvariantCulture), package.Lean, package.LeanGithash, string.Join(',', package.Theorems)],
+            TimeSpan.FromMinutes(30));
+        var lines = new ProofConfirmOutput();
+        var run = ProofProcessRunner.Run(new ProofProcessRequest
+        {
+            Program = request.Program,
+            Arguments = request.Arguments,
+            Folder = node.Work,
+            Environment = new Dictionary<string, string>(request.Environment)
+            {
+                ["DOTNET_ROOT"] = Path.GetDirectoryName(request.Program) ?? "",
+                ["HOME"] = node.Work
+            },
+            WallCap = request.WallCap,
+            SampleEvery = TimeSpan.FromMilliseconds(250)
+        }, lines);
+        var line = lines.Lines.FirstOrDefault(text => text.StartsWith(ProofPrecheckHost.LINE, StringComparison.Ordinal)) ?? $"{ProofPrecheckHost.LINE} none: {run.Ending} {run.ExitCode} {run.ErrorTail}";
+        var kept = string.Create(CultureInfo.InvariantCulture, $"{line} sampled={run.PeakMemory} platform={ProofProfilePlatforms.Current} kit={NAME}");
+        TestContext.Out.WriteLine(kept);
+        ProofReplayRealNode.Keep("measures.txt", kept + "\n");
     }
 
     private static string Figures(string when, ProofDegreeMachine machine)
