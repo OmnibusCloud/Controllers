@@ -35,7 +35,8 @@ internal static class ProofCapabilities
     /// <summary>The activities a machine is sent by what it reports of its memory.</summary>
     private static readonly IReadOnlyList<Type> ACTIVITIES =
     [
-        typeof(WitActivityProofCheckBatch), typeof(WitActivityProofChallengeExport), typeof(WitActivityProofConfirmBatch), typeof(WitActivityProofPrepareProfile)
+        typeof(WitActivityProofCheckBatch), typeof(WitActivityProofChallengeExport), typeof(WitActivityProofConfirmBatch), typeof(WitActivityProofPrepareProfile),
+        typeof(WitActivityProofCompare), typeof(WitActivityProofKernel)
     ];
 
     #endregion

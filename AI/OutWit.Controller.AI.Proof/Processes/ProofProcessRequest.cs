@@ -65,5 +65,11 @@ internal sealed class ProofProcessRequest
     /// </summary>
     public bool Input { get; init; }
 
+    /// <summary>
+    /// What measures the tree in place of the tree itself, and keeps the record of a cap of the
+    /// platform's (a systemd scope, the machine's free commit); null: the tree measures itself.
+    /// </summary>
+    public IProofProcessMeter? Meter { get; init; }
+
     #endregion
 }

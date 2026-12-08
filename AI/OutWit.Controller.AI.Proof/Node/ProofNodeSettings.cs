@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Replay;
 
 namespace OutWit.Controller.AI.Proof.Node;
 
@@ -35,6 +36,12 @@ internal sealed class ProofNodeSettings
 
     /// <summary>What runs on a package's entries; null: the toolchain's own programs.</summary>
     public IProofNodeLean? Lean { get; init; }
+
+    /// <summary>What the machine puts around a verification's tree; null: what its probes find.</summary>
+    public Func<ProofReplayMeans>? Means { get; init; }
+
+    /// <summary>The program in the second kernel's place, and its first arguments; null: the toolchain's nanoda.</summary>
+    public IReadOnlyList<string>? KernelProgram { get; init; }
 
     /// <summary>The nodes made with these settings, by their folders.</summary>
     internal ConcurrentDictionary<string, ProofNode> Nodes { get; } = new(StringComparer.Ordinal);
