@@ -207,6 +207,7 @@ internal static class ProofJsonOut
         writer.WriteNumber("deepest_term", precheck.DeepestTerm);
         writer.WriteBoolean("duplicates_checked", precheck.DuplicatesChecked);
         Text(writer, "duplicates_skipped_reason", precheck.DuplicatesChecked ? null : precheck.DuplicatesSkippedReason);
+        TextsOrNull(writer, "axioms_used", precheck.AxiomsUsed);
         writer.WriteEndObject();
     }
 

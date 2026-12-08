@@ -24,8 +24,11 @@ public sealed class ProofExportFuzzTests
     private const int ROUNDS = 24_000;
     private const int MOST_CHANGES = 3;
 
-    /// <summary>What a run may allocate beside its table: the first line buffer, the first blocks of its two lists, and what a refusal costs.</summary>
-    private const long RUN_BYTES = 448 * 1024;
+    /// <summary>
+    /// What a run may allocate beside its table: the first line buffer, the first blocks of its two lists and of
+    /// what it keeps of the names for the axioms used, and what a refusal costs.
+    /// </summary>
+    private const long RUN_BYTES = (448 + 160) * 1024;
 
     /// <summary>The codes an export that is not compressed can be refused with.</summary>
     private static readonly string[] PLAIN_CODES = [.. ProofExportCodes.All.Where(code => code != ProofExportCodes.COMPRESSION_INVALID)];

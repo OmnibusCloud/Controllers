@@ -279,7 +279,7 @@
     "precheck": {
       "type": ["object", "null"],
       "description": "The structural pre-check's verdict and counts, as the nodes' copies of compare and kernel agreed on them; null when it did not settle.",
-      "required": ["verdict", "lines", "names", "levels", "expressions", "constants", "theorems", "longest_line", "largest_literal_digits", "deepest_term", "duplicates_checked", "duplicates_skipped_reason"],
+      "required": ["verdict", "lines", "names", "levels", "expressions", "constants", "theorems", "longest_line", "largest_literal_digits", "deepest_term", "duplicates_checked", "duplicates_skipped_reason", "axioms_used"],
       "additionalProperties": false,
       "properties": {
         "verdict": {
@@ -299,7 +299,14 @@
           "type": "boolean",
           "description": "Whether the repeated-entry rule ran over the whole export. An export read without it is still accepted; every other rule still holds."
         },
-        "duplicates_skipped_reason": { "type": ["string", "null"], "enum": ["entries_over_limit", "table_full", "probe_limit", null] }
+        "duplicates_skipped_reason": { "type": ["string", "null"], "enum": ["entries_over_limit", "table_full", "probe_limit", null] },
+        "axioms_used": {
+          "type": ["array", "null"],
+          "items": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "uniqueItems": true,
+          "maxItems": 1024,
+          "description": "The axioms the export uses, in ordinal order: each axiom it declares that a constant expression of it refers to, as the comparator's usedAxioms has them; null for a refused export."
+        }
       },
       "allOf": [
         {

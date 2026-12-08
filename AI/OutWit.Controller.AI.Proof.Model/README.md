@@ -144,8 +144,10 @@ bytes under the same expectations and limits give the same object, member for me
 | `DeepestTerm` | the deepest term |
 | `DuplicatesChecked` | whether the repeated-entry rule ran over the whole export |
 | `DuplicatesSkippedReason` | why the rule was left out: `entries_over_limit`, `table_full` or `probe_limit`; null when it ran over the whole export |
+| `AxiomsUsed` | the axioms the export uses, by name in ordinal order: each axiom it declares that a constant expression of it refers to, wherever the expression stands, as the comparator's `usedAxioms` has them; at most 1,024 names, each cut to 1,000 characters (a cut one ends with `...`). Names are written with their parts joined by dots, without Lean's escapes |
 
-The counts describe an accepted export; a refusal carries none (they are 0). A digest is there
+The counts and the axioms describe an accepted export; a refusal carries none (the counts are 0, the
+axioms null). A digest is there
 when the bytes it is of were read to their end: always for an accepted export. After a refusal
 the reader reads on wherever that costs no more than hashing: the compressed form always, the
 export itself when it came plain. So a caller can tell a damaged transfer from a refused export
@@ -163,6 +165,7 @@ line costs no table, whatever size was stated for it.
 | the table of the repeated-entry rule | 8 bytes a slot. For an export up to 5.8 MB: three slots for four bytes. Above: one slot for every 34 bytes and 32 MiB. Never more than 1.536 GB (192 million slots). No stated size: 32 MiB |
 | the depth of every expression | 2 bytes an expression, in blocks of 64 KiB |
 | a mark for every name | 2 bytes a name, in blocks of 64 KiB |
+| every name's prefix and last part, for the axioms used | 12 bytes a name (where its prefix is, where its part's text starts), in blocks of 16 and 32 KiB; the part's text, as UTF-8, in blocks of 16 KiB; and two bits a name (an axiom is declared under it, a constant expression refers to it), in blocks of 32 KiB |
 | the line buffer | 64 KiB, then 1 MiB; more only for a longer line, and never more than the longest line allowed (16 MiB) and a block |
 | a zstd window | what the frame asks for, at most 128 MiB |
 

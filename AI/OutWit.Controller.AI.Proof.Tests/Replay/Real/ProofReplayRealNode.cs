@@ -194,7 +194,7 @@ internal sealed class ProofReplayRealNode
     {
         var line = string.Create(CultureInfo.InvariantCulture,
             $"MEASURE {label} platform={ProofProfilePlatforms.Current} verification={package.Verification} execution={result.Execution} outcome={result.Outcome} "
-            + $"precheck={result.Precheck?.Verdict ?? "-"} refusal={(result.Refusal.Length > 0 ? result.Refusal : "-")} fault={(result.FaultCode.Length > 0 ? result.FaultCode : "-")} "
+            + $"precheck={result.Precheck?.Verdict ?? "-"} axioms={(result.Precheck?.AxiomsUsed is { } axioms ? string.Join(',', axioms) : "-")} refusal={(result.Refusal.Length > 0 ? result.Refusal : "-")} fault={(result.FaultCode.Length > 0 ? result.FaultCode : "-")} "
             + $"seconds={result.Seconds?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"} peak={result.PeakBytes?.ToString(CultureInfo.InvariantCulture) ?? "-"} "
             + $"cap={package.Caps.MemoryBytes} wall={package.Caps.WallSeconds} sandbox={result.Sandbox} scope={(scope ? "yes" : "no")} exit={result.Ending?.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"} "
             + $"signal={result.Ending?.Signal?.ToString(CultureInfo.InvariantCulture) ?? "-"} message=\"{result.Ending?.Message ?? result.FaultMessage}\"");

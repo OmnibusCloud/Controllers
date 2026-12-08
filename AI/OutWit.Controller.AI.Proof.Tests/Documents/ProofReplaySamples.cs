@@ -186,7 +186,8 @@ internal static class ProofReplaySamples
             LongestLine = 1_810,
             LargestLiteralDigits = 20,
             DeepestTerm = 354,
-            DuplicatesChecked = true
+            DuplicatesChecked = true,
+            AxiomsUsed = ["Classical.choice", "Quot.sound", "propext"]
         };
     }
 

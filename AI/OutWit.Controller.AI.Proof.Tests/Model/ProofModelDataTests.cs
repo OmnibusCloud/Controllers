@@ -35,7 +35,8 @@ public sealed class ProofModelDataTests
         LargestLiteralDigits = 9,
         DeepestTerm = 354,
         DuplicatesChecked = true,
-        DuplicatesSkippedReason = "table_full"
+        DuplicatesSkippedReason = "table_full",
+        AxiomsUsed = ["Classical.choice", "propext"]
     };
 
     private static readonly ProofExportMetaData META = new()
@@ -193,6 +194,7 @@ public sealed class ProofModelDataTests
             long number => number + 1,
             int number => number + 1,
             bool flag => !flag,
+            List<string> texts => (List<string>)[.. texts, "x"],
             _ => throw new InvalidOperationException($"a member of a type the test does not know: {value?.GetType().Name}")
         };
     }

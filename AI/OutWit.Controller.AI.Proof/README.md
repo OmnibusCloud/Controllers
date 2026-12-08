@@ -563,7 +563,14 @@ only when the program ended by itself or by a signal; the execution and the outc
 peak as the platform measures it (the scope's anonymous memory or the tree's resident memory on Linux, the
 job's peak commit on Windows, the group's resident memory on macOS); the caps it ran under; the sandbox word.
 A member is null where its step did not run. A node fault carries its code alone. Nothing in it names the
-machine or its platform. The axioms the main theorems use are not in it: the comparator does not write them.
+machine or its platform.
+
+The axioms the export uses are in the pre-check (`AxiomsUsed`, `axioms_used` in the documents): each axiom
+it declares that a constant expression of it refers to, wherever the expression stands, as the comparator's
+`usedAxioms` has them, found in the same one pass (the comparator does not write them). They are part of what
+makes two copies agree, and a certificate's `axiom_integrity.used` is their union over the settled copies of
+`compare` (`ProofAxioms.UsedBy`). The axioms of each main theorem alone are not found: that would take a
+second walk over the export, so the documents hold null for them.
 
 ## The host before a run
 

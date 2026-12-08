@@ -26,6 +26,15 @@ public sealed class ProofExportRunTests
     /// <summary>The lists of a run grow a block of 64 KiB at a time.</summary>
     private const long BLOCK_BYTES = 64 * KIBIBYTE;
 
+    /// <summary>What a run keeps of every name for the axioms used: where its prefix is and where its part's text starts.</summary>
+    private const long NAME_BYTES = 12;
+
+    /// <summary>The longest part of a name of the large exports here, in bytes.</summary>
+    private const long NAME_TEXT_BYTES = 16;
+
+    /// <summary>The first blocks of what a run keeps of the names: the prefixes, the starts, the texts and the two marks.</summary>
+    private const long NAME_BLOCKS_BYTES = 160 * KIBIBYTE;
+
     #endregion
 
     #region Stream Tests
@@ -142,16 +151,17 @@ public sealed class ProofExportRunTests
     #region Memory Tests
 
     [Test]
-    public void AnAcceptedRunAllocatesItsTableAndTwoBytesAnEntryAndNothingThatGrowsBesideTest()
+    public void AnAcceptedRunAllocatesItsTableTwoBytesAnEntryTheNamesAndNothingThatGrowsBesideTest()
     {
         // 200,000 expressions and 100,000 names. What the run may allocate is known before it
         // starts: the table from the stated size, two bytes for every expression and for every
-        // name (in blocks), and a fixed amount beside them.
+        // name (in blocks), what it keeps of every name for the axioms used (twelve bytes and the
+        // part's text, in blocks), and a fixed amount beside them.
         var export = Large(200_000, names: 100_000);
         var bytes = export.ToBytes();
         var expectations = ProofExportRuns.Expect(bytes, "chain.end");
         var table = ProofExportTable.SlotsFor(bytes.Length, ProofExportLimits.DUPLICATE_ENTRIES) * ProofExportTable.SLOT_BYTES;
-        var lists = 2 * (export.NextExpression + export.NextName) + 2 * BLOCK_BYTES;
+        var lists = 2 * (export.NextExpression + export.NextName) + 2 * BLOCK_BYTES + Names(export);
         ProofExportPrecheck.Check(new MemoryStream(bytes), expectations);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
@@ -217,12 +227,12 @@ public sealed class ProofExportRunTests
     }
 
     [Test]
-    public void ARunWithoutTheTableAllocatesTwoBytesAnEntryTest()
+    public void ARunWithoutTheTableAllocatesTwoBytesAnEntryAndTheNamesTest()
     {
         var export = Large(200_000);
         var bytes = export.ToBytes();
         var limits = new ProofExportLimits { MaxDuplicateEntries = 1 };
-        var lists = 2 * (export.NextExpression + export.NextName) + 2 * BLOCK_BYTES;
+        var lists = 2 * (export.NextExpression + export.NextName) + 2 * BLOCK_BYTES + Names(export);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         var verdict = ProofExportPrecheck.Check(new MemoryStream(bytes), ProofExportRuns.Expect(bytes, "chain.end"), limits);
@@ -298,6 +308,12 @@ public sealed class ProofExportRunTests
     }
 
     /// <summary>An export of so many applications (a tree two wide, so no term is deep) and names, with one theorem at its end.</summary>
+    /// <summary>What a run keeps of an export's names for the axioms used, at most.</summary>
+    private static long Names(ProofExportBuilder export)
+    {
+        return (NAME_BYTES + NAME_TEXT_BYTES) * export.NextName + NAME_BLOCKS_BYTES;
+    }
+
     private static ProofExportBuilder Large(int expressions, int names = 0)
     {
         var export = new ProofExportBuilder();

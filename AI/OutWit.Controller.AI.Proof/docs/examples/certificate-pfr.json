@@ -120,7 +120,12 @@
         "largest_literal_digits": 20,
         "deepest_term": 354,
         "duplicates_checked": true,
-        "duplicates_skipped_reason": null
+        "duplicates_skipped_reason": null,
+        "axioms_used": [
+          "Classical.choice",
+          "Quot.sound",
+          "propext"
+        ]
       }
     },
     "compiled": null
