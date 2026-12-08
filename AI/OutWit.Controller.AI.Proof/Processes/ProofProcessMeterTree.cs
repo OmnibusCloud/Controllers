@@ -12,7 +12,6 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// started, and what is left of them when the tree is ended is ended too: a number the system gave
 /// to another process since is left alone.
 /// </summary>
-[UnsupportedOSPlatform("windows")]
 internal sealed class ProofProcessMeterTree : IProofProcessMeter
 {
     #region Constants
@@ -162,6 +161,7 @@ internal sealed class ProofProcessMeterTree : IProofProcessMeter
     }
 
     /// <inheritdoc />
+    [UnsupportedOSPlatform("windows")]
     public void Sweep()
     {
         foreach (var (pid, start) in m_seen)

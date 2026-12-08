@@ -26,11 +26,12 @@ run-name: "AI Proof replay: ${{ github.event.pull_request.title || github.ref_na
 #     sorry) or by the pre-check before any program (a theorem removed, the export cut short), and
 #     nanoda's word on each recorded;
 #   - a memory cap and a wall cap far below the need, which end each verification and leave no process.
-# On Linux the means of the tree are what the runner allows: first as the runner comes (bubblewrap
-# installed, its user namespaces refused by the system's setting, no systemd of the user's): no
-# sandbox, and why; then with the namespaces allowed and a systemd of the user's that holds the
-# memory of a scope: our bubblewrap inside a scope, and a probe from inside finds no network,
-# nothing of /run and nothing of the home folder. The kits run in the second.
+# On Linux the means of the tree are set three ways, and the caps hold in each: with neither a
+# sandbox nor a scope (bubblewrap refused its user namespaces by the system's setting, the user's
+# systemd out of reach), the node says why and watches the tree; with our bubblewrap alone; and with
+# our bubblewrap inside a scope of the user's systemd that holds the tree's memory, where a probe
+# from inside finds no network, nothing of /run and nothing of the home folder. The drills and the
+# kits run in the third.
 #
 # By hand (workflow_dispatch, "large"): the shorter RH/GRH formalization, its compact export and its
 # challenge's export fetched from where its verification report publishes them and held to the
@@ -180,6 +181,7 @@ jobs:
       # The store as a node prepares it from an empty folder: the pinned Lean release of this
       # platform and the controller's own `which`, no library.
       - name: The store, as a node prepares it
+        id: store
         run: |
           native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
           temp="$(native "$RUNNER_TEMP")"
@@ -193,52 +195,63 @@ jobs:
             echo "PROOF_REPLAY_RECORDS=$temp/replay-records"
           } >> "$GITHUB_ENV"
 
-      # As the runner comes: bubblewrap installed and its user namespaces refused by the system's
-      # setting, no systemd of the user's. A node finds no sandbox and no scope, and says why.
-      - name: The means as the runner comes (Linux)
-        if: runner.os == 'Linux'
+      # A node with neither: bubblewrap installed and refused its user namespaces by the system's
+      # setting, and no systemd of the user's within its reach. It finds no sandbox and no scope,
+      # says why, and keeps the caps of its trees by watching them.
+      - name: Neither a sandbox nor a scope (Linux)
+        if: ${{ !cancelled() && steps.store.outcome == 'success' && runner.os == 'Linux' }}
         env:
           PROOF_REPLAY_SANDBOX: none
           PROOF_REPLAY_SCOPE: none
+          XDG_RUNTIME_DIR: /nonexistent
+          DBUS_SESSION_BUS_ADDRESS: ""
         run: |
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           bwrap --version
+          systemctl --version | head -n 1
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
+          bash "$TESTS/Replay/Real/category.sh" LeanReplayCaps 4
 
-      # The namespaces allowed, and a systemd of the user's that holds the memory of a scope: what a
-      # node that can sandbox its trees has. The tests from here on run there.
-      - name: A sandbox and a scope (Linux)
-        if: runner.os == 'Linux'
+      # The namespaces allowed, the user's systemd still out of reach: our bubblewrap, with the caps
+      # kept by watching the tree.
+      - name: A sandbox without a scope (Linux)
+        if: ${{ !cancelled() && steps.store.outcome == 'success' && runner.os == 'Linux' }}
+        env:
+          PROOF_REPLAY_SANDBOX: bwrap
+          PROOF_REPLAY_SCOPE: none
+          XDG_RUNTIME_DIR: /nonexistent
+          DBUS_SESSION_BUS_ADDRESS: ""
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo mkdir -p /etc/systemd/system/user@.service.d
-          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
-          sudo systemctl daemon-reload
-          sudo loginctl enable-linger "$(id -un)"
-          runtime="/run/user/$(id -u)"
-          for attempt in $(seq 1 30); do [ -S "$runtime/bus" ] && break; sleep 1; done
-          ls -la "$runtime"
-          cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"
+          bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
+          bash "$TESTS/Replay/Real/category.sh" LeanReplayCaps 4
+
+      # Both, as a node that can have them has them: our bubblewrap inside a scope of the user's
+      # systemd that holds the tree's memory. The tests from here on run there.
+      - name: A sandbox inside a scope (Linux)
+        if: ${{ !cancelled() && steps.store.outcome == 'success' && runner.os == 'Linux' }}
+        run: |
+          cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" || true
           {
-            echo "XDG_RUNTIME_DIR=$runtime"
             echo "PROOF_REPLAY_SANDBOX=bwrap"
             echo "PROOF_REPLAY_SCOPE=scope"
           } >> "$GITHUB_ENV"
+          PROOF_REPLAY_SANDBOX=bwrap PROOF_REPLAY_SCOPE=scope bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
 
-      - name: The sandbox from inside (Linux)
-        if: runner.os == 'Linux'
-        run: bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
-
+      # Each of these says what it says on its own, also after one before it failed.
       - name: The drills
-        id: drills
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
         run: bash "$TESTS/Replay/Real/category.sh" LeanReplayDrills 8
 
-      # Also after drills that failed: the kits say what they say on their own.
-      - name: The kits, doctored and capped
-        if: ${{ success() || (failure() && steps.drills.outcome == 'failure') }}
-        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayKits 18
+      - name: The caps
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayCaps 4
+
+      - name: The kits, honest and doctored
+        if: ${{ !cancelled() && steps.store.outcome == 'success' }}
+        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayKits 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
@@ -333,19 +346,16 @@ jobs:
             echo "PROOF_REPLAY_LARGE=${{ matrix.verification }}"
           } >> "$GITHUB_ENV"
 
-      - name: A sandbox and a scope (Linux)
+      - name: A sandbox inside a scope (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo mkdir -p /etc/systemd/system/user@.service.d
-          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
-          sudo systemctl daemon-reload
-          sudo loginctl enable-linger "$(id -un)"
-          runtime="/run/user/$(id -u)"
-          for attempt in $(seq 1 30); do [ -S "$runtime/bus" ] && break; sleep 1; done
-          echo "XDG_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
           free -b
 
       - name: The large formalization

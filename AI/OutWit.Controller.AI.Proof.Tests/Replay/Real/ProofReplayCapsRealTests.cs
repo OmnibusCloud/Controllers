@@ -5,14 +5,15 @@ namespace OutWit.Controller.AI.Proof.Tests.Replay.Real;
 
 /// <summary>
 /// The caps on the whole tree on a node of the build server, on Linux, Windows and macOS, as each holds
-/// them (a scope's memory or a sampled kill, a Job Object's commit, the process group's sampled kill): a
+/// them (a scope's memory, or a sampled kill of the tree inside the sandbox or of the process group
+/// without it; a Job Object's commit; the process group's sampled kill): a
 /// memory cap and a wall cap far below what a kit needs end each verification with <c>memory_cap</c> or
 /// <c>timeout</c>, never a rejection, and no process of its tree is left behind.
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
 [Category(ProofReplayRealNode.CATEGORY)]
-[Category(ProofReplayRealNode.KITS)]
+[Category(ProofReplayRealNode.CAPS)]
 [NonParallelizable]
 public sealed class ProofReplayCapsRealTests
 {

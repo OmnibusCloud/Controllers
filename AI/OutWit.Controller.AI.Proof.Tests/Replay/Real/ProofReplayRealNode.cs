@@ -26,8 +26,11 @@ internal sealed class ProofReplayRealNode
     /// <summary>Every test of the full stage with Lean.</summary>
     public const string CATEGORY = "LeanReplay";
 
-    /// <summary>The kits through both verifications, doctored and capped: on every platform.</summary>
+    /// <summary>The kits through both verifications, honest and doctored: on every platform.</summary>
     public const string KITS = "LeanReplayKits";
+
+    /// <summary>Caps far below a kit's need: on every platform, and on Linux with and without the sandbox and the scope.</summary>
+    public const string CAPS = "LeanReplayCaps";
 
     /// <summary>The second kernel's and the comparator's endings on a small export of core Lean: on every platform.</summary>
     public const string DRILLS = "LeanReplayDrills";
@@ -170,7 +173,7 @@ internal sealed class ProofReplayRealNode
         try
         {
             var result = await new ProofVerificationTask(Node, Blobs, Log).RunAsync(package.Verification, package, folder, new ProofReplayProgress(null), token);
-            Record(label, package, result);
+            Record(label, package, result, Node.Means().Scope);
             return result;
         }
         finally
@@ -186,13 +189,14 @@ internal sealed class ProofReplayRealNode
     /// <param name="label">What the copy is.</param>
     /// <param name="package">Its package.</param>
     /// <param name="result">Its result.</param>
-    public static void Record(string label, ProofVerificationPackageData package, ProofVerificationResultData result)
+    /// <param name="scope">Whether the tree ran in a scope of the user's systemd.</param>
+    public static void Record(string label, ProofVerificationPackageData package, ProofVerificationResultData result, bool scope)
     {
         var line = string.Create(CultureInfo.InvariantCulture,
             $"MEASURE {label} platform={ProofProfilePlatforms.Current} verification={package.Verification} execution={result.Execution} outcome={result.Outcome} "
             + $"precheck={result.Precheck?.Verdict ?? "-"} refusal={(result.Refusal.Length > 0 ? result.Refusal : "-")} fault={(result.FaultCode.Length > 0 ? result.FaultCode : "-")} "
             + $"seconds={result.Seconds?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"} peak={result.PeakBytes?.ToString(CultureInfo.InvariantCulture) ?? "-"} "
-            + $"cap={package.Caps.MemoryBytes} wall={package.Caps.WallSeconds} sandbox={result.Sandbox} exit={result.Ending?.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"} "
+            + $"cap={package.Caps.MemoryBytes} wall={package.Caps.WallSeconds} sandbox={result.Sandbox} scope={(scope ? "yes" : "no")} exit={result.Ending?.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "-"} "
             + $"signal={result.Ending?.Signal?.ToString(CultureInfo.InvariantCulture) ?? "-"} message=\"{result.Ending?.Message ?? result.FaultMessage}\"");
         TestContext.Out.WriteLine(line);
         Keep("measures.txt", line + "\n");
