@@ -260,7 +260,7 @@ def doctored(o) -> int:
     ctx.save()
     if build["exit"] != 0:
         return 1
-    solution = ctx.fast("doctored-shadow", [m for m in modules if m in changed], rec)
+    solution = ctx.fast("doctored-shadow", stage.affected(ctx.project, [P["R3_SOLUTION"]], changed), rec)
     print("--- doctored-shadow: lake comparator (the full stage)", flush=True)
     rec["full"] = stage.full(o.pin, ctx.config, ctx.challenge, solution, cap_min=170)
     print(json.dumps({k: rec["full"].get(k) for k in ("verdict", "wall_s", "kernel_started", "says")}), flush=True)

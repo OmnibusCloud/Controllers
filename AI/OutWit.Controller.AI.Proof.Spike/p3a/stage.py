@@ -112,13 +112,11 @@ def header_imports(path: str) -> list:
     return found
 
 
-def closure(project: str, roots: list) -> tuple[list, dict]:
-    """The submitted modules the roots import, directly or not (the roots included)."""
+def closure(project: str, roots: list, graph: dict | None = None) -> tuple[list, dict]:
+    """The submitted modules the roots import, directly or not (the roots included). When
+    `graph` is given it receives each module's imports among the submitted modules."""
     built = built_modules(project)
     sources = _sources(project)
-    by_suffix = {}
-    for rel, path in sources.items():
-        by_suffix.setdefault(rel, path)
     seen, todo, missing = set(), list(roots), []
     while todo:
         module = todo.pop()
@@ -130,10 +128,30 @@ def closure(project: str, roots: list) -> tuple[list, dict]:
         if not candidates:
             missing.append(module)
             continue
-        todo.extend(header_imports(candidates[0]))
+        imports = header_imports(candidates[0])
+        if graph is not None:
+            graph[module] = [m for m in imports if m in built]
+        todo.extend(imports)
     info = {"built_modules": len(built), "closure_modules": len(seen), "no_source": missing,
             "submitted_packages": [name for name, _ in submitted_packages(project)]}
     return sorted(seen), info
+
+
+def affected(project: str, roots: list, changed: list) -> list:
+    """The modules of the roots' closure whose compiled file changed or that import such a module,
+    directly or not: what module replay must check again after a change. Every other module and
+    every module it imports are the same files as before, so its replay cannot differ."""
+    graph: dict = {}
+    modules, _ = closure(project, roots, graph)
+    hit = set(changed)
+    grew = True
+    while grew:
+        grew = False
+        for module in modules:
+            if module not in hit and any(m in hit for m in graph.get(module, [])):
+                hit.add(module)
+                grew = True
+    return [m for m in modules if m in hit]
 
 
 def covered_by(module: str, modules: list) -> list:

@@ -128,7 +128,7 @@ class Run:
             self.record[label] = rec
             self.save()
             if build["exit"] == 0:
-                replay = [m for m in closure if m in changed]
+                replay = stage.affected(kit.project, [kit.solution], changed)
                 rec["replay_modules"] = replay[:50]
                 rec["unchanged_modules_replayed_with_the_honest_project"] = len(closure) - len(replay)
                 self.stage(label, replay, removed=(variant == "removed"), rec=rec)
