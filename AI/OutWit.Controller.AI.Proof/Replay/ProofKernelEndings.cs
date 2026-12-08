@@ -45,7 +45,7 @@ internal static partial class ProofKernelEndings
     /// <summary>
     /// nanoda's rejections, as its checking threads panic with them: the place in its source (the
     /// file's name and the line) and the opening of the message. Pinned from its real endings on
-    /// exports a kernel must refuse.
+    /// exports a kernel must refuse (the drills' fixtures of the tests).
     /// </summary>
     public static readonly IReadOnlyList<(string Place, string Opening)> REJECTIONS =
     [
@@ -109,7 +109,8 @@ internal static partial class ProofKernelEndings
     /// <summary>
     /// The panics a Rust program wrote, in order: the thread, the place in its source (the file's
     /// name and the line) and the message. Both forms Rust writes are read: the place on the line of
-    /// the panic and the message on the lines after it, and the message in quotes before the place.
+    /// the panic and the message on the lines after it, and the message in quotes before the place;
+    /// the number the system gave the thread, which newer Rust writes beside its name, is left out.
     /// </summary>
     /// <param name="lines">The lines of standard error.</param>
     /// <returns>The panics.</returns>
@@ -176,13 +177,13 @@ internal static partial class ProofKernelEndings
         return [.. lines.Select(line => line.TrimEnd('\r')).Where(line => line.Trim().Length > 0)];
     }
 
-    [GeneratedRegex(@"^thread '(?<thread>[^']*)' panicked at (?<file>.+):(?<line>[0-9]+):(?<column>[0-9]+):$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^thread '(?<thread>[^']*)'(?: \([0-9]+\))? panicked at (?<file>.+):(?<line>[0-9]+):(?<column>[0-9]+):$", RegexOptions.CultureInvariant)]
     private static partial Regex PLACED();
 
-    [GeneratedRegex(@"^thread '(?<thread>[^']*)' panicked at '(?<message>.*)', (?<file>.+):(?<line>[0-9]+):(?<column>[0-9]+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^thread '(?<thread>[^']*)'(?: \([0-9]+\))? panicked at '(?<message>.*)', (?<file>.+):(?<line>[0-9]+):(?<column>[0-9]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex QUOTED();
 
-    [GeneratedRegex(@"^thread '[^']*' (panicked at|has overflowed)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^thread '[^']*'(?: \([0-9]+\))? (panicked at|has overflowed)", RegexOptions.CultureInvariant)]
     private static partial Regex PANIC();
 
     #endregion

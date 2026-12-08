@@ -16,11 +16,12 @@ public sealed class ProofKernelEndingsTests
 {
     #region Constants
 
-    private const string DEF_EQ = "thread 'thread_2' panicked at src/tc.rs:955:62:\nassertion failed: self.def_eq(u, v)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
-    private const string NOT_FOUND = "thread 'thread_0' panicked at src/tc.rs:230:13:\ndeclaration not found in infer_const, \"Classical.choice\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
-    private const string JOIN = "thread 'main' panicked at src/tc.rs:173:25:\nA thread in `check_all_declars` panicked while being joined: Any { .. }\n";
-    private const string UNWRAP = "thread 'main' panicked at src/util.rs:997:92:\ncalled `Result::unwrap()` on an `Err` value: Error(\"invalid type: string\", line: 1, column: 20)\n";
-    private const string OVERFLOW = "\nthread 'thread_1' has overflowed its stack\nfatal runtime error: stack overflow\n";
+    // As nanoda 0.4.17 writes them: the thread's name, the number the system gave it, the place, the message.
+    private const string DEF_EQ = "thread 'thread_2' (12316) panicked at src/tc.rs:955:71:\nassertion failed: self.def_eq(u, v)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
+    private const string NOT_FOUND = "thread 'thread_0' (12321) panicked at src/tc.rs:230:13:\ndeclaration not found in infer_const, Classical.choice\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
+    private const string JOIN = "thread 'main' (12318) panicked at src/tc.rs:173:26:\nA thread in `check_all_declars` panicked while being joined: Any { .. }\n";
+    private const string UNWRAP = "thread 'main' (12334) panicked at src/util.rs:941:96:\ncalled `Result::unwrap()` on an `Err` value: Error(\"invalid type: string \\\"four\\\", expected usize\", line: 1, column: 116)\n";
+    private const string OVERFLOW = "\nthread 'thread_1' (12329) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n";
 
     #endregion
 
@@ -78,7 +79,7 @@ public sealed class ProofKernelEndingsTests
         Assert.Multiple(() =>
         {
             Assert.That((execution, outcome), Is.EqualTo((ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)));
-            Assert.That(message, Does.StartWith("util.rs:997: called `Result::unwrap()`"));
+            Assert.That(message, Does.StartWith("util.rs:941: called `Result::unwrap()`"));
         });
     }
 
@@ -120,7 +121,7 @@ public sealed class ProofKernelEndingsTests
         Assert.Multiple(() =>
         {
             Assert.That((bySignal.Execution, bySignal.Outcome), Is.EqualTo((ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)));
-            Assert.That(bySignal.Message, Is.EqualTo("thread 'thread_1' has overflowed its stack"));
+            Assert.That(bySignal.Message, Is.EqualTo("thread 'thread_1' (12329) has overflowed its stack"));
             Assert.That(byCode.Execution, Is.EqualTo(ProofResultWords.CRASHED));
             Assert.That(withExit.Execution, Is.EqualTo(ProofResultWords.CRASHED));
         });
@@ -197,6 +198,40 @@ public sealed class ProofKernelEndingsTests
             ("thread_0", "tc.rs:955", "assertion failed: self.def_eq(u, v)"),
             ("thread_1", "tc.rs:230", "declaration not found in infer_const, \"x\" spread over a second line")
         }));
+    }
+
+    [Test]
+    public void TheThreadsNumberBesideItsNameIsLeftOutTest()
+    {
+        var lines = new[]
+        {
+            "thread 'thread_3' (12324) panicked at src/tc.rs:230:13:",
+            "declaration not found in infer_const, propext",
+            "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+            "thread '<unnamed>' (7) panicked at 'boom', src/util.rs:9:1",
+            "thread 'main' (12318) panicked at src/tc.rs:173:26:",
+            "A thread in `check_all_declars` panicked while being joined: Any { .. }"
+        };
+
+        var panics = ProofKernelEndings.Panics(lines);
+
+        Assert.That(panics, Is.EqualTo(new[]
+        {
+            ("thread_3", "tc.rs:230", "declaration not found in infer_const, propext"),
+            ("<unnamed>", "util.rs:9", "boom"),
+            ("main", "tc.rs:173", "A thread in `check_all_declars` panicked while being joined: Any { .. }")
+        }));
+    }
+
+    [Test]
+    public void ARejectionWithoutTheThreadsNumberIsStillOneTest()
+    {
+        const string written = "thread 'thread_0' panicked at src/tc.rs:955:71:\nassertion failed: self.def_eq(u, v)\n"
+                               + "thread 'main' panicked at src/tc.rs:173:26:\nA thread in `check_all_declars` panicked while being joined: Any { .. }\n";
+
+        var said = Classify(Exited(101, written));
+
+        Assert.That((said.Execution, said.Outcome), Is.EqualTo((ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED)));
     }
 
     [Test]
