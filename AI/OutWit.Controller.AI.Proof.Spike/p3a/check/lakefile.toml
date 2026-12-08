@@ -1,0 +1,9 @@
+name = "proofstatementcheck"
+defaultTargets = ["proofstatementcheck"]
+
+# One executable over the pinned toolchain's own library: comparator's statement check and axiom
+# audit (Lake) and the export reader (LeanExport) both ship inside every release from Lean 4.35.
+[[lean_exe]]
+name = "proofstatementcheck"
+root = "ProofStatementCheck"
+moreLinkArgs = ["-lLeanExport", "-lLake"]

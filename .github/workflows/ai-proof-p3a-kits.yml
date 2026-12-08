@@ -1,0 +1,101 @@
+name: AI Proof P3a kits
+run-name: "AI Proof P3a kits: ${{ github.ref_name }}"
+
+# P3a of the Proof controller (a spike): the compiled form's fast stage on kits R1 (PFR) and R2
+# (Carleson). The project is built once here (the controller never builds a project), then the
+# fast stage runs step by step - leanchecker per module, the export of the main theorems from
+# those files, the pre-check, and comparator's own statement check and axiom audit called without
+# its kernels - with `lake comparator` (the full stage) on the same exports beside it, for the
+# honest project and for doctored copies of it. Everything is downloaded and run here, on hosted
+# runners; nothing is published. A run starts when p3a/run/kits.txt changes.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - spike/proof-p3a
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof.Spike/p3a/run/kits.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-proof-p3a-kits-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SPIKE: AI/OutWit.Controller.AI.Proof.Spike
+  PF1: AI/OutWit.Controller.AI.Proof.Spike/pf1
+  PF2: AI/OutWit.Controller.AI.Proof.Spike/pf2
+  P3A: AI/OutWit.Controller.AI.Proof.Spike/p3a
+  PYTHONUTF8: 1
+  PYTHONDONTWRITEBYTECODE: 1
+  PIN: 4.36.0
+  # Each measured step is a systemd scope of 13 GiB that ends with everything it started.
+  PF1_CGROUP: "1"
+  CAP_GIB: 13
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  kit:
+    name: kit ${{ matrix.kit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kit: R1, lean: 4.36.0 }
+          - { kit: R2, lean: 4.36.0-rc1 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      OUT: results-p3a-kit-${{ matrix.kit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.14'
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / /mnt || true
+
+      - name: Machine
+        run: |
+          pip install -q psutil
+          python "$SPIKE/harness/machine.py" "$OUT/machine.json"
+
+      - name: Toolchains
+        run: |
+          python "$PF1/lean.py" fetch --version "${{ matrix.lean }}" --rid linux-x64 --dest "$PF0_WORK/tc" --record "$OUT/toolchain.json" --env-name LEAN_ROOT
+          if [ "${{ matrix.lean }}" != "$PIN" ]; then
+            python "$PF1/lean.py" fetch --version "$PIN" --rid linux-x64 --dest "$PF0_WORK/tc-pin" --record "$OUT/toolchain-pin.json" --env-name PIN_ROOT
+          else
+            echo "PIN_ROOT=$(python -c "import json; print(json.load(open('$OUT/toolchain.json'))['root'])")" >> "$GITHUB_ENV"
+          fi
+
+      - name: The statement check without kernels (built with the pinned toolchain)
+        run: python "$P3A/kits.py" program --root "$PIN_ROOT" --dest "$PF0_WORK/check" --record "$OUT/check-build.json" --env-name CHECK
+
+      - name: The pre-check tool
+        run: dotnet publish "$PF2/precheck/Pf2Precheck.csproj" -c Release -o "$PF0_WORK/precheck" -nologo -v q
+
+      - name: Fast and full stages, honest and doctored
+        timeout-minutes: 270
+        run: python "$P3A/kits.py" run --kit ${{ matrix.kit }} --root "$LEAN_ROOT" --pin "$PIN_ROOT" --check "$CHECK" --precheck "dotnet $PF0_WORK/precheck/Pf2Precheck.dll" --work "$PF0_WORK/kit" --out "$OUT" --jobs 4
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-p3a-kit-${{ matrix.kit }}
+          path: results-p3a-kit-${{ matrix.kit }}
+          retention-days: 14
