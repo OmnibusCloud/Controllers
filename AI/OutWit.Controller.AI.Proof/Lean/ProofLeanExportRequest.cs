@@ -40,6 +40,12 @@ internal sealed class ProofLeanExportRequest
     /// <summary>The Lean version the export's meta line must name; null: not held to anything.</summary>
     public string? Lean { get; init; }
 
+    /// <summary>The theorems the export must declare as theorems; empty: <see cref="Theorem"/> alone.</summary>
+    public IReadOnlyList<string> Theorems { get; init; } = [];
+
+    /// <summary>The Lean build the export's meta line must name; null: not held to anything.</summary>
+    public string? LeanGithash { get; init; }
+
     /// <summary>The file the export is written to, in the folder.</summary>
     public string File { get; init; } = DEFAULT_FILE;
 

@@ -53,6 +53,13 @@ internal interface IProofNodeLean
     /// <returns>Whether it elaborated, and its export.</returns>
     ProofChallengeResult Challenge(ProofLeanSetup setup, ProofChallengeRequest request, CancellationToken token);
 
+    /// <summary>Elaborates a <c>replay</c> challenge's modules on the revision's profile and exports the last (<see cref="ProofChallengeReplay"/>).</summary>
+    /// <param name="revision">The revision's toolchain and library.</param>
+    /// <param name="request">The challenge and its bounds.</param>
+    /// <param name="token">Ends every program.</param>
+    /// <returns>What it came to.</returns>
+    ProofChallengeReplayResult ReplayChallenge(ProofLeanSetup revision, ProofChallengeReplayRequest request, CancellationToken token);
+
     /// <summary>Confirms an export against its challenge's.</summary>
     /// <param name="setup">The toolchain and the comparator's helper.</param>
     /// <param name="request">The two exports.</param>

@@ -47,7 +47,8 @@ internal static class ProofLeanExport
         if (token.IsCancellationRequested)
             return new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled };
 
-        if (!File.Exists(Path.Combine(request.Folder, request.Module + ".olean")))
+        // A module's compiled file lies at its name's parts as folders, as Lean finds it.
+        if (!File.Exists(Path.Combine(request.Folder, request.Module.Replace('.', Path.DirectorySeparatorChar) + ".olean")))
             return Failed(roots, $"there is no compiled module {request.Module} to export from");
 
         using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(request.Share, token);
@@ -126,7 +127,9 @@ internal static class ProofLeanExport
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
-            return ProofExportPrecheck.Check(stream, new ProofExportExpectations { Lean = request.Lean, Theorems = [request.Theorem], Bytes = bytes }, cancellation: token);
+            var theorems = request.Theorems.Count > 0 ? request.Theorems : [request.Theorem];
+            return ProofExportPrecheck.Check(stream, new ProofExportExpectations { Lean = request.Lean, LeanGithash = request.LeanGithash, Theorems = theorems, Bytes = bytes },
+                cancellation: token);
         }
         catch (OperationCanceledException)
         {

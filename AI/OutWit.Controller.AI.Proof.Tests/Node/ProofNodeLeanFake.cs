@@ -8,6 +8,7 @@ using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Export;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Pool;
 using OutWit.Controller.AI.Proof.Profile;
@@ -169,6 +170,32 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     }
 
     /// <inheritdoc />
+    public ProofChallengeReplayResult ReplayChallenge(ProofLeanSetup revision, ProofChallengeReplayRequest request, CancellationToken token)
+    {
+        ReplayChallenges.Enqueue(request);
+        Setups.Enqueue(revision);
+        token.ThrowIfCancellationRequested();
+        if (ReplayChallenged?.Invoke(request) is { } said)
+            return said;
+
+        // The export stands for the challenge's texts: two machines given the same challenge make the same bytes.
+        Directory.CreateDirectory(request.Folder);
+        var bytes = Encoding.UTF8.GetBytes(ExportText("challenge " + string.Join("|", request.Modules.Select(module => module.Sha256))));
+        var path = Path.Combine(request.Folder, ProofChallengeReplay.FILE);
+        File.WriteAllBytes(path, bytes);
+        return new ProofChallengeReplayResult
+        {
+            Execution = ProofResultWords.COMPLETED,
+            Path = path,
+            Sha256 = ProofProfileSample.Digest(bytes),
+            Bytes = bytes.Length,
+            Precheck = new ProofExportCheckData { Verdict = ProofExportCodes.ACCEPTED, Sha256 = ProofProfileSample.Digest(bytes), Bytes = bytes.Length, Lines = 1 },
+            Seconds = SECONDS,
+            PeakMemory = 3 << 20
+        };
+    }
+
+    /// <inheritdoc />
     public ProofConfirmResult Confirm(ProofLeanSetup setup, ProofConfirmRequest request, CancellationToken token)
     {
         Confirms.Enqueue(request);
@@ -306,6 +333,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     /// <summary>What a challenge comes to, when that is not for <see cref="Judge"/> to say: a whole run numbers its challenges anew.</summary>
     public Func<ProofChallengeRequest, ProofCheckResult?>? Challenged { get; set; }
 
+    /// <summary>What a replay challenge's export comes to; null, or a null answer: exported, its bytes standing for the challenge's texts.</summary>
+    public Func<ProofChallengeReplayRequest, ProofChallengeReplayResult?>? ReplayChallenged { get; set; }
+
     /// <summary>What a confirmation comes to; null: confirmed.</summary>
     public Func<ProofConfirmRequest, ProofConfirmResult>? Confirmation { get; set; }
 
@@ -338,6 +368,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
 
     /// <summary>The challenges.</summary>
     public ConcurrentQueue<ProofChallengeRequest> Challenges { get; } = new();
+
+    /// <summary>The replay challenges asked for, in the order they were asked.</summary>
+    public ConcurrentQueue<ProofChallengeReplayRequest> ReplayChallenges { get; } = new();
 
     /// <summary>The confirmations.</summary>
     public ConcurrentQueue<ProofConfirmRequest> Confirms { get; } = new();

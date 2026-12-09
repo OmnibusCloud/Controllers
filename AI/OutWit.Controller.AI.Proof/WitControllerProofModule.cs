@@ -51,12 +51,23 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddVariable<WitVariableProofCompiledPackage>();
         services.AddVariable<WitVariableProofCompiledExport>();
         services.AddVariable<WitVariableProofReplayModules>();
+        services.AddVariable<WitVariableProofReplayOptions>();
+        services.AddVariable<WitVariableProofReplayPreflight>();
+        services.AddVariable<WitVariableProofChallengePackage>();
+        services.AddVariable<WitVariableProofChallengeExport>();
 
         services.AddCollection<WitVariableProofBatchCollection>();
         services.AddCollection<WitVariableProofResultBatchCollection>();
         services.AddCollection<WitVariableProofPreparationCollection>();
         services.AddCollection<WitVariableProofVerificationPackageCollection>();
         services.AddCollection<WitVariableProofVerificationResultCollection>();
+        services.AddCollection<WitVariableProofProfileRequestCollection>();
+        services.AddCollection<WitVariableProofProfileMadeCollection>();
+        services.AddCollection<WitVariableProofChallengePackageCollection>();
+        services.AddCollection<WitVariableProofChallengeExportCollection>();
+        services.AddCollection<WitVariableProofCompiledPackageCollection>();
+        services.AddCollection<WitVariableProofCompiledExportCollection>();
+        services.AddCollection<WitVariableProofReplayModulesCollection>();
 
         services.AddActivityAdapter<WitActivityProofPreflight, WitActivityAdapterProofPreflight>();
         services.AddActivityAdapter<WitActivityProofSplit, WitActivityAdapterProofSplit>();
