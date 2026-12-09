@@ -53,7 +53,8 @@ internal static class ProofLangCorpusModuleSystem
         yield return Module("a named instance with a priority", "instance (priority := low) instNat : Inhabited Nat := \u27e80\u27e9", ProofLangCase.ACCEPTED);
         yield return Module("an anonymous instance with its fields behind where", "instance : Inhabited Nat where\n  default := 0", ProofLangCase.ACCEPTED);
         yield return Module("a local instance", "local instance : Inhabited Nat := \u27e80\u27e9", ProofLangCase.ACCEPTED);
-        yield return Module("a structure with a default argument a tactic proves", "structure P (f : Nat \u2192 Nat) (n : Nat := by exact 0) : Prop where\n  h : f n = n", ProofLangCase.ACCEPTED);
+        yield return Module("a structure with a default argument a tactic of the list proves", "structure P (f : Nat \u2192 Nat) (n : Nat := by volume_tac) : Prop where\n  h : f n = n", ProofLangCase.ACCEPTED);
+        yield return Module("a structure with a default argument another tactic proves", "structure P (f : Nat \u2192 Nat) (n : Nat := by exact 0) : Prop where\n  h : f n = n", COMMAND, 1, "exact");
         yield return Module("a class that extends two others, with no field", "class C (\u03b1 : Type) extends Inhabited \u03b1, Nonempty \u03b1 where\n\n" + THEOREM, ProofLangCase.ACCEPTED);
         yield return Module("a class inductive with its iff theorem", "@[mk_iff]\nclass inductive Q (n : Nat) : Prop where\n  | mk (h : n = n) : Q n", ProofLangCase.ACCEPTED);
         yield return Module("an inductive type", "inductive T where\n  | a\n  | b", ProofLangCase.ACCEPTED);
@@ -146,8 +147,8 @@ internal static class ProofLangCorpusModuleSystem
         yield return Module("a command of a hash sign in an exposed section", "@[expose] public section\n#eval 1", COMMAND, 2, "#eval");
         yield return Module("a file read into a definition", "def f : String := include_str \"x\"", COMMAND, 1, "include_str");
         yield return Module("native evaluation in a definition", "def f : 2 + 2 = 4 := by native_decide", COMMAND, 1, "native_decide");
-        yield return Module("decide asked to evaluate natively", "def f : 2 + 2 = 4 := by decide +native", COMMAND, 1, "native");
-        yield return Module("the native reduction named in a term", "def f := Lean.ofReduceBool", COMMAND, 1, "Lean.ofReduceBool");
+        yield return Module("decide asked to evaluate natively", "def f : 2 + 2 = 4 := by decide +native", COMMAND, 1, "decide");
+        yield return Module("native evaluation named in a term", "def f := Lean.Meta.nativeEqTrue", COMMAND, 1, "Lean.Meta.nativeEqTrue");
         yield return Module("native evaluation in a structure's default argument", "structure P (h : 1 = 1 := by native_decide) where\n  x : Nat", COMMAND, 1, "native_decide");
         yield return Module("native evaluation in an instance, behind a prefix", "open Nat in\ninstance : Inhabited (1 = 1) := \u27e8by native_decide\u27e9", COMMAND, 2, "native_decide");
     }

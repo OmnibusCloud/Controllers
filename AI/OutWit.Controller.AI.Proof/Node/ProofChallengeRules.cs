@@ -82,7 +82,7 @@ internal static partial class ProofChallengeRules
 
         return name is "autoImplicit" or "relaxedAutoImplicit"
             ? value is "true" or "false"
-            : value.Length is >= 1 and <= 8 && value.All(char.IsAsciiDigit) && long.Parse(value, System.Globalization.CultureInfo.InvariantCulture) <= ProofInputLimits.CHALLENGE_MAX_HEARTBEATS;
+            : value.Length is >= 1 and <= 8 && value.All(char.IsAsciiDigit) && long.Parse(value, System.Globalization.CultureInfo.InvariantCulture) <= ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING;
     }
 
     #endregion

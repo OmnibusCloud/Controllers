@@ -8,11 +8,19 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// any kind is refused for (<see cref="ProofLangWords.REFUSED"/>, <see cref="ProofLangWords.REFUSED_ATTRIBUTES"/>, the
 /// commands of a hash sign), wherever it stands: inside a structure, behind a modifier, in a chain of <c>... in</c>.
 /// <para>
-/// The measure of each entry, read in Lean's sources (4.36.0, and the revisions the kits use) and in the libraries that
-/// define it: while Lean reads the text, the entry runs no code of the text's own, reads or writes nothing outside the
-/// elaboration, and opens no process or connection. What an entry runs is code of the profile (Lean, Mathlib and the
-/// libraries it rests on), given the text's terms as data. A definition's body may be any term that names no native
-/// evaluation (<see cref="NATIVE"/>): a term is what a statement is made of.
+/// What holds, read in Lean's sources (4.36.0 and the 4.36.0-rc1 Carleson's revision uses) and in the libraries that
+/// define each entry: while Lean reads an accepted module, it runs no code written in the module. Lean compiles a
+/// computable definition (a <c>def</c>, an <c>abbrev</c>, an <c>instance</c>, a structure's default) but does not run
+/// it; tactic blocks are only <c>by sorry</c> and one tactic of <see cref="TACTICS"/> (<see cref="ProofLangTacticRules"/>),
+/// so no tactic is handed a term of the text to compile, run or evaluate; a notation's right-hand side holds no
+/// antiquotation, a module no interpolated string, no native evaluation, and no open <c>Qq</c>
+/// (<see cref="ProofLangModuleTokens"/>, <see cref="ProofLangScopedRunners"/>). What runs is code of the profile (Lean,
+/// Mathlib and the libraries it rests on), given the text's terms as data.
+/// </para>
+/// <para>
+/// These rules are not what keeps a machine safe: they refuse what can be named, and Lean is large. On Linux the
+/// challenge's programs run in our sandbox; everywhere only the wall-clock cap bounds how long Lean works on an accepted
+/// text, since an option of the text may raise Lean's own limits and code Lean interprets counts no heartbeats.
 /// </para>
 /// </summary>
 internal static class ProofLangModuleWords
@@ -21,9 +29,10 @@ internal static class ProofLangModuleWords
 
     /// <summary>
     /// The first word of a file of Lean's module system (<c>Lean.Parser.Module.header</c>: <c>module</c>, then the
-    /// imports). It makes the file a module: an import loads the public part of a module only, and a declaration is
-    /// private to the file unless the file says otherwise. It runs nothing: it changes what the elaboration sees, so
-    /// that the challenge's terms are those of the project's own module.
+    /// imports). It makes the file a module: an import loads the public part of a module only, a declaration is private
+    /// to the file unless the file says otherwise, and Lean checks the phases of compile-time code (a file without it is
+    /// the less restricted one, and is admitted as well). It runs nothing: it changes what the elaboration sees, so that
+    /// the challenge's terms are those of the project's own module.
     /// </summary>
     public const string MODULE = "module";
 
@@ -54,32 +63,44 @@ internal static class ProofLangModuleWords
     /// <summary>The keyword of a notation of Mathlib.</summary>
     public const string NOTATION3 = "notation3";
 
-    /// <summary>The prefix of the options a module may set whatever their last part: a linter's.</summary>
+    /// <summary>The prefix of the options a module may switch off whatever their last part: a linter's.</summary>
     public const string LINTER = "linter.";
+
+    /// <summary>The option that switches every linter on, which a module may not set.</summary>
+    public const string LINTER_ALL = "linter.all";
 
     /// <summary>
     /// The commands a module may hold.
     /// <list type="bullet">
     /// <item><c>import</c>: the profile's modules and the challenge's earlier ones (the caller's list).</item>
-    /// <item><c>theorem</c>: a statement, its body only <c>sorry</c> or <c>by sorry</c>.</item>
-    /// <item><c>def</c>, <c>abbrev</c>: a definition the statement needs (an <c>abbrev</c> is a reducible
-    /// <c>def</c>); the comparator compares it with the project's.</item>
-    /// <item><c>instance</c>, named or anonymous: a definition registered for instance search. The statement's
-    /// instances are part of its term.</item>
+    /// <item><c>theorem</c>: a statement, its body only <c>sorry</c> or <c>by sorry</c>; not compiled.</item>
+    /// <item><c>def</c>, <c>abbrev</c>: a definition the statement needs; the comparator compares it with the
+    /// project's. Lean compiles it unless it is <c>noncomputable</c>, and runs nothing of it. An <c>abbrev</c> is a
+    /// <c>def</c> marked <c>@[reducible]</c> and <c>@[inline]</c>.</item>
+    /// <item><c>instance</c>, named or anonymous: a definition registered for instance search, compiled as a
+    /// <c>def</c>. Its priority is syntax Lean expands, not a term. The statement's instances are part of its
+    /// term.</item>
     /// <item><c>structure</c>, <c>class</c>, <c>inductive</c>, <c>class inductive</c>: types the statement needs.
-    /// Lean's own code makes their constructors, projections and recursors; a <c>deriving</c> clause is a command
-    /// keyword of its own and stays refused (a deriving handler compiles code).</item>
+    /// Lean's own code makes and compiles their constructors, projections, recursors and auxiliaries; a field's
+    /// default becomes a compiled definition, and a default <c>:= by tac</c> runs its tactic at every later use, so
+    /// it is held to the tactic rule. A <c>deriving</c> clause is a command keyword of its own and stays refused: it
+    /// runs a deriving handler of the library over the type, which no statement needs.</item>
     /// <item><c>open</c>, <c>namespace</c>, <c>section</c>, <c>end</c>, <c>variable</c>, <c>universe</c>: how
-    /// names are read and bound.</item>
+    /// names are read and bound. <c>open</c> and <c>namespace</c> also switch on the namespace's scoped syntax,
+    /// attributes and instances: those of <see cref="ProofLangScopedReaders"/> and
+    /// <see cref="ProofLangScopedRunners"/> are refused. A <c>variable</c>'s binder default is held to the tactic
+    /// rule.</item>
     /// <item><c>export</c>: aliases of names in the current namespace (<c>Lean.Elab.Command.elabExport</c>).</item>
     /// <item><c>attribute</c>: attributes of <see cref="ATTRIBUTES"/> on declarations that exist.</item>
-    /// <item><c>set_option</c>: an option of <see cref="OPTIONS"/> or a linter's (as a command, and as
-    /// <c>... in</c>).</item>
+    /// <item><c>set_option</c>: an option of <see cref="OPTIONS"/> or a linter switched off (as a command, and as
+    /// <c>... in</c>). A value is a literal, checked against the option's type, never evaluated.</item>
     /// <item><c>notation</c>, <c>notation3</c>: how later text reads, under the rule of their atoms
-    /// (<see cref="ATOM_REFUSED"/>). Lean expands <c>notation</c> into a <c>syntax</c> and a <c>macro_rules</c> of
-    /// its own making, and Mathlib's <c>notation3</c> also a pretty printer: the text gives atoms and a term, never
-    /// code. A module that defines one says so (<see cref="ProofLangModule.DefinesNotation"/>): the certificate
-    /// tells its reader.</item>
+    /// (<see cref="ProofLangNotationRules"/>). Lean expands <c>notation</c> into a <c>syntax</c>, a
+    /// <c>macro_rules</c> and an unexpander of its own templates, Mathlib's <c>notation3</c> into a <c>syntax</c>, a
+    /// <c>macro_rules</c> and delaborators: compiled code of the library's making, which runs at every use of the
+    /// notation and when a term is printed. The text gives atoms and a term; the term holds no antiquotation, which
+    /// would be code of the text inside that macro. A module that defines one says so
+    /// (<see cref="ProofLangModule.DefinesNotation"/>): the certificate tells its reader.</item>
     /// </list>
     /// </summary>
     public static readonly FrozenSet<string> COMMANDS = new[]
@@ -94,9 +115,9 @@ internal static class ProofLangModuleWords
 
     /// <summary>
     /// The modifiers a declaration may carry. <c>private</c>, <c>public</c>, <c>protected</c>: who sees the name.
-    /// <c>noncomputable</c>: no code is compiled for the definition. Refused: <c>meta</c> (a definition compiled to
-    /// run during elaboration, and <c>meta import</c>: nothing a challenge needs is of that phase, so no proof that
-    /// nothing can run one is needed), <c>unsafe</c>, <c>partial</c>, <c>nonrec</c>.
+    /// <c>noncomputable</c>: no code is compiled for the definition (not required: a computable definition is compiled,
+    /// never run). Refused: <c>meta</c> (a definition compiled to run during elaboration, and <c>meta import</c>:
+    /// nothing a challenge needs is of that phase), <c>unsafe</c>, <c>partial</c>, <c>nonrec</c>.
     /// </summary>
     public static readonly FrozenSet<string> DECLARATION_MODIFIERS = new[] { PRIVATE, PUBLIC, "protected", ProofLangWords.NONCOMPUTABLE }.ToFrozenSet(StringComparer.Ordinal);
 
@@ -108,7 +129,7 @@ internal static class ProofLangModuleWords
 
     /// <summary>
     /// The attributes a module may use, in a list before a command (<c>@[...]</c>) and in the command
-    /// <c>attribute [...]</c>, with <c>local</c> or <c>scoped</c> before one or not. Each records a fact about a
+    /// <c>attribute [...]</c>, with at most one <c>local</c> or <c>scoped</c> before one. Each records a fact about a
     /// declaration or makes a theorem of it by the library's own code; none compiles the declaration, runs it, or
     /// registers code that runs later (an elaborator, a tactic, a macro, a delaborator, a simplification procedure,
     /// code run when a module loads, compiled code in a definition's place). Everything else is refused, and the
@@ -132,11 +153,24 @@ internal static class ProofLangModuleWords
         .ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
+    /// The tactics a module's tactic block may be, alone and without arguments (beside <c>by sorry</c>), each a macro of
+    /// the library that hands no term of the text to anything that compiles or runs it.
+    /// <list type="bullet">
+    /// <item><c>volume_tac</c>: Mathlib's <c>exact MeasureTheory.MeasureSpace.volume</c>, the default of a measure
+    /// argument (Carleson's challenge needs it).</item>
+    /// <item><c>infer_instance</c>: Lean's <c>exact inferInstance</c>, the usual default of an instance argument.</item>
+    /// </list>
+    /// </summary>
+    public static readonly FrozenSet<string> TACTICS = new[] { "volume_tac", "infer_instance" }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
     /// The options a module may set with <c>set_option</c> beside those every text may set
-    /// (<see cref="ProofLangOptions.ALLOWED"/>) and a linter's: the options a challenge may be elaborated with
-    /// (<see cref="ProofInputLimits.CHALLENGE_OPTIONS"/>), with values of their kind: <c>true</c> or <c>false</c>, or a
-    /// whole number from 1 to <see cref="ProofInputLimits.CHALLENGE_MAX_HEARTBEATS"/> (never 0, which lifts a limit).
-    /// A linter's option takes <c>true</c> or <c>false</c>: a linter reads the elaborated commands and warns, nothing more.
+    /// (<see cref="ProofLangOptions.ALLOWED"/>) and a linter switched off: the options a challenge may be elaborated
+    /// with (<see cref="ProofInputLimits.CHALLENGE_OPTIONS"/>), with values of their kind: a flag (<c>true</c> or
+    /// <c>false</c>), or a whole number from 1 to the option's ceiling (<see cref="CEILINGS"/>). A linter's option takes
+    /// only <c>false</c>: switching a linter off only removes work, while some linters read files of the machine or run
+    /// tactics again; <c>linter.all</c> is refused. <c>autoImplicit true</c> is admitted: it changes how a statement
+    /// reads (an unbound name becomes an implicit variable), and the certificate prints the text.
     /// </summary>
     public static readonly FrozenSet<string> OPTIONS = ProofInputLimits.CHALLENGE_OPTIONS.ToFrozenSet(StringComparer.Ordinal);
 
@@ -144,25 +178,41 @@ internal static class ProofLangModuleWords
     public static readonly FrozenSet<string> FLAGS = new[] { "autoImplicit", "relaxedAutoImplicit" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
+    /// The ceiling of each count option of <see cref="OPTIONS"/> a module may set. Never 0: for the two heartbeat options
+    /// 0 lifts the limit. <c>maxHeartbeats</c> and <c>synthInstance.maxHeartbeats</c> up to
+    /// <see cref="ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING"/>, a budget per command (or per instance problem), not a
+    /// total. <c>maxRecDepth</c> up to <see cref="ProofInputLimits.CHALLENGE_REC_DEPTH_CEILING"/>: Lean's default is 512,
+    /// and Mathlib's own proofs set at most 8,000; past such depths Lean exhausts its stack. <c>maxSynthPendingDepth</c>
+    /// up to <see cref="ProofInputLimits.CHALLENGE_SYNTH_PENDING_DEPTH_CEILING"/>: Lean's default is 1 and Mathlib builds
+    /// with 3; every level multiplies the search.
+    /// </summary>
+    public static readonly FrozenDictionary<string, long> CEILINGS = new Dictionary<string, long>
+    {
+        ["maxHeartbeats"] = ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING,
+        ["synthInstance.maxHeartbeats"] = ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING,
+        ["maxRecDepth"] = ProofInputLimits.CHALLENGE_REC_DEPTH_CEILING,
+        ["maxSynthPendingDepth"] = ProofInputLimits.CHALLENGE_SYNTH_PENDING_DEPTH_CEILING
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
     /// The characters no atom of a notation may hold. A notation adds its atoms to the tokens Lean reads every later
     /// text with, and Lean takes the longest token: an atom that holds one of these could make Lean read as code what
     /// this layer reads as a comment, a string, a character, a name between guillemets or behind a backtick, a command
     /// of a hash sign, a word with a percent sign, or one of its symbols of two characters (<c>:=</c>, <c>::</c>,
-    /// <c>@[</c>, <c>&lt;-</c>, <c>//</c>), or the other way round. Without them an atom only joins characters the
-    /// layer reads the same either way. A backslash is refused too, so that an atom is what its string spells.
+    /// <c>@[</c>, <c>&lt;-</c>, <c>//</c>), or the other way round. A backslash is refused too, so that an atom is what
+    /// its string spells. Where an atom ends is held apart (<see cref="ProofLangNotationRules.IsAtom"/>); a brace in an
+    /// atom is held apart by refusing interpolated strings in a module.
     /// </summary>
     public const string ATOM_REFUSED = "\"'`\u00ab\u00bb-/#%:@\\";
 
     /// <summary>
-    /// The names that make Lean run compiled code of the text while it reads the text: <c>native_decide</c> and the
-    /// option <c>native</c> of <c>decide</c> (<c>decide +native</c>), and the native reduction they rest on
-    /// (<c>Lean.reduceBool</c>, <c>Lean.reduceNat</c>, <c>Lean.ofReduceBool</c>, <c>Lean.ofReduceNat</c>,
-    /// <c>Lean.trustCompiler</c>). A definition's body, an instance's and a structure's default argument are terms like
-    /// any other; through these a term would have the text's own definitions compiled and run. A module is refused for
-    /// any of them as a part of a name, as a word or not.
+    /// The names of native evaluation at the profiles' revisions (Lean 4.36.0 and 4.36.0-rc1): the tactic
+    /// <c>native_decide</c> (<c>Init.Tactics</c>), the field <c>native</c> of <c>decide</c>'s configuration
+    /// (<c>decide +native</c>), and <c>Lean.Meta.nativeEqTrue</c>, which compiles a term, runs it and adds an axiom for
+    /// its result. A module is refused for any of them as a part of a name, as a word or not. A configuration that sets
+    /// the field without its name can only be given to a tactic, and the tactic rule keeps every such tactic out.
     /// </summary>
-    public static readonly FrozenSet<string> NATIVE = new[] { "native_decide", "native", "reduceBool", "reduceNat", "ofReduceBool", "ofReduceNat", "trustCompiler" }
-        .ToFrozenSet(StringComparer.Ordinal);
+    public static readonly FrozenSet<string> NATIVE = new[] { "native_decide", "native", "nativeEqTrue" }.ToFrozenSet(StringComparer.Ordinal);
 
     #endregion
 }

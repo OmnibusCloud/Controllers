@@ -22,6 +22,7 @@ internal static class ProofLangRules
     private const string HASH_COMMAND = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none.";
     private const string WORD_REFUSED = "This word runs code while Lean reads the text, changes what later text means, or brings in what the text was not given. It is refused wherever it stands outside a comment and a string.";
     private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition, or runs a definition when a module is loaded. It is refused in every list of attributes.";
+    private const string RUNNER_NAMESPACE = "This namespace holds scoped syntax that runs code written in the text (Qq's `by_elabq` and `run_tacq`). A module of a challenge may not open it.";
     private const string READER_NAMESPACE = "This namespace holds scoped syntax that reads text by rules of its own, which this check cannot follow. A text may not open it.";
 
     /// <summary>The words that stand among the names of an <c>open</c>.</summary>
@@ -31,8 +32,7 @@ internal static class ProofLangRules
     private static readonly string[] OPEN_SYMBOLS = ["(", ")", "\u2192", ","];
 
     private const string OPTION_REFUSED ="A text may set only the options of a short list, which change how a proof is looked for or what is warned about. This option is not on it.";
-    private const string NATIVE_REFUSED = "This name has Lean compile the text's own code and run it while it reads the text (native evaluation). A module of a challenge does not use it.";
-    private const string OPTION_REFUSED_MODULE ="A module of a challenge may set only the options every text may set, a linter's to true or false, and the options a challenge is elaborated with to a value of their kind (a flag, or a whole number from 1 to 10,000,000). This option or its value is not of them.";
+    private const string OPTION_REFUSED_MODULE = "A module of a challenge may set only the options every text may set, a linter switched off (false; never linter.all), and the options a challenge is elaborated with to a value of their kind under the option's ceiling. This option or its value is not of them.";
     private const string STRING_BRACE = "A string holds a brace. Lean reads what follows a brace as code when the string is interpolated, and reads on as code when that code does not parse; the text alone does not say which. Write the string without a brace.";
     private const string COMMENT_GLUED = "A comment stands directly behind a symbol. Lean reads it as a comment only when no notation takes its first character for its own. Put a blank before the comment.";
     private const int COMMENT_SHOWN = 2;
@@ -49,7 +49,7 @@ internal static class ProofLangRules
     /// <param name="module">
     /// Whether the text is a module of a <c>replay</c> challenge: it may hold <c>import</c>, <c>notation</c> and
     /// <c>notation3</c> as commands of their own (the module's rules hold them), and set the options of a module
-    /// (<see cref="ProofLangModuleOptions"/>), and names no native evaluation (<see cref="ProofLangModuleWords.NATIVE"/>);
+    /// (<see cref="ProofLangModuleOptions"/>), holds none of the tokens of <see cref="ProofLangModuleTokens"/> and opens no namespace of <see cref="ProofLangScopedRunners"/>;
     /// every other text, the options every text may set.
     /// </param>
     /// <param name="atoms">Where the strings start that are atoms of a notation's head, which the module's rules held: text, whatever they hold. Null: none.</param>
@@ -70,15 +70,15 @@ internal static class ProofLangRules
             if (token.Kind == ProofLangTokenKind.HashWord)
                 return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, HASH_COMMAND);
 
+            // A module of a challenge holds no native evaluation, interpolated string or antiquotation.
+            if (module && ProofLangModuleTokens.Fault(text, at) is { } own)
+                return own;
+
             if (token.Kind == ProofLangTokenKind.Symbol)
             {
                 attributes = Depth(text, at, attributes);
                 continue;
             }
-
-            // A module of a challenge names no native evaluation, in a word or a part of a name.
-            if (module && token.Kind == ProofLangTokenKind.Name && text.Parts(token).Any(ProofLangModuleWords.NATIVE.Contains))
-                return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, NATIVE_REFUSED);
 
             if (!text.IsWord(token))
                 continue;
@@ -93,7 +93,7 @@ internal static class ProofLangRules
                 return option;
 
             // The fault stands at a name behind the word: what the lexer is not sure of before it comes first.
-            if ((text.IsWord(token, ProofLangWords.OPEN) || text.IsWord(token, ProofLangWords.NAMESPACE)) && Opened(text, at) is { } opened)
+            if ((text.IsWord(token, ProofLangWords.OPEN) || text.IsWord(token, ProofLangWords.NAMESPACE)) && Opened(text, at, module) is { } opened)
                 return unsure != null && unsure.Value.Offset < opened.Offset ? unsure : opened;
         }
 
@@ -187,7 +187,7 @@ internal static class ProofLangRules
     /// word, or to a token that is no name, no parenthesis, no arrow and no comma; a
     /// <c>namespace</c> has one name.
     /// </summary>
-    private static ProofLangFault? Opened(ProofLangText text, int at)
+    private static ProofLangFault? Opened(ProofLangText text, int at, bool module)
     {
         var isNamespace = text.IsWord(text.CodeToken(at), ProofLangWords.NAMESPACE);
         for (var next = at + 1; next < text.Code.Length; next++)
@@ -210,6 +210,9 @@ internal static class ProofLangRules
 
             if (ProofLangScopedReaders.IsReader(text.Parts(token)))
                 return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, READER_NAMESPACE);
+
+            if (module && ProofLangScopedRunners.IsRunner(text.Parts(token)))
+                return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, RUNNER_NAMESPACE);
 
             if (isNamespace)
                 return null;

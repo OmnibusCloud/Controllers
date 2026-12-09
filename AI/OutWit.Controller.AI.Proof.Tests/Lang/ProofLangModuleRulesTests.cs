@@ -88,6 +88,18 @@ public sealed class ProofLangModuleRulesTests
     [TestCase("\"module\"", false)]
     [TestCase("\"noncomputable\"", false)]
     [TestCase("\"run_cmd\"", false)]
+    [TestCase("\"by_elabq\"", false)]
+    [TestCase("\"+x\"", false)]
+    [TestCase("\"a+b\"", false)]
+    [TestCase("\".x\"", false)]
+    [TestCase("\"\u2211i\"", false)]
+    [TestCase("\"\u2264_\"", false)]
+    [TestCase("\"!x\"", false)]
+    [TestCase("\"1a\"", false)]
+    [TestCase("\"x+\"", true)]
+    [TestCase("\"x}\"", true)]
+    [TestCase("\"foo!\"", true)]
+    [TestCase("\"edist_{\"", true)]
     public void AnAtomJoinsOnlyCharactersEveryReadingReadsAlikeTest(string literal, bool expected)
     {
         Assert.That(ProofLangNotationRules.IsAtom(literal), Is.EqualTo(expected));
@@ -110,6 +122,13 @@ public sealed class ProofLangModuleRulesTests
             Assert.That(ProofLangModuleWords.DECLARATION_MODIFIERS.Concat(ProofLangModuleWords.SCOPE_MODIFIERS).Concat(ProofLangModuleWords.SECTION_MODIFIERS),
                 Has.None.EqualTo("meta").And.None.EqualTo("unsafe").And.None.EqualTo("partial").And.None.EqualTo("nonrec"));
             Assert.That(ProofLangModuleWords.OPTIONS, Is.EquivalentTo(ProofInputLimits.CHALLENGE_OPTIONS), "the options a challenge is elaborated with");
+            Assert.That(ProofLangModuleWords.CEILINGS.Keys.Concat(ProofLangModuleWords.FLAGS), Is.EquivalentTo(ProofInputLimits.CHALLENGE_OPTIONS), "a ceiling for every count");
+            Assert.That(ProofLangModuleWords.CEILINGS["maxRecDepth"], Is.EqualTo(10_000L));
+            Assert.That(ProofLangModuleWords.CEILINGS["maxSynthPendingDepth"], Is.EqualTo(10L));
+            Assert.That(ProofLangModuleWords.TACTICS, Is.EquivalentTo(new[] { "volume_tac", "infer_instance" }));
+            Assert.That(ProofLangModuleWords.NATIVE, Is.EquivalentTo(new[] { "native_decide", "native", "nativeEqTrue" }), "the names that exist at the profiles' revisions");
+            Assert.That(ProofLangScopedRunners.NAMESPACES, Is.EqualTo(new[] { "Qq" }));
+            Assert.That(ProofLangWords.REFUSED, Does.Contain("by_elabq").And.Contain("run_tacq"), "Qq's twins of the runners, in every text");
         });
     }
 
@@ -143,9 +162,28 @@ public sealed class ProofLangModuleRulesTests
             Assert.That(ProofLangRuns.Solution("by native_decide").IsAccepted, Is.True, "a solution's native evaluation is its policy's to judge, as before");
             Assert.That(ProofLangRuns.Solution("by decide +native").IsAccepted, Is.True);
             foreach (var name in ProofLangModuleWords.NATIVE)
-                ProofLangRuns.Refused(ProofLangRuns.Module($"def f := by exact Lean.{name}").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, $"Lean.{name}");
+                ProofLangRuns.Refused(ProofLangRuns.Module($"def f := Foo.{name}").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, $"Foo.{name}");
+
+            ProofLangRuns.Refused(ProofLangRuns.Module("def f := Lean.Meta.nativeEqTrue").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "Lean.Meta.nativeEqTrue");
+            ProofLangRuns.Refused(ProofLangRuns.Module("def k : 10 < 20 := by native_decide").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "native_decide");
 
             Assert.That(ProofLangRuns.Module("def nativeDecide := 1\ndef f := Foo.native_decide_of").IsAccepted, Is.True, "a name that only starts like one passes");
+        });
+    }
+
+    [Test]
+    public void AnItemOpensNoNamespaceWhoseSyntaxRunsTheTextsCodeTest()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (var entry in new[] { "Qq", "Nat Qq", "scoped Qq" })
+                Assert.That(ProofLangSanitizer.Open(entry).Refusal?.Code, Is.EqualTo(ProofRefusalCodes.COMMAND_NOT_ALLOWED), entry);
+
+            Assert.That(ProofLangSanitizer.Open("_root_.Qq").IsAccepted, Is.False, "an entry names no namespace from the root");
+            Assert.That(ProofLangSanitizer.Open("Qq.Impl").IsAccepted, Is.True, "a namespace of Qq's that is not Qq");
+            Assert.That(ProofLangSanitizer.Open("Nat Real").IsAccepted, Is.True);
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by_elabq pure q(1)").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "by_elabq");
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  run_tacq pure ()").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "run_tacq");
         });
     }
 

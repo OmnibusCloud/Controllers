@@ -59,7 +59,7 @@ public sealed class ProofLangFuzzTests
     /// before one, nor before a dot that a part of a name follows.
     /// </summary>
     private static readonly Regex REFUSED_WORD = new(
-        @"(?<![\w'!?.])(?:run_cmd|run_elab|run_meta|run_tac|by_elab|elab|elab_rules|macro|macro_rules|syntax|notation|infix|infixl|infixr|prefix|postfix|notation3|initialize|builtin_initialize|axiom|unsafe|import|include_str|bv_decide\?|bv_decide|bv_check|idbg)(?!" + NAME_REST + @"|\.[A-Za-z_])"
+        @"(?<![\w'!?.])(?:run_cmd|run_elab|run_meta|run_tac|by_elab|elab|elab_rules|macro|macro_rules|syntax|notation|infix|infixl|infixr|prefix|postfix|notation3|initialize|builtin_initialize|axiom|unsafe|import|include_str|bv_decide\?|bv_decide|bv_check|idbg|by_elabq|run_tacq)(?!" + NAME_REST + @"|\.[A-Za-z_])"
         + @"|(?<![\w'!?.])(?:eval|html|jsx)%"
         + "|(?:" + string.Join('|', ProofLangCorpusHashWords.WORDS.OrderByDescending(word => word.Length).Select(Regex.Escape)) + ")",
         RegexOptions.CultureInvariant);

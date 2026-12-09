@@ -366,18 +366,25 @@ file of the module system, never `import all` nor `meta import`; then only `theo
 and `nonrec` stand nowhere. The attributes are named one by one: `simp`, `instance`,
 `reducible`, `implicit_reducible`, `expose`, `fun_prop`, `mk_iff`, `nolint`, `ext`, with `local`
 or `scoped` before one or not. Only `open ... in`, `set_option ... in` and `variable ... in`
-stand before a command. A module may set the options every text may set, a linter's to `true` or
-`false`, and the options a challenge is elaborated with to a value of their kind (never 0). A
-notation's atoms (the strings before its `=>`) hold no blank, no quote, apostrophe, backtick,
-guillemet or backslash, none of `- / # % : @`, and are no keyword: then no later reading of the
-text can differ from Lean's. A module names no native evaluation (`native_decide`, `decide
-+native`, `reduceBool`, `reduceNat`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`), which
-would compile the text's own definitions and run them. An accepted module gives the modules it
-imports and the full names of the theorems it declares, with the namespaces around them
-(`namespace A` ... `theorem b` is `A.b`; `theorem _root_.c` is `c`; a `private` theorem declares
-none a manifest can name), so that a caller can hold them to a manifest, and says whether it is
-of the module system and defines notation. An `end` that closes nothing, or another name than the
-open one, is refused.
+stand before a command. A tactic block is `by sorry`, or `by` and one tactic of a short list
+(`volume_tac`, `infer_instance`) with nothing behind it; `decreasing_by` stands nowhere: other
+tactics can be handed a term of the text to compile, run or evaluate. A module may set the options
+every text may set, a linter switched off (`false`, never `linter.all`), and the options a challenge
+is elaborated with to a value of their kind, under each option's ceiling (heartbeats 10,000,000,
+`maxRecDepth` 10,000, `maxSynthPendingDepth` 10, never 0); `autoImplicit true` is admitted, and
+only the wall-clock cap bounds how long Lean works. A notation's atoms (the strings before its
+`=>`) hold no blank, no quote, apostrophe, backtick, guillemet or backslash, none of
+`- / # % : @`, are no keyword, and end where a name ends (an atom is one name, or holds no
+character of a name behind another character and ends in none): then no later reading of the text
+can differ from Lean's. A string inside a `notation3` action keeps the rule of every string. A
+module holds no interpolated string, no antiquotation (`$` directly before `(`, `[`, `_`, `$` or a
+name; `f $ x` passes), names no native evaluation (`native_decide`, `decide +native`,
+`Lean.Meta.nativeEqTrue`), and opens no `Qq`. Lean compiles a computable definition of a module
+but runs nothing written in it. An accepted module gives the modules it imports and the full names
+of the theorems it declares, with the namespaces around them (`namespace A` ... `theorem b` is
+`A.b`; `theorem _root_.c` is `c`; a `private` theorem declares none a manifest can name), so that
+a caller can hold them to a manifest, and says whether it is of the module system and defines
+notation. An `end` that closes nothing, or another name than the open one, is refused.
 
 **A name** a caller hands in (a theorem a manifest names) is one Lean name of plain parts, no
 keyword, at most 255 bytes.
@@ -403,8 +410,8 @@ Outside a comment and a string these are refused wherever they stand, by their s
 any depth of brackets, also inside a proof:
 
 - a **command of a hash sign** (below): a text holds no such command;
-- `run_cmd`, `run_elab`, `run_meta`, `run_tac`, `by_elab`, `eval%`: they run code while Lean
-  reads the text;
+- `run_cmd`, `run_elab`, `run_meta`, `run_tac`, `by_elab`, `eval%`, and Qq's twins `by_elabq` and
+  `run_tacq`: they run code while Lean reads the text;
 - `elab`, `elab_rules`, `macro`, `macro_rules`, `syntax`, `notation`, `notation3`, `infix`,
   `infixl`, `infixr`, `prefix`, `postfix`: they change what later text means;
 - `initialize`, `builtin_initialize`, `axiom`, `unsafe`;

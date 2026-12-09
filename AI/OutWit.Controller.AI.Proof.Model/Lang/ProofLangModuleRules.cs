@@ -10,7 +10,8 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <item>Then only the commands of <see cref="ProofLangModuleWords.COMMANDS"/>, each with only the modifiers its kind
 /// takes, the attributes of the allow-list (<see cref="ProofLangAttributeRules"/>), and as prefixes only
 /// <c>open ... in</c>, <c>set_option ... in</c> and <c>variable ... in</c>.</item>
-/// <item>A theorem's body is <c>sorry</c> or <c>by sorry</c>: a challenge states, it does not prove.</item>
+/// <item>A theorem's body is <c>sorry</c> or <c>by sorry</c>: a challenge states, it does not prove. Every other tactic
+/// block is <c>by</c> and one tactic of a short list (<see cref="ProofLangTacticRules"/>).</item>
 /// <item>A notation's atoms keep to the rule of an atom (<see cref="ProofLangNotationRules"/>).</item>
 /// </list>
 /// The rules follow the scopes the module opens and closes, and give every theorem its full name: the namespaces around
@@ -63,8 +64,13 @@ internal static class ProofLangModuleRules
         var first = text.IsWord(text.CodeToken(0), ProofLangModuleWords.MODULE) ? 1 : 0;
         reading.IsModule = first == 1;
         var shape = first == count ? null : Commands(text, commands, first, allowed, reading);
-        var attribute = ProofLangAttributeRules.First(text);
-        return attribute != null && (shape == null || attribute.Value.Order < shape.Value.Order) ? attribute : shape;
+        foreach (var other in new[] { ProofLangAttributeRules.First(text), ProofLangTacticRules.First(text, commands) })
+        {
+            if (other != null && (shape == null || other.Value.Order < shape.Value.Order))
+                shape = other;
+        }
+
+        return shape;
     }
 
     #endregion

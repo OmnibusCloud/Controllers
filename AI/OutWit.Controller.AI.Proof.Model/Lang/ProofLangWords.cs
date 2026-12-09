@@ -129,12 +129,14 @@ internal static class ProofLangWords
     /// was not given (a file of the machine: <c>include_str</c>, <c>bv_check</c>), start a
     /// process or open a connection (the external solver of <c>bv_decide</c>, the debugging
     /// server of <c>idbg</c>), or hand text to a reader of its own (<c>html%</c>, <c>jsx%</c>).
+    /// Qq's <c>by_elabq</c> and <c>run_tacq</c>, the twins of <c>by_elab</c> and <c>run_tac</c>,
+    /// are refused with them, though only an open <c>Qq</c> turns them on.
     /// </summary>
     public static readonly FrozenSet<string> REFUSED = new[]
     {
         "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "eval%", "elab", "elab_rules", "macro", "macro_rules", "syntax", "notation", "infix", "infixl", "infixr",
         "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", IMPORT, "html%", "include_str", "bv_decide", "bv_decide?", "bv_check",
-        "idbg", "jsx%"
+        "idbg", "jsx%", "by_elabq", "run_tacq"
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

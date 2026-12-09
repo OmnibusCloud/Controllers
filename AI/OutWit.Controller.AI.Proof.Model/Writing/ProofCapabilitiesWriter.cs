@@ -229,7 +229,7 @@ public static class ProofCapabilitiesWriter
         writer.WriteNumber("module_bytes", ProofLangLimits.MODULE_BYTES);
         writer.WriteNumber("theorems", ProofExportLimits.THEOREMS);
         writer.WriteNumber("theorem_name_bytes", ProofExportLimits.THEOREM_NAME_BYTES);
-        writer.WriteNumber("max_heartbeats", ProofInputLimits.CHALLENGE_MAX_HEARTBEATS);
+        writer.WriteNumber("max_heartbeats", ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING);
         writer.WriteNumber("thread_stack_kb", ProofInputLimits.THREAD_STACK_KB);
         ProofJsonOut.Texts(writer, "options", ProofInputLimits.CHALLENGE_OPTIONS);
         writer.WriteEndObject();
