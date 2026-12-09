@@ -63,6 +63,19 @@ internal sealed class ProofReplayDrive : IDisposable
     public async Task<(Guid Manifest, Guid Challenge, Guid Project)> SubmitAsync(string form = ProofRunWords.EXPORT, bool pinned = true, int modules = 6,
         Action<Dictionary<string, object?>, Dictionary<string, object?>>? change = null)
     {
+        var (manifest, challenge, project) = Submission(form, pinned, modules, change);
+        return (await Blobs.UploadBytesAsync(manifest, "manifest.json"), await Blobs.UploadBytesAsync(challenge, "challenge.json"), await Blobs.UploadBytesAsync(project, "project.bin"));
+    }
+
+    /// <summary>A submission's three files: its manifest, its challenge and its project.</summary>
+    /// <param name="form"><c>export</c> or <c>compiled</c>.</param>
+    /// <param name="pinned">Whether the revision is the check profile's.</param>
+    /// <param name="modules">The compiled form's modules.</param>
+    /// <param name="change">Told of the manifest and the challenge as JSON objects before they are written.</param>
+    /// <returns>Their bytes.</returns>
+    public static (byte[] Manifest, byte[] Challenge, byte[] Project) Submission(string form = ProofRunWords.EXPORT, bool pinned = true, int modules = 6,
+        Action<Dictionary<string, object?>, Dictionary<string, object?>>? change = null)
+    {
         var project = form == ProofRunWords.EXPORT ? ProofExportSample.Base().Export.ToBytes() : Encoding.UTF8.GetBytes("the archive of compiled files, read by the nodes only");
         var digest = ProofProfileSample.Digest(project);
         var manifest = new Dictionary<string, object?>
@@ -101,7 +114,7 @@ internal sealed class ProofReplayDrive : IDisposable
         };
 
         change?.Invoke(manifest, challenge);
-        return (await Upload(manifest, "manifest.json"), await Upload(challenge, "challenge.json"), await Blobs.UploadBytesAsync(project, "project.bin"));
+        return (JsonSerializer.SerializeToUtf8Bytes(manifest), JsonSerializer.SerializeToUtf8Bytes(challenge), project);
     }
 
     /// <summary>Runs a replay the way its script does, to its certificate.</summary>
@@ -254,11 +267,6 @@ internal sealed class ProofReplayDrive : IDisposable
     #endregion
 
     #region Tools
-
-    private async Task<Guid> Upload(Dictionary<string, object?> document, string name)
-    {
-        return await Blobs.UploadBytesAsync(JsonSerializer.SerializeToUtf8Bytes(document), name);
-    }
 
     /// <summary>An export the steps make, the same bytes on every machine.</summary>
     private async Task<ProofExportBlobData> ExportAsync(string what)
