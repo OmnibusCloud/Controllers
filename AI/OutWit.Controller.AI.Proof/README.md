@@ -1030,8 +1030,11 @@ packages no machine can hold, the kernels and the stages that disagree, the stat
 compiled form before any kernel, the unbound path, and the preflight's refusals; every document held to its schema
 and to the validator. With Lean, the workflow `ai-proof-certify.yml` runs `ProofReplay` as it ships on three nodes in
 one process with the real Grid: a public project in the export form and in the compiled form with each `stages` on
-Linux, Windows and macOS; another revision whose profile two nodes make and the host settles first, on Linux; and on
-Linux the doctored set (a statement replaced by `True`, another wording, a changed definition, an axiom outside the
+Linux, Windows and macOS; on Linux another revision, whose profile two nodes make and the host settles first: a small
+project of core Lean built on that revision's Lean is certified, and Carleson's own export ends `statement_mismatch`,
+held as a limit of the challenge's rules (a replay challenge is written without Lean's module system, so it imports
+Mathlib's modules whole, and Lean finds another instance for the complex numbers than the project's module does);
+and on Linux the doctored set (a statement replaced by `True`, another wording, a changed definition, an axiom outside the
 policy, `sorry`, the theorem removed, the export cut short, a proof only the kernel rejects) to the certificates the
 documents' contract gives, and the pre-check's `axioms_used` held equal to the statement check's on the projects and
 their doctored copies.
