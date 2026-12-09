@@ -26,6 +26,9 @@ public sealed class ProofChallengeReplayTests
     private const string CHALLENGE = "Sample.Challenge";
     private const string THEOREM = "sum_true";
 
+    /// <summary>The file that tells the stand-in of the exporter what to write, beside the challenge's folder.</summary>
+    private const string ORDERS = "fake_export_orders.json";
+
     private const string BASIC_TEXT = "/- The definitions. -/\nmodule\n\npublic import Mathlib\n\n@[expose] public section\n\ndef two : Nat := 2\n";
     private const string CHALLENGE_TEXT = "module\n\npublic import Mathlib\npublic import Sample.Basic\n\ntheorem sum_true : two = 2 := sorry\n";
 
@@ -65,7 +68,8 @@ public sealed class ProofChallengeReplayTests
             Root = Path.Combine(m_folder, "toolchain"),
             SearchPath = [library],
             Exporter = m_python,
-            ExporterArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Lean", "fake_export.py")]
+            // The exporter's folder is emptied before it runs: its orders lie beside the challenge's folder.
+            ExporterArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Lean", "fake_export.py"), "--orders=" + Path.Combine(m_folder, ORDERS)]
         };
     }
 
@@ -177,6 +181,25 @@ public sealed class ProofChallengeReplayTests
     }
 
     [Test]
+    public void TheExportersFolderIsEmptiedBeforeItRunsTest()
+    {
+        // The exporter's own folder is on its search path: a module left there by an earlier run could be read as this one's.
+        var exported = Path.Combine(m_folder, "challenge", ProofChallengeReplay.EXPORT_FOLDER);
+        var stale = Path.Combine(exported, "Sample", "Other.olean");
+        Directory.CreateDirectory(Path.GetDirectoryName(stale)!);
+        File.WriteAllText(stale, "an earlier run's");
+
+        var result = Run(Request((BASIC, BASIC_TEXT), (CHALLENGE, CHALLENGE_TEXT)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Execution, Is.EqualTo(ProofResultWords.COMPLETED), result.Message);
+            Assert.That(File.Exists(stale), Is.False, "nothing of an earlier run stays on the exporter's search path");
+            Assert.That(File.Exists(Path.Combine(exported, "fake_export_args.json")), Is.True, "the exporter ran in its folder");
+        });
+    }
+
+    [Test]
     public void AModuleThatGivesAnErrorIsAChallengeErrorTest()
     {
         var result = Run(Request((BASIC, BASIC_TEXT), (CHALLENGE, CHALLENGE_TEXT + "-- fake: error\n")));
@@ -233,11 +256,9 @@ public sealed class ProofChallengeReplayTests
     private ProofChallengeReplayResult Run(ProofChallengeReplayRequest request)
     {
         // The stand-in of the exporter writes the sample export, which declares the theorem.
-        var exported = Path.Combine(request.Folder, ProofChallengeReplay.EXPORT_FOLDER);
-        Directory.CreateDirectory(exported);
         var payload = Path.Combine(m_folder, "payload.ndjson");
         File.WriteAllBytes(payload, ProofExportSample.Base().Export.ToBytes());
-        File.WriteAllText(Path.Combine(exported, "fake_export.json"), JsonSerializer.Serialize(new Dictionary<string, object> { ["payload"] = payload, ["exit"] = 0 }));
+        File.WriteAllText(Path.Combine(m_folder, ORDERS), JsonSerializer.Serialize(new Dictionary<string, object> { ["payload"] = payload, ["exit"] = 0 }));
 
         return ProofChallengeReplay.Run(m_revision, request, ProofDegreeFake.Roomy(), CancellationToken.None);
     }

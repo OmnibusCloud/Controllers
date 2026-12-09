@@ -223,8 +223,9 @@ internal static class ProofChallengeReplay
             : "lean ended without an error and wrote no compiled module");
     }
 
-    /// <summary>Makes a module's folder empty: nothing of an earlier run is read as this one's.</summary>
-    private static void Fresh(string folder)
+    /// <summary>Makes a program's own folder empty: nothing of an earlier run is read as this one's.</summary>
+    /// <param name="folder">The folder.</param>
+    public static void Fresh(string folder)
     {
         if (Directory.Exists(folder))
             ProofNodeFolders.Remove(folder);

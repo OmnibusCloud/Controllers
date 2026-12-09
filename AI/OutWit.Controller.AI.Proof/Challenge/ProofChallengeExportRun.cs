@@ -44,7 +44,9 @@ internal static class ProofChallengeExportRun
         string path, ProofDegreeAdmission admission, CancellationToken token)
     {
         var roots = ProofCheckRoots.For(revision, request.Folder, request.Folder);
-        Directory.CreateDirectory(folder);
+
+        // The folder is on the exporter's search path: nothing of an earlier run is read as this one's.
+        ProofChallengeReplay.Fresh(folder);
 
         using var share = admission.Enter(token);
         if (!share.IsAdmitted)
