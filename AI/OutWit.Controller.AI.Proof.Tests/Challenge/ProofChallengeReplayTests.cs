@@ -106,7 +106,7 @@ public sealed class ProofChallengeReplayTests
             Assert.That((result.Execution, result.Refusal), Is.EqualTo((ProofResultWords.COMPLETED, "")), result.Message);
             Assert.That(File.ReadAllText(Path.Combine(first, "Sample", "Basic.lean")), Is.EqualTo(BASIC_TEXT), "the text as it came");
             Assert.That(File.ReadAllText(Path.Combine(second, "Sample", "Challenge.lean")), Is.EqualTo(CHALLENGE_TEXT));
-            Assert.That(basic.Folder, Is.EqualTo(first), "each module in its own folder");
+            Assert.That(IsFolder(basic.Folder, first), Is.True, $"each module in its own folder: {basic.Folder}");
             Assert.That(basic.Path, Is.EqualTo(new[] { m_revision.SearchPath[0] }), "the first module reads the library alone");
             Assert.That(challenge.Path, Is.EqualTo(new[] { m_revision.SearchPath[0], first }), "a later one the library and the earlier modules' folders");
             Assert.That(challenge.Arguments.TakeLast(3), Is.EqualTo(new[] { "-o", Path.Combine("Sample", "Challenge.olean"), Path.Combine("Sample", "Challenge.lean") }),
@@ -294,6 +294,24 @@ public sealed class ProofChallengeReplayTests
         var root = document.RootElement;
         return ([.. root.GetProperty("arguments").EnumerateArray().Select(item => item.GetString()!)], root.GetProperty("folder").GetString()!,
             [.. root.GetProperty("path").EnumerateArray().Select(item => item.GetString()!).Where(item => item.Length > 0)]);
+    }
+
+    /// <summary>
+    /// Whether a program ran in the folder: by a file put there, since the folder a program reports is spelled through
+    /// links resolved (macOS's temporary folder is a link).
+    /// </summary>
+    private static bool IsFolder(string ran, string folder)
+    {
+        var mark = Guid.NewGuid().ToString("N");
+        File.WriteAllText(System.IO.Path.Combine(folder, mark), mark);
+        try
+        {
+            return File.Exists(System.IO.Path.Combine(ran, mark));
+        }
+        finally
+        {
+            File.Delete(System.IO.Path.Combine(folder, mark));
+        }
     }
 
     /// <summary>Holds the arguments of bubblewrap: what it binds read-only and what writable, before its own <c>--</c>.</summary>
