@@ -75,6 +75,12 @@
     <None Update="Lean\fake_export.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The tests of a replay challenge's export without Lean run a stand-in of lean with the machine's Python
+       (Challenge/fake_lean.py), and the stand-in of the exporter beside it. -->
+  <ItemGroup>
+    <None Update="Challenge\fake_lean.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The tests of a confirmation read the comparator's real endings (Confirm/Fixtures), and run a
        stand-in of the comparator with the machine's Python (Confirm/fake_comparator.py). -->
   <ItemGroup>

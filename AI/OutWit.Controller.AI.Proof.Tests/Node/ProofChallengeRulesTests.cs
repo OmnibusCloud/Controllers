@@ -103,9 +103,40 @@ public sealed class ProofChallengeRulesTests
     [TestCase("/- a header -/\nimport Mathlib\n/- nested /- comment -/ -/\nimport Lean\ntheorem t : True := sorry\n", "Mathlib Lean")]
     [TestCase("theorem t : True := sorry\nimport Mathlib\n", "")]
     [TestCase("import\n", "")]
+    [TestCase("/- (c) -/\nmodule\n\npublic import Mathlib\nimport Sample.Basic\n\n/-! doc -/\npublic section\n", "Mathlib Sample.Basic")]
+    [TestCase("module\nmeta import Mathlib\nimport Lean\n", "")]
+    [TestCase("import Mathlib\nmodule\nimport Lean\n", "Mathlib")]
     public void TheHeadersImportsAreReadAsLeanReadsThemTest(string text, string expected)
     {
         Assert.That(string.Join(' ', ProofChallengeModules.HeaderImports(text)), Is.EqualTo(expected));
+    }
+
+    [TestCase("module\nimport Mathlib\n", true)]
+    [TestCase("-- a file\n/- of the module system -/\nmodule\n", true)]
+    [TestCase("import Mathlib\nmodule\n", false)]
+    [TestCase("modules\n", false)]
+    [TestCase("theorem module : True := sorry\n", false)]
+    public void AFileOfTheModuleSystemStartsWithItsWordTest(string text, bool expected)
+    {
+        Assert.That(ProofChallengeModules.IsModuleSystem(text), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ACarlesonShapedChallengeOfTheModuleSystemPassesAndSaysItDefinesNotationTest()
+    {
+        var modules = new List<ProofChallengeModuleData>
+        {
+            Module("Sample.Basic", "module\n\npublic import Mathlib\n\n@[expose] public noncomputable section\n\nnotation3 \"dist_{\" x \"}\" => x + 1\n"
+                                   + "@[simp] abbrev two : Nat := 2\n"),
+            Module("Sample.Challenge", "module\n\npublic import Mathlib\npublic import Sample.Basic\n\npublic section\n\ntheorem sum_true : dist_{1} = two := by\n  sorry\n")
+        };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofChallengeModules.Check(modules, ["sum_true"]), Is.Empty);
+            Assert.That(ProofChallengeModules.DefinesNotation(modules), Is.True);
+            Assert.That(ProofChallengeModules.DefinesNotation([modules[1]]), Is.False, "a module that only reads a notation defines none");
+        });
     }
 
     [Test]

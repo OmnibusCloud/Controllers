@@ -118,6 +118,30 @@ internal static class ProofChallengeModules
         }
     }
 
+    /// <summary>
+    /// Whether a module's text is a file of Lean's module system: its first word, behind blanks and comments, is
+    /// <c>module</c>, as Lean reads a header. Lean then elaborates it as a module and writes it in the module system's parts.
+    /// </summary>
+    /// <param name="text">The module's text.</param>
+    /// <returns>True when it is.</returns>
+    public static bool IsModuleSystem(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var at = SkipBlanks(text, 0);
+        return at >= 0 && IsWord(text, at, MODULE);
+    }
+
+    /// <summary>Whether any module of a challenge defines notation of its own, by the rules' reading of it.</summary>
+    /// <param name="modules">The modules, which passed the rules (<see cref="Check"/>).</param>
+    /// <returns>True when one does: the certificate then tells its reader to read the statements with that notation.</returns>
+    public static bool DefinesNotation(IReadOnlyList<ProofChallengeModuleData> modules)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+
+        return modules.Any(module => ProofLangSanitizer.Module(module.Text, HeaderImports(module.Text)) is { Value.DefinesNotation: true });
+    }
+
     /// <summary>The file a module's text is written to, below its folder: its name's parts as folders, as Lean finds a module.</summary>
     /// <param name="name">The module's name.</param>
     /// <returns>The path below the folder, without an extension.</returns>

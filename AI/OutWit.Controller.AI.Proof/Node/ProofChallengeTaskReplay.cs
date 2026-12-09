@@ -16,7 +16,8 @@ namespace OutWit.Controller.AI.Proof.Node;
 /// <c>Proof.ChallengeExport</c> of a <c>replay</c> on a node: the package held to its rules; the machine asked whether
 /// it can hold a process of the revision's library at all; the revision's profile document fetched and held to the
 /// package (or the <c>check</c> profile, when the revision is its); then, in the package's turn, the profile made ready
-/// (or found held), the challenge elaborated and exported on it (<see cref="ProofChallengeReplay"/>), and the export
+/// (or found held), the challenge elaborated and exported on it (<see cref="ProofChallengeReplay"/>; on Linux in our
+/// sandbox, which the answer names), and the export
 /// sent back packed as a blob with its identity. A package the node does not work on comes back with the code and the
 /// fixed words of why; a cancelled package gives nothing.
 /// </summary>
@@ -87,7 +88,10 @@ internal sealed class ProofChallengeTaskReplay
                     LeanGithash = package.LeanGithash,
                     Folder = Path.Combine(folder, "challenge"),
                     MemoryCap = package.Caps?.MemoryBytes ?? 0,
-                    WallCap = package.Caps is { WallSeconds: > 0 } caps ? TimeSpan.FromSeconds(caps.WallSeconds) : DEFAULT_WALL_CAP
+                    WallCap = package.Caps is { WallSeconds: > 0 } caps ? TimeSpan.FromSeconds(caps.WallSeconds) : DEFAULT_WALL_CAP,
+
+                    // The text is the job owner's: on Linux its programs run in our sandbox, as the compiled form's do.
+                    Means = OperatingSystem.IsLinux() ? Node.Means() : null
                 };
 
                 // On a thread of its own: it waits for programs.
@@ -157,11 +161,12 @@ internal sealed class ProofChallengeTaskReplay
             var blobId = await ProofPackageTransfer.UploadAsync(Blobs, packed, "a challenge's export", Logger, token, Node.Retries).ConfigureAwait(false);
             File.Delete(packed);
             export = new ProofExportBlobData { BlobId = blobId, BlobSha256 = sha256, BlobBytes = bytes, Sha256 = result.Sha256, Bytes = result.Bytes };
-            Logger.LogInformation("Proof: a challenge exported: {Bytes} bytes in {Seconds:F1} s, packed in {Packing:F1} s", result.Bytes, result.Seconds, clock.Elapsed.TotalSeconds);
+            Logger.LogInformation("Proof: a challenge exported: {Bytes} bytes in {Seconds:F1} s, packed in {Packing:F1} s, its programs in the sandbox {Sandbox}", result.Bytes, result.Seconds,
+                clock.Elapsed.TotalSeconds, result.Sandbox);
         }
         else
         {
-            Logger.LogInformation("Proof: a challenge's export: {Execution} {Refusal}", result.Execution, result.Refusal);
+            Logger.LogInformation("Proof: a challenge's export: {Execution} {Refusal}, its programs in the sandbox {Sandbox}", result.Execution, result.Refusal, result.Sandbox);
         }
 
         return new ProofChallengeExportData
@@ -175,7 +180,7 @@ internal sealed class ProofChallengeTaskReplay
             Seconds = result.Seconds,
             PeakBytes = result.PeakMemory > 0 ? result.PeakMemory : null,
             Caps = package.Caps?.Clone(),
-            Sandbox = ProofResultWords.NONE
+            Sandbox = result.Sandbox.Length > 0 ? result.Sandbox : ProofResultWords.NONE
         };
     }
 
