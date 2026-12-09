@@ -54,6 +54,12 @@ internal sealed class ProofCertifyRig : IDisposable
     /// <summary>The nodes of the engine: three, so that a package sent again finds three machines.</summary>
     public const int NODES = 3;
 
+    /// <summary>How a node's line about a copy of a challenge's export starts.</summary>
+    private const string CHALLENGE_LINE = "Proof: a challenge";
+
+    /// <summary>The words before the sandbox a node names at the end of that line.</summary>
+    private const string SANDBOX_WORDS = "its programs in the sandbox ";
+
     private static readonly JsonSerializerOptions INDENTED = new() { WriteIndented = true };
 
     #endregion
@@ -208,7 +214,30 @@ internal sealed class ProofCertifyRig : IDisposable
         var certificate = ProofReplayHeld.Hold(documents);
         Engine.AssertNoLeak(documents.Values.Select(document => document.GetRawText()));
         Record(label, seconds, documents);
+        HoldSandbox(documents);
         return certificate;
+    }
+
+    /// <summary>
+    /// On a runner set up with a sandbox (as the workflow names it): every copy of the challenge's export ran its programs
+    /// in it, as its node says; and a run that ended in an acceptance names that sandbox alone in its provenance, the
+    /// challenge's copies with the verifications'.
+    /// </summary>
+    /// <param name="documents">The run's documents.</param>
+    public void HoldSandbox(IReadOnlyDictionary<string, JsonElement> documents)
+    {
+        if (Environment.GetEnvironmentVariable(ProofCompiledRig.SANDBOX_VARIABLE) is not { Length: > 0 } sandbox)
+            return;
+
+        var challenges = Engine.Log.Lines.Select(line => line.Text).Where(text => text.StartsWith(CHALLENGE_LINE, StringComparison.Ordinal) && text.Contains(SANDBOX_WORDS, StringComparison.Ordinal)).ToList();
+        var accepted = documents[ProofReplayCertify.CERTIFICATE].GetProperty("outcome").GetString() == ProofResultWords.ACCEPTED;
+        var named = documents[ProofReplayCertify.PROVENANCE].GetProperty("sandboxes").EnumerateArray().Select(word => word.GetString()).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(challenges, Is.Not.Empty.And.All.EndWith(SANDBOX_WORDS + sandbox), "every copy of the challenge's export ran its programs in the runner's sandbox");
+            if (accepted)
+                Assert.That(named, Is.EqualTo(new[] { sandbox }), "the provenance names the runner's sandbox alone");
+        });
     }
 
     /// <summary>Writes what a run said into the workflow's folder: its four documents and a line of what it came to.</summary>

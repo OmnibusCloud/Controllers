@@ -56,28 +56,50 @@ public sealed class ProofCertifyRealTests
     #region Revision Tests
 
     /// <summary>
-    /// A limit of the challenge's rules, held so that it is seen when it moves. Carleson's challenge is written in Lean's
-    /// module system, which a replay challenge does not take; the same statement written without it imports Mathlib's
-    /// modules whole, and Lean then finds another instance of <c>NormedCommRing</c> for the complex numbers
-    /// (<c>CommCStarAlgebra</c>'s, not <c>NormedField</c>'s) than the project's own module does. The comparator compares
-    /// the terms: another statement. Everything before it holds: two machines make the revision's profile, the host
-    /// settles it, the challenge is exported on it, and both kernels run on the export.
+    /// Carleson's own challenge file, verbatim, on its revision: Lean's module system, the structures, classes and
+    /// instances of the metric theorems, its attributes, options and notation, and its three theorems. Elaborated as the
+    /// project's module is (written without the module system, the same statement imports Mathlib's modules whole and
+    /// Lean finds another instance of <c>NormedCommRing</c> for the complex numbers: another term), it is the project's
+    /// statement, and both kernels accept the closure. Two machines make the revision's profile and the host settles it
+    /// first.
     /// </summary>
     [Test]
     [Category(ProofCertifyRig.REVISION)]
-    public async Task AChallengeWrittenWithoutTheModuleSystemStatesAnotherTermTest()
+    public async Task CarlesonsOwnChallengeIsCertifiedOnItsRevisionTest()
     {
         using var rig = ProofCertifyRig.Require();
         var export = Kit("carleson", "solution");
-        var certificate = await rig.RunAsync("carleson-export-full", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, ["classical_carleson_theorem"]), rig.Challenge("carleson"),
+        var theorems = Theorems(ProofReplayPins.CARLESON);
+        var certificate = await rig.RunAsync("carleson-export-full", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, theorems), rig.Challenge("carleson"),
             export, new ProofReplayOptionsData());
 
-        var compare = certificate.GetProperty("stages").GetProperty("full").GetProperty("verifications")[0];
+        Verified(certificate, "accepted complete", "two_kernels");
+        Assert.Multiple(() =>
+        {
+            Assert.That(theorems, Has.Count.EqualTo(3), "the classical theorem and the two metric ones");
+            Assert.That(certificate.GetProperty("claim").GetProperty("theorems").EnumerateArray().Select(theorem => theorem.GetProperty("name").GetString()), Is.EqualTo(theorems));
+            Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");
+        });
+    }
+
+    /// <summary>
+    /// Carleson's challenge with one definition changed (the doubling constant <c>defaultA a</c>, <c>2 ^ a</c> made
+    /// <c>2 ^ (a + 1)</c>), which the metric theorems' statements read through their class: another statement than the
+    /// project's, which the comparator refuses before any kernel replays the closure.
+    /// </summary>
+    [Test]
+    [Category(ProofCertifyRig.REVISION)]
+    public async Task ADefinitionOfCarlesonsChallengeChangedIsAnotherStatementTest()
+    {
+        using var rig = ProofCertifyRig.Require();
+        var export = Kit("carleson", "solution");
+        var certificate = await rig.RunAsync("carleson-definition", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, Theorems(ProofReplayPins.CARLESON)),
+            rig.Challenge("carleson-definition"), export, new ProofReplayOptionsData());
+
         Assert.Multiple(() =>
         {
             Assert.That(ProofReplayHeld.Words(certificate), Is.EqualTo("statement_mismatch complete"));
-            Assert.That(compare.GetProperty("ending").GetProperty("message").GetString(), Does.Contain("theorem statement do not match: 'classical_carleson_theorem'"));
-            Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");
+            Assert.That(certificate.GetProperty("dimensions").GetProperty("statement_integrity").GetProperty("result").GetString(), Is.EqualTo("mismatch"));
         });
     }
 
