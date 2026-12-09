@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Certificate;
 using OutWit.Controller.AI.Proof.Model.Writing;
@@ -133,21 +134,25 @@ public sealed class ProofReplayRecipeTests
     {
         using var drive = new ProofReplayDrive();
         await drive.RunAsync(await drive.SubmitAsync(form));
-        var steps = Steps(await ProofReplayRunTests.Certified(drive));
+
+        Assert.That(Unchecked(Steps(await ProofReplayRunTests.Certified(drive))), Is.Empty);
+    }
+
+    [Test]
+    public void AnExportOfZstdIsCheckedPackedThenUnpackedTest()
+    {
+        var inputs = ProofReplaySamples.Inputs();
+        var export = inputs.Manifest.Export!;
+        var steps = ProofReplayRecipe.Steps(inputs, [], ProofDocumentSamples.Digest("the challenge's export"), export.Sha256, null, null)!;
+        var unpacked = steps.Single(step => step.Program == "zstd");
 
         Assert.Multiple(() =>
         {
-            foreach (var platform in ProofDocumentWords.PLATFORMS)
-            {
-                var checkedSoFar = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var (step, index) in steps.Select((step, index) => (step, index)).Where(pair => pair.step.Platforms is not { Count: > 0 } platforms || platforms.Contains(platform)))
-                {
-                    foreach (var input in step.Inputs)
-                        Assert.That(checkedSoFar, Does.Contain(input), $"{platform}: step {index} ({step.Program}) reads {input[..8]} before any step checked it");
-
-                    checkedSoFar.UnionWith(step.Checks?.Select(check => check.Sha256) ?? []);
-                }
-            }
+            Assert.That(Unchecked(steps), Is.Empty);
+            Assert.That((unpacked.Arguments, unpacked.Inputs), Is.EqualTo((new List<string> { "-d", "-q", "-o", "solution.ndjson", "solution.ndjson.zst" }, new List<string> { export.BlobSha256 })));
+            Assert.That(Checked(steps, "solution.ndjson.zst"), Is.EqualTo(export.BlobSha256), "the blob as uploaded");
+            Assert.That(Checked(steps, "solution.ndjson"), Is.EqualTo(export.Sha256), "the export after decompression");
+            Assert.That(steps.FindIndex(step => step.Checks?.Any(check => check.Path == "solution.ndjson") == true), Is.GreaterThan(steps.IndexOf(unpacked)));
         });
     }
 
@@ -207,6 +212,23 @@ public sealed class ProofReplayRecipeTests
     {
         var recipe = element.ValueKind == JsonValueKind.Array ? element : element.GetProperty("recheck").GetProperty("recipe");
         return [.. recipe.EnumerateArray().Select(ProofCertificateRecipeJson.Read)];
+    }
+
+    /// <summary>Each digest a step reads that no earlier step of its platform checked, by platform.</summary>
+    private static List<string> Unchecked(List<ProofCertificateRecipeStepData> steps)
+    {
+        var found = new List<string>();
+        foreach (var platform in ProofDocumentWords.PLATFORMS)
+        {
+            var checkedSoFar = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (step, index) in steps.Select((step, index) => (step, index)).Where(pair => pair.step.Platforms is not { Count: > 0 } platforms || platforms.Contains(platform)))
+            {
+                found.AddRange(step.Inputs.Where(input => !checkedSoFar.Contains(input)).Select(input => $"{platform}: step {index} ({step.Program}) reads {input[..8]} before any step checked it"));
+                checkedSoFar.UnionWith(step.Checks?.Select(check => check.Sha256) ?? []);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>The digest the recipe holds a file to: the same on every platform, or null when no step checks it.</summary>
