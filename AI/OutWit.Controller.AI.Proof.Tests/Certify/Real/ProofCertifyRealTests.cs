@@ -7,8 +7,8 @@ using OutWit.Controller.AI.Proof.Tests.Replay.Real;
 namespace OutWit.Controller.AI.Proof.Tests.Certify.Real;
 
 /// <summary>
-/// <c>ProofReplay</c> end to end with Lean, as the build server runs it (<see cref="ProofCertifyRig"/>): kit R1 (PFR, the
-/// check profile's revision) in the export form and in the compiled form with each <c>stages</c>, verified; kit R2
+/// <c>ProofReplay</c> end to end with Lean, as the build server runs it (<see cref="ProofCertifyRig"/>): PFR (the
+/// check profile's revision) in the export form and in the compiled form with each <c>stages</c>, verified; Carleson
 /// (Carleson, another revision), whose profile two machines make and the host settles before the job; and the doctored
 /// set, each copy ending in the certificate the documents' contract gives it. Every certificate is held to its schema
 /// and with the other documents to the validator.
@@ -24,15 +24,15 @@ public sealed class ProofCertifyRealTests
 
     #endregion
 
-    #region R1 Tests
+    #region Honest Tests
 
     [Test]
     [Category(ProofCertifyRig.CATEGORY)]
-    public async Task R1TheExportIsCertifiedTest()
+    public async Task TheExportFormIsCertifiedTest()
     {
         using var rig = ProofCertifyRig.Require();
         var export = Kit("pfr", "solution");
-        var certificate = await rig.RunAsync("r1-export-full", ProofCertifyRig.ExportManifest(PFR, export, Theorems(PFR)), rig.Challenge("pfr"), export, new ProofReplayOptionsData());
+        var certificate = await rig.RunAsync("pfr-export-full", ProofCertifyRig.ExportManifest(PFR, export, Theorems(PFR)), rig.Challenge("pfr"), export, new ProofReplayOptionsData());
 
         Verified(certificate, "accepted complete", "two_kernels");
     }
@@ -41,11 +41,11 @@ public sealed class ProofCertifyRealTests
     [TestCase(ProofStages.Fast, "accepted partial fast_only", "one_kernel")]
     [TestCase(ProofStages.Both, "accepted complete", "two_kernels")]
     [Category(ProofCertifyRig.CATEGORY)]
-    public async Task R1TheCompiledFormIsCertifiedTest(ProofStages stages, string expected, string kernels)
+    public async Task TheCompiledFormIsCertifiedTest(ProofStages stages, string expected, string kernels)
     {
         using var rig = ProofCertifyRig.Require();
         var kit = Compiled("pfr");
-        var certificate = await rig.RunAsync($"r1-compiled-{stages.ToString().ToLowerInvariant()}", Manifest(kit), rig.Challenge("pfr"), Archive(kit),
+        var certificate = await rig.RunAsync($"pfr-compiled-{stages.ToString().ToLowerInvariant()}", Manifest(kit), rig.Challenge("pfr"), Archive(kit),
             new ProofReplayOptionsData { Stages = stages });
 
         Verified(certificate, expected, kernels);
@@ -53,15 +53,15 @@ public sealed class ProofCertifyRealTests
 
     #endregion
 
-    #region R2 Tests
+    #region Revision Tests
 
     [Test]
     [Category(ProofCertifyRig.REVISION)]
-    public async Task R2AnotherRevisionMakesItsProfileThenIsCertifiedTest()
+    public async Task AnotherRevisionMakesItsProfileThenIsCertifiedTest()
     {
         using var rig = ProofCertifyRig.Require();
         var export = Kit("carleson", "solution");
-        var certificate = await rig.RunAsync("r2-export-full", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, ["classical_carleson_theorem"]), rig.Challenge("carleson"),
+        var certificate = await rig.RunAsync("carleson-export-full", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, ["classical_carleson_theorem"]), rig.Challenge("carleson"),
             export, new ProofReplayOptionsData());
 
         Verified(certificate, "accepted complete", "two_kernels");

@@ -27,10 +27,10 @@ internal sealed class ProofCertifyRig : IDisposable
 {
     #region Constants
 
-    /// <summary>R1 in both forms and every <c>stages</c>: on every platform.</summary>
+    /// <summary>The honest kit in both forms and every <c>stages</c>: on every platform.</summary>
     public const string CATEGORY = "LeanCertify";
 
-    /// <summary>R2, another revision, its profile made and settled first: on Linux.</summary>
+    /// <summary>Another revision, its profile made and settled first: on Linux.</summary>
     public const string REVISION = "LeanCertifyRevision";
 
     /// <summary>The doctored set through the whole script: on Linux.</summary>

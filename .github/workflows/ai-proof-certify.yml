@@ -166,7 +166,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # R1 on each platform: PFR in the export form, and in the compiled form with each stages.
+  # On each platform: PFR in the export form, and in the compiled form with each stages.
   certify:
     name: certify (${{ matrix.platform }})
     needs: [exports, projects, challenges]
@@ -263,7 +263,7 @@ jobs:
           path: ${{ runner.temp }}/out
           retention-days: 14
 
-  # R2: Carleson, another revision, its replay profile made by two machines and settled by the host first.
+  # Carleson, another revision, its replay profile made by two machines and settled by the host first.
   revision:
     needs: [exports, challenges]
     if: ${{ !cancelled() && needs.exports.result == 'success' && needs.challenges.result == 'success' }}
