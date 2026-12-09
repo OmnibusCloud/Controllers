@@ -7,7 +7,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Export;
 /// <summary>
 /// The check of a plain export needs nothing of the zstd library: only the entries of
 /// <c>ProofExportZstd</c> touch it. The model assembly is loaded a second time, into a context
-/// of its own that has no zstd library to give, and its entries are called there.
+/// of its own whose zstd library holds no type, and its entries are called there, whatever the
+/// tests before it loaded into the tests' own context.
 /// </summary>
 [TestFixture]
 public sealed class ProofExportPlainLoadTests
@@ -33,7 +34,7 @@ public sealed class ProofExportPlainLoadTests
             Assert.That(meta.GetType().GetProperty("Verdict")!.GetValue(meta), Is.EqualTo(ProofExportCodes.ACCEPTED));
             Assert.That(asked, Has.None.EqualTo(ProofLoadContextWithoutZstd.ZSTD), "the plain entries did not ask for the library");
             Assert.That(context.Asked, Does.Contain(ProofLoadContextWithoutZstd.ZSTD), "the entry for a compressed export did");
-            Assert.That(compressed!.InnerException, Is.InstanceOf<IOException>(), "and did not get it");
+            Assert.That(compressed!.InnerException, Is.InstanceOf<TypeLoadException>(), "and got none of its types");
         });
     }
 
