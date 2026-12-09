@@ -240,6 +240,8 @@ public static class ProofCertificateDocument
         var reasons = settlement.AssuranceReasons;
         var alarms = settlement.Alarms;
         var messages = new List<string> { ProofSentences.DECLARED };
+        if (state.DefinesNotation)
+            messages.Add(ProofSentences.NOTATION);
 
         if (reasons.Contains(ProofRunWords.ONE_KERNEL))
             messages.Add(ProofSentences.OneKernel(WhyNotKernel(state.Kernel)));

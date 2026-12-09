@@ -189,6 +189,24 @@ public sealed class ProofCertificateWriterTests
         });
     }
 
+    [Test]
+    public void AChallengeThatDefinesNotationSaysSoBehindTheDeclaredSourceTest()
+    {
+        var notation = ProofReplaySamples.State();
+        notation.DefinesNotation = true;
+        var native = ProofReplaySamples.Data();
+        native.Dimensions.AxiomIntegrity.Native = 1;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofCertificateDocument.Settle(ProofReplaySamples.Data(), notation).Messages, Is.EqualTo(new[] { ProofSentences.DECLARED, ProofSentences.NOTATION }));
+            Assert.That(ProofCertificateDocument.Settle(native, notation).Messages, Is.EqualTo(new[] { ProofSentences.DECLARED, ProofSentences.NOTATION, ProofSentences.NATIVE }),
+                "directly behind the declared source, before every other sentence");
+            Assert.That(ProofCertificateDocument.Settle(ProofReplaySamples.Data(), ProofReplaySamples.State()).Messages, Does.Not.Contain(ProofSentences.NOTATION), "only when it does");
+            Assert.That(ProofSentences.NOTATION, Is.EqualTo("The challenge defines notation of its own: read its statements with it."));
+        });
+    }
+
     [TestCase("kernel_rejected", "accepted", "undetermined", ProofSentences.STAGES_DISAGREE)]
     [TestCase("accepted", "kernel_rejected", "kernel_rejected", ProofSentences.STAGES_DISAGREE_REJECTED)]
     public void TheStagesDisagreementHasTheSentenceOfItsDirectionTest(string fast, string full, string outcome, string sentence)

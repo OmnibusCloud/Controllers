@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Proof.Challenge;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Settlement;
 
@@ -33,7 +34,8 @@ internal static class ProofReplayState
             StatementCheck = One(ledger, ProofReplayStep.EXPORT, ProofRunWords.STATEMENT_CHECK),
             Fast = Fast(ProofReplayRulings.Of(ledger, ProofReplayStep.MODULES, ProofResultWords.FAST)),
             Compare = One(ledger, ProofReplayStep.FULL, ProofResultWords.COMPARE),
-            Kernel = One(ledger, ProofReplayStep.FULL, ProofResultWords.KERNEL)
+            Kernel = One(ledger, ProofReplayStep.FULL, ProofResultWords.KERNEL),
+            DefinesNotation = ProofChallengeModules.DefinesNotation(inputs.Challenge.Modules)
         };
 
         // The caps are the host's own: they ran when the full stage was planned, refused or not.

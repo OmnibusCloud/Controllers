@@ -43,7 +43,8 @@ public sealed partial class ProofCertificateStateData : ModelBase
                && Precheck.Check(other.Precheck)
                && Compare.Check(other.Compare)
                && Kernel.Check(other.Kernel)
-               && StatementCheck.Check(other.StatementCheck);
+               && StatementCheck.Check(other.StatementCheck)
+               && DefinesNotation.Is(other.DefinesNotation);
     }
 
     /// <summary>Deep copy.</summary>
@@ -64,7 +65,8 @@ public sealed partial class ProofCertificateStateData : ModelBase
             Precheck = Precheck?.Clone(),
             Compare = Compare?.Clone(),
             Kernel = Kernel?.Clone(),
-            StatementCheck = StatementCheck?.Clone()
+            StatementCheck = StatementCheck?.Clone(),
+            DefinesNotation = DefinesNotation
         };
     }
 
@@ -135,6 +137,14 @@ public sealed partial class ProofCertificateStateData : ModelBase
     /// </summary>
     [MemoryPackOrder(12)]
     public ProofStepData? StatementCheck { get; set; }
+
+    /// <summary>
+    /// Whether a module of the challenge defines notation of its own: the certificate then tells its reader to read the
+    /// statements with it. The host reads it from the challenge's modules, by the rules they passed.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(13)]
+    public bool DefinesNotation { get; set; }
 
     #endregion
 }

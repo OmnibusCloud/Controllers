@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Writing;
 using OutWit.Controller.AI.Proof.Tests.Compiled.Real;
 using OutWit.Controller.AI.Proof.Tests.Profile;
 using OutWit.Controller.AI.Proof.Tests.Replay.Real;
@@ -35,6 +36,7 @@ public sealed class ProofCertifyRealTests
         var certificate = await rig.RunAsync("pfr-export-full", ProofCertifyRig.ExportManifest(PFR, export, Theorems(PFR)), rig.Challenge("pfr"), export, new ProofReplayOptionsData());
 
         Verified(certificate, "accepted complete", "two_kernels");
+        Assert.That(Messages(certificate), Does.Not.Contain(ProofSentences.NOTATION), "PFR's challenge defines no notation of its own");
     }
 
     [TestCase(ProofStages.Full, "accepted complete", "two_kernels")]
@@ -78,6 +80,7 @@ public sealed class ProofCertifyRealTests
         {
             Assert.That(theorems, Has.Count.EqualTo(3), "the classical theorem and the two metric ones");
             Assert.That(certificate.GetProperty("claim").GetProperty("theorems").EnumerateArray().Select(theorem => theorem.GetProperty("name").GetString()), Is.EqualTo(theorems));
+            Assert.That(Messages(certificate).Take(2), Is.EqualTo(new[] { ProofSentences.DECLARED, ProofSentences.NOTATION }), "Carleson's challenge defines its notation of distances");
             Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");
         });
     }
@@ -236,6 +239,11 @@ public sealed class ProofCertifyRealTests
             Assert.That(certificate.GetProperty("dimensions").GetProperty("kernel_verification").GetProperty("result").GetString(), Is.EqualTo(kernels));
             Assert.That(certificate.GetProperty("dimensions").GetProperty("execution_integrity").GetProperty("result").GetString(), Is.EqualTo("two_machines"));
         });
+    }
+
+    private static List<string?> Messages(JsonElement certificate)
+    {
+        return [.. certificate.GetProperty("messages").EnumerateArray().Select(message => message.GetString())];
     }
 
     private static string Kit(string name, string part)

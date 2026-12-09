@@ -17,6 +17,12 @@ public static class ProofSentences
     public const string DECLARED = "The project's URL, commit and sources are declared by the submitter and were not checked: we never build a project.";
 
     /// <summary>
+    /// A module of the challenge defines notation of its own (<c>notation</c>, <c>notation3</c>): its statements, which
+    /// the certificate prints, read as that notation says. Directly behind <see cref="DECLARED"/>.
+    /// </summary>
+    public const string NOTATION = "The challenge defines notation of its own: read its statements with it.";
+
+    /// <summary>
     /// <c>one_kernel</c>: only Lean's kernel accepted; the place holds why the second kernel did not
     /// (its execution, <c>disputed</c>, or <c>unavailable</c> when it never ran).
     /// </summary>
