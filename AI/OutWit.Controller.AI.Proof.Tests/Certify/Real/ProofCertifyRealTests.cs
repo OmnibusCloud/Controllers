@@ -55,17 +55,30 @@ public sealed class ProofCertifyRealTests
 
     #region Revision Tests
 
+    /// <summary>
+    /// A limit of the challenge's rules, held so that it is seen when it moves. Carleson's challenge is written in Lean's
+    /// module system, which a replay challenge does not take; the same statement written without it imports Mathlib's
+    /// modules whole, and Lean then finds another instance of <c>NormedCommRing</c> for the complex numbers
+    /// (<c>CommCStarAlgebra</c>'s, not <c>NormedField</c>'s) than the project's own module does. The comparator compares
+    /// the terms: another statement. Everything before it holds: two machines make the revision's profile, the host
+    /// settles it, the challenge is exported on it, and both kernels run on the export.
+    /// </summary>
     [Test]
     [Category(ProofCertifyRig.REVISION)]
-    public async Task AnotherRevisionMakesItsProfileThenIsCertifiedTest()
+    public async Task AChallengeWrittenWithoutTheModuleSystemStatesAnotherTermTest()
     {
         using var rig = ProofCertifyRig.Require();
         var export = Kit("carleson", "solution");
         var certificate = await rig.RunAsync("carleson-export-full", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, ["classical_carleson_theorem"]), rig.Challenge("carleson"),
             export, new ProofReplayOptionsData());
 
-        Verified(certificate, "accepted complete", "two_kernels");
-        Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");
+        var compare = certificate.GetProperty("stages").GetProperty("full").GetProperty("verifications")[0];
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofReplayHeld.Words(certificate), Is.EqualTo("statement_mismatch complete"));
+            Assert.That(compare.GetProperty("ending").GetProperty("message").GetString(), Does.Contain("theorem statement do not match: 'classical_carleson_theorem'"));
+            Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");
+        });
     }
 
     [Test]

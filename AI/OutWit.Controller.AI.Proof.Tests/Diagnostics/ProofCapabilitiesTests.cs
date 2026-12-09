@@ -120,7 +120,7 @@ public sealed class ProofCapabilitiesTests
             .ToDictionary(type => "Proof." + type.Name["WitActivityProof".Length..], type => type.GetCustomAttribute<RequiresResourcesAttribute>()!.MinRamMb * MEBIBYTE);
 
         Assert.That(stated, Is.EquivalentTo(required));
-        Assert.That(stated, Has.Count.EqualTo(9), "check, challenge exports, confirmations, preparation, both verifications of the full stage, and the compiled form's three");
+        Assert.That(stated, Has.Count.EqualTo(10), "check, challenge exports, confirmations, preparation, both verifications of the full stage and the replay's one that runs either, and the compiled form's three");
     }
 
     #endregion

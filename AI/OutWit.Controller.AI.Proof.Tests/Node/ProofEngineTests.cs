@@ -31,10 +31,12 @@ public sealed class ProofEngineTests
 
     /// <summary>The activities of a node.</summary>
     private static readonly string[] NODE =
-        [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, "Proof.Compare", "Proof.Kernel", "Proof.MakeProfile", "Proof.ExportCompiled", "Proof.ReplayModules"];
+        [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, "Proof.Compare", "Proof.Kernel", "Proof.MakeProfile", "Proof.ExportCompiled", "Proof.ReplayModules", "Proof.Verify"];
 
     /// <summary>The activities of the host, which no node is given.</summary>
-    private static readonly string[] HOST = ["Proof.Begin", "Proof.Capabilities", "Proof.Collect", "Proof.Forget", "Proof.Plan", "Proof.PlanPreparations", "Proof.Preflight", "Proof.Settle", "Proof.Split", "Proof.Take"];
+    private static readonly string[] HOST =
+        ["Proof.Begin", "Proof.Capabilities", "Proof.Certify", "Proof.Collect", "Proof.Forget", "Proof.Plan", "Proof.PlanPreparations", "Proof.PlanReplay", "Proof.Preflight", "Proof.Settle",
+            "Proof.SettleReplay", "Proof.Split", "Proof.Take"];
 
     /// <summary>A cancelled job ends within this.</summary>
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(10);

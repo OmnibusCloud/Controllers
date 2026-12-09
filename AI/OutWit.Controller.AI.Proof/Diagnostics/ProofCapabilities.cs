@@ -37,7 +37,7 @@ internal static class ProofCapabilities
     private static readonly IReadOnlyList<Type> ACTIVITIES =
     [
         typeof(WitActivityProofCheckBatch), typeof(WitActivityProofChallengeExport), typeof(WitActivityProofConfirmBatch), typeof(WitActivityProofPrepareProfile),
-        typeof(WitActivityProofCompare), typeof(WitActivityProofKernel),
+        typeof(WitActivityProofCompare), typeof(WitActivityProofKernel), typeof(WitActivityProofVerify),
         typeof(WitActivityProofMakeProfile), typeof(WitActivityProofExportCompiled), typeof(WitActivityProofReplayModules)
     ];
 
