@@ -1,0 +1,226 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using OutWit.Controller.AI.Proof.Certify;
+using OutWit.Controller.AI.Proof.Degree;
+using OutWit.Controller.AI.Proof.Delivery;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Node;
+using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Tests.Compiled.Real;
+using OutWit.Controller.AI.Proof.Tests.Mock;
+using OutWit.Controller.AI.Proof.Tests.Node;
+using OutWit.Controller.AI.Proof.Tests.Replay.Real;
+using OutWit.Engine.Interfaces;
+
+namespace OutWit.Controller.AI.Proof.Tests.Certify.Real;
+
+/// <summary>
+/// A whole replay with Lean as the build server runs it: the engine with nodes of their own ids in this process (all of
+/// them this one machine, which makes the profile ready once in its store), the real Grid, and <c>ProofReplay</c> as the
+/// controller ships it, given a kit's manifest, challenge and project as a lab gives them. What the run's certificate,
+/// report, integrity document and provenance say is held to their schemas and to each other, and recorded with the
+/// run's seconds where the workflow keeps it.
+/// </summary>
+internal sealed class ProofCertifyRig : IDisposable
+{
+    #region Constants
+
+    /// <summary>R1 in both forms and every <c>stages</c>: on every platform.</summary>
+    public const string CATEGORY = "LeanCertify";
+
+    /// <summary>R2, another revision, its profile made and settled first: on Linux.</summary>
+    public const string REVISION = "LeanCertifyRevision";
+
+    /// <summary>The doctored set through the whole script: on Linux.</summary>
+    public const string DOCTORED = "LeanCertifyDoctored";
+
+    /// <summary>The variable that names the engine's folder: its blobs and its temp storage, where the node's store lies.</summary>
+    public const string ROOT_VARIABLE = "PROOF_CERTIFY_ROOT";
+
+    /// <summary>The variable that names the folder of the challenges challenges.py wrote.</summary>
+    public const string CHALLENGES_VARIABLE = "PROOF_CERTIFY_CHALLENGES";
+
+    /// <summary>The variable that names the folder of what the runs said.</summary>
+    public const string OUT_VARIABLE = "PROOF_CERTIFY_OUT";
+
+    /// <summary>The nodes of the engine: three, so that a package sent again finds three machines.</summary>
+    public const int NODES = 3;
+
+    private static readonly JsonSerializerOptions INDENTED = new() { WriteIndented = true };
+
+    #endregion
+
+    #region Constructors
+
+    private ProofCertifyRig(string root, string challenges, string output)
+    {
+        Challenges = challenges;
+        Out = output;
+        Directory.CreateDirectory(output);
+
+        // A runner below what a node's admission takes a process of a library on (a 7 GB macOS runner) is let run one
+        // at a time, as the tests of the compiled form let it.
+        var machine = ProofDegreeMachine.Current();
+        var settings = ProofDegree.Of(machine).Degree > 0
+            ? new ProofNodeSettings()
+            : new ProofNodeSettings { Admission = new ProofDegreeFake(ProofDegreeFake.Mac(cores: machine.Cores, total: 16, available: 15)).Admission() };
+        ProofNode.Give(settings);
+        Engine = new ProofEngineRig(root, NODES);
+    }
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>The rig of the build server; ignores the test on a developer's machine, where there is no Lean.</summary>
+    /// <returns>The rig.</returns>
+    public static ProofCertifyRig Require()
+    {
+        var root = Environment.GetEnvironmentVariable(ROOT_VARIABLE);
+        var challenges = Environment.GetEnvironmentVariable(CHALLENGES_VARIABLE);
+        var output = Environment.GetEnvironmentVariable(OUT_VARIABLE);
+        if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(challenges) || string.IsNullOrEmpty(output))
+        {
+            var message = $"A whole replay with Lean runs on the build server alone ({ROOT_VARIABLE}, {CHALLENGES_VARIABLE}, {OUT_VARIABLE}).";
+            if (ProofTestPaths.OnBuildServer)
+                Assert.Fail(message);
+
+            Assert.Ignore(message);
+        }
+
+        return new ProofCertifyRig(root!, challenges!, output!);
+    }
+
+    /// <summary>A challenge challenges.py wrote, as its bytes.</summary>
+    /// <param name="name">Its name: <c>pfr</c>, <c>pfr-wording</c>, <c>carleson</c>, <c>probe</c>.</param>
+    /// <returns>The document.</returns>
+    public byte[] Challenge(string name)
+    {
+        var path = Path.Combine(Challenges, name + ".json");
+        Assert.That(File.Exists(path), Is.True, $"challenges.py wrote {name}.json");
+        return File.ReadAllBytes(path);
+    }
+
+    /// <summary>
+    /// The manifest of an export a kit's project made: its Lean and its Mathlib, its theorems, and the export's blob and
+    /// identity, as the submitter declares them.
+    /// </summary>
+    /// <param name="kit">The kit, as the replay pins name it.</param>
+    /// <param name="export">The export's file: packed or plain.</param>
+    /// <param name="theorems">The main theorems.</param>
+    /// <returns>The manifest's bytes.</returns>
+    public static byte[] ExportManifest(string kit, string export, IReadOnlyList<string> theorems)
+    {
+        var pins = ProofReplayPins.Read();
+        var (bytes, sha256) = ProofReplayDoctor.Measure(export);
+        var packed = export.EndsWith(".zst", StringComparison.Ordinal);
+        var manifest = new Dictionary<string, object?>
+        {
+            ["schema"] = "proof-replay-manifest/1",
+            ["form"] = "export",
+            ["lean"] = pins.Of(kit, "LEAN"),
+            ["lean_githash"] = pins.Of(kit, "LEAN_GITHASH"),
+            ["mathlib"] = ProofCompiledPins.Of(kit.ToLowerInvariant(), "MATHLIB"),
+            ["project"] = new Dictionary<string, object?> { ["name"] = kit, ["url"] = pins.Of(kit, "REPO"), ["commit"] = pins.Of(kit, "COMMIT") },
+            ["theorems"] = theorems,
+            ["export"] = new Dictionary<string, object?>
+            {
+                ["blob_sha256"] = ProofPackageCodec.HashFile(export), ["blob_bytes"] = new FileInfo(export).Length, ["compression"] = packed ? "zstd" : "none",
+                ["sha256"] = sha256, ["bytes"] = bytes, ["command"] = "lake env leanexport " + pins.Of(kit, "SOLUTION_MODULE") + " -- " + string.Join(' ', theorems)
+            },
+            ["sources"] = null
+        };
+
+        return JsonSerializer.SerializeToUtf8Bytes(manifest);
+    }
+
+    /// <summary>
+    /// Runs <c>ProofReplay</c> to its end and holds its documents.
+    /// </summary>
+    /// <param name="label">What the run is, for the record.</param>
+    /// <param name="manifest">The manifest's bytes.</param>
+    /// <param name="challenge">The challenge's bytes.</param>
+    /// <param name="project">The project blob's file.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The certificate.</returns>
+    public async Task<JsonElement> RunAsync(string label, byte[] manifest, byte[] challenge, string project, ProofReplayOptionsData options)
+    {
+        var blobs = Engine.Blobs;
+        var parameters = new object[]
+        {
+            await blobs.UploadBytesAsync(manifest, "manifest.json"), await blobs.UploadBytesAsync(challenge, "challenge.json"), await blobs.UploadFileAsync(project), options
+        };
+
+        var watch = Stopwatch.StartNew();
+        var job = Engine.Engine.Compile(Engine.ScriptOf("ProofReplay"));
+        var task = Engine.Engine.ScheduleProcessing(job);
+        var ended = new TaskCompletionSource<IWitProcessingStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        task.ProcessingFinished += (_, _) => ended.SetResult(task.Status!);
+        task.Run(parameters);
+        await ProofEngineTimeLimit.LiftAsync(Engine.Engine, task.JobId, TimeSpan.FromMinutes(1));
+        var status = await ended.Task;
+        var seconds = watch.Elapsed.TotalSeconds;
+
+        foreach (var line in Engine.Log.Lines.Select(line => line.Text).Where(line => line.StartsWith("Proof", StringComparison.Ordinal)))
+            TestContext.Out.WriteLine("    " + line);
+
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        var documents = ProofReplayCertify.ALL.ToDictionary(word => word, word => Read(job.Variables, word));
+        var certificate = ProofReplayHeld.Hold(documents);
+        Engine.AssertNoLeak(documents.Values.Select(document => document.GetRawText()));
+        Record(label, seconds, documents);
+        return certificate;
+    }
+
+    /// <summary>Writes what a run said into the workflow's folder: its four documents and a line of what it came to.</summary>
+    /// <param name="label">What the run is.</param>
+    /// <param name="seconds">How long it took.</param>
+    /// <param name="documents">Its documents.</param>
+    public void Record(string label, double seconds, IReadOnlyDictionary<string, JsonElement> documents)
+    {
+        var platform = ProofProfilePlatforms.Current;
+        foreach (var (word, document) in documents)
+            File.WriteAllText(Path.Combine(Out, $"{label}-{platform}-{word}.json"), JsonSerializer.Serialize(document, INDENTED));
+
+        var certificate = documents[ProofReplayCertify.CERTIFICATE];
+        var line = string.Create(CultureInfo.InvariantCulture, $"{label} {platform}: {ProofReplayHeld.Words(certificate)} in {seconds:F0} s");
+        File.AppendAllText(Path.Combine(Out, "certificates.txt"), line + "\n");
+        TestContext.Out.WriteLine(line);
+    }
+
+    #endregion
+
+    #region Tools
+
+    private JsonElement Read(IWitVariablesCollection variables, string word)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllBytes(Engine.Blobs.PathOf((Guid)variables[word].Value!)));
+        return document.RootElement.Clone();
+    }
+
+    #endregion
+
+    #region IDisposable
+
+    /// <summary>The next node asked for is the machine's own again.</summary>
+    public void Dispose()
+    {
+        Engine.Dispose();
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>The engine and its nodes.</summary>
+    public ProofEngineRig Engine { get; }
+
+    /// <summary>The folder of the challenges.</summary>
+    public string Challenges { get; }
+
+    /// <summary>The folder of what the runs said.</summary>
+    public string Out { get; }
+
+    #endregion
+}

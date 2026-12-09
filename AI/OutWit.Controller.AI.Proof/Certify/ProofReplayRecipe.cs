@@ -32,6 +32,9 @@ internal static class ProofReplayRecipe
     /// <summary>nanoda's configuration, as the reader names it.</summary>
     public const string NANODA_FILE = "nanoda_config.json";
 
+    /// <summary>Mathlib's repository, which a reader checks out at the revision in a folder of its own.</summary>
+    public const string MATHLIB = "https://github.com/leanprover-community/mathlib4";
+
     #endregion
 
     #region Functions
@@ -67,7 +70,9 @@ internal static class ProofReplayRecipe
         var modules = challenge.Modules.Select(module => module.Sha256).ToList();
         var recipe = new List<ProofCertificateRecipeStepData>
         {
-            Step("lake", revision, ["exe", "cache", "get"], [inputs.Manifest.Mathlib], 0, 0, 0)
+            Step("git", "", ["fetch", "--depth", "1", MATHLIB, inputs.Manifest.Mathlib], [], 0, 0, 0),
+            Step("git", "", ["checkout", "FETCH_HEAD"], [], 0, 0, 0),
+            Step("lake", revision, ["exe", "cache", "get"], [], 0, 0, 0)
         };
 
         foreach (var module in challenge.Modules)
