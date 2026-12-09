@@ -13,7 +13,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Run;
 /// The machines of a pool that lie: each does its work honestly and returns something else for it, in the fan-outs a
 /// test names. A liar is whichever machine is the first to answer where a lie is told, so it always has a package to
 /// lie about, and it stays the same one for the rest of the run. Machines that lie together are those that were given
-/// the copies of one package: every answer to it is the lie, and all else is honest.
+/// the copies of one package, the first to come back of those a test names: every answer to it is the lie, and all
+/// else is honest.
 /// </summary>
 internal sealed class ProofRunLiars
 {
@@ -23,7 +24,9 @@ internal sealed class ProofRunLiars
 
     private readonly Dictionary<ProofFanOut, Func<ProofTestNodeWork, Task<ProofResultBatchData?>>> m_lies = [];
 
-    private readonly ConcurrentDictionary<ProofFanOut, string> m_together = new();
+    private readonly ConcurrentDictionary<ProofFanOut, Func<ProofTestNodeWork, bool>> m_together = new();
+
+    private readonly ConcurrentDictionary<ProofFanOut, string> m_theirs = new();
 
     private int m_liar = -1;
 
@@ -49,11 +52,12 @@ internal sealed class ProofRunLiars
     /// <param name="fanOut">The fan-out.</param>
     /// <param name="lie">The answer in place of the honest one; null: none at all.</param>
     /// <param name="together">Whether it is not one machine that lies about every package it has, but every machine that has the first one.</param>
-    public void In(ProofFanOut fanOut, Func<ProofTestNodeWork, Task<ProofResultBatchData?>> lie, bool together = false)
+    /// <param name="about">Which packages they may lie about together; null: any. The first of them to come back is theirs.</param>
+    public void In(ProofFanOut fanOut, Func<ProofTestNodeWork, Task<ProofResultBatchData?>> lie, bool together = false, Func<ProofTestNodeWork, bool>? about = null)
     {
         m_lies[fanOut] = lie;
         if (together)
-            m_together[fanOut] = "";
+            m_together[fanOut] = about ?? (_ => true);
     }
 
     /// <summary>What a liar says in a fan-out: the honest rows, changed.</summary>
@@ -61,13 +65,17 @@ internal sealed class ProofRunLiars
     /// <param name="fanOut">The fan-out.</param>
     /// <param name="change">Told of every row of a package, the honest ones of all of them at hand.</param>
     /// <param name="together">Whether every machine that has the first package says so.</param>
-    public void Say<T>(ProofFanOut fanOut, Action<T, IReadOnlyList<T>> change, bool together = false) where T : class
+    /// <param name="about">
+    /// Which package that is: the first to come back with an honest row this holds for; null: the first to come back.
+    /// A test that needs a row of some kind in it names it here, since the order packages come back in is the machines'.
+    /// </param>
+    public void Say<T>(ProofFanOut fanOut, Action<T, IReadOnlyList<T>> change, bool together = false, Func<T, bool>? about = null) where T : class
     {
         In(fanOut, work =>
         {
             var honest = ProofNodeRig.Rows<T>(m_host.Engine.Blobs, work.Result, fanOut.Rows);
             return m_host.ForgeAsync<T>(work, fanOut.Rows, row => change(row, honest))!;
-        }, together);
+        }, together, about == null ? null : work => work.Result.FaultCode.Length == 0 && ProofNodeRig.Rows<T>(m_host.Engine.Blobs, work.Result, fanOut.Rows).Any(about));
     }
 
     /// <summary>Makes the row of an item whose proof failed an acceptance, with an export.</summary>
@@ -127,7 +135,7 @@ internal sealed class ProofRunLiars
     private async Task<ProofResultBatchData?> ReturnedAsync(ProofTestNodeWork work)
     {
         var fanOut = m_host.FanOutOf(work);
-        if (!m_lies.TryGetValue(fanOut, out var lie) || !(m_together.ContainsKey(fanOut) ? IsTheirs(fanOut, work.Package) : IsLiar(work.Node)))
+        if (!m_lies.TryGetValue(fanOut, out var lie) || !(m_together.ContainsKey(fanOut) ? IsTheirs(fanOut, work) : IsLiar(work.Node)))
             return work.Result;
 
         Interlocked.Increment(ref m_told);
@@ -140,9 +148,12 @@ internal sealed class ProofRunLiars
         return liar == -1 || liar == node;
     }
 
-    private bool IsTheirs(ProofFanOut fanOut, ProofBatchData package)
+    private bool IsTheirs(ProofFanOut fanOut, ProofTestNodeWork work)
     {
-        return m_together.TryUpdate(fanOut, package.Ticket, "") || m_together[fanOut] == package.Ticket;
+        if (!m_theirs.TryGetValue(fanOut, out var ticket))
+            ticket = m_together[fanOut](work) ? m_theirs.GetOrAdd(fanOut, work.Package.Ticket) : "";
+
+        return ticket == work.Package.Ticket;
     }
 
     #endregion

@@ -89,13 +89,14 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
     /// <summary>
     /// What a run cannot see. Both machines that were given a confirmation say the false item's export is confirmed:
     /// that is all a confirmation is, so the row is verified and complete, and nothing is counted or raised for it.
-    /// Where only honest machines were asked the refusals stand.
+    /// Where only honest machines were asked the refusals stand. The two have a package with a false item in it: the
+    /// last package of the run holds only true ones, and when it came back first they had nothing to lie about.
     /// </summary>
     [Test]
     public async Task TwoThatConfirmTogetherWhatIsNotConfirmedAreBelievedTest()
     {
         Host.Machine.Lean.Judge = null;
-        Liars.Say<ProofConfirmRowData>(ProofFanOut.CONFIRMATIONS, (row, _) => Confirm(row), together: true);
+        Liars.Say<ProofConfirmRowData>(ProofFanOut.CONFIRMATIONS, (row, _) => Confirm(row), together: true, about: row => row.Result == ProofRunWords.REFUSED);
 
         var run = await RunAsync(NoRechecks());
 
