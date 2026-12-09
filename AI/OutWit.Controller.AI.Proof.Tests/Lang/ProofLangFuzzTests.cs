@@ -46,7 +46,9 @@ public sealed class ProofLangFuzzTests
     private static readonly string[] MODULES =
     [
         "import Mathlib\nimport Statements\n\nnamespace A\n/-- A definition. -/\nnoncomputable def f (x : Nat) : Nat := x + 1\ntheorem a : f 0 = 1 := sorry\nsection S\nvariable (n : Nat)\ntheorem b.c : n = n := by sorry\nend S\nend A\n",
-        "universe u\nopen Nat\ntheorem a (x : Nat) : x = x := sorry\n"
+        "universe u\nopen Nat\ntheorem a (x : Nat) : x = x := sorry\n",
+        "module\n\npublic import Mathlib\n\n@[expose] public noncomputable section\n\nopen Nat in\n@[simp] def f (x : Nat) : Nat := x\nset_option linter.unusedVariables false in\nnotation3 \"dist_{\" x \"}\" => f x\n"
+        + "attribute [local instance, reducible] f\ntheorem a : dist_{0} = 0 := sorry\n"
     ];
 
     /// <summary>What a name goes on with: a refused word in front of one of these is a part of a name.</summary>
@@ -191,8 +193,13 @@ public sealed class ProofLangFuzzTests
 
     private static void HoldModule(ProofLangModule module, string text)
     {
-        if (REFUSED_WORD.Match(Visible(text).Replace("import", "      ")) is { Success: true } word)
+        // A module holds `import`, `notation` and `notation3` as commands of their own: the module's rules hold them.
+        var visible = Visible(text).Replace("import", "      ").Replace("notation3", "         ").Replace("notation", "        ");
+        if (REFUSED_WORD.Match(visible) is { Success: true } word)
             Assert.Fail($"an accepted module holds the refused word {word.Value}: {ProofLangRuns.Shown(text)}");
+
+        if (module.DefinesNotation != Regex.IsMatch(Visible(text), @"(?<![\w'!?.])notation3?(?![\w'!?])"))
+            Assert.Fail($"an accepted module says it defines notation ({module.DefinesNotation}) by another reading than its words: {ProofLangRuns.Shown(text)}");
 
         if (module.Imports.Except(ProofLangRuns.IMPORTS).Any() || module.Theorems.Any(name => name.Length == 0))
             Assert.Fail($"an accepted module imports {string.Join(", ", module.Imports)} and declares {string.Join(", ", module.Theorems)}: {ProofLangRuns.Shown(text)}");

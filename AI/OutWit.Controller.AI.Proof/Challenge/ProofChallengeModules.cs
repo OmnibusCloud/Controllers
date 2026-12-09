@@ -27,6 +27,8 @@ internal static class ProofChallengeModules
     public const string UNDECLARED = "A main theorem of the challenge is declared by none of its modules with `sorry`.";
 
     private const string IMPORT = "import";
+    private const string MODULE = "module";
+    private const string PUBLIC = "public";
 
     #endregion
 
@@ -75,18 +77,27 @@ internal static class ProofChallengeModules
     }
 
     /// <summary>
-    /// The modules a text's header imports, read as Lean reads a header: blanks and comments (a line's <c>--</c>, a
-    /// nested <c>/- -/</c>) between <c>import</c> lines, each line one name; the reading ends at the first other word.
+    /// The modules a text's header imports, read as Lean reads a header (<c>Lean.Parser.Module.header</c>): blanks and
+    /// comments (a line's <c>--</c>, a nested <c>/- -/</c>) between its words; at most <c>module</c> first; then
+    /// <c>import</c> lines, each with at most <c>public</c> before it and one name behind it. The reading ends at the
+    /// first other word, a <c>meta import</c> among them; of an <c>import all</c> it takes the word <c>all</c>. The rules
+    /// refuse both.
     /// </summary>
     /// <param name="text">The module's text.</param>
     /// <returns>The names, in their order.</returns>
     public static IReadOnlyList<string> HeaderImports(string text)
     {
         var names = new List<string>();
-        var at = 0;
+        var at = SkipBlanks(text, 0);
+        if (at >= 0 && IsWord(text, at, MODULE))
+            at += MODULE.Length;
+
         while (true)
         {
             at = SkipBlanks(text, at);
+            if (at >= 0 && IsWord(text, at, PUBLIC))
+                at = SkipBlanks(text, at + PUBLIC.Length);
+
             if (at < 0 || !IsWord(text, at, IMPORT))
                 return names;
 

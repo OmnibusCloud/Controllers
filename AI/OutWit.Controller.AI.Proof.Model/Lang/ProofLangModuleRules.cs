@@ -1,35 +1,42 @@
 namespace OutWit.Controller.AI.Proof.Model.Lang;
 
 /// <summary>
-/// The shape of one module of a <c>replay</c> challenge. It holds only: <c>import</c> lines
-/// first, each of a module the caller allows; then <c>theorem ... := sorry</c> (or
-/// <c>:= by sorry</c>), plain <c>def</c> and <c>noncomputable def</c>, <c>open</c>,
-/// <c>namespace</c>, <c>section</c>, <c>end</c>, <c>variable</c>, <c>universe</c>. No attribute and
-/// no other modifier stands before a command, and no <c>... in</c>.
-/// <para>
-/// The rules follow the scopes the module opens and closes, and give every theorem its full
-/// name: the namespaces around it, then its own parts, or its own parts alone behind
-/// <c>_root_</c>.
-/// </para>
+/// The shape of one module of a <c>replay</c> challenge: a project's own challenge file as the project wrote it, held to
+/// the allow-list of <see cref="ProofLangModuleWords"/>.
+/// <list type="bullet">
+/// <item>At most one <c>module</c> as the very first word (comments aside): a file of Lean's module system.</item>
+/// <item><c>import</c> lines before every other command, each of one module the caller allows; <c>public import</c>
+/// in a file of the module system; never <c>import all</c> nor <c>meta import</c>.</item>
+/// <item>Then only the commands of <see cref="ProofLangModuleWords.COMMANDS"/>, each with only the modifiers its kind
+/// takes, the attributes of the allow-list (<see cref="ProofLangAttributeRules"/>), and as prefixes only
+/// <c>open ... in</c>, <c>set_option ... in</c> and <c>variable ... in</c>.</item>
+/// <item>A theorem's body is <c>sorry</c> or <c>by sorry</c>: a challenge states, it does not prove.</item>
+/// <item>A notation's atoms keep to the rule of an atom (<see cref="ProofLangNotationRules"/>).</item>
+/// </list>
+/// The rules follow the scopes the module opens and closes, and give every theorem its full name: the namespaces around
+/// it, then its own parts, or its own parts alone behind <c>_root_</c>. A <c>private</c> theorem declares no name a
+/// manifest can name.
 /// </summary>
 internal static class ProofLangModuleRules
 {
     #region Constants
 
     private const string ATTRIBUTES_OPEN = "@[";
-    private const string VARIABLE = "variable";
-    private const string UNIVERSE = "universe";
+    private const string BRACKET_OPEN = "[";
+    private const string BRACKET_CLOSE = "]";
     private const char LINE_FEED = '\n';
     private const char DOT = '.';
     private const int NONE = -1;
 
-    private const string NOT_A_COMMAND = "A module of a challenge is a list of commands. This text starts with something else.";
-    private const string COMMAND = "A module of a challenge holds only `import`, `theorem ... := sorry`, `def`, `noncomputable def`, `open`, `namespace`, `section`, `end`, `variable` and `universe`.";
-    private const string PREFIX = "No `... in` stands before a command of a challenge's module.";
-    private const string ATTRIBUTE = "No attribute stands before a command of a challenge's module.";
-    private const string MODIFIER = "No modifier stands before a command of a challenge's module, but `noncomputable` before `def`.";
+    private const string NOT_A_COMMAND = "A module of a challenge is a list of commands, after `module` in a file of Lean's module system. This text starts with something else.";
+    private const string COMMAND = "A module of a challenge holds only `import`, `theorem ... := sorry`, `def`, `abbrev`, `instance`, `structure`, `class`, `inductive`, `open`, `namespace`, `section`, `end`, `variable`, `universe`, `export`, `attribute`, `set_option`, `notation` and `notation3`.";
+    private const string PREFIX = "Only `open ... in`, `set_option ... in` and `variable ... in` stand before a command of a challenge's module.";
+    private const string PREFIX_ALONE = "A `variable ... in` stands before the command it is for.";
+    private const string MODIFIER = "This modifier does not stand here: a declaration takes `private`, `public`, `protected`, and `noncomputable` but a theorem; an instance or a notation `local` or `scoped`; a section `public` and `noncomputable`; an import `public` after `module`. Nothing takes `meta`.";
+    private const string CLASS_ALONE = "A `class` is followed by its name, or by `inductive`.";
     private const string IMPORT_LATE = "An `import` stands before every other command.";
     private const string IMPORT_SHAPE = "An `import` names one module, and nothing else follows it.";
+    private const string IMPORT_ALL = "`import all` reads what a module keeps private. A challenge imports what a module makes public.";
     private const string IMPORT_NOT_ALLOWED = "This module is not among the modules the challenge may import: the profile's own and the challenge's earlier modules.";
     private const string NAME_MISSING = "This command needs a name behind its keyword.";
     private const string THEOREM_END = "A theorem's statement ends at its first `:=` outside brackets that no `let` or `have` of the statement owns, and only `sorry` or `by sorry` follows that sign: a challenge states, it does not prove.";
@@ -45,17 +52,30 @@ internal static class ProofLangModuleRules
     /// <param name="text">The text as the lexer read it.</param>
     /// <param name="commands">Its commands.</param>
     /// <param name="allowed">The modules the text may import.</param>
-    /// <param name="imports">Takes the modules the text imports, in its order.</param>
-    /// <param name="theorems">Takes the full names of the theorems the text declares, in its order.</param>
+    /// <param name="reading">Takes what the text imports and declares, whether it is of the module system and defines notation, and its notations' atoms.</param>
     /// <returns>The first place where the text is not of the shape; null when it is.</returns>
-    public static ProofLangFault? Check(ProofLangText text, List<ProofLangCommand> commands, HashSet<string> allowed, List<string> imports, List<string> theorems)
+    public static ProofLangFault? Check(ProofLangText text, List<ProofLangCommand> commands, HashSet<string> allowed, ProofLangModuleReading reading)
     {
         var count = text.Code.Length;
         if (count == 0)
             return null;
 
-        if (commands.Count == 0 || commands[0].Start != 0)
-            return ProofLangRules.Fault(text.CodeToken(0), ProofRefusalCodes.SYNTAX_ERROR, NOT_A_COMMAND);
+        var first = text.IsWord(text.CodeToken(0), ProofLangModuleWords.MODULE) ? 1 : 0;
+        reading.IsModule = first == 1;
+        var shape = first == count ? null : Commands(text, commands, first, allowed, reading);
+        var attribute = ProofLangAttributeRules.First(text);
+        return attribute != null && (shape == null || attribute.Value.Order < shape.Value.Order) ? attribute : shape;
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static ProofLangFault? Commands(ProofLangText text, List<ProofLangCommand> commands, int first, HashSet<string> allowed, ProofLangModuleReading reading)
+    {
+        var count = text.Code.Length;
+        if (commands.Count == 0 || commands[0].Start != first)
+            return ProofLangRules.Fault(text.CodeToken(first), ProofRefusalCodes.SYNTAX_ERROR, NOT_A_COMMAND);
 
         var scopes = new List<(string Header, bool IsNamespace)>();
         var declared = false;
@@ -70,11 +90,15 @@ internal static class ProofLangModuleRules
             if (head.Kind == ProofLangTokenKind.HashWord)
                 continue;
 
+            if (!text.IsWord(head) || !text.IsIn(head, ProofLangModuleWords.COMMANDS))
+                return ProofLangRules.Fault(head, ProofRefusalCodes.COMMAND_NOT_ALLOWED, COMMAND);
+
             var isImport = text.IsWord(head, ProofLangWords.IMPORT);
-            var fault = Before(text, command)
+            var fault = Before(text, command, reading.IsModule, out var isPrivate)
+                        ?? Trailing(text, command, end, last)
                         ?? (isImport
-                            ? Import(text, command, end, allowed, declared, imports)
-                            : Declared(text, command, end, complete: !last || text.Fault == null, scopes, theorems));
+                            ? Import(text, command, end, allowed, declared, reading.Imports)
+                            : Declared(text, commands, index, end, complete: !last || text.Fault == null, isPrivate, scopes, reading));
             if (fault != null)
                 return fault;
 
@@ -84,28 +108,76 @@ internal static class ProofLangModuleRules
         return null;
     }
 
-    #endregion
-
-    #region Tools
-
-    /// <summary>What stands before a command's keyword and may not: a prefix, an attribute, a modifier other than <c>noncomputable</c> before <c>def</c>.</summary>
-    private static ProofLangFault? Before(ProofLangText text, ProofLangCommand command)
+    /// <summary>
+    /// What stands before a command's keyword: of the modifiers, only those its kind takes. Its documentation, its lists of
+    /// attributes (held apart) and the prefixes <c>open ... in</c> and <c>set_option ... in</c> are passed over.
+    /// </summary>
+    private static ProofLangFault? Before(ProofLangText text, ProofLangCommand command, bool isModule, out bool isPrivate)
     {
-        if (command.Prefix != NONE)
-            return ProofLangRules.Fault(text.CodeToken(command.Prefix), ProofRefusalCodes.COMMAND_NOT_ALLOWED, PREFIX);
-
-        var isDef = text.IsWord(text.CodeToken(command.Head), ProofLangWords.DEF);
+        isPrivate = false;
+        var head = text.CodeToken(command.Head);
         for (var at = command.Start; at < command.Head; at++)
         {
             var token = text.CodeToken(at);
             if (text.IsSymbol(token, ATTRIBUTES_OPEN))
-                return ProofLangRules.Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, ATTRIBUTE);
+            {
+                at = Closing(text, at, command.Head);
+                continue;
+            }
 
-            if (text.IsWord(token) && text.IsIn(token, ProofLangWords.MODIFIERS) && !(isDef && text.IsWord(token, ProofLangWords.NONCOMPUTABLE)))
+            if (text.IsWord(token, ProofLangWords.OPEN) || text.IsWord(token, ProofLangWords.SET_OPTION))
+            {
+                at = PrefixEnd(text, at, command.Head);
+                continue;
+            }
+
+            if (!text.IsWord(token) || !text.IsIn(token, ProofLangWords.MODIFIERS))
+                continue;
+
+            if (!Takes(text, head, token, isModule))
                 return ProofLangRules.Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, MODIFIER);
+
+            isPrivate |= text.IsWord(token, ProofLangModuleWords.PRIVATE);
         }
 
         return null;
+    }
+
+    /// <summary>Whether a command of a kind takes a modifier.</summary>
+    private static bool Takes(ProofLangText text, ProofLangToken head, ProofLangToken modifier, bool isModule)
+    {
+        if (text.IsWord(head, ProofLangWords.IMPORT))
+            return isModule && text.IsWord(modifier, ProofLangModuleWords.PUBLIC);
+
+        if (text.IsWord(head, ProofLangWords.SECTION))
+            return text.IsIn(modifier, ProofLangModuleWords.SECTION_MODIFIERS);
+
+        if (text.IsWord(head, ProofLangModuleWords.NOTATION) || text.IsWord(head, ProofLangModuleWords.NOTATION3))
+            return text.IsIn(modifier, ProofLangModuleWords.SCOPE_MODIFIERS);
+
+        if (!text.IsIn(head, ProofLangModuleWords.DECLARATIONS))
+            return false;
+
+        if (text.IsWord(head, ProofLangWords.THEOREM) && text.IsWord(modifier, ProofLangWords.NONCOMPUTABLE))
+            return false;
+
+        return text.IsIn(modifier, ProofLangModuleWords.DECLARATION_MODIFIERS) || (text.IsWord(head, "instance") && text.IsIn(modifier, ProofLangModuleWords.SCOPE_MODIFIERS));
+    }
+
+    /// <summary>
+    /// A command whose last token is <c>in</c> is a prefix of the next one: only <c>variable</c> may be one here, and
+    /// only before a command (<c>open ... in</c> and <c>set_option ... in</c> the splitter takes as prefixes already).
+    /// </summary>
+    private static ProofLangFault? Trailing(ProofLangText text, ProofLangCommand command, int end, bool last)
+    {
+        if (end - 1 <= command.Head || !text.IsWord(text.CodeToken(end - 1), ProofLangWords.IN))
+            return null;
+
+        var word = text.CodeToken(end - 1);
+        if (!text.IsWord(text.CodeToken(command.Head), ProofLangModuleWords.VARIABLE))
+            return ProofLangRules.Fault(word, ProofRefusalCodes.COMMAND_NOT_ALLOWED, PREFIX);
+
+        return last ? ProofLangRules.Fault(word, ProofRefusalCodes.SYNTAX_ERROR, PREFIX_ALONE) : null;
     }
 
     private static ProofLangFault? Import(ProofLangText text, ProofLangCommand command, int end, HashSet<string> allowed, bool declared, List<string> imports)
@@ -118,6 +190,10 @@ internal static class ProofLangModuleRules
         if (name >= end || text.CodeToken(name).Kind != ProofLangTokenKind.Name)
             return ProofLangRules.Fault(head, ProofRefusalCodes.SYNTAX_ERROR, IMPORT_SHAPE);
 
+        // Lean reads `all` behind `import` as the word of `import all`, whatever follows it.
+        if (text.IsWord(text.CodeToken(name), ProofLangModuleWords.ALL) && name + 1 < end)
+            return ProofLangRules.Fault(text.CodeToken(name), ProofRefusalCodes.COMMAND_NOT_ALLOWED, IMPORT_ALL);
+
         var module = string.Join(DOT, text.Parts(text.CodeToken(name)));
         if (!allowed.Contains(module))
             return ProofLangRules.Fault(text.CodeToken(name), ProofRefusalCodes.COMMAND_NOT_ALLOWED, IMPORT_NOT_ALLOWED);
@@ -129,17 +205,30 @@ internal static class ProofLangModuleRules
         return null;
     }
 
-    /// <summary>Holds a command that is no import to the list of the commands a module may hold.</summary>
-    private static ProofLangFault? Declared(ProofLangText text, ProofLangCommand command, int end, bool complete, List<(string Header, bool IsNamespace)> scopes, List<string> theorems)
+    /// <summary>Holds a command that is no import to what a command of its kind may be.</summary>
+    private static ProofLangFault? Declared(ProofLangText text, List<ProofLangCommand> commands, int index, int end, bool complete, bool isPrivate,
+        List<(string Header, bool IsNamespace)> scopes, ProofLangModuleReading reading)
     {
+        var command = commands[index];
         var head = text.CodeToken(command.Head);
         var isTheorem = text.IsWord(head, ProofLangWords.THEOREM);
         var isNamespace = text.IsWord(head, ProofLangWords.NAMESPACE);
         var isSection = text.IsWord(head, ProofLangWords.SECTION);
         var isEnd = text.IsWord(head, ProofLangWords.END);
-        if (!isTheorem && !isNamespace && !isSection && !isEnd && !text.IsWord(head, ProofLangWords.DEF) && !text.IsWord(head, ProofLangWords.OPEN)
-            && !text.IsWord(head, VARIABLE) && !text.IsWord(head, UNIVERSE))
-            return ProofLangRules.Fault(head, ProofRefusalCodes.COMMAND_NOT_ALLOWED, COMMAND);
+
+        // `class inductive`: two keywords of the splitter, one command of Lean's.
+        if (text.IsWord(head, ProofLangModuleWords.CLASS) && end == command.Head + 1
+            && (index + 1 == commands.Count || commands[index + 1].Start != end || !text.IsWord(text.CodeToken(commands[index + 1].Head), ProofLangModuleWords.INDUCTIVE)))
+            return ProofLangRules.Fault(head, ProofRefusalCodes.SYNTAX_ERROR, CLASS_ALONE);
+
+        if (text.IsWord(head, ProofLangModuleWords.NOTATION) || text.IsWord(head, ProofLangModuleWords.NOTATION3))
+        {
+            reading.DefinesNotation = true;
+            return ProofLangNotationRules.Check(text, command.Head, end, reading.Atoms);
+        }
+
+        if (!isTheorem && !isNamespace && !isSection && !isEnd)
+            return null;
 
         var name = Name(text, command, end, anywhere: isTheorem);
         var fromRoot = name != null && name[0] == ProofLangWords.ROOT;
@@ -149,19 +238,14 @@ internal static class ProofLangModuleRules
         if (isEnd && !Close(scopes, name))
             return ProofLangRules.Fault(head, ProofRefusalCodes.SYNTAX_ERROR, END_MISMATCH);
 
-        // An attribute inside a command (on a definition behind `where`) is one no less.
-        for (var at = command.Head + 1; at < end; at++)
-        {
-            if (text.IsSymbol(text.CodeToken(at), ATTRIBUTES_OPEN))
-                return ProofLangRules.Fault(text.CodeToken(at), ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, ATTRIBUTE);
-        }
-
         if (isTheorem)
         {
             if (complete && ProofLangItemRules.Statement(text, command.Head + 1, end, out _) is var place && place != NONE)
                 return ProofLangRules.Fault(text.CodeToken(place), ProofRefusalCodes.CHALLENGE_INVALID, THEOREM_END);
 
-            theorems.Add(ProofLangNameRules.Write(fromRoot ? name!.Skip(1) : scopes.Where(scope => scope.IsNamespace).Select(scope => scope.Header).Concat(name!)));
+            // A private theorem's name is one of the file's own: no manifest names it.
+            if (!isPrivate)
+                reading.Theorems.Add(ProofLangNameRules.Write(fromRoot ? name!.Skip(1) : scopes.Where(scope => scope.IsNamespace).Select(scope => scope.Header).Concat(name!)));
         }
         else if (isNamespace || isSection)
         {
@@ -214,6 +298,34 @@ internal static class ProofLangModuleRules
 
         scopes.RemoveRange(first, parts.Count);
         return true;
+    }
+
+    /// <summary>The bracket that closes a list of attributes opened at a place, before a bound; the place before the bound when none does.</summary>
+    private static int Closing(ProofLangText text, int open, int bound)
+    {
+        var depth = 0;
+        for (var at = open; at < bound; at++)
+        {
+            var token = text.CodeToken(at);
+            if (text.IsSymbol(token, ATTRIBUTES_OPEN) || text.IsSymbol(token, BRACKET_OPEN))
+                depth++;
+            else if (text.IsSymbol(token, BRACKET_CLOSE) && --depth == 0)
+                return at;
+        }
+
+        return bound - 1;
+    }
+
+    /// <summary>The <c>in</c> of a prefix that starts at a place, before a bound; the place before the bound when there is none.</summary>
+    private static int PrefixEnd(ProofLangText text, int word, int bound)
+    {
+        for (var at = word + 1; at < bound; at++)
+        {
+            if (text.IsWord(text.CodeToken(at), ProofLangWords.IN))
+                return at;
+        }
+
+        return bound - 1;
     }
 
     #endregion
