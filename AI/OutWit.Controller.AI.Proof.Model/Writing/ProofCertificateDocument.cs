@@ -249,8 +249,13 @@ public static class ProofCertificateDocument
         foreach (var step in new[] { state.ProfilePinned ? null : state.Profile, state.ChallengeExport, state.ExportCompiled, Step(state, ProofResultWords.FAST),
                      Step(state, ProofResultWords.COMPARE), Step(state, ProofResultWords.KERNEL) })
         {
-            if (step is { Unheld: > 0 } && step.Execution == ProofResultWords.UNAVAILABLE)
-                messages.Add(ProofSentences.Unheld(step.Step, step.Unheld));
+            if (step is null || step.Execution != ProofResultWords.UNAVAILABLE)
+                continue;
+
+            if (step.UnheldCap > 0)
+                messages.Add(ProofSentences.Unheld(step.Step, step.UnheldCap));
+            else if (step.UnheldNeed > 0)
+                messages.Add(ProofSentences.UnheldNeed(step.Step, step.UnheldNeed));
         }
 
         if (reasons.Contains(ProofRunWords.COPIES_SHORT))

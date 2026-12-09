@@ -927,7 +927,8 @@ settled answer is a lie, counted once a copy. A copy that did not complete is ne
 the first round that ended alike (the same execution, the same normalised message) are the package's fault: it is
 not sent again and ends without an answer. A package no machine can hold (`memory_insufficient` on every copy, the
 second round's too) gives a certificate whose execution is `unavailable`, its outcome `undetermined`, a sentence that
-names the verification and the memory cap no machine had free, and the faults counted in the integrity document. An
+names the verification and the memory no machine had free (the cap its packages ran under, or, where they had none,
+what its work needs of a machine), and the faults counted in the integrity document. An
 archive the nodes refuse is the certificate's refusal `compiled_invalid`; `load_error` is Lean failing to load a file
 the nodes took.
 

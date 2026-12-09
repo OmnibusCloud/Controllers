@@ -452,6 +452,10 @@
           {
             "type": "string",
             "pattern": "^No machine of the group could hold (profile|challenge_export|export_compiled|fast|compare|kernel) under its memory cap of [0-9]+\\.[0-9] GiB: it did not run\\.$"
+          },
+          {
+            "type": "string",
+            "pattern": "^No machine of the group had the [0-9]+\\.[0-9] GiB of memory (profile|challenge_export|export_compiled|fast|compare|kernel) needs: it did not run\\.$"
           }
         ]
       }

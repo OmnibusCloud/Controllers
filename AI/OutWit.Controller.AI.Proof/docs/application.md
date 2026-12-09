@@ -289,9 +289,10 @@ certificate, and one whose `compare` did not complete, has no recipe.
 
 **`messages`** are fixed sentences, each when it applies: always that the source is declared;
 then one for each reason, one for each required verification no machine of the group could hold
-under its memory cap (every copy, in both rounds, refused for want of memory: the verification is
-`unavailable`, and the sentence names it and its cap in GiB), one for native-evaluation axioms, and
-one for each alarm the certificate states.
+(every copy, in both rounds, refused for want of memory: the verification is `unavailable`, and the
+sentence names it and, in GiB, the memory cap its packages ran under or, where they had none, the
+memory its work needs of a machine), one for native-evaluation axioms, and one for each alarm the
+certificate states.
 
 ## 5. When a run is alarming
 

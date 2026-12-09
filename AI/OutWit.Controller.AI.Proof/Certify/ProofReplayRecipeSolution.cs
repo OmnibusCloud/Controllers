@@ -2,6 +2,7 @@ using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Certificate;
 using OutWit.Controller.AI.Proof.Model.Manifest;
+using OutWit.Controller.AI.Proof.Model.Writing;
 using static OutWit.Controller.AI.Proof.Certify.ProofReplayRecipe;
 using static OutWit.Controller.AI.Proof.Certify.ProofReplayRecipeSteps;
 
@@ -13,13 +14,21 @@ namespace OutWit.Controller.AI.Proof.Certify;
 /// <list type="bullet">
 /// <item>the export form: the blob held to its digest; when it is zstd, unpacked and the export held to its own;</item>
 /// <item>the compiled form: the archive held to its digest and unpacked to the manifest's files only, as a node takes
-/// them, each held to its digest (<see cref="Blob"/>); then, once Mathlib is there, the revision's <c>leanexport</c> on
+/// them, by as many <c>unzip</c> steps as keep each line within what a command line of every platform takes (Windows
+/// starts a program with at most 32,767 characters), each file held to its digest (<see cref="Blob"/>); then, once Mathlib is there, the revision's <c>leanexport</c> on
 /// the solution's module with the names the comparator exports, as a node runs it: the files' folder on the search path
 /// after Mathlib's, a theorem the files lack left out of the export rather than ending it (<see cref="Made"/>).</item>
 /// </list>
 /// </summary>
 internal static class ProofReplayRecipeSolution
 {
+    #region Constants
+
+    /// <summary>The longest line of an <c>unzip</c> step: well within the 32,767 characters Windows starts a program with.</summary>
+    public const int MOST_LINE = 24_000;
+
+    #endregion
+
     #region Functions
 
     /// <summary>The project's blob held to its digest, and what it gives before Mathlib is needed.</summary>
@@ -52,7 +61,9 @@ internal static class ProofReplayRecipeSolution
             yield return check;
 
         yield return Tool("mkdir", [COMPILED_FOLDER]);
-        yield return Tool("unzip", ["-q", ARCHIVE_FILE, .. files.Select(file => Member(file.Path)), "-d", COMPILED_FOLDER], [compiled.BlobSha256]);
+        foreach (var members in Lines(files.Select(file => Member(file.Path))))
+            yield return Tool("unzip", ["-q", ARCHIVE_FILE, .. members, "-d", COMPILED_FOLDER], [compiled.BlobSha256]);
+
         foreach (var check in Checks([.. files.Select(file => File($"{COMPILED_FOLDER}/{file.Path}", file.Sha256))]))
             yield return check;
     }
@@ -97,6 +108,30 @@ internal static class ProofReplayRecipeSolution
         }
 
         return files;
+    }
+
+    /// <summary>The members of the <c>unzip</c> steps, in order: as many to a step as keep its line within <see cref="MOST_LINE"/>.</summary>
+    private static IEnumerable<List<string>> Lines(IEnumerable<string> members)
+    {
+        var fixedPart = $"unzip -q {ARCHIVE_FILE} -d {COMPILED_FOLDER}".Length;
+        var line = new List<string>();
+        var length = fixedPart;
+        foreach (var member in members)
+        {
+            var added = 1 + ProofCertificateCommand.Quoted(member).Length;
+            if (line.Count > 0 && length + added > MOST_LINE)
+            {
+                yield return line;
+                line = [];
+                length = fixedPart;
+            }
+
+            line.Add(member);
+            length += added;
+        }
+
+        if (line.Count > 0)
+            yield return line;
     }
 
     /// <summary>A file as <c>unzip</c> takes a member's name: a pattern, in which a <c>[</c> would open a set, so that one stands as the set of itself.</summary>

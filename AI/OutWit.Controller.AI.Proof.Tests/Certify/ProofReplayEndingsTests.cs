@@ -37,7 +37,7 @@ public sealed class ProofReplayEndingsTests
             Assert.That(summary.GetProperty("repairs").GetInt32(), Is.EqualTo(1));
             Assert.That(summary.GetProperty("repairs_by_reason").GetProperty(fault ?? ProofRunRefusals.NO_ANSWER).GetInt32(), Is.EqualTo(1));
             Assert.That(summary.GetProperty("lies").GetInt32(), Is.Zero, "a copy without an answer is no lie");
-            Assert.That(Messages(certificate), Has.None.StartsWith("No machine of the group could hold"), "a machine of the group held it");
+            Assert.That(Messages(certificate), Has.None.StartsWith("No machine of the group"), "a machine of the group held it");
         });
     }
 
@@ -83,10 +83,11 @@ public sealed class ProofReplayEndingsTests
 
     #region Incomplete Tests
 
-    [TestCase(ProofRunWords.COMPILED, "export")]
-    [TestCase(ProofRunWords.EXPORT, ProofResultWords.COMPARE)]
-    [TestCase(ProofRunWords.EXPORT, ProofResultWords.KERNEL)]
-    public async Task APackageNoMachineCanHoldGivesAnIncompleteCertificateTest(string form, string verification)
+    [TestCase(ProofRunWords.COMPILED, "export", 0)]
+    [TestCase(ProofRunWords.COMPILED, "export", 12_000)]
+    [TestCase(ProofRunWords.EXPORT, ProofResultWords.COMPARE, 0)]
+    [TestCase(ProofRunWords.EXPORT, ProofResultWords.KERNEL, 0)]
+    public async Task APackageNoMachineCanHoldGivesAnIncompleteCertificateTest(string form, string verification, int memoryCapMb)
     {
         using var drive = new ProofReplayDrive();
         drive.Answer = (_, package, _) => package switch
@@ -96,18 +97,24 @@ public sealed class ProofReplayEndingsTests
             ProofVerificationPackageData full when full.Verification == verification => new ProofReplayDrive.Said(Faulted(full, ProofResultWords.MEMORY_INSUFFICIENT)),
             _ => null
         };
-        await drive.RunAsync(await drive.SubmitAsync(form));
+        var options = memoryCapMb > 0 ? new ProofReplayOptionsData { MemoryCapMb = memoryCapMb, WallCapMinutes = 60 } : new ProofReplayOptionsData();
+        await drive.RunAsync(await drive.SubmitAsync(form), options);
 
         var certificate = await ProofReplayRunTests.Certified(drive);
         var summary = (await drive.DocumentAsync("integrity")).GetProperty("summary");
         var word = verification == "export" ? ProofResultWords.EXPORT_COMPILED : verification;
-        var cap = verification == "export"
-            ? ProofCompiledExportRequest.DEFAULT_SHARE
-            : drive.Sent["full"].OfType<ProofVerificationPackageData>().Single(package => package.Verification == verification).Caps.MemoryBytes;
+
+        // A package with a cap (the full stage's, or the job's own) states the cap; one without states what its work needs.
+        var sentence = (verification, memoryCapMb) switch
+        {
+            ("export", 0) => ProofSentences.UnheldNeed(word, ProofCompiledExportRequest.DEFAULT_SHARE),
+            ("export", _) => ProofSentences.Unheld(word, (long)memoryCapMb << 20),
+            _ => ProofSentences.Unheld(word, drive.Sent["full"].OfType<ProofVerificationPackageData>().Single(package => package.Verification == verification).Caps.MemoryBytes)
+        };
         Assert.Multiple(() =>
         {
-            Assert.That(Messages(certificate), Does.Contain(ProofSentences.Unheld(word, cap)), "the certificate says which verification no machine could hold, and its cap");
-            Assert.That(Messages(certificate).Count(message => message.StartsWith("No machine of the group could hold", StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(Messages(certificate), Does.Contain(sentence), "the certificate says which verification no machine could hold, and its memory");
+            Assert.That(Messages(certificate).Count(message => message.StartsWith("No machine of the group", StringComparison.Ordinal)), Is.EqualTo(1));
 
             // Nanoda's acceptance alone is no certificate; compare's alone is one, on one kernel.
             Assert.That(ProofReplayHeld.Words(certificate), Is.EqualTo(verification == ProofResultWords.KERNEL ? "accepted partial one_kernel" : "undetermined complete"));

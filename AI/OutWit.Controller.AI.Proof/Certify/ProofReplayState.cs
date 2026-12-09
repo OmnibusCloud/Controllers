@@ -138,7 +138,9 @@ internal static class ProofReplayState
             return null;
 
         var data = Step(entry, verification);
-        data.Unheld = verification == ProofRunWords.STATEMENT_CHECK ? 0 : ProofReplayUnheld.Of(ledger, entries);
+        if (verification != ProofRunWords.STATEMENT_CHECK)
+            ProofReplayUnheld.Note(data, ledger, entries);
+
         return data;
     }
 
@@ -157,7 +159,7 @@ internal static class ProofReplayState
                        ?? steps[0];
 
         var settled = steps.Where(step => step.SettledBy.Length > 0).ToList();
-        return new ProofStepData
+        var fast = new ProofStepData
         {
             Step = ProofResultWords.FAST,
             Execution = deciding.Execution,
@@ -168,9 +170,11 @@ internal static class ProofReplayState
                 : settled.Any(step => step.SettledBy == ProofRunWords.DISPUTE) ? ProofRunWords.DISPUTE : ProofRunWords.COPIES,
             CopiesAsked = steps.Sum(step => step.CopiesAsked),
             CopiesCompleted = steps.Sum(step => step.CopiesCompleted),
-            MachinesAgreed = settled.Count == 0 ? 0 : settled.Min(step => step.MachinesAgreed),
-            Unheld = ProofReplayUnheld.Of(ledger, batches)
+            MachinesAgreed = settled.Count == 0 ? 0 : settled.Min(step => step.MachinesAgreed)
         };
+
+        ProofReplayUnheld.Note(fast, ledger, batches);
+        return fast;
     }
 
     /// <summary>

@@ -139,6 +139,35 @@ public sealed class ProofReplayRecipeTests
     }
 
     [Test]
+    public void AnArchiveOfManyFilesIsUnpackedInLinesEveryPlatformStartsTest()
+    {
+        var inputs = ProofReplaySamples.Inputs();
+        var modules = Enumerable.Range(0, 3_000).Select(place => new OutWit.Controller.AI.Proof.Model.Manifest.ProofReplayManifestModuleData
+        {
+            Module = $"Project.Part{place % 40}.Section{place}.Module[{place}]", Olean = ProofDocumentSamples.Digest($"olean {place}"), Ir = ProofDocumentSamples.Digest($"ir {place}")
+        }).ToList();
+        inputs.Manifest.Form = ProofRunWords.COMPILED;
+        inputs.Manifest.Export = null;
+        inputs.Manifest.Compiled = new OutWit.Controller.AI.Proof.Model.Manifest.ProofReplayManifestCompiledData
+        {
+            BlobSha256 = ProofDocumentSamples.Digest("archive"), BlobBytes = 1_000, Archive = "zip", Modules = modules, SolutionModule = modules[^1].Module
+        };
+        var steps = ProofReplayRecipe.Steps(inputs, [], ProofDocumentSamples.Digest("the challenge's export"), ProofDocumentSamples.Digest("the export"), null, null)!;
+        var unpacking = steps.Where(step => step.Program == "unzip").ToList();
+        var files = modules.SelectMany(module => new[] { module.Module.Replace('.', '/') + ".olean", module.Module.Replace('.', '/') + ".ir" })
+            .Select(path => path.Replace("[", "[[]", StringComparison.Ordinal)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unpacking, Has.Count.GreaterThan(1), "6,000 files are more than one line takes");
+            Assert.That(unpacking.Select(ProofCertificateCommand.Line).Max(line => line.Length), Is.LessThanOrEqualTo(ProofReplayRecipeSolution.MOST_LINE));
+            Assert.That(unpacking.SelectMany(step => step.Arguments.Skip(2).SkipLast(2)), Is.EqualTo(files), "every file of the manifest once, in its order");
+            Assert.That(unpacking.Select(step => (step.Arguments[0], step.Arguments[1], step.Arguments[^2], step.Arguments[^1])).Distinct(), Is.EqualTo(new[] { ("-q", "compiled.zip", "-d", "compiled") }));
+            Assert.That(Unchecked(steps), Is.Empty);
+        });
+    }
+
+    [Test]
     public void AnExportOfZstdIsCheckedPackedThenUnpackedTest()
     {
         var inputs = ProofReplaySamples.Inputs();

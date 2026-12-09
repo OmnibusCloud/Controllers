@@ -590,7 +590,8 @@
       "7: CopiesCompleted: Int32 = 0",
       "8: MachinesAgreed: Int32 = 0",
       "9: Axioms: List<String> = []",
-      "10: Unheld: Int64 = 0"
+      "10: UnheldCap: Int64 = 0",
+      "11: UnheldNeed: Int64 = 0"
     ],
     "ProofTheoremData": [
       "0: Name: String = \"\"",
