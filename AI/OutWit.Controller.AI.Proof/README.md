@@ -198,8 +198,13 @@ Lean reads it. What keeps a solution from writing it:
   of a later one.
 - **What the layer refuses.** The language layer refuses every way of running code while Lean
   reads a text that it knows (evaluation commands, elaborators, macros, initializers, the
-  attributes that put compiled code in place of a definition) and every string with a brace, so
-  a solution cannot write a JSON object.
+  attributes that put compiled code in place of a definition, the parameters through which a
+  tactic takes code: linarith's oracle, preprocessors and discharger, Aesop's rule builder
+  `tactic`, a configuration given otherwise than by named fields, `native`) and every string
+  with a brace, so a solution cannot write a JSON object. Tactics that evaluate terms of the
+  text without input or output (`plausible`, `inclusion`, `trace`, `success_if_fail_with_msg`,
+  `from_lrat`, `pi_lower_bound`, `pi_upper_bound`) stay: only the wall-clock and memory caps
+  bound them.
 - **Lean's exit.** Lean ends with 1 when it gave an error and with 0 when it gave none; any other
   ending, or an exit code that does not fit the errors, leaves the item without a verdict.
 

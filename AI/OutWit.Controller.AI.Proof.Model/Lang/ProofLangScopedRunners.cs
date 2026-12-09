@@ -5,8 +5,8 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// and <c>run_tacq</c> (a tactic), the twins of the refused <c>by_elab</c> and <c>run_tac</c>, which run the text's
 /// own <c>TermElabM</c> and <c>TacticM</c> code with every right of the process (Qq's <c>Commands.lean</c>, both
 /// <c>scoped</c>, at the revisions the profiles pin). Both words are refused in every text; opening the namespace,
-/// which turns its scoped syntax on, is refused in a module of a challenge (<c>open</c>, <c>open ... in</c>,
-/// <c>namespace</c>) and among the namespaces an item opens.
+/// which turns its scoped syntax on, is refused in a module of a challenge (<c>open</c>, <c>open ... in</c>, and
+/// <c>namespace</c> of it or of a namespace inside it, which enters it too) and among the namespaces an item opens.
 /// </summary>
 internal static class ProofLangScopedRunners
 {

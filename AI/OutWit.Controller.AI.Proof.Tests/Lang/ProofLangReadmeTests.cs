@@ -57,6 +57,10 @@ public sealed class ProofLangReadmeTests
             foreach (var option in ProofLangOptions.ALLOWED)
                 Assert.That(readme, Does.Contain($"`{option}`"), "an option a text may set that the README does not name");
 
+            foreach (var word in ProofLangTacticParameters.LINARITH.Concat(ProofLangTacticParameters.LINARITH_CODE).Concat(ProofLangTacticParameters.CONFIGURATIONS)
+                         .Concat(ProofLangTacticParameters.FIELDS).Append(ProofLangTacticParameters.TACTIC_BUILDER))
+                Assert.That(readme, Does.Contain($"`{word}`"), "a tactic or a parameter of the rule of tactic parameters that the README does not name");
+
             Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangHashCommands.ALL.Count} entries")).And.Contain(FormattableString.Invariant($"{ProofLangOptions.ALLOWED.Count} options")));
             Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangLimits.OPEN_BYTES:N0} bytes")));
             Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangLimits.CHALLENGE_BYTES:N0} bytes"))

@@ -155,12 +155,12 @@ public sealed class ProofLangModuleRulesTests
     }
 
     [Test]
-    public void NativeEvaluationIsRefusedInAModuleAloneTest()
+    public void NativeEvaluationByNameIsRefusedInAModuleAloneTest()
     {
         Assert.Multiple(() =>
         {
             Assert.That(ProofLangRuns.Solution("by native_decide").IsAccepted, Is.True, "a solution's native evaluation is its policy's to judge, as before");
-            Assert.That(ProofLangRuns.Solution("by decide +native").IsAccepted, Is.True);
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by decide +native").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "native");
             foreach (var name in ProofLangModuleWords.NATIVE)
                 ProofLangRuns.Refused(ProofLangRuns.Module($"def f := Foo.{name}").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, $"Foo.{name}");
 
