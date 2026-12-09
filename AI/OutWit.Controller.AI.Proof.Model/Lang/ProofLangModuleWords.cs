@@ -11,8 +11,8 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// The measure of each entry, read in Lean's sources (4.36.0, and the revisions the kits use) and in the libraries that
 /// define it: while Lean reads the text, the entry runs no code of the text's own, reads or writes nothing outside the
 /// elaboration, and opens no process or connection. What an entry runs is code of the profile (Lean, Mathlib and the
-/// libraries it rests on), given the text's terms as data. A definition's body may still be any term, as before: a term
-/// is what a statement is made of.
+/// libraries it rests on), given the text's terms as data. A definition's body may be any term that names no native
+/// evaluation (<see cref="NATIVE"/>): a term is what a statement is made of.
 /// </para>
 /// </summary>
 internal static class ProofLangModuleWords
@@ -152,6 +152,17 @@ internal static class ProofLangModuleWords
     /// layer reads the same either way. A backslash is refused too, so that an atom is what its string spells.
     /// </summary>
     public const string ATOM_REFUSED = "\"'`\u00ab\u00bb-/#%:@\\";
+
+    /// <summary>
+    /// The names that make Lean run compiled code of the text while it reads the text: <c>native_decide</c> and the
+    /// option <c>native</c> of <c>decide</c> (<c>decide +native</c>), and the native reduction they rest on
+    /// (<c>Lean.reduceBool</c>, <c>Lean.reduceNat</c>, <c>Lean.ofReduceBool</c>, <c>Lean.ofReduceNat</c>,
+    /// <c>Lean.trustCompiler</c>). A definition's body, an instance's and a structure's default argument are terms like
+    /// any other; through these a term would have the text's own definitions compiled and run. A module is refused for
+    /// any of them as a part of a name, as a word or not.
+    /// </summary>
+    public static readonly FrozenSet<string> NATIVE = new[] { "native_decide", "native", "reduceBool", "reduceNat", "ofReduceBool", "ofReduceNat", "trustCompiler" }
+        .ToFrozenSet(StringComparer.Ordinal);
 
     #endregion
 }

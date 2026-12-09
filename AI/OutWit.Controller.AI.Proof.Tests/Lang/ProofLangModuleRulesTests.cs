@@ -136,6 +136,20 @@ public sealed class ProofLangModuleRulesTests
     }
 
     [Test]
+    public void NativeEvaluationIsRefusedInAModuleAloneTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofLangRuns.Solution("by native_decide").IsAccepted, Is.True, "a solution's native evaluation is its policy's to judge, as before");
+            Assert.That(ProofLangRuns.Solution("by decide +native").IsAccepted, Is.True);
+            foreach (var name in ProofLangModuleWords.NATIVE)
+                ProofLangRuns.Refused(ProofLangRuns.Module($"def f := by exact Lean.{name}").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, $"Lean.{name}");
+
+            Assert.That(ProofLangRuns.Module("def nativeDecide := 1\ndef f := Foo.native_decide_of").IsAccepted, Is.True, "a name that only starts like one passes");
+        });
+    }
+
+    [Test]
     public void ASolutionSetsOnlyTheOptionsEveryTextMaySetTest()
     {
         Assert.Multiple(() =>

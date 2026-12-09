@@ -145,6 +145,11 @@ internal static class ProofLangCorpusModuleSystem
         yield return Module("an axiom behind a variable for it", "variable (n : Nat) in\naxiom b : n = 0", COMMAND, 2, "axiom");
         yield return Module("a command of a hash sign in an exposed section", "@[expose] public section\n#eval 1", COMMAND, 2, "#eval");
         yield return Module("a file read into a definition", "def f : String := include_str \"x\"", COMMAND, 1, "include_str");
+        yield return Module("native evaluation in a definition", "def f : 2 + 2 = 4 := by native_decide", COMMAND, 1, "native_decide");
+        yield return Module("decide asked to evaluate natively", "def f : 2 + 2 = 4 := by decide +native", COMMAND, 1, "native");
+        yield return Module("the native reduction named in a term", "def f := Lean.ofReduceBool", COMMAND, 1, "Lean.ofReduceBool");
+        yield return Module("native evaluation in a structure's default argument", "structure P (h : 1 = 1 := by native_decide) where\n  x : Nat", COMMAND, 1, "native_decide");
+        yield return Module("native evaluation in an instance, behind a prefix", "open Nat in\ninstance : Inhabited (1 = 1) := \u27e8by native_decide\u27e9", COMMAND, 2, "native_decide");
     }
 
     private static ProofLangCase Module(string idea, string text, string expect, int line = 0, string construct = "")
