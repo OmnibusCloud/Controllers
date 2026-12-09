@@ -91,7 +91,7 @@ internal static class ProofLangModuleWords
     /// <see cref="ProofLangScopedRunners"/> are refused. A <c>variable</c>'s binder default is held to the tactic
     /// rule.</item>
     /// <item><c>export</c>: aliases of names in the current namespace (<c>Lean.Elab.Command.elabExport</c>).</item>
-    /// <item><c>attribute</c>: attributes of <see cref="ATTRIBUTES"/> on declarations that exist.</item>
+    /// <item><c>attribute</c>: attributes of <see cref="ProofLangWords.ATTRIBUTES"/> on declarations that exist.</item>
     /// <item><c>set_option</c>: an option of <see cref="OPTIONS"/> or a linter switched off (as a command, and as
     /// <c>... in</c>). A value is a literal, checked against the option's type, never evaluated.</item>
     /// <item><c>notation</c>, <c>notation3</c>: how later text reads, under the rule of their atoms
@@ -126,31 +126,6 @@ internal static class ProofLangModuleWords
 
     /// <summary>The modifiers of a section (<c>Lean.Parser.Command.sectionHeader</c>, <c>meta</c> aside): <c>@[expose] public noncomputable section</c>.</summary>
     public static readonly FrozenSet<string> SECTION_MODIFIERS = new[] { PUBLIC, ProofLangWords.NONCOMPUTABLE }.ToFrozenSet(StringComparer.Ordinal);
-
-    /// <summary>
-    /// The attributes a module may use, in a list before a command (<c>@[...]</c>) and in the command
-    /// <c>attribute [...]</c>, with at most one <c>local</c> or <c>scoped</c> before one. Each records a fact about a
-    /// declaration or makes a theorem of it by the library's own code; none compiles the declaration, runs it, or
-    /// registers code that runs later (an elaborator, a tactic, a macro, a delaborator, a simplification procedure,
-    /// code run when a module loads, compiled code in a definition's place). Everything else is refused, and the
-    /// four refused in every text stay refused in every place (<see cref="ProofLangWords.REFUSED_ATTRIBUTES"/>).
-    /// <list type="bullet">
-    /// <item><c>simp</c>: the declaration's equations become rewrite rules of <c>simp</c>.</item>
-    /// <item><c>instance</c>: the declaration joins instance search.</item>
-    /// <item><c>reducible</c>, <c>implicit_reducible</c>: how far the elaborator unfolds the definition
-    /// (<c>Lean.ReducibilityAttrs</c>).</item>
-    /// <item><c>expose</c>: the module system shows the definition's body to the modules that import it.</item>
-    /// <item><c>fun_prop</c>: Mathlib's <c>fun_prop</c> learns the declaration (<c>Mathlib.Tactic.FunProp.Attr</c>:
-    /// it reads the declaration's type).</item>
-    /// <item><c>mk_iff</c>: Mathlib makes the theorem <c>..._iff</c> of an inductive proposition
-    /// (<c>Mathlib.Tactic.MkIffOfInductiveProp</c>).</item>
-    /// <item><c>nolint</c>: Batteries' linters skip the declaration (a parameter of names, stored).</item>
-    /// <item><c>ext</c>: Lean makes the extensionality theorems of a structure, or records one
-    /// (<c>Lean.Elab.Tactic.Ext</c>).</item>
-    /// </list>
-    /// </summary>
-    public static readonly FrozenSet<string> ATTRIBUTES = new[] { "simp", "instance", "reducible", "implicit_reducible", "expose", "fun_prop", "mk_iff", "nolint", "ext" }
-        .ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The tactics a module's tactic block may be, alone and without arguments (beside <c>by sorry</c>), each a macro of

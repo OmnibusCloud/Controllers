@@ -25,10 +25,9 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <para>
 /// The pure routes stay a limit: <c>plausible</c>, <c>inclusion</c>, <c>trace</c>, <c>success_if_fail_with_msg</c>,
 /// <c>from_lrat</c>, <c>pi_lower_bound</c> and <c>pi_upper_bound</c>, and Aesop's options, evaluate terms of the text
-/// without input or output; only the wall-clock and memory caps bound them. Aesop's attribute with the builder
-/// <c>tactic</c> is refused with the attributes (<see cref="ProofLangRules"/>: the word in any list of attributes), and its
-/// command <c>add_aesop_rules</c> stands in no text: a module's commands are a list that does not hold it, and an item's
-/// texts take no second command.
+/// without input or output; only the wall-clock and memory caps bound them. Aesop's attribute is off the attributes
+/// every text may use (<see cref="ProofLangAttributeRules"/>), and its command <c>add_aesop_rules</c> stands in no
+/// text: a module's commands are a list that does not hold it, and an item's texts take no second command.
 /// </para>
 /// <para>
 /// One pass over the tokens, the brackets matched beforehand: a time linear in the text's length.

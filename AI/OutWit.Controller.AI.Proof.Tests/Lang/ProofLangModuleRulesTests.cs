@@ -114,8 +114,8 @@ public sealed class ProofLangModuleRulesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(ProofLangModuleWords.ATTRIBUTES, Is.EquivalentTo(new[] { "simp", "instance", "reducible", "implicit_reducible", "expose", "fun_prop", "mk_iff", "nolint", "ext" }));
-            Assert.That(ProofLangModuleWords.ATTRIBUTES.Intersect(ProofLangWords.REFUSED_ATTRIBUTES), Is.Empty, "no attribute refused in every text is let in");
+            Assert.That(ProofLangWords.ATTRIBUTES, Is.EquivalentTo(new[] { "simp", "instance", "reducible", "implicit_reducible", "expose", "fun_prop", "mk_iff", "nolint", "ext" }));
+            Assert.That(ProofLangWords.ATTRIBUTES.Intersect(ProofLangWords.REFUSED_ATTRIBUTES), Is.Empty, "no attribute refused in every text is let in");
             Assert.That(ProofLangModuleWords.COMMANDS.Intersect(ProofLangWords.REFUSED), Is.EquivalentTo(new[] { "import", "notation", "notation3" }),
                 "of the refused words only those a module holds as commands of its own");
             Assert.That(ProofLangModuleWords.COMMANDS.Except(ProofLangWords.COMMANDS), Is.Empty, "every command of a module starts a command");

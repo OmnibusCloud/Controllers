@@ -51,6 +51,9 @@ public sealed class ProofLangReadmeTests
             foreach (var code in ProofRefusalCodes.All)
                 Assert.That(readme, Does.Contain($"| `{code}` |"), "a code without its row");
 
+            foreach (var attribute in ProofLangWords.ATTRIBUTES)
+                Assert.That(readme, Does.Contain($"`{attribute}`"), "an attribute a text may use that the README does not name");
+
             foreach (var word in ProofLangWords.REFUSED.Concat(ProofLangWords.REFUSED_ATTRIBUTES).Concat(ProofLangHashCommands.ALL))
                 Assert.That(readme, Does.Contain($"`{word}`"), "a refused word the README does not name");
 

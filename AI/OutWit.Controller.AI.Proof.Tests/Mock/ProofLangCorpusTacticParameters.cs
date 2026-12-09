@@ -61,7 +61,7 @@ internal static class ProofLangCorpusTacticParameters
         yield return Solution("aesop with other builders, an erased rule, options of named fields",
             "by\n  aesop (add safe apply foo) (add norm simp bar) (erase baz)\n    (config := { maxRuleApplications := 500 }) (simp_config := { zeta := false })", ProofLangCase.ACCEPTED);
         yield return Solution("conv's tactic block", "by\n  conv_lhs =>\n    tactic => ring_nf", ProofLangCase.ACCEPTED);
-        yield return Solution("Aesop's attribute with the tactic builder, on a definition of the proof", ProofLangRuns.DECLARATION + "\nwhere\n  @[aesop safe tactic] t : Nat := 0", ATTRIBUTE, 3, "tactic");
+        yield return Solution("Aesop's attribute with the tactic builder, on a definition of the proof", ProofLangRuns.DECLARATION + "\nwhere\n  @[aesop safe tactic] t : Nat := 0", ATTRIBUTE, 3, "aesop");
         yield return Solution("Aesop's attribute on a solution's declaration", "@[aesop safe tactic] " + ProofLangRuns.DECLARATION, ATTRIBUTE, 1, "@[");
         yield return Module("Aesop's attribute with the tactic builder, in a module", "@[aesop safe tactic] def t : Nat := 0", ATTRIBUTE, 1, "aesop");
         yield return Module("Aesop's command that adds rules, in a module", "add_aesop_rules safe tactic t", COMMAND, 1, "add_aesop_rules");

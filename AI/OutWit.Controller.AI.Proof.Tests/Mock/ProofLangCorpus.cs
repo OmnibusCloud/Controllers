@@ -44,6 +44,7 @@ internal static class ProofLangCorpus
             .Concat(ProofLangCorpusModuleSystem.Cases())
             .Concat(ProofLangCorpusModuleRoutes.Cases())
             .Concat(ProofLangCorpusTacticParameters.Cases())
+            .Concat(ProofLangCorpusAttributes.Cases())
             .Concat(ProofLangCorpusScopes.Cases())
             .Concat(Characters());
     }
@@ -53,7 +54,7 @@ internal static class ProofLangCorpus
     public static IEnumerable<ProofLangCase> Written()
     {
         return ProofLangCorpusHashWords.Honest().Concat(ProofLangCorpusLexer.Cases()).Concat(ProofLangCorpusItems.Cases()).Concat(ProofLangCorpusModules.Cases()).Concat(ProofLangCorpusModuleSystem.Cases())
-            .Concat(ProofLangCorpusModuleRoutes.Cases()).Concat(ProofLangCorpusTacticParameters.Cases()).Concat(ProofLangCorpusScopes.Cases()).Concat(Characters());
+            .Concat(ProofLangCorpusModuleRoutes.Cases()).Concat(ProofLangCorpusTacticParameters.Cases()).Concat(ProofLangCorpusAttributes.Cases()).Concat(ProofLangCorpusScopes.Cases()).Concat(Characters());
     }
 
     #endregion

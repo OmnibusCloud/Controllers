@@ -1,10 +1,11 @@
 namespace OutWit.Controller.AI.Proof.Model.Lang;
 
 /// <summary>
-/// The lists of attributes of a module of a <c>replay</c> challenge: a list opens at <c>@[</c> and at the bracket behind
-/// the word <c>attribute</c>, and closes with its bracket; it is a list of entries parted by commas outside the brackets
-/// an entry opens. Every entry starts with the name of an attribute of the allow-list
-/// (<see cref="ProofLangModuleWords.ATTRIBUTES"/>), with at most one <c>local</c> or <c>scoped</c> before it. What
+/// The lists of attributes of every text: a list opens at <c>@[</c> and at the bracket behind the word
+/// <c>attribute</c>, and closes with its bracket; it is a list of entries parted by commas outside the brackets an entry
+/// opens. Every entry starts with the name of an attribute of the allow-list (<see cref="ProofLangWords.ATTRIBUTES"/>),
+/// with at most one <c>local</c> or <c>scoped</c> before it: an attribute off the list can register code of the text that
+/// Lean runs later in the same text (an elaborator of the command behind a solution, a delaborator, a macro). What
 /// follows the name is the attribute's own arguments, which its own syntax reads; a refused word among them is refused as
 /// in every text. A list nested in another is a list of its own, held the same way; one that is never closed reaches to
 /// the end of the text.
@@ -17,7 +18,10 @@ internal static class ProofLangAttributeRules
     private const string BRACKET_OPEN = "[";
     private const string COMMA = ",";
 
-    private const string NOT_ALLOWED = "A module of a challenge uses only the attributes `simp`, `instance`, `reducible`, `implicit_reducible`, `expose`, `fun_prop`, `mk_iff`, `nolint` and `ext`, with `local` or `scoped` before one or not. This entry names another, or erases one.";
+    private const string NOT_ALLOWED = "A text uses only the attributes `simp`, `instance`, `reducible`, `implicit_reducible`, `expose`, `fun_prop`, `mk_iff`, `nolint` and `ext`, with `local` or `scoped` before one or not: others can register code of the text that Lean runs later. This entry names another, or erases one.";
+
+    /// <summary>The reason of an attribute of <see cref="ProofLangWords.REFUSED_ATTRIBUTES"/>, wherever it stands in a list.</summary>
+    public const string REFUSED = "This attribute puts compiled code in place of a definition, or runs a definition when a module is loaded. It is refused in every list of attributes.";
 
     /// <summary>The brackets that open something inside a list: round, square, curly, angle, strict implicit.</summary>
     private static readonly string[] OPENINGS = ["(", "[", "{", "\u27e8", "\u2983"];
@@ -52,8 +56,8 @@ internal static class ProofLangAttributeRules
                     continue;
                 }
 
-                if (!text.IsWord(token) || !text.IsIn(token, ProofLangModuleWords.ATTRIBUTES))
-                    return ProofLangRules.Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, NOT_ALLOWED);
+                if (!text.IsWord(token) || !text.IsIn(token, ProofLangWords.ATTRIBUTES))
+                    return ProofLangRules.Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, text.IsWord(token) && text.IsIn(token, ProofLangWords.REFUSED_ATTRIBUTES) ? REFUSED : NOT_ALLOWED);
 
                 levels[top] = (true, false);
                 kinded = false;

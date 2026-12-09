@@ -49,7 +49,7 @@ public static class ProofLangSanitizer
             return new ProofLangResult<ProofLangChallenge>(refusal);
 
         var shape = ProofLangItemRules.Challenge(read, ProofLangSplitter.Split(read), out var name, out var headLength);
-        return First(read, ProofLangRules.First(read, module: false), shape) is { } fault
+        return First(read, ProofLangRules.First(read, module: false), Attributes(read, shape)) is { } fault
             ? new ProofLangResult<ProofLangChallenge>(Refusal(read, fault))
             : new ProofLangResult<ProofLangChallenge>(new ProofLangChallenge(text, name, headLength));
     }
@@ -85,7 +85,7 @@ public static class ProofLangSanitizer
             return new ProofLangResult<ProofLangSolution>(refusal);
 
         var shape = ProofLangItemRules.Solution(read, ProofLangSplitter.Split(read), challenge, out var isDeclaration);
-        return First(read, ProofLangRules.First(read, module: false), shape) is { } fault
+        return First(read, ProofLangRules.First(read, module: false), Attributes(read, shape)) is { } fault
             ? new ProofLangResult<ProofLangSolution>(Refusal(read, fault))
             : new ProofLangResult<ProofLangSolution>(new ProofLangSolution(challenge, text, isDeclaration));
     }
@@ -128,7 +128,7 @@ public static class ProofLangSanitizer
 
         var reading = new ProofLangModuleReading();
         var shape = ProofLangModuleRules.Check(read, ProofLangSplitter.Split(read), new HashSet<string>(imports, StringComparer.Ordinal), reading);
-        return First(read, ProofLangRules.First(read, module: true, reading.Atoms), shape) is { } fault
+        return First(read, ProofLangRules.First(read, module: true, reading.Atoms), Attributes(read, shape)) is { } fault
             ? new ProofLangResult<ProofLangModule>(Refusal(read, fault))
             : new ProofLangResult<ProofLangModule>(new ProofLangModule(text, reading.Imports, reading.Theorems, reading.IsModule, reading.DefinesNotation));
     }
@@ -228,6 +228,16 @@ public static class ProofLangSanitizer
     private static ProofRefusalData TooLong(int maxBytes)
     {
         return new ProofRefusalData { Code = ProofRefusalCodes.TEXT_TOO_LONG, Reason = string.Format(CultureInfo.InvariantCulture, TOO_LONG, maxBytes) };
+    }
+
+    /// <summary>
+    /// The fault of a text's shape, or of an attribute off the list every text may use (<see cref="ProofLangAttributeRules"/>)
+    /// when that stands first: an attribute is a rule of the shape, so a refused word at the same token is the refusal.
+    /// </summary>
+    private static ProofLangFault? Attributes(ProofLangText read, ProofLangFault? shape)
+    {
+        var attribute = ProofLangAttributeRules.First(read);
+        return attribute != null && (shape == null || attribute.Value.Order < shape.Value.Order) ? attribute : shape;
     }
 
     /// <summary>The fault that stands first in the text: what could not be read, a rule of every text, or a rule of the text's shape.</summary>

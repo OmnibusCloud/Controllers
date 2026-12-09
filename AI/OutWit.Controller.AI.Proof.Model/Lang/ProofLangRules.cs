@@ -4,7 +4,8 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// The rules every Lean text is held to, whatever kind of text it is: the words it is refused
 /// for, the attributes and the options it may not use, the parameters through which a tactic
 /// would take code of the text (<see cref="ProofLangTacticParameters"/>), and the stretches Lean
-/// may read otherwise than the lexer did.
+/// may read otherwise than the lexer did. The attributes a text may use are a rule of its shape
+/// (<see cref="ProofLangAttributeRules"/>, held by the sanitizer for every kind of text).
 /// <para>
 /// A word is refused by its spelling wherever it stands outside a comment and a string, at any
 /// depth of brackets, also inside a proof. After a syntax error Lean skips to the next command
@@ -22,8 +23,6 @@ internal static class ProofLangRules
 
     private const string HASH_COMMAND = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none.";
     private const string WORD_REFUSED = "This word runs code while Lean reads the text, changes what later text means, or brings in what the text was not given. It is refused wherever it stands outside a comment and a string.";
-    private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition, or runs a definition when a module is loaded. It is refused in every list of attributes.";
-    private const string ATTRIBUTE_TACTIC = "In a list of attributes, `tactic` is Aesop's rule builder that runs a definition as a tactic, or the attribute that makes a definition a tactic's elaborator: either has Lean run the text's code. It is refused in every list of attributes.";
     private const string RUNNER_NAMESPACE = "This namespace holds scoped syntax that runs code written in the text (Qq's `by_elabq` and `run_tacq`). A module of a challenge may not open it.";
     private const string READER_NAMESPACE = "This namespace holds scoped syntax that reads text by rules of its own, which this check cannot follow. A text may not open it.";
 
@@ -88,10 +87,7 @@ internal static class ProofLangRules
                 continue;
 
             if (attributes > 0 && text.IsIn(token, ProofLangWords.REFUSED_ATTRIBUTES))
-                return Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, ATTRIBUTE_REFUSED);
-
-            if (attributes > 0 && text.IsWord(token, ProofLangTacticParameters.TACTIC_BUILDER))
-                return Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, ATTRIBUTE_TACTIC);
+                return Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, ProofLangAttributeRules.REFUSED);
 
             if (text.IsIn(token, ProofLangWords.REFUSED, out var length) && !(module && IsModuleCommand(text, token)))
                 return new ProofLangFault(token.Offset, length, token.Line, ProofRefusalCodes.COMMAND_NOT_ALLOWED, WORD_REFUSED);
