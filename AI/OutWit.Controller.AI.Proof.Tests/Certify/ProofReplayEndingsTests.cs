@@ -1,5 +1,7 @@
 using System.Text.Json;
+using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Writing;
 using OutWit.Controller.AI.Proof.Replay;
 
 namespace OutWit.Controller.AI.Proof.Tests.Certify;
@@ -35,6 +37,7 @@ public sealed class ProofReplayEndingsTests
             Assert.That(summary.GetProperty("repairs").GetInt32(), Is.EqualTo(1));
             Assert.That(summary.GetProperty("repairs_by_reason").GetProperty(fault ?? ProofRunRefusals.NO_ANSWER).GetInt32(), Is.EqualTo(1));
             Assert.That(summary.GetProperty("lies").GetInt32(), Is.Zero, "a copy without an answer is no lie");
+            Assert.That(Messages(certificate), Has.None.StartsWith("No machine of the group could hold"), "a machine of the group held it");
         });
     }
 
@@ -97,8 +100,15 @@ public sealed class ProofReplayEndingsTests
 
         var certificate = await ProofReplayRunTests.Certified(drive);
         var summary = (await drive.DocumentAsync("integrity")).GetProperty("summary");
+        var word = verification == "export" ? ProofResultWords.EXPORT_COMPILED : verification;
+        var cap = verification == "export"
+            ? ProofCompiledExportRequest.DEFAULT_SHARE
+            : drive.Sent["full"].OfType<ProofVerificationPackageData>().Single(package => package.Verification == verification).Caps.MemoryBytes;
         Assert.Multiple(() =>
         {
+            Assert.That(Messages(certificate), Does.Contain(ProofSentences.Unheld(word, cap)), "the certificate says which verification no machine could hold, and its cap");
+            Assert.That(Messages(certificate).Count(message => message.StartsWith("No machine of the group could hold", StringComparison.Ordinal)), Is.EqualTo(1));
+
             // Nanoda's acceptance alone is no certificate; compare's alone is one, on one kernel.
             Assert.That(ProofReplayHeld.Words(certificate), Is.EqualTo(verification == ProofResultWords.KERNEL ? "accepted partial one_kernel" : "undetermined complete"));
             Assert.That(certificate.GetProperty("execution").GetString(), Is.EqualTo(ProofResultWords.UNAVAILABLE), "the run did not complete");
@@ -128,6 +138,7 @@ public sealed class ProofReplayEndingsTests
         {
             Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED), "the kernels disagree: no answer");
             Assert.That(alarms, Does.Contain(ProofRunWords.KERNELS_DISAGREE));
+            Assert.That(KernelVerification(certificate), Is.EqualTo(ProofRunWords.DISAGREE), "Lean's kernel alone rejected: the kernels disagree");
         });
     }
 
@@ -146,6 +157,7 @@ public sealed class ProofReplayEndingsTests
         {
             Assert.That(certificate.GetProperty("outcome").GetString(), Is.Not.EqualTo(ProofResultWords.ACCEPTED));
             Assert.That(alarms, Does.Contain(ProofRunWords.KERNELS_DISAGREE));
+            Assert.That(KernelVerification(certificate), Is.EqualTo(ProofRunWords.REJECTED), "nanoda's rejection of what compare accepted stays a rejection");
         });
     }
 
@@ -231,6 +243,16 @@ public sealed class ProofReplayEndingsTests
     #endregion
 
     #region Tools
+
+    private static List<string> Messages(JsonElement certificate)
+    {
+        return [.. certificate.GetProperty("messages").EnumerateArray().Select(message => message.GetString()!)];
+    }
+
+    private static string? KernelVerification(JsonElement certificate)
+    {
+        return certificate.GetProperty("dimensions").GetProperty("kernel_verification").GetProperty("result").GetString();
+    }
 
     private static ProofVerificationResultData Faulted(ProofVerificationPackageData package, string fault)
     {

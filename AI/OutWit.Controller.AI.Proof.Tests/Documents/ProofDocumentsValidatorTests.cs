@@ -185,6 +185,10 @@ public sealed class ProofDocumentsValidatorTests
     [TestCase("the certificate's binding not the integrity's", ProofDocumentsValidator.BINDING)]
     [TestCase("an ending that names a path", ProofDocumentsValidator.MESSAGE_PATH)]
     [TestCase("a certificate that is no object", ProofDocumentsValidator.UNREADABLE)]
+    [TestCase("a command that is not its step's line", ProofDocumentsValidator.RECIPE_COMMANDS)]
+    [TestCase("a step without its command", ProofDocumentsValidator.RECIPE_COMMANDS)]
+    [TestCase("a step whose platform no line can name", ProofDocumentsValidator.RECIPE_COMMANDS)]
+    [TestCase("Lean's kernel alone rejecting stated as two kernels", ProofDocumentsValidator.ALARMS_STAGES)]
     public void ABrokenReplayIsFoundByItsRuleTest(string broken, string rule)
     {
         var run = ProofCertificateWriterTests.Replay(ProofReplaySamples.State());
@@ -231,6 +235,18 @@ public sealed class ProofDocumentsValidatorTests
                 break;
             case "an ending that names a path":
                 verifications[0]!["ending"]!["message"] = "could not open C:\\Users\\alice\\export.ndjson";
+                break;
+            case "a command that is not its step's line":
+                certificate["recheck"]!["commands"]![3] = "tar -xf lean-4.36.0-linux.tar.zst";
+                break;
+            case "a step without its command":
+                certificate["recheck"]!["commands"]!.AsArray().RemoveAt(0);
+                break;
+            case "a step whose platform no line can name":
+                certificate["recheck"]!["recipe"]![1]!["platforms"] = new JsonArray("linux-arm64");
+                break;
+            case "Lean's kernel alone rejecting stated as two kernels":
+                verifications[0]!["outcome"] = "kernel_rejected";
                 break;
             case "a certificate that is no object":
                 var violations = ProofDocumentsValidator.ReplayRun(Element(JsonValue.Create(5)!), Element(report), Element(integrity), Element(provenance));

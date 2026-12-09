@@ -36,6 +36,27 @@ public sealed class ProofReplayRunTests
         });
     }
 
+    /// <summary>
+    /// The copies audit the axioms of the whole export in the one pass of the pre-check, which keeps no theorem's own
+    /// closure: no theorem's own axioms are claimed, and the union stands in the axiom integrity.
+    /// </summary>
+    [TestCase(ProofRunWords.EXPORT, ProofStages.Full)]
+    [TestCase(ProofRunWords.COMPILED, ProofStages.Fast)]
+    public async Task NoTheoremsOwnAxiomsAreClaimedTest(string form, ProofStages stages)
+    {
+        using var drive = new ProofReplayDrive();
+        await drive.RunAsync(await drive.SubmitAsync(form), new ProofReplayOptionsData { Stages = stages });
+        var certificate = await Certified(drive);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(certificate.GetProperty("claim").GetProperty("theorems").EnumerateArray().Select(theorem => theorem.GetProperty("axioms").ValueKind),
+                Is.All.EqualTo(System.Text.Json.JsonValueKind.Null));
+            Assert.That(certificate.GetProperty("dimensions").GetProperty("axiom_integrity").GetProperty("used").EnumerateArray().Select(axiom => axiom.GetString()),
+                Is.EqualTo(ProofAxioms.Canonical(ProofAxioms.STANDARD)), "the union the copies audited");
+        });
+    }
+
     [Test]
     public async Task AnotherRevisionMakesAndSettlesItsProfileFirstTest()
     {

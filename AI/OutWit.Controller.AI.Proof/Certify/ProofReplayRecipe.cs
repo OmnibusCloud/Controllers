@@ -92,13 +92,33 @@ internal static class ProofReplayRecipe
             Toolchains = toolchains
         };
 
-        var manifest = ledger.Data.Inputs.Manifest;
-        if (profile is null || challengeSha256 is null || exportSha256.Length == 0 || (manifest.Export is null && manifest.Compiled is null))
+        if (profile is null || challengeSha256 is null || exportSha256.Length == 0)
             return recheck;
+
+        recheck.Recipe = Steps(ledger.Data.Inputs, toolchains, challengeSha256, exportSha256, compare, kernel);
+        return recheck;
+    }
+
+    /// <summary>The steps of a reader's recipe.</summary>
+    /// <param name="inputs">The run's inputs: the manifest, the challenge and the options.</param>
+    /// <param name="toolchains">The toolchains the certificate names, the revision's before the pinned one.</param>
+    /// <param name="challengeSha256">The challenge's export's SHA-256.</param>
+    /// <param name="exportSha256">The solution's export's SHA-256: the manifest's, or the one machines made from the files.</param>
+    /// <param name="compare">The caps <c>compare</c> ran under; null when it never ran.</param>
+    /// <param name="kernel">The caps <c>kernel</c> ran under; null when it never ran.</param>
+    /// <returns>The steps; null when the manifest holds neither form.</returns>
+    public static List<ProofCertificateRecipeStepData>? Steps(ProofReplayInputsData inputs, IReadOnlyList<ProofCertificateArchiveData> toolchains, string challengeSha256,
+        string exportSha256, ProofCapsData? compare, ProofCapsData? kernel)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(toolchains);
+
+        var manifest = inputs.Manifest;
+        if (manifest.Export is null && manifest.Compiled is null)
+            return null;
 
         var revision = manifest.Lean;
         var pinned = ProofProfilePins.LEAN_VERSION;
-        var inputs = ledger.Data.Inputs;
         var policy = ProofConfirmPolicy.Of(inputs.Options.PermittedAxioms, inputs.Options.AllowNative);
         var names = ProofCompiledExport.Targets(manifest.Theorems, policy);
 
@@ -114,8 +134,7 @@ internal static class ProofReplayRecipe
         recipe.Add(Write(ProofCompareRun.CONFIG, ProofCompareRun.Configuration(manifest.Theorems, policy)));
         recipe.Add(Write(NANODA_FILE, ProofKernelRun.Configuration(SOLUTION_FILE, policy)));
         recipe.AddRange(Kernels(pinned, challengeSha256, exportSha256, compare, kernel));
-        recheck.Recipe = recipe;
-        return recheck;
+        return recipe;
     }
 
     #endregion

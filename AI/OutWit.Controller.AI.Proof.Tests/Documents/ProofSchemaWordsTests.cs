@@ -183,6 +183,18 @@ public sealed class ProofSchemaWordsTests
 
             foreach (var reason in reasons)
                 Assert.That(pattern.IsValid(ProofDocumentRun.Parse(JsonSerializer.Serialize(ProofSentences.OneKernel(reason)))), Is.True, reason);
+
+            // A verification no machine of the group could hold, its cap in GiB to one decimal.
+            var unheld = new ProofSchemaCheck(items[2]);
+            foreach (var verification in new[] { "profile", "challenge_export", "export_compiled", "fast", "compare", "kernel" })
+            {
+                foreach (var cap in new[] { 1L << 30, 14_925_655_244L, 9_341_553_459L, 24L << 30 })
+                    Assert.That(unheld.IsValid(ProofDocumentRun.Parse(JsonSerializer.Serialize(ProofSentences.Unheld(verification, cap)))), Is.True, $"{verification} {cap}");
+            }
+
+            Assert.That(ProofSentences.Unheld("compare", 14_925_655_244L), Is.EqualTo("No machine of the group could hold compare under its memory cap of 13.9 GiB: it did not run."));
+            Assert.That(unheld.IsValid(ProofDocumentRun.Parse(JsonSerializer.Serialize("No machine of the group could hold check under its memory cap of 13.9 GiB: it did not run."))), Is.False,
+                "a word that is no verification of a replay");
         });
     }
 

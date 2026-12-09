@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
 using OutWit.Controller.AI.Proof.Replay;
@@ -82,6 +83,30 @@ public sealed class ProofReplayRefusalsTests
             Assert.That(Refusal(certificate), Is.EqualTo(ProofRunRefusals.CAP_OVER_CEILING));
             Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED));
             Assert.That(drive.Sent["full"], Is.Empty, "a cap past the ceilings is refused, never cut down");
+        });
+    }
+
+    [TestCase(ProofCompiledWords.COMPILED_INVALID, ProofRunRefusals.COMPILED_INVALID)]
+    [TestCase(ProofCompiledWords.COMPILED_MISMATCH, ProofRunRefusals.COMPILED_INVALID)]
+    [TestCase(ProofCompiledEndings.LOAD_ERROR, ProofRunRefusals.LOAD_ERROR)]
+    public async Task CompiledFilesTheNodesRefuseAreRefusedBeforeAnyKernelTest(string said, string code)
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (_, package, _) => package is ProofCompiledPackageData { Verification: ProofResultWords.EXPORT_COMPILED } compiled
+            ? new ProofReplayDrive.Said(new ProofCompiledExportData
+            {
+                Ticket = compiled.Ticket, Execution = ProofResultWords.COMPLETED, Refusal = said, Message = "the archive's entry is a link", ChallengeSha256 = compiled.Challenge!.Sha256
+            })
+            : null;
+        await drive.RunAsync(await drive.SubmitAsync(ProofRunWords.COMPILED));
+
+        var certificate = await ProofReplayRunTests.Certified(drive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Refusal(certificate), Is.EqualTo(code), "an archive the nodes refuse is compiled_invalid; a file Lean could not load, load_error");
+            Assert.That(certificate.GetProperty("refusal").GetProperty("where").GetString(), Is.EqualTo(ProofRunRefusals.FILES));
+            Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED), "a refused input, never a rejection");
+            Assert.That(drive.Sent["full"], Is.Empty, "no kernel runs on files the nodes refused");
         });
     }
 
