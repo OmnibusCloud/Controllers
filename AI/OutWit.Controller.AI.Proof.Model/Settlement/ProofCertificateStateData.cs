@@ -8,7 +8,9 @@ namespace OutWit.Controller.AI.Proof.Model.Settlement;
 /// <summary>
 /// Everything a <c>replay</c>'s certificate is settled from: the form and the stages the job asked for,
 /// whether the profile is the pinned one, the binding of the run's results, and each step of the
-/// pipeline as the host settled it, null when it never ran.
+/// pipeline as the host settled it, null when it never ran. The compiled form's statement check,
+/// which the copies of its export run on the export they made, is settled from those copies as a
+/// step of its own: its refusal ends the job, and its pass is the fast stage's word on the statement.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
@@ -40,7 +42,8 @@ public sealed partial class ProofCertificateStateData : ModelBase
                && Caps.Check(other.Caps)
                && Precheck.Check(other.Precheck)
                && Compare.Check(other.Compare)
-               && Kernel.Check(other.Kernel);
+               && Kernel.Check(other.Kernel)
+               && StatementCheck.Check(other.StatementCheck);
     }
 
     /// <summary>Deep copy.</summary>
@@ -60,7 +63,8 @@ public sealed partial class ProofCertificateStateData : ModelBase
             Caps = Caps?.Clone(),
             Precheck = Precheck?.Clone(),
             Compare = Compare?.Clone(),
-            Kernel = Kernel?.Clone()
+            Kernel = Kernel?.Clone(),
+            StatementCheck = StatementCheck?.Clone()
         };
     }
 
@@ -122,6 +126,15 @@ public sealed partial class ProofCertificateStateData : ModelBase
     /// <summary><c>kernel</c>; null when it never ran.</summary>
     [MemoryPackOrder(11)]
     public ProofStepData? Kernel { get; set; }
+
+    /// <summary>
+    /// The compiled form's statement check without a kernel (the comparator's own check, run by each
+    /// copy of the export on the export it made): <c>accepted</c> when it passed, or the refusal it
+    /// settled (<c>statement_mismatch</c>, <c>axioms_refused</c>); its axioms those the export uses.
+    /// Null in the export form and when no copy's export reached it.
+    /// </summary>
+    [MemoryPackOrder(12)]
+    public ProofStepData? StatementCheck { get; set; }
 
     #endregion
 }

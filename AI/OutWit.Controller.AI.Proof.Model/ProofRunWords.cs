@@ -267,6 +267,12 @@ public static class ProofRunWords
     /// <summary>Alarm: the report does not count the rows or verifications it was written from.</summary>
     public const string COUNTS_MISMATCH = "counts_mismatch";
 
+    /// <summary>
+    /// An alarm of the compiled form: the statement check without a kernel and <c>compare</c> settled
+    /// differently on one export, or the copies that made the same export differed on the check.
+    /// </summary>
+    public const string STATEMENT_CHECKS_DISAGREE = "statement_checks_disagree";
+
     /// <summary>Assurances.</summary>
     public static readonly IReadOnlyList<string> ASSURANCES = [COMPLETE, PARTIAL, DISPUTED];
 
@@ -349,7 +355,7 @@ public static class ProofRunWords
     public static readonly IReadOnlyList<string> ALARMS =
     [
         LIES, DISPUTED, KERNELS_DISAGREE, STAGES_DISAGREE, PROFILE_DISAGREE, CHALLENGE_EXPORT_DISAGREE, CAP_ON_PASSED_EXPORT, MACHINES_BELOW_TWO, NOT_BOUND,
-        ACCEPTED_CONFIRMATION_REFUSED, COUNTS_MISMATCH
+        ACCEPTED_CONFIRMATION_REFUSED, COUNTS_MISMATCH, STATEMENT_CHECKS_DISAGREE
     ];
 
     /// <summary>A stage's state.</summary>

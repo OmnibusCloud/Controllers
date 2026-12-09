@@ -139,11 +139,40 @@ internal static class ProofCertificateCombinations
         var fasts = compiled && stages != ProofRunWords.FULL ? made.Fasts() : [null];
         var fulls = stages != ProofRunWords.FAST ? made.Fulls() : [new FullPart(null, null, null, null)];
 
+        // The compiled form's statement check: passed on the export's own agreement beside every value of
+        // the stages; its refusal ends the run, nothing after it is sent; each other value (a pass on another
+        // agreement, a failure, a dispute that stands) beside every fast value and the full stage's answers
+        // of each kind on two copies, which is what the check can change.
+        var passed = compiled ? made.Answer(ProofRunWords.STATEMENT_CHECK, ProofResultWords.ACCEPTED, prepared.ExportCompiled!.SettledBy, made.Standard) : null;
+        foreach (var state in Stages(prepared, passed, fasts, fulls))
+            yield return state;
+
+        if (!compiled)
+            yield break;
+
+        foreach (var refusal in made.CheckRefusals())
+        {
+            var state = Prepared(prepared);
+            state.StatementCheck = refusal;
+            yield return state;
+        }
+
+        var probes = stages != ProofRunWords.FAST ? made.FullProbes() : fulls;
+        foreach (var check in made.CheckOthers(prepared.ExportCompiled!.SettledBy))
+        {
+            foreach (var state in Stages(prepared, check, fasts, probes))
+                yield return state;
+        }
+    }
+
+    private static IEnumerable<ProofCertificateStateData> Stages(ProofCertificateStateData prepared, ProofStepData? check, IEnumerable<ProofStepData?> fasts, List<FullPart> fulls)
+    {
         foreach (var fast in fasts)
         {
             foreach (var full in fulls)
             {
                 var state = Prepared(prepared);
+                state.StatementCheck = check;
                 state.Fast = fast;
                 state.Caps = full.Caps;
                 state.Precheck = full.Precheck;
@@ -180,6 +209,49 @@ internal static class ProofCertificateCombinations
     {
         private List<ProofStepData?>? m_fasts;
         private List<FullPart>? m_fulls;
+
+        /// <summary>The standard axioms, which a passed check audits.</summary>
+        public List<string> Standard => [.. AXIOM_SETS[0]];
+
+        /// <summary>Every refusal the statement check can settle: a mismatch and an axiom outside the policy, on each agreement.</summary>
+        public IEnumerable<ProofStepData> CheckRefusals()
+        {
+            foreach (var agreement in AGREEMENTS)
+            {
+                yield return Answer(ProofRunWords.STATEMENT_CHECK, ProofResultWords.STATEMENT_MISMATCH, agreement, Standard);
+                yield return Answer(ProofRunWords.STATEMENT_CHECK, ProofResultWords.AXIOMS_REFUSED, agreement, [.. AXIOM_SETS[1]]);
+            }
+        }
+
+        /// <summary>The statement check's other values: a pass on another agreement than the export's, one beyond the standard axioms, each failure, each dispute that stands.</summary>
+        public IEnumerable<ProofStepData> CheckOthers(string exported)
+        {
+            foreach (var agreement in AGREEMENTS.Where(agreement => agreement != exported))
+                yield return Answer(ProofRunWords.STATEMENT_CHECK, ProofResultWords.ACCEPTED, agreement, Standard);
+
+            yield return Answer(ProofRunWords.STATEMENT_CHECK, ProofResultWords.ACCEPTED, exported, [.. AXIOM_SETS[1]]);
+            foreach (var failure in FAILURES)
+                yield return Fail(ProofRunWords.STATEMENT_CHECK, failure);
+
+            foreach (var standing in ProofRunWords.DISPUTES_STANDING)
+                yield return Dispute(ProofRunWords.STATEMENT_CHECK, standing);
+        }
+
+        /// <summary>
+        /// The full stage's answers of each kind on two copies, the pre-check accepted: compare accepted, rejected each
+        /// way or not completed, beside kernel accepted or rejected; and the caps over the ceiling.
+        /// </summary>
+        public List<FullPart> FullProbes()
+        {
+            var caps = new ProofStepData { Step = ProofRunRefusals.CAPS, Execution = ProofResultWords.COMPLETED, Outcome = ProofResultWords.ACCEPTED };
+            var precheck = Answer(ProofRunRefusals.PRECHECK, ProofResultWords.ACCEPTED, ProofRunWords.COPIES);
+            var compares = new[] { ProofResultWords.ACCEPTED, ProofResultWords.KERNEL_REJECTED, ProofResultWords.STATEMENT_MISMATCH, ProofResultWords.AXIOMS_REFUSED }
+                .Select(outcome => Answer(ProofResultWords.COMPARE, outcome, ProofRunWords.COPIES, Standard))
+                .Append(Fail(ProofResultWords.COMPARE, ProofResultWords.UNAVAILABLE))
+                .ToList();
+            var kernels = new[] { ProofResultWords.ACCEPTED, ProofResultWords.KERNEL_REJECTED }.Select(outcome => Answer(ProofResultWords.KERNEL, outcome, ProofRunWords.COPIES)).ToList();
+            return [Fulls()[0], .. from compare in compares from kernel in kernels select new FullPart(caps, precheck, compare, kernel)];
+        }
 
         public ProofStepData Answer(string step, string outcome, string agreement, List<string>? axioms = null)
         {

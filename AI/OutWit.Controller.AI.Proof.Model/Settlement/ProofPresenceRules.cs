@@ -165,10 +165,11 @@ public static class ProofPresenceRules
         else if (Failed(state.Fast))
             demands[STAGES_FAST_SECONDS] = NULL;
 
-        // A fast-only certificate has no recipe; neither has one whose compare did not answer.
+        // A fast-only certificate has no recipe; neither has one whose compare did not answer. The
+        // statement and the axioms are then said only by the compiled form's check when it decides.
         var compare = full ? state.Compare : null;
         if (!Answered(compare))
-            NoCompare(demands, compare);
+            NoCompare(demands, compare, CheckDecides(state));
 
         if (!full)
             NotRun(demands, STAGES_FULL, STAGES_FULL_OUTCOME);
@@ -306,13 +307,17 @@ public static class ProofPresenceRules
             demands[KERNEL_VERIFICATION] = ProofRunWords.NOT_CHECKED;
     }
 
-    private static void NoCompare(Dictionary<string, string> demands, ProofStepData? compare)
+    private static void NoCompare(Dictionary<string, string> demands, ProofStepData? compare, bool checkDecides)
     {
         demands[THEOREM_AXIOMS] = NULL;
-        demands[AXIOMS_USED] = NULL;
-        demands[AXIOMS_NATIVE] = NULL;
-        demands[STATEMENT_INTEGRITY] = ProofRunWords.NOT_CHECKED;
-        demands[AXIOM_INTEGRITY] = ProofRunWords.NOT_CHECKED;
+        if (!checkDecides)
+        {
+            demands[AXIOMS_USED] = NULL;
+            demands[AXIOMS_NATIVE] = NULL;
+            demands[STATEMENT_INTEGRITY] = ProofRunWords.NOT_CHECKED;
+            demands[AXIOM_INTEGRITY] = ProofRunWords.NOT_CHECKED;
+        }
+
         demands[RECIPE] = NULL;
         demands[COMMANDS] = EMPTY;
         demands[MEASURED_SECONDS] = NULL;

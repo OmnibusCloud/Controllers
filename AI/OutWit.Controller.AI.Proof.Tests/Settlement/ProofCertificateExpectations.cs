@@ -27,13 +27,16 @@ internal static class ProofCertificateExpectations
         new("a preparation did not complete", Prep: "fail|-", Deciding: "prep"),
         new("a preparation refused", Prep: "ref", Refusal: "prep", Deciding: "prep"),
         new("a preparation's dispute stands", Prep: "disp", Disputed: true),
+        new("the statement check refused", Check: "rej", Outcome: "=statement_check", Deciding: "prep statement_check"),
         new("the fast stage refused the files", Fast: "ref", Refusal: "fast", Deciding: "prep fast"),
         new("a cap passed the ceiling", Caps: "ref", Refusal: "caps", Deciding: "prep caps"),
         new("the pre-check refused the export", Precheck: "ref", Refusal: "precheck", Deciding: "prep precheck"),
-        new("compare rejected", Compare: "rej", Outcome: "=compare", Deciding: "prep precheck compare"),
+        new("compare rejected", Compare: "rej", LeanAlone: false, Outcome: "=compare", Deciding: "prep precheck compare"),
         new("a verification's dispute stands", AnyDisputed: true, Disputed: true),
+        new("Lean's kernel rejected what nanoda accepted", Compare: "rej", Kernel: "ok", Deciding: "prep precheck compare kernel"),
         new("kernel rejected what compare accepted", Compare: "ok", Kernel: "rej", Outcome: "=kernel", Deciding: "prep precheck compare kernel"),
-        new("the fast stage alone accepted", Stages: "fast", Fast: "ok", Outcome: "accepted", Reasons: "fast_only", Deciding: "all"),
+        new("the fast stage alone accepted, the statement check passed", Stages: "fast", Fast: "ok", Check: "ok", Outcome: "accepted", Reasons: "fast_only", Deciding: "all"),
+        new("the fast stage alone accepted without the statement check's pass", Stages: "fast", Fast: "ok", Deciding: "all"),
         new("the fast stage alone rejected", Stages: "fast", Fast: "rej", Outcome: "=fast", Reasons: "fast_only", Deciding: "all"),
         new("the fast stage alone did not answer", Stages: "fast", Deciding: "all"),
         new("compare did not accept", Compare: "!ok", Deciding: "all"),
@@ -46,12 +49,12 @@ internal static class ProofCertificateExpectations
     private static readonly string[] REASONS = ["one_kernel", "copies_short", "unbound", "fast_only", "fast_incomplete"];
 
     /// <summary>The steps whose execution a certificate states, in the pipeline's order.</summary>
-    private static readonly string[] PIPELINE = ["profile", "challenge_export", "export_compiled", "fast", "compare", "kernel"];
+    private static readonly string[] PIPELINE = ["profile", "challenge_export", "export_compiled", "statement_check", "fast", "compare", "kernel"];
 
     /// <summary>The alarms, in their list's order, each with when it is raised.</summary>
     private static readonly (string Alarm, Func<View, bool> When)[] ALARMS =
     [
-        ("disputed", view => new[] { view.ExportCompiled, view.Fast, view.Compare, view.Kernel }.Any(step => Class(step) == "disp")),
+        ("disputed", view => new[] { view.ExportCompiled, view.Check, view.Fast, view.Compare, view.Kernel }.Any(step => Class(step) == "disp")),
         ("kernels_disagree", view => (Class(view.Compare) == "ok" && Class(view.Kernel) == "rej") || (Class(view.Compare) == "rej" && view.Compare!.Outcome == "kernel_rejected" && Class(view.Kernel) == "ok")),
         ("stages_disagree", view => view.State.Stages == "both"
                                     && ((Class(view.Fast) == "rej" && FullOutcome(view) == "accepted")
@@ -60,7 +63,9 @@ internal static class ProofCertificateExpectations
         ("challenge_export_disagree", view => Class(view.ChallengeExport) == "ref" && view.ChallengeExport!.Refusal == "challenge_mismatch"),
         ("cap_on_passed_export", view => Class(view.Precheck) == "ok" && new[] { view.Compare, view.Kernel }.Any(step => step?.Execution is "timeout" or "memory_cap" or "crashed")),
         ("machines_below_two", view => view.Ran.Any(step => step.Step != "caps" && Class(step) is "ok" or "rej" or "ref" && step.MachinesAgreed < 2)),
-        ("not_bound", view => view.State.Binding != "bound")
+        ("not_bound", view => view.State.Binding != "bound"),
+        ("statement_checks_disagree", view => view.AnyCheck is { } check
+                                             && (check.Dispute.Length > 0 || (Class(check) == "ok" && Class(view.Compare) == "rej" && view.Compare!.Outcome is "statement_mismatch" or "axioms_refused")))
     ];
 
     #endregion
@@ -107,8 +112,9 @@ internal static class ProofCertificateExpectations
             Disputes = view.Ran.Count(step => step.Step != "caps" && step.Dispute.Length > 0)
         };
 
+        expected.CheckedBy = expected.StatementIntegrity == "not_checked" ? null : view.CheckDecides ? "statement_check" : "compare";
         expected.FullOutcome = expected.FullState == "run" ? FullOutcome(view) : null;
-        expected.FastOutcome = expected.FastState == "run" ? Class(view.Fast) is "ok" or "rej" ? view.Fast!.Outcome : U : null;
+        expected.FastOutcome = expected.FastState == "run" ? FastOutcome(view) : null;
         return (expected, rule.Name);
     }
 
@@ -148,10 +154,21 @@ internal static class ProofCertificateExpectations
         };
     }
 
+    private static string FastOutcome(View view)
+    {
+        return Class(view.Fast) switch
+        {
+            "ok" when !view.FullRequired && Class(view.AnyCheck) != "ok" => U,
+            "ok" or "rej" => view.Fast!.Outcome,
+            _ => U
+        };
+    }
+
     private static string FullOutcome(View view)
     {
         return (Class(view.Compare), Class(view.Kernel)) switch
         {
+            ("rej", "ok") when view.Compare!.Outcome == "kernel_rejected" => U,
             ("rej", _) => view.Compare!.Outcome,
             ("disp", _) or (_, "disp") => U,
             ("ok", "rej") => "kernel_rejected",
@@ -162,6 +179,12 @@ internal static class ProofCertificateExpectations
 
     private static string Statement(View view)
     {
+        if (view.CheckDecides)
+            return view.AnyCheck!.Outcome == "statement_mismatch" ? "mismatch" : "matched";
+
+        if (!view.FullRequired)
+            return "not_checked";
+
         return Class(view.Compare) switch
         {
             "ok" => "matched",
@@ -172,11 +195,12 @@ internal static class ProofCertificateExpectations
 
     private static string Axioms(View view)
     {
-        if (Class(view.Compare) is not ("ok" or "rej"))
+        var deciding = view.CheckDecides ? view.AnyCheck : view.Compare;
+        if (Class(deciding) is not ("ok" or "rej"))
             return "not_checked";
 
-        var standard = view.Compare!.Axioms.All(axiom => axiom is "propext" or "Classical.choice" or "Quot.sound");
-        return view.Compare.Outcome switch
+        var standard = deciding!.Axioms.All(axiom => axiom is "propext" or "Classical.choice" or "Quot.sound");
+        return deciding.Outcome switch
         {
             "axioms_refused" => "refused",
             "statement_mismatch" => "not_checked",
@@ -186,6 +210,9 @@ internal static class ProofCertificateExpectations
 
     private static string Kernels(View view)
     {
+        if (Class(view.AnyCheck) == "rej")
+            return "not_checked";
+
         if (!view.FullRequired)
             return Class(view.Fast) switch { "rej" => "rejected", "ok" => "one_kernel", _ => "not_checked" };
 
@@ -226,6 +253,8 @@ internal static class ProofCertificateExpectations
         string? Compare = null,
         string? Kernel = null,
         string? Stages = null,
+        string? Check = null,
+        bool? LeanAlone = null,
         bool AnyDisputed = false,
         string Outcome = U,
         string Refusal = "",
@@ -243,7 +272,9 @@ internal static class ProofCertificateExpectations
                    && Is(Compare, Class(view.Compare))
                    && Is(Kernel, Class(view.Kernel))
                    && (Stages is null || Stages == view.State.Stages)
-                   && (!AnyDisputed || new[] { view.Fast, view.Compare, view.Kernel }.Any(step => Class(step) == "disp"));
+                   && Is(Check, Class(view.AnyCheck))
+                   && (LeanAlone is null || LeanAlone == (Class(view.Compare) == "rej" && view.Compare!.Outcome == "kernel_rejected" && Class(view.Kernel) == "ok"))
+                   && (!AnyDisputed || new[] { view.Fast, view.Compare, view.Kernel, view.FullRequired ? null : view.Check }.Any(step => Class(step) == "disp"));
         }
 
         private static bool Is(string? pattern, string value)
@@ -271,6 +302,9 @@ internal static class ProofCertificateExpectations
             Precheck = FullRequired ? state.Precheck : null;
             Compare = FullRequired ? state.Compare : null;
             Kernel = FullRequired ? state.Kernel : null;
+            AnyCheck = compiled ? state.StatementCheck : null;
+            CheckDecides = Class(AnyCheck) == "rej" || (!FullRequired && Class(AnyCheck) == "ok");
+            Check = Class(AnyCheck) == "rej" || !FullRequired ? AnyCheck : null;
 
             var preparations = new List<ProofStepData?>();
             if (!state.ProfilePinned)
@@ -283,7 +317,7 @@ internal static class ProofCertificateExpectations
             FirstUnsettledPreparation = preparations.FirstOrDefault(step => Class(step) != "ok");
             PrepClass = preparations.Select(Class).FirstOrDefault(value => value != "ok") ?? "ok";
             Preparations = [.. preparations.OfType<ProofStepData>()];
-            Ran = [.. new[] { Profile, ChallengeExport, ExportCompiled, Fast, Caps, Precheck, Compare, Kernel }.OfType<ProofStepData>()];
+            Ran = [.. new[] { Profile, ChallengeExport, ExportCompiled, Check, Fast, Caps, Precheck, Compare, Kernel }.OfType<ProofStepData>()];
         }
 
         public ProofCertificateStateData State { get; }
@@ -296,6 +330,16 @@ internal static class ProofCertificateExpectations
         public ProofStepData? Precheck { get; }
         public ProofStepData? Compare { get; }
         public ProofStepData? Kernel { get; }
+
+        /// <summary>The compiled form's statement check, whether the job requires it or not.</summary>
+        public ProofStepData? AnyCheck { get; }
+
+        /// <summary>The statement check when the job requires it: its refusal, or a fast-only run.</summary>
+        public ProofStepData? Check { get; }
+
+        /// <summary>Whether the check, not compare, says the statement and the axioms.</summary>
+        public bool CheckDecides { get; }
+
         public ProofStepData? FirstUnsettledPreparation { get; }
         public string PrepClass { get; }
         public List<ProofStepData> Preparations { get; }
@@ -308,6 +352,7 @@ internal static class ProofCertificateExpectations
                 "profile" => Profile,
                 "challenge_export" => ChallengeExport,
                 "export_compiled" => ExportCompiled,
+                "statement_check" => Check,
                 "fast" => Fast,
                 "caps" => Caps,
                 "precheck" => Precheck,

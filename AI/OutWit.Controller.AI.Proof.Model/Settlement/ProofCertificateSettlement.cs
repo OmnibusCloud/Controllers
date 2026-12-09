@@ -11,12 +11,14 @@ namespace OutWit.Controller.AI.Proof.Model.Settlement;
 /// <para>
 /// What decides the outcome, first to last: a preparation that did not complete, refused or is
 /// disputed (the profile, the challenge's export, the compiled form's export), each stopping
-/// everything after it; the earliest refusal of the input among the fast stage, the caps and the
+/// everything after it; the compiled form's statement check, whose settled refusal ends the job in
+/// every <c>stages</c>; the earliest refusal of the input among the fast stage, the caps and the
 /// pre-check; a rejection <c>compare</c> settled, which stands without <c>kernel</c> and over its
-/// dispute; a dispute that stands in <c>fast</c>, <c>compare</c> or <c>kernel</c>; <c>kernel</c>'s
+/// dispute, unless it is Lean's kernel rejecting what nanoda accepted (no rejection: the kernels
+/// disagree); a dispute that stands in <c>fast</c>, <c>compare</c> or <c>kernel</c>; <c>kernel</c>'s
 /// rejection of what <c>compare</c> accepted (<c>kernels_disagree</c>); and last what the stages
 /// accepted. A kernel's verdict never stands alone: without <c>compare</c>'s answer the full stage
-/// is undetermined.
+/// is undetermined; and a fast-only run accepts only with the statement check's pass.
 /// </para>
 /// </summary>
 public static class ProofCertificateSettlement
@@ -47,14 +49,15 @@ public static class ProofCertificateSettlement
             FullState = FullRan(state) ? ProofRunWords.RUN : ProofRunWords.NOT_RUN,
             FullOutcome = FullRan(state) ? FullOutcome(state) : null,
             FastState = FastRan(state) ? ProofRunWords.RUN : ProofRunWords.NOT_RUN,
-            FastOutcome = FastRan(state) ? Answered(state.Fast) ? state.Fast!.Outcome : ProofResultWords.UNDETERMINED : null,
+            FastOutcome = FastRan(state) ? FastOutcome(state) : null,
             StatementIntegrity = StatementIntegrity(state),
             AxiomIntegrity = AxiomIntegrity(state),
             KernelVerification = KernelVerification(state),
             KernelScope = FullRequired(state) ? ProofRunWords.CLOSURE : ProofRunWords.PROJECT,
             ExecutionIntegrity = ExecutionIntegrity(state),
             Binding = state.Binding,
-            Disputes = Ran(state).Count(step => step.Step != ProofRunRefusals.CAPS && !string.IsNullOrEmpty(step.Dispute))
+            Disputes = Ran(state).Count(step => step.Step != ProofRunRefusals.CAPS && !string.IsNullOrEmpty(step.Dispute)),
+            CheckedBy = StatementIntegrity(state) == ProofRunWords.NOT_CHECKED ? null : CheckDecides(state) ? ProofRunWords.STATEMENT_CHECK : ProofResultWords.COMPARE
         };
     }
 
@@ -87,6 +90,11 @@ public static class ProofCertificateSettlement
                 return Decision.Dispute(deciding);
         }
 
+        // The statement check's refusal ends a compiled form's run before either stage: a refusal needs no kernel.
+        var check = StatementCheck(state);
+        if (Rejected(check))
+            return Decision.Answer(check!.Outcome, [.. deciding, check!]);
+
         var full = FullRequired(state);
         var fast = FastRequired(state) ? state.Fast : null;
         var precheck = full ? state.Precheck : null;
@@ -100,19 +108,32 @@ public static class ProofCertificateSettlement
                 return Decision.Refuse(step!, [.. deciding, step!]);
         }
 
-        // Compare's rejection stands without Kernel, and over a dispute of Kernel or of the fast stage.
-        if (Rejected(compare))
+        // Compare's rejection stands without Kernel, and over a dispute of Kernel or of the fast stage;
+        // Lean's kernel rejecting what nanoda accepted is the kernels' disagreement, not a rejection.
+        var kernelsDisagree = LeanAloneRejects(compare, kernel);
+        if (Rejected(compare) && !kernelsDisagree)
             return Decision.Answer(compare!.Outcome, [.. deciding, .. Present(precheck, compare)]);
 
-        if (Disputed(fast) || Disputed(compare) || Disputed(kernel))
+        if (Disputed(fast) || Disputed(compare) || Disputed(kernel) || (!full && Disputed(check)))
             return Decision.Dispute(deciding);
+
+        if (kernelsDisagree)
+            return Decision.Undetermined([.. deciding, .. Present(precheck, compare, kernel)]);
 
         if (Accepted(compare) && Rejected(kernel))
             return Decision.Answer(kernel!.Outcome, [.. deciding, .. Present(precheck, compare, kernel)]);
 
         var all = new List<ProofStepData>([.. deciding, .. Present(fast, precheck, compare, kernel)]);
         if (!full)
-            return Answered(fast) ? Decision.Answer(fast!.Outcome, all) : Decision.Undetermined(all);
+        {
+            // The fast stage accepts only with the statement check's pass: replayed modules say nothing of
+            // the statement. The check is a required step of such a run, and its copies count.
+            List<ProofStepData> fastOnly = [.. all, .. Present(check)];
+            if (!Answered(fast) || (Accepted(fast) && !Accepted(check)))
+                return Decision.Undetermined(fastOnly);
+
+            return Decision.Answer(fast!.Outcome, fastOnly);
+        }
 
         // The full stage needs Compare's answer: a kernel's verdict never stands alone.
         if (!Accepted(compare))
@@ -140,7 +161,9 @@ public static class ProofCertificateSettlement
         if (state.Binding != ProofRunWords.BOUND)
             reasons.Add(ProofRunWords.UNBOUND);
 
-        if (!full && decision.Answered)
+        // A fast-only run's answer is the fast stage's; a refusal of the statement check ended the run
+        // before it and needs no kernel.
+        if (!full && decision.Answered && !Rejected(StatementCheck(state)))
             reasons.Add(ProofRunWords.FAST_ONLY);
 
         if (accepted && full && FastRequired(state) && !Accepted(state.Fast))
@@ -166,7 +189,9 @@ public static class ProofCertificateSettlement
         var ran = Ran(state);
         var alarms = new HashSet<string>(StringComparer.Ordinal);
 
-        if (Disputed(state.Form == ProofRunWords.COMPILED ? state.ExportCompiled : null) || Disputed(fast) || Disputed(compare) || Disputed(kernel))
+        var check = StatementCheck(state);
+        if (Disputed(state.Form == ProofRunWords.COMPILED ? state.ExportCompiled : null) || Disputed(fast) || Disputed(compare) || Disputed(kernel)
+            || (CheckRequired(state) && Disputed(check)))
             alarms.Add(ProofRunWords.DISPUTED);
 
         if ((Accepted(compare) && Rejected(kernel)) || (Rejected(compare) && compare!.Outcome == ProofResultWords.KERNEL_REJECTED && Accepted(kernel)))
@@ -194,6 +219,12 @@ public static class ProofCertificateSettlement
         if (state.Binding != ProofRunWords.BOUND)
             alarms.Add(ProofRunWords.NOT_BOUND);
 
+        // The check without a kernel and compare are one function on the same bytes: they cannot settle
+        // differently, nor can copies that made the same export disagree on the check, without a fault or a lie.
+        if (check is not null && (!string.IsNullOrEmpty(check.Dispute)
+                                  || (Accepted(check) && Answered(compare) && compare!.Outcome is ProofResultWords.STATEMENT_MISMATCH or ProofResultWords.AXIOMS_REFUSED)))
+            alarms.Add(ProofRunWords.STATEMENT_CHECKS_DISAGREE);
+
         return [.. ProofRunWords.ALARMS.Where(alarms.Contains)];
     }
 
@@ -207,10 +238,23 @@ public static class ProofCertificateSettlement
         return FastRequired(state) && state.Fast is not null;
     }
 
+    private static string FastOutcome(ProofCertificateStateData state)
+    {
+        var fast = state.Fast;
+        if (!Answered(fast))
+            return ProofResultWords.UNDETERMINED;
+
+        // A fast-only run's acceptance needs the statement check's pass.
+        return Accepted(fast) && !FullRequired(state) && !Accepted(StatementCheck(state)) ? ProofResultWords.UNDETERMINED : fast!.Outcome;
+    }
+
     private static string FullOutcome(ProofCertificateStateData state)
     {
         var compare = state.Compare;
         var kernel = state.Kernel;
+        if (LeanAloneRejects(compare, kernel))
+            return ProofResultWords.UNDETERMINED;
+
         if (Rejected(compare))
             return compare!.Outcome;
 
@@ -230,7 +274,15 @@ public static class ProofCertificateSettlement
 
     private static string StatementIntegrity(ProofCertificateStateData state)
     {
-        var compare = FullRequired(state) ? state.Compare : null;
+        // The statement check decides when its refusal ended the job, or in a fast-only run.
+        var check = StatementCheck(state);
+        if (CheckDecides(state))
+            return check!.Outcome == ProofResultWords.STATEMENT_MISMATCH ? ProofRunWords.MISMATCH : ProofRunWords.MATCHED;
+
+        if (!FullRequired(state))
+            return ProofRunWords.NOT_CHECKED;
+
+        var compare = state.Compare;
         if (!Answered(compare))
             return ProofRunWords.NOT_CHECKED;
 
@@ -239,22 +291,26 @@ public static class ProofCertificateSettlement
 
     private static string AxiomIntegrity(ProofCertificateStateData state)
     {
-        var compare = FullRequired(state) ? state.Compare : null;
-        if (!Answered(compare))
+        var deciding = CheckDecides(state) ? StatementCheck(state) : FullRequired(state) ? state.Compare : null;
+        if (!Answered(deciding))
             return ProofRunWords.NOT_CHECKED;
 
         // The comparator checks the statement before it audits the axioms: a mismatch leaves the
         // audit unrun.
-        return compare!.Outcome switch
+        return deciding!.Outcome switch
         {
             ProofResultWords.AXIOMS_REFUSED => ProofRunWords.REFUSED,
             ProofResultWords.STATEMENT_MISMATCH => ProofRunWords.NOT_CHECKED,
-            _ => ProofAxioms.AreStandard(compare.Axioms ?? []) ? ProofRunWords.STANDARD : ProofRunWords.EXTENDED
+            _ => ProofAxioms.AreStandard(deciding.Axioms ?? []) ? ProofRunWords.STANDARD : ProofRunWords.EXTENDED
         };
     }
 
     private static string KernelVerification(ProofCertificateStateData state)
     {
+        // A refusal of the statement check ends the job before any kernel.
+        if (Rejected(StatementCheck(state)))
+            return ProofRunWords.NOT_CHECKED;
+
         if (!FullRequired(state))
         {
             var fast = FastRequired(state) ? state.Fast : null;

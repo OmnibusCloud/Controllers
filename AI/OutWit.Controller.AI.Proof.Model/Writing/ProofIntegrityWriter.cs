@@ -75,9 +75,10 @@ public static class ProofIntegrityWriter
 
         var settlement = ProofCertificateSettlement.Settle(state);
         // The steps that settle on copies (the host's caps do not), and of them the verifications a
-        // node runs as a package of its own (the pre-check runs inside compare and kernel).
+        // node runs as a package of its own (the pre-check runs inside compare and kernel, the
+        // statement check inside the compiled form's export).
         var settling = Ran(state).Where(step => step.Step != ProofRunRefusals.CAPS).ToList();
-        var steps = settling.Where(step => step.Step != ProofRunRefusals.PRECHECK).ToList();
+        var steps = settling.Where(step => step.Step is not (ProofRunRefusals.PRECHECK or ProofRunWords.STATEMENT_CHECK)).ToList();
         var outcomes = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var step in settling.Where(step => step.Dispute.Length > 0))
             outcomes[step.Dispute] = outcomes.GetValueOrDefault(step.Dispute) + 1;

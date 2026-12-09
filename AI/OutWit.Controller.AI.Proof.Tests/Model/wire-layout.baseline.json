@@ -199,7 +199,8 @@
       "8: Caps: ProofStepData? = null",
       "9: Precheck: ProofStepData? = null",
       "10: Compare: ProofStepData? = null",
-      "11: Kernel: ProofStepData? = null"
+      "11: Kernel: ProofStepData? = null",
+      "12: StatementCheck: ProofStepData? = null"
     ],
     "ProofCertificateStatementCheckData": [
       "0: Outcome: String? = null",

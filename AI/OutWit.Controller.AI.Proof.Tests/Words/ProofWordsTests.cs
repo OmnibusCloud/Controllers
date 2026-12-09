@@ -76,7 +76,8 @@ public sealed class ProofWordsTests
         yield return List("cap_state", ProofRunWords.CAP_STATES, "resolved", "pending_artifacts");
         yield return List("duplicates_skipped_reason", ProofRunWords.DUPLICATES_SKIPPED_REASONS, "entries_over_limit", "table_full", "probe_limit");
         yield return List("alarms", ProofRunWords.ALARMS, "lies", "disputed", "kernels_disagree", "stages_disagree", "profile_disagree", "challenge_export_disagree",
-            "cap_on_passed_export", "machines_below_two", "not_bound", "accepted_confirmation_refused", "counts_mismatch");
+            "cap_on_passed_export", "machines_below_two", "not_bound", "accepted_confirmation_refused", "counts_mismatch",
+            "statement_checks_disagree");
         yield return List("degree_reason", ProofResultWords.DEGREE_REASONS, "cores", "cap", "memory", "commit", "no_memory");
     }
 

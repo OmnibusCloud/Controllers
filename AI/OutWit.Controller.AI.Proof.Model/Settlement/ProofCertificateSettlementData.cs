@@ -41,7 +41,8 @@ public sealed class ProofCertificateSettlementData : ModelBase
                && KernelScope.Is(other.KernelScope)
                && ExecutionIntegrity.Is(other.ExecutionIntegrity)
                && Binding.Is(other.Binding)
-               && Disputes.Is(other.Disputes);
+               && Disputes.Is(other.Disputes)
+               && CheckedBy.Is(other.CheckedBy);
     }
 
     /// <summary>Deep copy.</summary>
@@ -67,7 +68,8 @@ public sealed class ProofCertificateSettlementData : ModelBase
             KernelScope = KernelScope,
             ExecutionIntegrity = ExecutionIntegrity,
             Binding = Binding,
-            Disputes = Disputes
+            Disputes = Disputes,
+            CheckedBy = CheckedBy
         };
     }
 
@@ -147,6 +149,12 @@ public sealed class ProofCertificateSettlementData : ModelBase
     /// <summary>The steps that went to a dispute round.</summary>
     [ToString]
     public int Disputes { get; set; }
+
+    /// <summary>
+    /// <c>statement_integrity.checked_by</c>: <c>compare</c>, or <c>statement_check</c> when the compiled
+    /// form's check without a kernel decided the statement; null when it is <c>not_checked</c>.
+    /// </summary>
+    public string? CheckedBy { get; set; }
 
     #endregion
 }
