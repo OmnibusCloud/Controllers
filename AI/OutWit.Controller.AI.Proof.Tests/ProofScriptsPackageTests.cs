@@ -37,7 +37,7 @@ public sealed class ProofScriptsPackageTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(scripts, Is.EqualTo(new[] { "ProofPreflight.wit", "ProofPrepareProfile.wit", "ProofRun.wit", "ProofRuntimeDiagnostics.wit" }));
+            Assert.That(scripts, Is.EqualTo(new[] { "ProofPreflight.wit", "ProofPrepareProfile.wit", "ProofReplay.wit", "ProofReplayPreflight.wit", "ProofRun.wit", "ProofRuntimeDiagnostics.wit" }));
             Assert.That(text, Does.Contain("<None Include=\"..\\OutWit.Controller.AI.Proof\\Scripts\\*.wit\""));
             Assert.That(text, Does.Contain("PackagePath=\"content/scripts/\""));
             Assert.That(File.Exists(Path.Combine(ProofTestPaths.SolutionRoot(), TARGETS)), Is.True, "what puts the scripts into a consumer's output");

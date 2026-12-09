@@ -53,7 +53,8 @@ internal sealed class WitActivityAdapterProofMakeProfile : WitActivityAdapterFun
         try
         {
             using var folder = new ProofWorkFolder(Services, WORK_LABEL);
-            made = await new ProofProfileMakeTask(ProofNode.Of(Services, Logger), BlobService, Logger).RunAsync(request, folder.Path, progress, ProcessingManager.CancellationToken(status.JobId))
+            var node = ProofNode.Of(Services, Logger);
+            made = await new ProofProfileMakeTask(node, BlobService, Logger, node.Releases).RunAsync(request, folder.Path, progress, ProcessingManager.CancellationToken(status.JobId))
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

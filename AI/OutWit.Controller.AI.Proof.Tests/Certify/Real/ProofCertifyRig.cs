@@ -10,6 +10,7 @@ using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Compiled.Real;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 using OutWit.Controller.AI.Proof.Tests.Node;
+using OutWit.Controller.AI.Proof.Tests.Profile;
 using OutWit.Controller.AI.Proof.Tests.Replay.Real;
 using OutWit.Engine.Interfaces;
 
@@ -35,6 +36,9 @@ internal sealed class ProofCertifyRig : IDisposable
     /// <summary>The doctored set through the whole script: on Linux.</summary>
     public const string DOCTORED = "LeanCertifyDoctored";
 
+    /// <summary>The pre-check's axioms beside the statement check's, on the projects and their doctored copies: on Linux.</summary>
+    public const string AXIOMS = "LeanCertifyAxioms";
+
     /// <summary>The variable that names the engine's folder: its blobs and its temp storage, where the node's store lies.</summary>
     public const string ROOT_VARIABLE = "PROOF_CERTIFY_ROOT";
 
@@ -51,6 +55,12 @@ internal sealed class ProofCertifyRig : IDisposable
 
     #endregion
 
+    #region Fields
+
+    private readonly ProofProfileServer? m_releases;
+
+    #endregion
+
     #region Constructors
 
     private ProofCertifyRig(string root, string challenges, string output)
@@ -61,10 +71,20 @@ internal sealed class ProofCertifyRig : IDisposable
 
         // A runner below what a node's admission takes a process of a library on (a 7 GB macOS runner) is let run one
         // at a time, as the tests of the compiled form let it.
+        // GitHub's description of a release, as the workflow asked for it with its own token (GitHub answers 403 to the
+        // unauthenticated asks of a runner's shared address once their hourly bound is spent), served to the nodes that
+        // make a profile; the node still holds the archive it fetches to the digest the description states.
+        string? releases = null;
+        if (Environment.GetEnvironmentVariable(ProofProfileMakeRealTests.RELEASE_VARIABLE) is { Length: > 0 } described && File.Exists(described))
+        {
+            m_releases = new ProofProfileServer();
+            releases = m_releases.Serve("release.json", new ProofProfileServerFile(described));
+        }
+
         var machine = ProofDegreeMachine.Current();
         var settings = ProofDegree.Of(machine).Degree > 0
-            ? new ProofNodeSettings()
-            : new ProofNodeSettings { Admission = new ProofDegreeFake(ProofDegreeFake.Mac(cores: machine.Cores, total: 16, available: 15)).Admission() };
+            ? new ProofNodeSettings { Releases = releases }
+            : new ProofNodeSettings { Admission = new ProofDegreeFake(ProofDegreeFake.Mac(cores: machine.Cores, total: 16, available: 15)).Admission(), Releases = releases };
         ProofNode.Give(settings);
         Engine = new ProofEngineRig(root, NODES);
     }
@@ -207,6 +227,7 @@ internal sealed class ProofCertifyRig : IDisposable
     public void Dispose()
     {
         Engine.Dispose();
+        m_releases?.Dispose();
     }
 
     #endregion
