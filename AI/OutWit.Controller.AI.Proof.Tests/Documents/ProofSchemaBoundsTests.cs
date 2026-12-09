@@ -33,7 +33,7 @@ public sealed class ProofSchemaBoundsTests
     [TestCase("proof-certificate.schema.json", "properties.claim.properties.challenge.properties.modules.items.properties.text.maxLength", ProofLangLimits.MODULE_BYTES)]
     [TestCase("proof-certificate.schema.json", "properties.claim.properties.challenge.properties.thread_stack_kb.maximum", ProofInputLimits.THREAD_STACK_KB)]
     [TestCase("proof-certificate.schema.json", "properties.claim.properties.permitted_axioms.maxItems", ProofAxiomPolicyRules.MAX_AXIOMS)]
-    [TestCase("proof-certificate.schema.json", "$defs.challenge_options.properties.maxHeartbeats.maximum", ProofInputLimits.CHALLENGE_MAX_HEARTBEATS)]
+    [TestCase("proof-certificate.schema.json", "$defs.challenge_options.properties.maxHeartbeats.maximum", ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING)]
     [TestCase("proof-certificate.schema.json", "$defs.verification.properties.ending.properties.message.maxLength", ProofResultWords.MAX_MESSAGE_CHARACTERS)]
     [TestCase("proof-certificate.schema.json", "properties.refusal.properties.message.maxLength", ProofResultWords.MAX_MESSAGE_CHARACTERS)]
     [TestCase("proof-certificate.schema.json", "$defs.statement_check.properties.message.maxLength", ProofResultWords.MAX_MESSAGE_CHARACTERS)]
@@ -63,7 +63,7 @@ public sealed class ProofSchemaBoundsTests
     [TestCase("proof-challenge.schema.json", "properties.modules.items.properties.text.maxLength", ProofLangLimits.MODULE_BYTES)]
     [TestCase("proof-challenge.schema.json", "properties.theorems.maxItems", ProofExportLimits.THEOREMS)]
     [TestCase("proof-challenge.schema.json", "properties.thread_stack_kb.maximum", ProofInputLimits.THREAD_STACK_KB)]
-    [TestCase("proof-challenge.schema.json", "properties.options.properties.maxHeartbeats.maximum", ProofInputLimits.CHALLENGE_MAX_HEARTBEATS)]
+    [TestCase("proof-challenge.schema.json", "properties.options.properties.maxHeartbeats.maximum", ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING)]
     public void ABoundOfASchemaIsTheModelsConstantTest(string file, string path, long bound)
     {
         Assert.That(At(Schema(file), path).GetInt64(), Is.EqualTo(bound));

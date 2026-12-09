@@ -27,6 +27,8 @@ internal static class ProofChallengeModules
     public const string UNDECLARED = "A main theorem of the challenge is declared by none of its modules with `sorry`.";
 
     private const string IMPORT = "import";
+    private const string MODULE = "module";
+    private const string PUBLIC = "public";
 
     #endregion
 
@@ -75,18 +77,27 @@ internal static class ProofChallengeModules
     }
 
     /// <summary>
-    /// The modules a text's header imports, read as Lean reads a header: blanks and comments (a line's <c>--</c>, a
-    /// nested <c>/- -/</c>) between <c>import</c> lines, each line one name; the reading ends at the first other word.
+    /// The modules a text's header imports, read as Lean reads a header (<c>Lean.Parser.Module.header</c>): blanks and
+    /// comments (a line's <c>--</c>, a nested <c>/- -/</c>) between its words; at most <c>module</c> first; then
+    /// <c>import</c> lines, each with at most <c>public</c> before it and one name behind it. The reading ends at the
+    /// first other word, a <c>meta import</c> among them; of an <c>import all</c> it takes the word <c>all</c>. The rules
+    /// refuse both.
     /// </summary>
     /// <param name="text">The module's text.</param>
     /// <returns>The names, in their order.</returns>
     public static IReadOnlyList<string> HeaderImports(string text)
     {
         var names = new List<string>();
-        var at = 0;
+        var at = SkipBlanks(text, 0);
+        if (at >= 0 && IsWord(text, at, MODULE))
+            at += MODULE.Length;
+
         while (true)
         {
             at = SkipBlanks(text, at);
+            if (at >= 0 && IsWord(text, at, PUBLIC))
+                at = SkipBlanks(text, at + PUBLIC.Length);
+
             if (at < 0 || !IsWord(text, at, IMPORT))
                 return names;
 
@@ -105,6 +116,30 @@ internal static class ProofChallengeModules
             names.Add(text[start..end]);
             at = end;
         }
+    }
+
+    /// <summary>
+    /// Whether a module's text is a file of Lean's module system: its first word, behind blanks and comments, is
+    /// <c>module</c>, as Lean reads a header. Lean then elaborates it as a module and writes it in the module system's parts.
+    /// </summary>
+    /// <param name="text">The module's text.</param>
+    /// <returns>True when it is.</returns>
+    public static bool IsModuleSystem(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var at = SkipBlanks(text, 0);
+        return at >= 0 && IsWord(text, at, MODULE);
+    }
+
+    /// <summary>Whether any module of a challenge defines notation of its own, by the rules' reading of it.</summary>
+    /// <param name="modules">The modules, which passed the rules (<see cref="Check"/>).</param>
+    /// <returns>True when one does: the certificate then tells its reader to read the statements with that notation.</returns>
+    public static bool DefinesNotation(IReadOnlyList<ProofChallengeModuleData> modules)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+
+        return modules.Any(module => ProofLangSanitizer.Module(module.Text, HeaderImports(module.Text)) is { Value.DefinesNotation: true });
     }
 
     /// <summary>The file a module's text is written to, below its folder: its name's parts as folders, as Lean finds a module.</summary>

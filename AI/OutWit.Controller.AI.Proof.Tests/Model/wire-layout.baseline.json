@@ -200,7 +200,8 @@
       "9: Precheck: ProofStepData? = null",
       "10: Compare: ProofStepData? = null",
       "11: Kernel: ProofStepData? = null",
-      "12: StatementCheck: ProofStepData? = null"
+      "12: StatementCheck: ProofStepData? = null",
+      "13: DefinesNotation: Boolean = false"
     ],
     "ProofCertificateStatementCheckData": [
       "0: Outcome: String? = null",

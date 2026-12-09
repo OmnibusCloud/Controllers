@@ -177,7 +177,7 @@ public sealed class ProofSchemaWordsTests
         {
             Assert.That(sentences, Is.EqualTo(new[]
             {
-                ProofSentences.DECLARED, ProofSentences.COPIES_SHORT, ProofSentences.UNBOUND, ProofSentences.FAST_ONLY, ProofSentences.NATIVE, ProofSentences.KERNELS_DISAGREE,
+                ProofSentences.DECLARED, ProofSentences.NOTATION, ProofSentences.COPIES_SHORT, ProofSentences.UNBOUND, ProofSentences.FAST_ONLY, ProofSentences.NATIVE, ProofSentences.KERNELS_DISAGREE,
                 ProofSentences.FAST_INCOMPLETE, ProofSentences.STAGES_DISAGREE, ProofSentences.STAGES_DISAGREE_REJECTED
             }));
 

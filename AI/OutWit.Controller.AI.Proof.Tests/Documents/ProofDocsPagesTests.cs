@@ -151,7 +151,7 @@ public sealed class ProofDocsPagesTests
             ["A compiled form"] = $"{Number(ProofInputLimits.COMPILED_MODULES)} modules, {ProofInputLimits.COMPILED_BYTES >> 30} GiB",
             ["A replay's challenge"] = $"{ProofInputLimits.CHALLENGE_MODULES} modules of {ProofLangLimits.MODULE_BYTES / 1024} KiB each",
             ["A replay's main theorems"] = $"{ProofExportLimits.THEOREMS}, each name {Number(ProofExportLimits.THEOREM_NAME_BYTES)} bytes",
-            ["A challenge's `maxHeartbeats`"] = Number(ProofInputLimits.CHALLENGE_MAX_HEARTBEATS),
+            ["A challenge's `maxHeartbeats`"] = Number(ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING),
             ["A challenge's thread stack"] = $"{Number(ProofInputLimits.THREAD_STACK_KB)} KB"
         }));
     }

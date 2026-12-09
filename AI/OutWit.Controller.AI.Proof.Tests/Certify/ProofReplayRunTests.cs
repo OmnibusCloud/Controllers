@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Writing;
 using OutWit.Controller.AI.Proof.Replay;
 
 namespace OutWit.Controller.AI.Proof.Tests.Certify;
@@ -65,9 +66,33 @@ public sealed class ProofReplayRunTests
         });
     }
 
+    [Test]
+    public async Task AChallengeThatDefinesNotationIsCertifiedWithTheSentenceThatSaysSoTest()
+    {
+        const string text = "module\n\npublic import Mathlib\n\n@[expose] public section\n\nnotation3 \"dist_{\" x \"}\" => x\n\ntheorem sum_true : dist_{True} := sorry\n";
+        using var notation = new ProofReplayDrive();
+        await notation.RunAsync(await notation.SubmitAsync(change: (_, challenge) =>
+            challenge["modules"] = new[] { new Dictionary<string, object?> { ["name"] = "Sample.Challenge", ["text"] = text } }));
+        using var plain = new ProofReplayDrive();
+        await plain.RunAsync(await plain.SubmitAsync());
+
+        var defines = Messages(await Certified(notation));
+        var reads = Messages(await Certified(plain));
+        Assert.Multiple(() =>
+        {
+            Assert.That(defines.Take(2), Is.EqualTo(new[] { ProofSentences.DECLARED, ProofSentences.NOTATION }), "directly behind the declared source");
+            Assert.That(reads, Does.Not.Contain(ProofSentences.NOTATION), "a challenge without notation of its own");
+        });
+    }
+
     #endregion
 
     #region Tools
+
+    private static List<string?> Messages(JsonElement certificate)
+    {
+        return [.. certificate.GetProperty("messages").EnumerateArray().Select(message => message.GetString())];
+    }
 
     /// <summary>The certificate of a drive's run, every document held to its schema and to the others.</summary>
     internal static async Task<JsonElement> Certified(ProofReplayDrive drive)

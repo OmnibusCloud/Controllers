@@ -22,7 +22,7 @@ internal static class ProofLangCorpusWords
     [
         "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab", "eval%", "elab", "elab_rules", "macro", "macro_rules", "syntax", "notation", "infix", "infixl", "infixr",
         "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", "import", "html%", "include_str", "bv_decide", "bv_decide?", "bv_check",
-        "idbg", "jsx%"
+        "idbg", "jsx%", "by_elabq", "run_tacq"
     ];
 
     private const string TACTICS = "theorem foo (n : Nat) : n + 0 = n := by\n  simp\n  ";

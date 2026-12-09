@@ -38,5 +38,11 @@ internal sealed class ProofChallengeReplayResult
     /// <summary>The largest peak of any process tree; 0 when none was measured.</summary>
     public long PeakMemory { get; init; }
 
+    /// <summary>
+    /// The sandbox the programs ran in: <c>bwrap</c> when every program that ran was in our bubblewrap, <c>none</c>
+    /// otherwise (and when none ran).
+    /// </summary>
+    public string Sandbox { get; init; } = ProofResultWords.NONE;
+
     #endregion
 }

@@ -33,6 +33,7 @@ internal static class ProofLangOpenRules
     private const string PARENTHESES_OPEN = "A parenthesis of an entry is left open, or holds no name.";
     private const string PARENTHESIS_ALONE = "This parenthesis closes none.";
     private const string AFTER_PARENTHESES = "Nothing follows the names in parentheses.";
+    private const string RUNNER = "This namespace holds scoped syntax that runs code written in the text (Qq's `by_elabq` and `run_tacq`). An item may not open it.";
     private const string READER = "This namespace holds scoped syntax that reads text by rules of its own, which this check cannot follow. An item may not open it.";
     private const char DOT = '.';
 
@@ -173,6 +174,10 @@ internal static class ProofLangOpenRules
 
             if (ProofLangScopedReaders.IsReader(word.Split(DOT)))
                 return Refusal(word, ProofRefusalCodes.COMMAND_NOT_ALLOWED, READER);
+
+            // The assembler writes each entry as an `open` line before the solution: it would turn Qq's code-running syntax on.
+            if (ProofLangScopedRunners.IsRunner(word.Split(DOT)))
+                return Refusal(word, ProofRefusalCodes.COMMAND_NOT_ALLOWED, RUNNER);
         }
 
         return open >= 0 && !closed ? Refusal(PARENTHESIS_OPEN, ProofRefusalCodes.SYNTAX_ERROR, PARENTHESES_OPEN) : null;

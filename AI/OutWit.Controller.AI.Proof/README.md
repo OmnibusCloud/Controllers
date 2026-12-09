@@ -27,7 +27,7 @@ owner would let them run the team's own Lean code.
 | Activity | Given | Returns | A machine needs |
 |---|---|---|---|
 | `Proof.CheckBatch(package)` | a `ProofBatch` whose `Verification` is `check` or `recheck`: the reference to a blob of items, and the options | a `ProofResultBatch`: the reference to a blob of rows, one an item, in the package's order; the export of every accepted item a blob of its own, which its row names | 15,360 MiB of memory (what a machine sold as 16 GB reports) |
-| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key; or a `ProofChallengePackage` of a `replay`: the challenge's modules, its options and theorems, the revision, and the replay profile's document when the revision is not the `check` profile's | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own; or a `ProofChallengeExport`: the export, a blob of its own, its pre-check, the seconds and the peak | the same |
+| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key; or a `ProofChallengePackage` of a `replay`: the challenge's modules, its options and theorems, the revision, and the replay profile's document when the revision is not the `check` profile's | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own; or a `ProofChallengeExport`: the export, a blob of its own, its pre-check, the seconds, the peak and the sandbox its programs ran in | the same |
 | `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
 | `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own; or a `ProofProfileRef`: a replay profile's document by its blob | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
@@ -1031,9 +1031,11 @@ compiled form before any kernel, the unbound path, and the preflight's refusals;
 and to the validator. With Lean, the workflow `ai-proof-certify.yml` runs `ProofReplay` as it ships on three nodes in
 one process with the real Grid: a public project in the export form and in the compiled form with each `stages` on
 Linux, Windows and macOS; on Linux another revision, whose profile two nodes make and the host settles first: a small
-project of core Lean built on that revision's Lean is certified, and Carleson's own export ends `statement_mismatch`,
-held as a limit of the challenge's rules (a replay challenge is written without Lean's module system, so it imports
-Mathlib's modules whole, and Lean finds another instance for the complex numbers than the project's module does);
+project of core Lean built on that revision's Lean is certified, Carleson's export is certified against Carleson's own
+challenge file as the project wrote it (Lean's module system, its structures, classes, instances, attributes, options
+and notation, its three theorems: accepted, complete, two kernels; the certificate says the challenge defines notation
+of its own), and the same file with one definition changed ends `statement_mismatch`; on Linux every copy of a
+challenge's export ran its programs in our bubblewrap;
 and on Linux the doctored set (a statement replaced by `True`, another wording, a changed definition, an axiom outside the
 policy, `sorry`, the theorem removed, the export cut short, a proof only the kernel rejects) to the certificates the
 documents' contract gives, and the pre-check's `axioms_used` held equal to the statement check's on the projects and

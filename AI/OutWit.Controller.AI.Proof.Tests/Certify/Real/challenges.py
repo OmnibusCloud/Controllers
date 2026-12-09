@@ -3,15 +3,15 @@
 
     challenges.py <dest>
 
-Each is the job owner's trusted statement of a kit's main theorems, made from the kit's own challenge at its pinned
-commit (pins.env), held to its SHA-256 before anything is read of it:
+Each is the job owner's trusted statement of a kit's main theorems: the kit's own challenge file at its pinned commit
+(pins.env), held to its SHA-256 before anything is read of it, and submitted as the project wrote it, with the options
+the project elaborates it with:
 
-  pfr.json           PFR's six theorems: its challenge file with plain imports (Lean's module system, which a replay
-                     challenge does not take, dropped), in a module of the same name
-  pfr-wording.json   the same, one statement written another way (the same mathematics, another term)
-  carleson.json      Carleson's classical theorem with the definition it needs, both taken from its challenge file
-                     verbatim, Mathlib alone imported
-  probe.json         the small project of core Lean's main theorem, as Compiled/Real/probe.py states it
+  pfr.json                  PFR's six theorems: its challenge file verbatim, in a module of the same name
+  pfr-wording.json          the same, one statement written another way (the same mathematics, another term)
+  carleson.json             Carleson's three theorems: its challenge file verbatim, in a module of the same name
+  carleson-definition.json  the same, one definition the metric theorems read changed
+  probe.json                the small project of core Lean's main theorem, as Compiled/Real/probe.py states it
 """
 
 import hashlib
@@ -47,32 +47,34 @@ def fetch(key):
     return body.decode("utf-8")
 
 
-def plain(text):
-    """A file of Lean's module system with plain imports: `module` and `public section` dropped, `public import` an import."""
-    lines = []
-    for line in text.split("\n"):
-        if line.strip() in ("module", "public section"):
-            continue
-        lines.append("import " + line[len("public import "):] if line.startswith("public import ") else line)
+def options():
+    """The options the kits elaborate their files with, as the documents write them."""
+    values = {}
+    for pair in P["KIT_OPTIONS"].split(","):
+        name, value = pair.split("=", 1)
+        values[name] = {"true": True, "false": False}.get(value, int(value) if value.isdigit() else value)
+    return values
+
+
+def changed(text, key):
+    """The text with one definition changed: the line that starts as pinned, its ending replaced."""
+    start, old, new = P[f"{key}_DEFINITION_LINE"], P[f"{key}_DEFINITION_FROM"], P[f"{key}_DEFINITION_TO"]
+    lines = text.split("\n")
+    places = [place for place, line in enumerate(lines) if line.startswith(start)]
+    if len(places) != 1 or not lines[places[0]].endswith(old):
+        sys.exit(f"{key}: the challenge does not hold the one line to change")
+    lines[places[0]] = lines[places[0]][: -len(old)] + new
     return "\n".join(lines)
 
 
-def block(text, start, end):
-    """The lines of a file from the one that begins with `start` to the first after it that is `end`, both included."""
-    lines = text.split("\n")
-    first = next(place for place, line in enumerate(lines) if line.startswith(start))
-    last = next(place for place in range(first, len(lines)) if lines[place] == end)
-    return "\n".join(lines[first:last + 1])
-
-
-def document(module, text, theorems, options=None):
+def document(module, text, theorems, values=None):
     return {
         "schema": "proof-challenge/1",
         "source": "job_owner",
         "catalogue": None,
         "modules": [{"name": module, "text": text}],
         "theorems": theorems,
-        "options": options or {},
+        "options": values or {},
         "thread_stack_kb": None,
     }
 
@@ -86,33 +88,20 @@ def write(dest, name, value):
 def main():
     dest = sys.argv[1]
     os.makedirs(dest, exist_ok=True)
+    kit = options()
 
-    pfr = plain(fetch("PFR"))
+    pfr = fetch("PFR")
     theorems = ["Marton.pfr_conjecture", "Marton.pfr_conjecture_nine", "Marton.torsion_pfr_conjecture", "Marton.weak_pfr_int",
                 "Marton.homomorphism_pfr", "Marton.approx_hom_pfr"]
-    write(dest, "pfr.json", document(P["PFR_CHALLENGE_MODULE"], pfr, theorems))
+    write(dest, "pfr.json", document(P["PFR_CHALLENGE_MODULE"], pfr, theorems, kit))
     if P["PFR_WORDING_FROM"] not in pfr:
         sys.exit("PFR: the challenge does not hold the words to change")
-    write(dest, "pfr-wording.json", document(P["PFR_CHALLENGE_MODULE"], pfr.replace(P["PFR_WORDING_FROM"], P["PFR_WORDING_TO"], 1), theorems))
+    write(dest, "pfr-wording.json", document(P["PFR_CHALLENGE_MODULE"], pfr.replace(P["PFR_WORDING_FROM"], P["PFR_WORDING_TO"], 1), theorems, kit))
 
     carleson = fetch("CARLESON")
-    definition = block(carleson, "def partialFourierSum", "    fourierCoeffOn Real.two_pi_pos f n * fourier n (x : AddCircle (2 * π))")
-    theorem = block(carleson, "theorem classical_carleson_theorem", "  sorry")
-    text = "\n".join([
-        "import Mathlib.Analysis.Fourier.AddCircle",
-        "",
-        "open MeasureTheory Measure Metric Complex Set ENNReal",
-        "open scoped NNReal",
-        "open Real",
-        "",
-        "noncomputable " + definition,
-        "",
-        "open Filter Topology",
-        "",
-        theorem,
-        "",
-    ])
-    write(dest, "carleson.json", document(P["CARLESON_CHALLENGE_MODULE"], text, P["CARLESON_THEOREMS"].split(",")))
+    theorems = P["CARLESON_THEOREMS"].split(",")
+    write(dest, "carleson.json", document(P["CARLESON_CHALLENGE_MODULE"], carleson, theorems, kit))
+    write(dest, "carleson-definition.json", document(P["CARLESON_CHALLENGE_MODULE"], changed(carleson, "CARLESON"), theorems, kit))
 
     probe = f"theorem {P['PROBE_THEOREMS']} : {P['PROBE_STATEMENT']} := sorry\n"
     write(dest, "probe.json", document(P["PROBE_CHALLENGE_MODULE"], probe, P["PROBE_THEOREMS"].split(",")))

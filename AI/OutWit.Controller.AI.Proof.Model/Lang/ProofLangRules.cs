@@ -22,6 +22,7 @@ internal static class ProofLangRules
     private const string HASH_COMMAND = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none.";
     private const string WORD_REFUSED = "This word runs code while Lean reads the text, changes what later text means, or brings in what the text was not given. It is refused wherever it stands outside a comment and a string.";
     private const string ATTRIBUTE_REFUSED = "This attribute puts compiled code in place of a definition, or runs a definition when a module is loaded. It is refused in every list of attributes.";
+    private const string RUNNER_NAMESPACE = "This namespace holds scoped syntax that runs code written in the text (Qq's `by_elabq` and `run_tacq`). A module of a challenge may not open it.";
     private const string READER_NAMESPACE = "This namespace holds scoped syntax that reads text by rules of its own, which this check cannot follow. A text may not open it.";
 
     /// <summary>The words that stand among the names of an <c>open</c>.</summary>
@@ -31,6 +32,7 @@ internal static class ProofLangRules
     private static readonly string[] OPEN_SYMBOLS = ["(", ")", "\u2192", ","];
 
     private const string OPTION_REFUSED ="A text may set only the options of a short list, which change how a proof is looked for or what is warned about. This option is not on it.";
+    private const string OPTION_REFUSED_MODULE = "A module of a challenge may set only the options every text may set, a linter switched off (false; never linter.all), and the options a challenge is elaborated with to a value of their kind under the option's ceiling. This option or its value is not of them.";
     private const string STRING_BRACE = "A string holds a brace. Lean reads what follows a brace as code when the string is interpolated, and reads on as code when that code does not parse; the text alone does not say which. Write the string without a brace.";
     private const string COMMENT_GLUED = "A comment stands directly behind a symbol. Lean reads it as a comment only when no notation takes its first character for its own. Put a blank before the comment.";
     private const int COMMENT_SHOWN = 2;
@@ -44,14 +46,20 @@ internal static class ProofLangRules
     /// The first place where a text breaks one of the rules.
     /// </summary>
     /// <param name="text">The text as the lexer read it.</param>
-    /// <param name="imports">Whether the text may hold <c>import</c> (a module of a challenge may, as a command of its own).</param>
+    /// <param name="module">
+    /// Whether the text is a module of a <c>replay</c> challenge: it may hold <c>import</c>, <c>notation</c> and
+    /// <c>notation3</c> as commands of their own (the module's rules hold them), and set the options of a module
+    /// (<see cref="ProofLangModuleOptions"/>), holds none of the tokens of <see cref="ProofLangModuleTokens"/> and opens no namespace of <see cref="ProofLangScopedRunners"/>;
+    /// every other text, the options every text may set.
+    /// </param>
+    /// <param name="atoms">Where the strings start that are atoms of a notation's head, which the module's rules held: text, whatever they hold. Null: none.</param>
     /// <returns>The place and the rule; null when the text breaks none.</returns>
-    public static ProofLangFault? First(ProofLangText text, bool imports)
+    public static ProofLangFault? First(ProofLangText text, bool module, IReadOnlySet<int>? atoms = null)
     {
         var tokens = text.Tokens;
         var code = text.Code;
         var attributes = 0;
-        var unsure = Unsure(text);
+        var unsure = Unsure(text, atoms);
 
         for (var at = 0; at < code.Length; at++)
         {
@@ -61,6 +69,10 @@ internal static class ProofLangRules
 
             if (token.Kind == ProofLangTokenKind.HashWord)
                 return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, HASH_COMMAND);
+
+            // A module of a challenge holds no native evaluation, interpolated string or antiquotation.
+            if (module && ProofLangModuleTokens.Fault(text, at) is { } own)
+                return own;
 
             if (token.Kind == ProofLangTokenKind.Symbol)
             {
@@ -74,14 +86,14 @@ internal static class ProofLangRules
             if (attributes > 0 && text.IsIn(token, ProofLangWords.REFUSED_ATTRIBUTES))
                 return Fault(token, ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, ATTRIBUTE_REFUSED);
 
-            if (text.IsIn(token, ProofLangWords.REFUSED, out var length) && !(imports && text.IsWord(token, ProofLangWords.IMPORT)))
+            if (text.IsIn(token, ProofLangWords.REFUSED, out var length) && !(module && IsModuleCommand(text, token)))
                 return new ProofLangFault(token.Offset, length, token.Line, ProofRefusalCodes.COMMAND_NOT_ALLOWED, WORD_REFUSED);
 
-            if (text.IsWord(token, ProofLangWords.SET_OPTION) && Option(text, at) is { } option)
+            if (text.IsWord(token, ProofLangWords.SET_OPTION) && Option(text, at, module) is { } option)
                 return option;
 
             // The fault stands at a name behind the word: what the lexer is not sure of before it comes first.
-            if ((text.IsWord(token, ProofLangWords.OPEN) || text.IsWord(token, ProofLangWords.NAMESPACE)) && Opened(text, at) is { } opened)
+            if ((text.IsWord(token, ProofLangWords.OPEN) || text.IsWord(token, ProofLangWords.NAMESPACE)) && Opened(text, at, module) is { } opened)
                 return unsure != null && unsure.Value.Offset < opened.Offset ? unsure : opened;
         }
 
@@ -102,12 +114,12 @@ internal static class ProofLangRules
 
     #region Tools
 
-    /// <summary>The first stretch the lexer is not sure of: a comment among them, which no rule of words looks at.</summary>
-    private static ProofLangFault? Unsure(ProofLangText text)
+    /// <summary>The first stretch the lexer is not sure of, an atom of a notation's head aside: a comment among them, which no rule of words looks at.</summary>
+    private static ProofLangFault? Unsure(ProofLangText text, IReadOnlySet<int>? atoms)
     {
         foreach (var token in text.Tokens)
         {
-            if (!token.Unsure)
+            if (!token.Unsure || (atoms != null && token.Kind == ProofLangTokenKind.String && atoms.Contains(token.Offset)))
                 continue;
 
             var reason = token.Kind switch
@@ -149,14 +161,23 @@ internal static class ProofLangRules
     /// between guillemets, which Lean reads as the same name, is refused, so that one spelling
     /// of an option is the one that passes.
     /// </summary>
-    private static ProofLangFault? Option(ProofLangText text, int at)
+    private static ProofLangFault? Option(ProofLangText text, int at, bool module)
     {
         var word = text.CodeToken(at);
         if (at + 1 >= text.Code.Length || text.CodeToken(at + 1) is not { Kind: ProofLangTokenKind.Name } name)
-            return Fault(word, ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED);
+            return Fault(word, ProofRefusalCodes.OPTION_NOT_ALLOWED, module ? OPTION_REFUSED_MODULE : OPTION_REFUSED);
+
+        if (module)
+            return ProofLangModuleOptions.IsAllowed(text, at + 1) ? null : Fault(name, ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED_MODULE) with { Place = word.Offset };
 
         var lookup = ProofLangOptions.ALLOWED.GetAlternateLookup<ReadOnlySpan<char>>();
         return lookup.Contains(text.Span(name)) ? null : Fault(name, ProofRefusalCodes.OPTION_NOT_ALLOWED, OPTION_REFUSED) with { Place = word.Offset };
+    }
+
+    /// <summary>Whether a refused word is one a module of a challenge holds as a command of its own, which the module's rules hold: <c>import</c>, <c>notation</c>, <c>notation3</c>.</summary>
+    private static bool IsModuleCommand(ProofLangText text, ProofLangToken token)
+    {
+        return text.IsWord(token, ProofLangWords.IMPORT) || text.IsWord(token, ProofLangModuleWords.NOTATION) || text.IsWord(token, ProofLangModuleWords.NOTATION3);
     }
 
     /// <summary>
@@ -166,7 +187,7 @@ internal static class ProofLangRules
     /// word, or to a token that is no name, no parenthesis, no arrow and no comma; a
     /// <c>namespace</c> has one name.
     /// </summary>
-    private static ProofLangFault? Opened(ProofLangText text, int at)
+    private static ProofLangFault? Opened(ProofLangText text, int at, bool module)
     {
         var isNamespace = text.IsWord(text.CodeToken(at), ProofLangWords.NAMESPACE);
         for (var next = at + 1; next < text.Code.Length; next++)
@@ -189,6 +210,9 @@ internal static class ProofLangRules
 
             if (ProofLangScopedReaders.IsReader(text.Parts(token)))
                 return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, READER_NAMESPACE);
+
+            if (module && ProofLangScopedRunners.IsRunner(text.Parts(token)))
+                return Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, RUNNER_NAMESPACE);
 
             if (isNamespace)
                 return null;

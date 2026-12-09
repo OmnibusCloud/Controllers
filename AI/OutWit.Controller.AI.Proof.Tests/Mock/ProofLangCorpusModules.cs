@@ -38,28 +38,28 @@ internal static class ProofLangCorpusModules
         yield return Module("two modules behind one import", "import Mathlib Statements", syntax, 1, "Statements");
         yield return Module("an import without a module", "import\n" + THEOREM, syntax, 1, "import");
         yield return Module("an import inside a statement cuts the theorem short", "theorem a : (import Mathlib) := sorry", ProofRefusalCodes.CHALLENGE_INVALID, 1, "(");
-        yield return Module("a public import", "public import Mathlib", command, 1, "public");
-        yield return Module("the word that makes a file a module of the new kind: a word of the header, no command", "module\nimport Mathlib", syntax, 1, "module");
+        yield return Module("a public import outside the module system", "public import Mathlib", command, 1, "public");
+        yield return Module("the word that makes a file a module of the module system, then an import", "module\nimport Mathlib", ProofLangCase.ACCEPTED);
 
-        yield return Module("a definition with an attribute", "@[simp] def f : Nat := 1", attribute, 1, "@[");
-        yield return Module("a theorem with an attribute", "@[simp] " + THEOREM, attribute, 1, "@[");
-        yield return Module("an attribute on a definition inside a definition", "def f : Nat := g\nwhere\n  @[inline] g : Nat := 0", attribute, 3, "@[");
-        yield return Module("a private definition", "private def f : Nat := 1", command, 1, "private");
+        yield return Module("a definition with an attribute of the list", "@[simp] def f : Nat := 1", ProofLangCase.ACCEPTED);
+        yield return Module("a theorem with an attribute of the list", "@[simp] " + THEOREM, ProofLangCase.ACCEPTED);
+        yield return Module("an attribute of no list on a definition inside a definition", "def f : Nat := g\nwhere\n  @[inline] g : Nat := 0", attribute, 3, "inline");
+        yield return Module("a private definition", "private def f : Nat := 1", ProofLangCase.ACCEPTED);
         yield return Module("a noncomputable theorem", "noncomputable " + THEOREM, command, 1, "noncomputable");
-        yield return Module("a protected noncomputable definition", "protected noncomputable def f : Nat := 1", command, 1, "protected");
-        yield return Module("a namespace opened for one theorem", "open Nat in\n" + THEOREM, command, 1, "open");
-        yield return Module("an allowed option set for one definition", "set_option linter.unusedVariables false in\ndef f := 1", command, 1, "set_option");
-        yield return Module("an option nobody listed set for one definition", "set_option autoImplicit false in\ndef f := 1", ProofRefusalCodes.OPTION_NOT_ALLOWED, 1, "autoImplicit");
+        yield return Module("a protected noncomputable definition", "protected noncomputable def f : Nat := 1", ProofLangCase.ACCEPTED);
+        yield return Module("a namespace opened for one theorem", "open Nat in\n" + THEOREM, ProofLangCase.ACCEPTED);
+        yield return Module("an allowed option set for one definition", "set_option linter.unusedVariables false in\ndef f := 1", ProofLangCase.ACCEPTED);
+        yield return Module("an option nobody listed set for one definition", "set_option pp.all true in\ndef f := 1", ProofRefusalCodes.OPTION_NOT_ALLOWED, 1, "pp.all");
 
-        yield return Module("an instance", "instance : Inhabited Nat := \u27e80\u27e9", command, 1, "instance");
-        yield return Module("an abbreviation", "abbrev f : Nat := 1", command, 1, "abbrev");
-        yield return Module("a structure", "structure P where\n  x : Nat", command, 1, "structure");
-        yield return Module("an allowed option set by a command", "set_option linter.unusedVariables false", command, 1, "set_option");
-        yield return Module("an option nobody listed set by a command", "set_option autoImplicit false", ProofRefusalCodes.OPTION_NOT_ALLOWED, 1, "autoImplicit");
-        yield return Module("attributes set by a command", THEOREM + "\nattribute [simp] a", command, 2, "attribute");
+        yield return Module("an instance", "instance : Inhabited Nat := \u27e80\u27e9", ProofLangCase.ACCEPTED);
+        yield return Module("an abbreviation", "abbrev f : Nat := 1", ProofLangCase.ACCEPTED);
+        yield return Module("a structure", "structure P where\n  x : Nat", ProofLangCase.ACCEPTED);
+        yield return Module("an allowed option set by a command", "set_option linter.unusedVariables false", ProofLangCase.ACCEPTED);
+        yield return Module("an option nobody listed set by a command", "set_option pp.all true", ProofRefusalCodes.OPTION_NOT_ALLOWED, 1, "pp.all");
+        yield return Module("attributes of the list set by a command", THEOREM + "\nattribute [simp] a", ProofLangCase.ACCEPTED);
         yield return Module("an axiom", "axiom a : False", command, 1, "axiom");
         yield return Module("a command of a hash sign", THEOREM + "\n#print axioms a", command, 2, "#print");
-        yield return Module("a notation", "notation \"\u2135\" => Nat", command, 1, "notation");
+        yield return Module("a notation", "notation \"\u2135\" => Nat", ProofLangCase.ACCEPTED);
         yield return Module("an example", "example : True := trivial", command, 1, "example");
         yield return Module("a lemma", "lemma a : True := sorry", command, 1, "lemma");
 

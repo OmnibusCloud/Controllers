@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Model.Challenge;
+using OutWit.Controller.AI.Proof.Replay;
 
 namespace OutWit.Controller.AI.Proof.Challenge;
 
@@ -59,6 +60,19 @@ internal sealed class ProofChallengeReplayRequest
 
     /// <summary>The wall-clock cap of the whole copy, from when the request was made.</summary>
     public required TimeSpan WallCap { get; init; }
+
+    /// <summary>
+    /// What the machine puts around a program's tree, as its probe found it: on Linux the programs run in our bubblewrap
+    /// inside the user's systemd scope where it has them, as the compiled form's do. Null: as the process runner runs
+    /// them (Windows, macOS, a test).
+    /// </summary>
+    public ProofReplayMeans? Means { get; init; }
+
+    /// <summary>The program that elaborates a module in the place of the toolchain's <c>lean</c>, by its full path; empty: <c>lean</c> (a node). A test's stand-in.</summary>
+    public string Elaborator { get; init; } = "";
+
+    /// <summary>The arguments the program in <c>lean</c>'s place is started with, before <c>lean</c>'s own.</summary>
+    public IReadOnlyList<string> ElaboratorArguments { get; init; } = [];
 
     #endregion
 }

@@ -37,8 +37,18 @@ public static class ProofInputLimits
     /// <summary>The most modules of a <c>replay</c>'s challenge.</summary>
     public const int CHALLENGE_MODULES = 16;
 
-    /// <summary>The most heartbeats a challenge's options may give its elaboration.</summary>
-    public const long CHALLENGE_MAX_HEARTBEATS = 10_000_000;
+    /// <summary>
+    /// The most heartbeats (in thousands, as Lean counts them) a challenge's options, or a module's <c>set_option</c>,
+    /// may give its elaboration: 50 times Lean's default. Not the profile's budget of a <c>check</c> challenge
+    /// (<c>ProofLangHeader.CHALLENGE_MAX_HEARTBEATS</c>).
+    /// </summary>
+    public const long CHALLENGE_HEARTBEATS_CEILING = 10_000_000;
+
+    /// <summary>The most a module of a challenge may raise <c>maxRecDepth</c> to: Lean's default is 512, and Mathlib's own proofs set at most 8,000.</summary>
+    public const long CHALLENGE_REC_DEPTH_CEILING = 10_000;
+
+    /// <summary>The most a module of a challenge may raise <c>maxSynthPendingDepth</c> to: Lean's default is 1, and Mathlib builds with 3.</summary>
+    public const long CHALLENGE_SYNTH_PENDING_DEPTH_CEILING = 10;
 
     /// <summary>The most KB of Lean's thread stack a challenge may ask for.</summary>
     public const long THREAD_STACK_KB = 1_048_576;

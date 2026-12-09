@@ -49,7 +49,7 @@ public static class ProofLangSanitizer
             return new ProofLangResult<ProofLangChallenge>(refusal);
 
         var shape = ProofLangItemRules.Challenge(read, ProofLangSplitter.Split(read), out var name, out var headLength);
-        return First(read, ProofLangRules.First(read, imports: false), shape) is { } fault
+        return First(read, ProofLangRules.First(read, module: false), shape) is { } fault
             ? new ProofLangResult<ProofLangChallenge>(Refusal(read, fault))
             : new ProofLangResult<ProofLangChallenge>(new ProofLangChallenge(text, name, headLength));
     }
@@ -85,7 +85,7 @@ public static class ProofLangSanitizer
             return new ProofLangResult<ProofLangSolution>(refusal);
 
         var shape = ProofLangItemRules.Solution(read, ProofLangSplitter.Split(read), challenge, out var isDeclaration);
-        return First(read, ProofLangRules.First(read, imports: false), shape) is { } fault
+        return First(read, ProofLangRules.First(read, module: false), shape) is { } fault
             ? new ProofLangResult<ProofLangSolution>(Refusal(read, fault))
             : new ProofLangResult<ProofLangSolution>(new ProofLangSolution(challenge, text, isDeclaration));
     }
@@ -108,14 +108,15 @@ public static class ProofLangSanitizer
     }
 
     /// <summary>
-    /// Checks one module of a <c>replay</c> challenge: <c>import</c> lines first, each of a module
-    /// the caller allows, then only theorems that end with <c>sorry</c>, definitions, and the
-    /// commands that open and close scopes and name variables and universes.
+    /// Checks one module of a <c>replay</c> challenge, a project's own challenge file as the project wrote it: at most
+    /// <c>module</c> first (Lean's module system), then <c>import</c> lines, each of a module the caller allows, then only
+    /// the commands, modifiers, attributes, options and notations of the allow-list (<see cref="ProofLangModuleWords"/>),
+    /// every theorem ending with <c>sorry</c>.
     /// </summary>
     /// <param name="text">The module.</param>
     /// <param name="imports">The modules the text may import: the profile's and the challenge's earlier modules, by their full names.</param>
     /// <param name="limits">The size a text may have; null: the ceilings.</param>
-    /// <returns>The module as accepted, with the modules it imports and the full names of the theorems it declares; or the refusal.</returns>
+    /// <returns>The module as accepted, with the modules it imports, the full names of the theorems it declares, and whether it is of the module system and defines notation; or the refusal.</returns>
     /// <exception cref="ArgumentNullException">The text or the list of modules is null.</exception>
     public static ProofLangResult<ProofLangModule> Module(string text, IEnumerable<string> imports, ProofLangLimits? limits = null)
     {
@@ -125,12 +126,11 @@ public static class ProofLangSanitizer
         if (Read(text, (limits ?? ProofLangLimits.Default).MaxModuleBytes, out var read) is { } refusal)
             return new ProofLangResult<ProofLangModule>(refusal);
 
-        var imported = new List<string>();
-        var theorems = new List<string>();
-        var shape = ProofLangModuleRules.Check(read, ProofLangSplitter.Split(read), new HashSet<string>(imports, StringComparer.Ordinal), imported, theorems);
-        return First(read, ProofLangRules.First(read, imports: true), shape) is { } fault
+        var reading = new ProofLangModuleReading();
+        var shape = ProofLangModuleRules.Check(read, ProofLangSplitter.Split(read), new HashSet<string>(imports, StringComparer.Ordinal), reading);
+        return First(read, ProofLangRules.First(read, module: true, reading.Atoms), shape) is { } fault
             ? new ProofLangResult<ProofLangModule>(Refusal(read, fault))
-            : new ProofLangResult<ProofLangModule>(new ProofLangModule(text, imported, theorems));
+            : new ProofLangResult<ProofLangModule>(new ProofLangModule(text, reading.Imports, reading.Theorems, reading.IsModule, reading.DefinesNotation));
     }
 
     /// <summary>
