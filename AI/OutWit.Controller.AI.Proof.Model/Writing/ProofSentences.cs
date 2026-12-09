@@ -28,6 +28,12 @@ public static class ProofSentences
     /// </summary>
     public const string ONE_KERNEL = "Only Lean's kernel accepted the closure: the second kernel did not complete ({0}).";
 
+    /// <summary>
+    /// A verification no machine of the group could hold under its memory cap: every copy ended with the node's fault
+    /// <c>memory_insufficient</c>. The places hold the verification's word and its cap in GiB, to one decimal.
+    /// </summary>
+    public const string UNHELD = "No machine of the group could hold {0} under its memory cap of {1} GiB: it did not run.";
+
     /// <summary><c>copies_short</c>.</summary>
     public const string COPIES_SHORT = "A verification rests on one machine.";
 
@@ -86,6 +92,15 @@ public static class ProofSentences
     public static string OneKernel(string reason)
     {
         return string.Format(CultureInfo.InvariantCulture, ONE_KERNEL, reason);
+    }
+
+    /// <summary>The sentence of a verification no machine of the group could hold.</summary>
+    /// <param name="verification">The verification's word.</param>
+    /// <param name="bytes">Its memory cap, in bytes.</param>
+    /// <returns>The sentence, the cap in GiB to one decimal.</returns>
+    public static string Unheld(string verification, long bytes)
+    {
+        return string.Format(CultureInfo.InvariantCulture, UNHELD, verification, (bytes / (double)(1L << 30)).ToString("F1", CultureInfo.InvariantCulture));
     }
 
     /// <summary>The sentence of what the fast stage trusts.</summary>

@@ -54,15 +54,14 @@ public static class ProofCertificateDocument
         return certificate;
     }
 
-    /// <summary>A step of a reader's recipe as one line of a shell: every argument that is not plain is quoted.</summary>
+    /// <summary>A step of a reader's recipe as one line of a POSIX shell (<see cref="ProofCertificateCommand.Line"/>).</summary>
     /// <param name="step">The step.</param>
     /// <returns>The line.</returns>
     /// <exception cref="ArgumentNullException">There is no step.</exception>
+    /// <exception cref="ArgumentException">The step names a platform that is none of the three, or a variable whose name a shell does not take.</exception>
     public static string Command(ProofCertificateRecipeStepData step)
     {
-        ArgumentNullException.ThrowIfNull(step);
-
-        return string.Join(' ', new[] { step.Program }.Concat(step.Arguments ?? []).Select(Quoted));
+        return ProofCertificateCommand.Line(step);
     }
 
     #endregion
@@ -246,6 +245,14 @@ public static class ProofCertificateDocument
         if (reasons.Contains(ProofRunWords.ONE_KERNEL))
             messages.Add(ProofSentences.OneKernel(WhyNotKernel(state.Kernel)));
 
+        // A required verification no machine of the group could hold, in the pipeline's order.
+        foreach (var step in new[] { state.ProfilePinned ? null : state.Profile, state.ChallengeExport, state.ExportCompiled, Step(state, ProofResultWords.FAST),
+                     Step(state, ProofResultWords.COMPARE), Step(state, ProofResultWords.KERNEL) })
+        {
+            if (step is { Unheld: > 0 } && step.Execution == ProofResultWords.UNAVAILABLE)
+                messages.Add(ProofSentences.Unheld(step.Step, step.Unheld));
+        }
+
         if (reasons.Contains(ProofRunWords.COPIES_SHORT))
             messages.Add(ProofSentences.COPIES_SHORT);
 
@@ -293,15 +300,6 @@ public static class ProofCertificateDocument
             ProofResultWords.FAST => state.Form == ProofRunWords.COMPILED && state.Stages != ProofRunWords.FULL ? state.Fast : null,
             _ => null
         };
-    }
-
-    /// <summary>An argument as a shell reads it back: as it is when it is plain, else between single quotes.</summary>
-    private static string Quoted(string? argument)
-    {
-        if (!string.IsNullOrEmpty(argument) && argument.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or '/' or '=' or ':' or '@' or '+' or ','))
-            return argument;
-
-        return "'" + (argument ?? "").Replace("'", "'\\''", StringComparison.Ordinal) + "'";
     }
 
     #endregion

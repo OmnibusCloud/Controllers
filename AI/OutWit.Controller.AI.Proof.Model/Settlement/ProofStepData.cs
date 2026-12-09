@@ -41,7 +41,8 @@ public sealed partial class ProofStepData : ModelBase
                && CopiesAsked.Is(other.CopiesAsked)
                && CopiesCompleted.Is(other.CopiesCompleted)
                && MachinesAgreed.Is(other.MachinesAgreed)
-               && Axioms.Is(other.Axioms);
+               && Axioms.Is(other.Axioms)
+               && Unheld.Is(other.Unheld);
     }
 
     /// <summary>Deep copy.</summary>
@@ -59,7 +60,8 @@ public sealed partial class ProofStepData : ModelBase
             CopiesAsked = CopiesAsked,
             CopiesCompleted = CopiesCompleted,
             MachinesAgreed = MachinesAgreed,
-            Axioms = [.. Axioms]
+            Axioms = [.. Axioms],
+            Unheld = Unheld
         };
     }
 
@@ -128,6 +130,14 @@ public sealed partial class ProofStepData : ModelBase
     /// </summary>
     [MemoryPackOrder(9)]
     public List<string> Axioms { get; set; } = [];
+
+    /// <summary>
+    /// The memory cap, in bytes, that no machine of the group could hold the step under: every copy of it, in every round,
+    /// ended with the node's fault <c>memory_insufficient</c> and none ran; 0 otherwise.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(10)]
+    public long Unheld { get; set; }
 
     #endregion
 }

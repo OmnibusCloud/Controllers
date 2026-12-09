@@ -8,7 +8,8 @@ namespace OutWit.Controller.AI.Proof.Model.Writing;
 /// The rules <see cref="ProofDocumentsValidator.ReplayRun"/> holds a <c>replay</c>'s documents to:
 /// the report states the certificate; two kernels are claimed only when nanoda settled acceptance
 /// beside the comparator's; the alarms, the outcome and the messages agree with the stages and the
-/// kernels; the provenance names the certificate's profile and versions.
+/// kernels; the provenance names the certificate's profile and versions; the commands a reader runs are
+/// the lines derived from the recipe.
 /// </summary>
 internal static class ProofReplayRunRules
 {
@@ -96,6 +97,31 @@ internal static class ProofReplayRunRules
         Agree(found, alarms.Contains(ProofRunWords.KERNELS_DISAGREE), kernels, "integrity.alarms kernels_disagree", "the kernels settled opposite answers");
         Agree(found, Flag(integrity, "replay", "kernels_disagree") == true, kernels, "integrity.replay.kernels_disagree", "the kernels settled opposite answers");
         Agree(found, messages.Contains(ProofSentences.KERNELS_DISAGREE), kernels, "the certificate's sentence on the kernels", "the kernels settled opposite answers");
+
+        var leanAlone = compare == ProofResultWords.KERNEL_REJECTED && kernel == ProofResultWords.ACCEPTED;
+        Agree(found, Text(certificate, "dimensions", "kernel_verification", "result") == ProofRunWords.DISAGREE, leanAlone,
+            "certificate.dimensions.kernel_verification.result disagree", "Lean's kernel rejected what nanoda accepted");
+    }
+
+    /// <summary>The commands a reader runs are the lines derived from the recipe, one a step, in its order; none without a recipe.</summary>
+    public static void Recipe(List<ProofViolationData> found, JsonElement certificate)
+    {
+        var commands = Texts(certificate, "recheck", "commands");
+        var steps = Items(certificate, "recheck", "recipe");
+        if (commands.Count != steps.Count)
+        {
+            Add(found, RECIPE_COMMANDS, $"certificate.recheck.commands has {commands.Count} lines where its recipe has {steps.Count} steps");
+            return;
+        }
+
+        for (var index = 0; index < steps.Count; index++)
+        {
+            var line = ProofCertificateCommand.TryLine(ProofCertificateRecipeJson.Read(steps[index]));
+            if (line is null)
+                Add(found, RECIPE_COMMANDS, $"certificate.recheck.recipe[{index}] names a platform or a variable no line can be derived with");
+            else if (!string.Equals(line, commands[index], StringComparison.Ordinal))
+                Add(found, RECIPE_COMMANDS, $"certificate.recheck.commands[{index}] is not the line derived from recipe[{index}]");
+        }
     }
 
     /// <summary>The provenance names the certificate's profile and versions.</summary>

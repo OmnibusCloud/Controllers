@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Proof.Challenge;
+using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Settlement;
 
@@ -32,7 +33,7 @@ internal static class ProofReplayState
             ChallengeExport = One(ledger, ProofReplayStep.CHALLENGE, ProofResultWords.CHALLENGE_EXPORT),
             ExportCompiled = One(ledger, ProofReplayStep.EXPORT, ProofResultWords.EXPORT_COMPILED),
             StatementCheck = One(ledger, ProofReplayStep.EXPORT, ProofRunWords.STATEMENT_CHECK),
-            Fast = Fast(ProofReplayRulings.Of(ledger, ProofReplayStep.MODULES, ProofResultWords.FAST)),
+            Fast = Fast(ledger, ProofReplayRulings.Of(ledger, ProofReplayStep.MODULES, ProofResultWords.FAST)),
             Compare = One(ledger, ProofReplayStep.FULL, ProofResultWords.COMPARE),
             Kernel = One(ledger, ProofReplayStep.FULL, ProofResultWords.KERNEL),
             DefinesNotation = ProofChallengeModules.DefinesNotation(inputs.Challenge.Modules)
@@ -136,11 +137,13 @@ internal static class ProofReplayState
         if (verification == ProofRunWords.STATEMENT_CHECK && entry.Ruling.FirstCopies.Concat(entry.Ruling.AgainCopies ?? []).All(view => !view.IsAnswer && !view.RanAndFailed))
             return null;
 
-        return Step(entry, verification);
+        var data = Step(entry, verification);
+        data.Unheld = verification == ProofRunWords.STATEMENT_CHECK ? 0 : ProofReplayUnheld.Of(ledger, entries);
+        return data;
     }
 
     /// <summary>The fast stage from its batches: a refusal of the files, else a rejection, else a dispute that stands, else a batch without an answer, else every batch accepted.</summary>
-    private static ProofStepData? Fast(List<ProofReplayEntry> batches)
+    private static ProofStepData? Fast(ProofReplayLedger ledger, List<ProofReplayEntry> batches)
     {
         if (batches.Count == 0)
             return null;
@@ -165,7 +168,8 @@ internal static class ProofReplayState
                 : settled.Any(step => step.SettledBy == ProofRunWords.DISPUTE) ? ProofRunWords.DISPUTE : ProofRunWords.COPIES,
             CopiesAsked = steps.Sum(step => step.CopiesAsked),
             CopiesCompleted = steps.Sum(step => step.CopiesCompleted),
-            MachinesAgreed = settled.Count == 0 ? 0 : settled.Min(step => step.MachinesAgreed)
+            MachinesAgreed = settled.Count == 0 ? 0 : settled.Min(step => step.MachinesAgreed),
+            Unheld = ProofReplayUnheld.Of(ledger, batches)
         };
     }
 
@@ -224,18 +228,30 @@ internal static class ProofReplayState
                 if (refusal.Length == 0)
                     return (ProofResultWords.ACCEPTED, "");
 
-                // The files refused (a module the library holds, a file not listed, a link) are no certificate's code: the
-                // nearest is the files' own, load_error.
-                return (ProofResultWords.UNDETERMINED, ProofRunRefusals.PRECHECK_CODES.Contains(refusal, StringComparer.Ordinal) ? refusal : ProofRunRefusals.LOAD_ERROR);
+                return (ProofResultWords.UNDETERMINED, Files(refusal));
             case ProofRunWords.STATEMENT_CHECK:
                 return (copy.Export!.CheckOutcome == ProofRunWords.PASSED ? ProofResultWords.ACCEPTED : copy.Export.CheckOutcome!, "");
             case ProofResultWords.FAST:
-                return copy.Modules!.Refusal.Length > 0 ? (ProofResultWords.UNDETERMINED, ProofRunRefusals.LOAD_ERROR) : (copy.Modules.Outcome, "");
+                return copy.Modules!.Refusal.Length > 0 ? (ProofResultWords.UNDETERMINED, Files(copy.Modules.Refusal)) : (copy.Modules.Outcome, "");
             default:
                 var result = copy.Verification!;
                 var stated = Refusal(result);
                 return stated.Length > 0 ? (ProofResultWords.UNDETERMINED, stated) : (result.Outcome, "");
         }
+    }
+
+    /// <summary>
+    /// The refusal a certificate states for what a node said of the compiled files: a pre-check's code as it is; Lean failing
+    /// to load a file the node took, <c>load_error</c>; the archive the node refused before any program read it (a name, an
+    /// entry or a size outside the rules, a file not listed or of another digest, a module the library holds),
+    /// <c>compiled_invalid</c>.
+    /// </summary>
+    private static string Files(string refusal)
+    {
+        if (ProofRunRefusals.PRECHECK_CODES.Contains(refusal, StringComparer.Ordinal))
+            return refusal;
+
+        return refusal == ProofCompiledEndings.LOAD_ERROR ? ProofRunRefusals.LOAD_ERROR : ProofRunRefusals.COMPILED_INVALID;
     }
 
     /// <summary>The axioms a settled copy audited: the comparator's <c>usedAxioms</c> of a passed statement check, else the pre-check's.</summary>

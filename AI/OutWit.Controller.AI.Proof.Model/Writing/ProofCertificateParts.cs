@@ -174,7 +174,7 @@ internal static class ProofCertificateParts
         }
 
         writer.WriteEndArray();
-        WriteRecipe(writer, recheck.Recipe);
+        ProofCertificateRecipeJson.Write(writer, recheck.Recipe);
         ProofJsonOut.Texts(writer, "commands", recheck.Commands);
         writer.WriteString("artifacts", recheck.Artifacts);
         writer.WriteString("warning", recheck.Warning);
@@ -318,33 +318,6 @@ internal static class ProofCertificateParts
 
         ProofJsonOut.Counts(writer, "sandboxes", ProofResultWords.SANDBOXES, verification.Sandboxes);
         writer.WriteEndObject();
-    }
-
-    private static void WriteRecipe(Utf8JsonWriter writer, List<ProofCertificateRecipeStepData>? recipe)
-    {
-        if (recipe is null)
-        {
-            writer.WriteNull("recipe");
-            return;
-        }
-
-        writer.WriteStartArray("recipe");
-        foreach (var step in recipe)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("program", step.Program);
-            writer.WriteString("version", step.Version);
-            ProofJsonOut.Texts(writer, "arguments", step.Arguments);
-            ProofJsonOut.Texts(writer, "inputs", step.Inputs);
-            writer.WriteStartObject("resources");
-            writer.WriteNumber("threads", step.Threads);
-            writer.WriteNumber("memory_bytes", step.MemoryBytes);
-            writer.WriteNumber("wall_seconds", step.WallSeconds);
-            writer.WriteEndObject();
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
     }
 
     #endregion

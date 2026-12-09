@@ -60,8 +60,14 @@ public static class ProofRunRefusals
     /// <summary>The copies of the challenge's export made exports of different bytes, and three more did not settle it.</summary>
     public const string CHALLENGE_MISMATCH = "challenge_mismatch";
 
-    /// <summary>Lean cannot load a submitted compiled file.</summary>
+    /// <summary>Lean cannot load a submitted compiled file that the node took.</summary>
     public const string LOAD_ERROR = "load_error";
+
+    /// <summary>
+    /// The node refused the compiled form's archive before any program read it: a name, an entry or a size outside the
+    /// rules, a file the manifest does not list or of another digest, or a module the library already holds.
+    /// </summary>
+    public const string COMPILED_INVALID = "compiled_invalid";
 
     /// <summary>Where a refusal was found: the pre-check, on the nodes.</summary>
     public const string PRECHECK = "precheck";
@@ -123,7 +129,7 @@ public static class ProofRunRefusals
 
     /// <summary>The refusals a certificate states beside the pre-check's codes, in the contract's order.</summary>
     public static readonly IReadOnlyList<string> CERTIFICATE_CODES =
-        [EXPORT_SIZE_MISMATCH, EXPORT_DIGEST_MISMATCH, CAP_OVER_CEILING, PROFILE_UNAVAILABLE, CHALLENGE_ERROR, CHALLENGE_MISMATCH, LOAD_ERROR];
+        [EXPORT_SIZE_MISMATCH, EXPORT_DIGEST_MISMATCH, CAP_OVER_CEILING, PROFILE_UNAVAILABLE, CHALLENGE_ERROR, CHALLENGE_MISMATCH, COMPILED_INVALID, LOAD_ERROR];
 
     /// <summary>Where a certificate's refusal was found.</summary>
     public static readonly IReadOnlyList<string> PLACES = [PRECHECK, CAPS, PROFILE, CHALLENGE, FILES];
@@ -150,7 +156,7 @@ public static class ProofRunRefusals
             CAP_OVER_CEILING => CAPS,
             PROFILE_UNAVAILABLE => PROFILE,
             CHALLENGE_ERROR or CHALLENGE_MISMATCH => CHALLENGE,
-            LOAD_ERROR => FILES,
+            COMPILED_INVALID or LOAD_ERROR => FILES,
             _ when PRECHECK_CODES.Contains(code, StringComparer.Ordinal) => PRECHECK,
             _ => ""
         };

@@ -123,7 +123,10 @@ public static class ProofRunWords
     /// <summary>Re-check and expected agreement: the answers agree.</summary>
     public const string AGREE = "agree";
 
-    /// <summary>Re-check and expected agreement: the answers differ.</summary>
+    /// <summary>
+    /// Re-check and expected agreement: the answers differ. Kernel verification: Lean's kernel, inside <c>compare</c>,
+    /// rejected what nanoda accepted.
+    /// </summary>
     public const string DISAGREE = "disagree";
 
     /// <summary>Expected: the dataset's label says the item is not accepted.</summary>
@@ -292,7 +295,7 @@ public static class ProofRunWords
     public static readonly IReadOnlyList<string> AXIOM_INTEGRITIES = [STANDARD, EXTENDED, REFUSED, NOT_CHECKED];
 
     /// <summary>Kernel verification.</summary>
-    public static readonly IReadOnlyList<string> KERNEL_VERIFICATIONS = [TWO_KERNELS, ONE_KERNEL, REJECTED, NOT_CHECKED];
+    public static readonly IReadOnlyList<string> KERNEL_VERIFICATIONS = [TWO_KERNELS, ONE_KERNEL, REJECTED, DISAGREE, NOT_CHECKED];
 
     /// <summary>Kernel verification's scope.</summary>
     public static readonly IReadOnlyList<string> KERNEL_SCOPES = [CLOSURE, PROJECT];
