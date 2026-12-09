@@ -79,6 +79,12 @@ internal sealed class ProofNodeLean : IProofNodeLean
     }
 
     /// <inheritdoc />
+    public ProofChallengeReplayResult ReplayChallenge(ProofLeanSetup revision, ProofChallengeReplayRequest request, CancellationToken token)
+    {
+        return ProofChallengeReplay.Run(revision, request, m_admission, token);
+    }
+
+    /// <inheritdoc />
     public ProofConfirmResult Confirm(ProofLeanSetup setup, ProofConfirmRequest request, CancellationToken token)
     {
         return ProofConfirmRun.Run(setup, request, m_admission, token);

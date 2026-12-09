@@ -1,0 +1,428 @@
+name: AI Proof certify
+run-name: "AI Proof certify: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# The Proof controller's replay from end to end, with Lean itself: the script ProofReplay as the controller ships
+# it, run by the engine with nodes in this process and the real Grid, given a kit's manifest, challenge and project as
+# a lab gives them. The run's certificate, report, integrity document and provenance are held to their schemas and
+# to the documents' validator, and recorded with the run's seconds.
+#
+# The kits are those of the replay and compiled workflows, under the same keys: the exports PFR and Carleson make
+# (Replay/Real/kits.sh), the compiled projects PFR and the small project of core Lean with their doctored copies
+# (Compiled/Real/kits.py, probe.py). The challenges are made here from each project's own challenge file at its
+# pinned commit, held to its SHA-256 (Certify/Real/challenges.py). Nothing of a kit is committed.
+#
+#   - certify, on Linux, Windows and macOS: PFR in the export form, and in the compiled form with the fast stage, the
+#     full stage and both;
+#   - revision, on Linux: another Mathlib revision, whose replay profile two machines make and the host settles before
+#     the rest of the run: Carleson's export, and a small project of core Lean built here on that revision's Lean;
+#   - doctored, on Linux: a statement replaced by True, another wording, a definition changed, an axiom outside the
+#     policy, sorry, a theorem removed, an export cut short, and a proof only the kernel rejects; and the pre-check's
+#     axioms beside the statement check's on the projects and their doctored copies.
+#
+# On Linux the programs run in our bubblewrap inside a scope of the user's systemd, as in the replay workflow. Every
+# job's records go out as artifacts.
+
+on:
+  pull_request:
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof/**'
+      - 'AI/OutWit.Controller.AI.Proof.Model/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - 'nuget.config'
+      - 'global.json'
+      - '.github/workflows/ai-proof-certify.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof/**'
+      - 'AI/OutWit.Controller.AI.Proof.Model/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - 'nuget.config'
+      - 'global.json'
+      - '.github/workflows/ai-proof-certify.yml'
+
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on main have a group
+# each and never end one another.
+concurrency:
+  group: ai-proof-certify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+  KITS: AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real
+  DATA: AI/OutWit.Controller.AI.Proof.Tests/@Data/compiled
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The exports of the replay workflow, under its key: with the kept ones this job ends in seconds.
+  exports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The kits kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/replay
+          key: proof-replay-kits-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Replay/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Replay/Real/kits.sh') }}
+
+      - name: Free disk
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Make the kits' exports
+        run: bash "$TESTS/Replay/Real/kits.sh" "$TESTS/@Data/replay" pfr carleson
+
+      - name: Keep the kits
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/replay
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: certify-exports
+          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/replay
+          retention-days: 3
+          if-no-files-found: error
+
+  # The compiled projects of the compiled workflow, under its keys, in a form every platform restores.
+  projects:
+    name: project ${{ matrix.kit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [pfr, probe]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The project kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/${{ matrix.kit }}
+          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', matrix.kit == 'probe' && 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py' || 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          enableCrossOsArchive: true
+
+      - name: Free disk
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build and pack the project
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          KIT: ${{ matrix.kit }}
+        run: |
+          if [ "$KIT" = probe ]; then python3 -I "$KITS/probe.py" "$DATA"; else python3 -I "$KITS/kits.py" build "$DATA" "$KIT"; fi
+
+      - name: Keep the project
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/${{ matrix.kit }}
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
+
+  # The challenges, each made from its project's challenge file at its pinned commit and held to its SHA-256.
+  challenges:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Make the challenges
+        run: |
+          python3 -I "$TESTS/Certify/Real/challenges.py" "$RUNNER_TEMP/challenges"
+          ls -l "$RUNNER_TEMP/challenges"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: certify-challenges
+          path: ${{ runner.temp }}/challenges
+          retention-days: 3
+          if-no-files-found: error
+
+  # On each platform: PFR in the export form, and in the compiled form with each stages.
+  certify:
+    name: certify (${{ matrix.platform }})
+    needs: [exports, projects, challenges]
+    if: ${{ !cancelled() && needs.exports.result == 'success' && needs.projects.result == 'success' && needs.challenges.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64 }
+          - { os: windows-2022, platform: win-x64 }
+          - { os: macos-15, platform: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-exports
+          path: ${{ runner.temp }}/kits
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-challenges
+          path: ${{ runner.temp }}/challenges
+
+      - name: PFR
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/pfr
+          key: proof-compiled-kit-pfr-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - name: Free disk
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true; fi
+          if [ "$RUNNER_OS" = macOS ]; then sudo rm -rf "$HOME/Library/Android" /Users/runner/hostedtoolcache/CodeQL || true; fi
+          df -h . || true
+
+      # As in "AI Proof": the helper's signature is what Apple Silicon runs it by.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # As the replay workflow runs its verifications on Linux: our bubblewrap inside a scope of the user's systemd.
+      - name: A sandbox inside a scope (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --version
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          temp="$(native "$RUNNER_TEMP")"
+          export PROOF_CERTIFY_ROOT="$temp/c" PROOF_CERTIFY_CHALLENGES="$temp/challenges" PROOF_CERTIFY_OUT="$temp/out"
+          export PROOF_REPLAY_KITS="$temp/kits" PROOF_COMPILED_DATA="$(native "$GITHUB_WORKSPACE")/$DATA"
+          log="$RUNNER_TEMP/certify.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCertify" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 4 ] || { echo "::error::the filter LeanCertify passed ${passed:-no} test(s), not 4"; exit 1; }
+
+      - name: The certificates
+        if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP/out/certificates.txt" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: certify-${{ matrix.platform }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # Carleson, another revision, its replay profile made by two machines and settled by the host first.
+  revision:
+    needs: [exports, challenges]
+    if: ${{ !cancelled() && needs.exports.result == 'success' && needs.challenges.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-exports
+          path: ${{ runner.temp }}/kits
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-challenges
+          path: ${{ runner.temp }}/challenges
+
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # GitHub answers 403 to the unauthenticated asks of a runner's shared address once their hourly bound is spent:
+      # the release's description is asked for here with the job's own token, and the nodes take it as GitHub's answer
+      # (they still hold the archive they fetch to the digest GitHub states).
+      - name: The release's description
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lean="$(sed -n 's/^CARLESON_LEAN=//p' "$KITS/pins.env")"
+          curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/leanprover/lean4/releases/tags/v$lean" -o "$RUNNER_TEMP/release.json"
+
+      # A project of core Lean built on the revision's Lean: its replay needs the revision's profile all the same.
+      - name: A small project on the revision's Lean
+        run: python3 -I "$TESTS/Certify/Real/revision.py" "$RUNNER_TEMP/revision"
+
+      - name: A sandbox inside a scope
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          export PROOF_CERTIFY_ROOT="$RUNNER_TEMP/c" PROOF_CERTIFY_CHALLENGES="$RUNNER_TEMP/challenges" PROOF_CERTIFY_OUT="$RUNNER_TEMP/out"
+          export PROOF_REPLAY_KITS="$RUNNER_TEMP/kits" PROOF_COMPILED_RELEASE="$RUNNER_TEMP/release.json" PROOF_CERTIFY_REVISION="$RUNNER_TEMP/revision"
+          log="$RUNNER_TEMP/revision.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCertifyRevision" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 2 ] || { echo "::error::the filter LeanCertifyRevision passed ${passed:-no} test(s), not 2"; exit 1; }
+
+      # When the comparator says the statements differ: the theorem's statement as each export of the run states it.
+      - name: The statements, as the exports state them
+        if: failure()
+        run: python3 -I "$TESTS/Certify/Real/statement.py" "$RUNNER_TEMP/c/blobs" classical_carleson_theorem | cut -c1-20000
+
+      - name: The certificates
+        if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP/out/certificates.txt" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: certify-revision
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # The doctored set through the whole script, and the pre-check's axioms beside the statement check's.
+  doctored:
+    needs: [exports, projects, challenges]
+    if: ${{ !cancelled() && needs.exports.result == 'success' && needs.projects.result == 'success' && needs.challenges.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-exports
+          path: ${{ runner.temp }}/kits
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-challenges
+          path: ${{ runner.temp }}/challenges
+
+      - name: PFR
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/pfr
+          key: proof-compiled-kit-pfr-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - name: The small project
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/probe
+          key: proof-compiled-kit-probe-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: A sandbox inside a scope
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          export PROOF_CERTIFY_ROOT="$RUNNER_TEMP/c" PROOF_CERTIFY_CHALLENGES="$RUNNER_TEMP/challenges" PROOF_CERTIFY_OUT="$RUNNER_TEMP/out"
+          export PROOF_REPLAY_KITS="$RUNNER_TEMP/kits" PROOF_COMPILED_DATA="$GITHUB_WORKSPACE/$DATA"
+          export PROOF_COMPILED_STORE="$RUNNER_TEMP/c/temp/proof-store" PROOF_COMPILED_OUT="$RUNNER_TEMP/out"
+          log="$RUNNER_TEMP/doctored.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCertifyDoctored|Category=LeanCertifyAxioms" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 15 ] || { echo "::error::the filters passed ${passed:-no} test(s), not 15"; exit 1; }
+
+      - name: The certificates
+        if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP/out/certificates.txt" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: certify-doctored
+          path: ${{ runner.temp }}/out
+          retention-days: 14

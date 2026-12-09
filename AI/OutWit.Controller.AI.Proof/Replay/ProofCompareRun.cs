@@ -30,15 +30,17 @@ internal static class ProofCompareRun
     /// <summary>The program the documents name.</summary>
     public const string PROGRAM = "lake comparator";
 
+    /// <summary>The challenge's module the configuration names: it names modules even when both exports are given (it then builds none).</summary>
+    public const string CHALLENGE_MODULE = "Challenge";
+
+    /// <summary>The solution's module the configuration names.</summary>
+    public const string SOLUTION_MODULE = "Solution";
+
     private const string COMPARATOR = "comparator";
     private const string CONFIG_OPTION = "--config";
     private const string CHALLENGE_OPTION = "--challenge-from-export";
     private const string SOLUTION_OPTION = "--solution-from-export";
     private const string NO_SANDBOX_OPTION = "--inadvisably-no-sandbox";
-
-    // The configuration names modules even when both exports are given (it then builds none).
-    private const string CHALLENGE_MODULE = "Challenge";
-    private const string SOLUTION_MODULE = "Solution";
 
     private static readonly UTF8Encoding UTF8 = new(encoderShouldEmitUTF8Identifier: false);
 

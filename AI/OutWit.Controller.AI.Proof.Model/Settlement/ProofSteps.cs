@@ -41,6 +41,18 @@ internal static class ProofSteps
         return step is not null && ProofRunWords.DISPUTES_STANDING.Contains(step.Dispute, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// Whether the step's copies gave answers that differ: three more machines then settled it
+    /// (<c>resolved</c>) or found no majority. A package short of answers that more machines answered
+    /// alike did not differ.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    /// <returns>True when its copies differed.</returns>
+    public static bool Differed(ProofStepData? step)
+    {
+        return step is not null && step.Dispute is ProofRunWords.RESOLVED or ProofRunWords.NO_MAJORITY;
+    }
+
     /// <summary>Whether the step settled an answer: it completed, refused nothing, and no dispute stands.</summary>
     /// <param name="step">The step.</param>
     /// <returns>True for a settled answer.</returns>
@@ -92,7 +104,8 @@ internal static class ProofSteps
     /// <summary>
     /// The steps the job requires that ran, in the pipeline's order (the caps after the fast stage,
     /// before the pre-check): the profile unless it is pinned, the challenge's export, the compiled
-    /// form's export, the fast stage, the caps, the pre-check, <c>compare</c> and <c>kernel</c>.
+    /// form's export, its statement check when the job requires it (<see cref="CheckRequired"/>), the
+    /// fast stage, the caps, the pre-check, <c>compare</c> and <c>kernel</c>.
     /// </summary>
     /// <param name="state">The state.</param>
     /// <returns>The steps that ran, in order.</returns>
@@ -104,6 +117,7 @@ internal static class ProofSteps
             state.ProfilePinned ? null : state.Profile,
             state.ChallengeExport,
             state.Form == ProofRunWords.COMPILED ? state.ExportCompiled : null,
+            CheckRequired(state) ? state.StatementCheck : null,
             FastRequired(state) ? state.Fast : null,
             full ? state.Caps : null,
             full ? state.Precheck : null,
@@ -112,6 +126,52 @@ internal static class ProofSteps
         };
 
         return [.. steps.OfType<ProofStepData>()];
+    }
+
+    /// <summary>The compiled form's statement check without a kernel; null in the export form and when it never ran.</summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The step.</returns>
+    public static ProofStepData? StatementCheck(ProofCertificateStateData state)
+    {
+        return state.Form == ProofRunWords.COMPILED ? state.StatementCheck : null;
+    }
+
+    /// <summary>
+    /// Whether the statement check is a step the job requires: its settled refusal ends a run of any
+    /// <c>stages</c> (a refusal needs no kernel), and a fast-only run accepts only with its pass. Under
+    /// <c>full</c> and <c>both</c> a pass claims nothing: <c>compare</c> checks the statement again.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <returns>True when the check is required.</returns>
+    public static bool CheckRequired(ProofCertificateStateData state)
+    {
+        var check = StatementCheck(state);
+        return check is not null && (Rejected(check) || !FullRequired(state));
+    }
+
+    /// <summary>
+    /// Whether the statement check, not <c>compare</c>, says the statement's and the axioms' dimensions:
+    /// its refusal ended the job, or it passed in a fast-only run.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <returns>True when the check decides them.</returns>
+    public static bool CheckDecides(ProofCertificateStateData state)
+    {
+        var check = StatementCheck(state);
+        return Rejected(check) || (!FullRequired(state) && Accepted(check));
+    }
+
+    /// <summary>
+    /// Whether Lean's kernel, inside <c>compare</c>, rejected what nanoda accepted. Lean's kernel gives up
+    /// on a deep unfolding with the words of a rejection, so this is the kernels' disagreement, an alarm,
+    /// and never the proof's rejection.
+    /// </summary>
+    /// <param name="compare">The settled <c>compare</c>.</param>
+    /// <param name="kernel">The settled <c>kernel</c>.</param>
+    /// <returns>True when the comparator's kernel alone rejected.</returns>
+    public static bool LeanAloneRejects(ProofStepData? compare, ProofStepData? kernel)
+    {
+        return Rejected(compare) && compare!.Outcome == ProofResultWords.KERNEL_REJECTED && Accepted(kernel);
     }
 
     #endregion

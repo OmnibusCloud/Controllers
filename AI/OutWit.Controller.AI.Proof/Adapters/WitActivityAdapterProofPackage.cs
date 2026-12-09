@@ -46,7 +46,7 @@ internal abstract class WitActivityAdapterProofPackage<TActivity> : WitActivityA
     /// <param name="activityStatus">The activity's status, or null.</param>
     /// <param name="status">The processing status.</param>
     /// <returns>A task that ends when the rows are sent or the package is refused.</returns>
-    protected sealed override async Task Process(TActivity activity, IWitVariablesCollection pool, IWitActivityStatus? activityStatus, WitProcessingStatus status)
+    protected override async Task Process(TActivity activity, IWitVariablesCollection pool, IWitActivityStatus? activityStatus, WitProcessingStatus status)
     {
         if (!pool.TryGetValue(PackageOf(activity), out ProofBatchData? package) || package == null)
             throw new InvalidOperationException("Failed to get parameter 'Package'.");
@@ -177,7 +177,8 @@ internal abstract class WitActivityAdapterProofPackage<TActivity> : WitActivityA
     /// <summary>The host's blobs.</summary>
     protected IWitBlobService BlobService { get; }
 
-    private IServiceProvider Services { get; }
+    /// <summary>The host's services.</summary>
+    protected IServiceProvider Services { get; }
 
     #endregion
 }

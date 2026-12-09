@@ -53,6 +53,18 @@ internal static class ProofPool
         return (await NodesAsync<WitActivityProofPrepareProfile>(services, logger).ConfigureAwait(false))?.Count;
     }
 
+    /// <summary>
+    /// How many machines can take a batch of a replay's fast stage: the number the planner reads for the activity, the
+    /// same the planner of <c>check</c> reads for its packages; never which machines.
+    /// </summary>
+    /// <param name="services">The host's services; null: none.</param>
+    /// <param name="logger">Told of a host that could not answer.</param>
+    /// <returns>The number; null when the host cannot say.</returns>
+    public static async Task<int?> ReplayWidthAsync(IServiceProvider? services, ILogger logger)
+    {
+        return (await NodesAsync<WitActivityProofReplayModules>(services, logger).ConfigureAwait(false))?.Select(node => node.NodeId).Distinct().Count();
+    }
+
     #endregion
 
     #region Tools

@@ -75,16 +75,23 @@ public static class ProofIntegrityWriter
 
         var settlement = ProofCertificateSettlement.Settle(state);
         // The steps that settle on copies (the host's caps do not), and of them the verifications a
-        // node runs as a package of its own (the pre-check runs inside compare and kernel).
+        // node runs as a package of its own (the pre-check runs inside compare and kernel, the
+        // statement check inside the compiled form's export).
         var settling = Ran(state).Where(step => step.Step != ProofRunRefusals.CAPS).ToList();
-        var steps = settling.Where(step => step.Step != ProofRunRefusals.PRECHECK).ToList();
+
+        // The statement check's copies are compared whether or not the job needs its answer: their
+        // dispute is counted, and one that stands is a person's to look at.
+        if (StatementCheck(state) is { } check && !settling.Contains(check))
+            settling.Add(check);
+
+        var steps = settling.Where(step => step.Step is not (ProofRunRefusals.PRECHECK or ProofRunWords.STATEMENT_CHECK)).ToList();
         var outcomes = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var step in settling.Where(step => step.Dispute.Length > 0))
             outcomes[step.Dispute] = outcomes.GetValueOrDefault(step.Dispute) + 1;
 
         var summary = new Summary(
             settling.Count(step => Settled(step) && step.SettledBy == ProofRunWords.ONE_COPY),
-            settlement.Disputes,
+            settling.Count(step => !string.IsNullOrEmpty(step.Dispute)),
             outcomes.GetValueOrDefault(ProofRunWords.RESOLVED),
             settling.Count(Standing),
             outcomes,
@@ -99,6 +106,7 @@ public static class ProofIntegrityWriter
 
         var alarms = new HashSet<string>(settlement.Alarms, StringComparer.Ordinal);
         Raise(alarms, ProofRunWords.LIES, ledger.Lies > 0);
+        Raise(alarms, ProofRunWords.DISPUTED, summary.Disputed > 0);
         Raise(alarms, ProofRunWords.COUNTS_MISMATCH, mismatch);
 
         using var writer = new Utf8JsonWriter(stream, ProofJsonOut.OPTIONS);

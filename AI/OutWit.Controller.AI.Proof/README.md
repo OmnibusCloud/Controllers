@@ -9,10 +9,11 @@ checked, the challenges exported, the accepted proofs confirmed by the toolchain
 profile made ready ahead of a run, and what a machine holds and can do; and the two of a `replay`'s
 full stage on an export that already exists (`Proof.Compare`, `Proof.Kernel`). Of the host's side it has
 what comes before a run (the preflight of an item set, the preparation of the machines, the
-capabilities document) and the run of `check` itself, from the set to its documents; and four scripts.
-Of `replay` it also holds what a node does with a project's compiled form, as three more activities (a
-revision's replay profile made, the solution's export made and its statement checked, the modules replayed by
-Lean's kernel). The host's side of `replay` is not in it. The data side (the reader of a Lean
+capabilities document) and the run of `check` itself, from the set to its documents. Of `replay` it also holds
+what a node does with a project's compiled form, as three more activities (a revision's replay profile made, the
+solution's export made and its statement checked, the modules replayed by Lean's kernel), a challenge exported on a
+revision's profile, and the host's side: the preflight, the plan of every step, the settlement of each verification
+by its copies, and the certificate with its documents ([below](#a-replay-on-the-host)). Six scripts. The data side (the reader of a Lean
 export with its pre-check, and the language layer that sanitizes the texts and assembles the text an
 item becomes) is
 [`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
@@ -26,7 +27,7 @@ owner would let them run the team's own Lean code.
 | Activity | Given | Returns | A machine needs |
 |---|---|---|---|
 | `Proof.CheckBatch(package)` | a `ProofBatch` whose `Verification` is `check` or `recheck`: the reference to a blob of items, and the options | a `ProofResultBatch`: the reference to a blob of rows, one an item, in the package's order; the export of every accepted item a blob of its own, which its row names | 15,360 MiB of memory (what a machine sold as 16 GB reports) |
-| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own | the same |
+| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key; or a `ProofChallengePackage` of a `replay`: the challenge's modules, its options and theorems, the revision, and the replay profile's document when the revision is not the `check` profile's | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own; or a `ProofChallengeExport`: the export, a blob of its own, its pre-check, the seconds and the peak | the same |
 | `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
 | `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own; or a `ProofProfileRef`: a replay profile's document by its blob | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
@@ -876,6 +877,67 @@ name, and is checked in two parts. What each document says is in
 Between the fan-outs the person who started the run reads which step it is at, what is sent and how many items have
 an answer, and at the end what the run came to and the alarms its integrity document raises.
 
+## A replay on the host
+
+`ProofReplay(Blob:manifest, Blob:challenge, Blob:project, ProofReplayOptions:opts)` certifies one submission (a
+`proof-replay-manifest/1`, a `proof-challenge/1` of the job's owner, and the export or the archive of compiled files
+the manifest names) and gives four documents: `certificate`, `report`, `integrity` and `provenance`, each a `Blob`.
+`ProofReplayPreflight(Blob:manifest, Blob:challenge, Blob:project, ProofReplayOptions:opts)` says what they come to
+and asks no machine (`Proof.Preflight` in its replay form): the manifest and the challenge read within their bounds
+(16 MiB and 8 MiB), the challenge's modules held to the rules of a challenge, the blob's size and SHA-256 in one pass,
+an export's first line, the profile it needs and the caps its copies will run under. It refuses `allow_native`,
+`stages` other than `full` for the export form, a solution module the compiled form does not list, theorems that are
+not the manifest's, a blob that is not the one named, and a cap past the ceilings of 24 GiB and 8 hours
+(`cap_over_ceiling`); `Proof.Begin` refuses the same before the ledger is written.
+
+The script is five steps, each planned once from the ledger and sent once to two machines (`Grid.Replicas(2)`); the
+packages whose answers were short or differ go once more, in the step's second fan-out, to three. A step with
+nothing to send is empty and costs nothing.
+
+| | Step | Sent | When |
+|---|---|---|---|
+| 1 | `profile` | `Proof.MakeProfile` | the revision is not the `check` profile's: the profile made with Mathlib's own tool; the host settles it when two manifests are equal and writes its `proof-profile/1` document, which every later package names |
+| 2 | `challenge` | `Proof.ChallengeExport` | always: the challenge elaborated and exported on the revision's profile |
+| 3 | `export` | `Proof.ExportCompiled` | the compiled form: the export made from the files and the comparator's statement check alone on it; its settled refusal ends the run here, whatever `stages` |
+| 4 | `modules` | `Proof.ReplayModules` | `stages` `fast` or `both`: the modules in batches across the group's width |
+| 5 | `full` | `Proof.Verify` (`Proof.Compare` or `Proof.Kernel` by the package) | `stages` `full` or `both`: the comparator and nanoda on the export, in one fan-out, under caps from the verified sizes |
+
+The fast stage's batches (`ProofReplayBatches`) are as many as the machines the host's planner counts for
+`Proof.ReplayModules` (never which machines), each a run of the manifest's modules in its order, every module in
+exactly one, the sizes within one of each other: 794 modules over ten machines are ten batches of 80 and 79. When the
+host cannot count, a batch holds 64 modules; there are never more batches than modules nor than 1,024.
+
+The activities between them run on the host: `Proof.Begin(manifest, challenge, project, options)` (the ledger),
+`Proof.PlanReplay(run, round)` (a round's packages, none when there is nothing to send),
+`Proof.SettleReplay(run, round, packages, results)` (the ledger with the round's answers),
+`Proof.Certify(run)` (the documents, held to their schemas' validator), `Proof.Collect(run, document)` and
+`Proof.Forget(results)`. A round called out of order, or a package that is not one its plan makes, ends the job.
+
+### What settles a verification
+
+`Proof.SettleReplay` holds every answer to its package (the ticket, the digests the package named, the rows of a batch
+to its modules) and keys it (`ProofReplayKeys`): a profile by its manifest's SHA-256, its document and its counts; a
+challenge's export by its refusal, its pre-check's verdict and counts and its SHA-256 and size; the compiled form's
+export by the same and the challenge's export it read; its statement check by the outcome, the normalised message
+and `axioms_used`; a batch by every module's outcome and refusal; `compare` and `kernel` by the outcome, the refusal,
+the pre-check, the input digests and the axioms used. Two equal keys of the first round settle a package
+(`ProofReplayRuling`). Keys that differ, or answers short, send it once more to three; the answer two of those give,
+leading the next by more than a tie on two machines, settles it, or the dispute stands. A completed copy against the
+settled answer is a lie, counted once a copy. A copy that did not complete is never a lie nor a rejection; two of
+the first round that ended alike (the same execution, the same normalised message) are the package's fault: it is
+not sent again and ends without an answer. A package no machine can hold (`memory_insufficient` on every copy, the
+second round's too) gives a certificate whose execution is `unavailable`, its outcome `undetermined`, and the faults
+counted in the integrity document.
+
+The certificate combines the steps by the model's one settlement: a kernel's acceptance stands only beside the
+comparator's settled acceptance; Lean's kernel rejecting (in `compare`) where nanoda accepts is `kernels_disagree`,
+never a rejection; the fast and the full stages settling opposite answers is `stages_disagree`; copies that made the
+same export and disagree on its statement check are `statement_checks_disagree`; two machines that made a profile or
+a challenge's export that differ are `profile_disagree` and `challenge_export_disagree`. A fast-only run accepts only
+with the statement check's pass; under `full` and `both` a pass claims nothing, the comparator checks the statement
+again. Answers the platform bound to no package (a Grid before 1.4.0) settle, and the certificate claims no two
+machines (`unbound`). No document names a machine.
+
 ## Tests
 
 The tests of `OutWit.Controller.AI.Proof.Tests` hold the classifier, the report's form, the
@@ -960,3 +1022,19 @@ leaf: the replay rejects exactly that module, under its own name, and accepts ev
 statement check, which run no kernel, pass the export; `lake comparator`'s kernel rejects it. A manifest that names
 a module of the library or of the toolchain is refused by both activities before any program runs. By dispatch
 alone, a large project built in the job goes through both on a Linux runner of 16 GB.
+
+A replay on the host is held without Lean through its activities with machines a test answers for: each form and
+each `stages` to its certificate, a revision's profile made and settled first, the batches across the width, a lying
+copy of each verification outvoted and counted, a copy short of an answer sent again, copies that crashed alike,
+packages no machine can hold, the kernels and the stages that disagree, the statement check's refusal ending the
+compiled form before any kernel, the unbound path, and the preflight's refusals; every document held to its schema
+and to the validator. With Lean, the workflow `ai-proof-certify.yml` runs `ProofReplay` as it ships on three nodes in
+one process with the real Grid: a public project in the export form and in the compiled form with each `stages` on
+Linux, Windows and macOS; on Linux another revision, whose profile two nodes make and the host settles first: a small
+project of core Lean built on that revision's Lean is certified, and Carleson's own export ends `statement_mismatch`,
+held as a limit of the challenge's rules (a replay challenge is written without Lean's module system, so it imports
+Mathlib's modules whole, and Lean finds another instance for the complex numbers than the project's module does);
+and on Linux the doctored set (a statement replaced by `True`, another wording, a changed definition, an axiom outside the
+policy, `sorry`, the theorem removed, the export cut short, a proof only the kernel rejects) to the certificates the
+documents' contract gives, and the pre-check's `axioms_used` held equal to the statement check's on the projects and
+their doctored copies.

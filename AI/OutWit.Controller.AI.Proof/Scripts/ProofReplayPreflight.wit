@@ -1,0 +1,4 @@
+Job:ProofReplayPreflight(Blob:manifest, Blob:challenge, Blob:project, ProofReplayOptions:opts)
+{
+    ProofReplayPreflight:result = Proof.Preflight(manifest, challenge, project, opts);
+}

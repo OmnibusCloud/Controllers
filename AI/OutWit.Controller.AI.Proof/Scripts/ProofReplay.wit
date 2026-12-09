@@ -1,0 +1,60 @@
+Job:ProofReplay(Blob:manifest, Blob:challenge, Blob:project, ProofReplayOptions:opts)
+{
+    ~ The run's ledger, after the bounded preflight: a submission it refuses ends the job here, with the reason. Each step is planned once from the ledger and sent once, every package to two machines; the packages whose answers were short or differ go once more, to three. A step with nothing to send is empty and costs nothing. ~
+    Blob:run = Proof.Begin(manifest, challenge, project, opts);
+    ProcessingOptions:two = Grid.Replicas(2);
+    ProcessingOptions:three = Grid.Replicas(3);
+
+    ~ 1. The revision's profile, made by two machines with Mathlib's own tool when the revision is not the check profile's; their manifests must be equal. ~
+    ProofProfileRequestCollection:profiles = Proof.PlanReplay(run, "profile");
+    ProofProfileMadeCollection:made = Grid.ForEach(request in profiles, two) => Proof.MakeProfile(request);
+    run = Proof.SettleReplay(run, "profile", profiles, made);
+    profiles = Proof.PlanReplay(run, "profile again");
+    made = Grid.ForEach(request in profiles, three) => Proof.MakeProfile(request);
+    run = Proof.SettleReplay(run, "profile again", profiles, made);
+
+    ~ 2. The challenge, elaborated and exported on the revision's profile: two exports of the same bytes. ~
+    ProofChallengePackageCollection:challenges = Proof.PlanReplay(run, "challenge");
+    ProofChallengeExportCollection:exported = Grid.ForEach(package in challenges, two) => Proof.ChallengeExport(package);
+    run = Proof.SettleReplay(run, "challenge", challenges, exported);
+    challenges = Proof.PlanReplay(run, "challenge again");
+    exported = Grid.ForEach(package in challenges, three) => Proof.ChallengeExport(package);
+    run = Proof.SettleReplay(run, "challenge again", challenges, exported);
+
+    ~ 3. The compiled form: the export the files give, with the comparator's statement check alone on it. Its refusal ends the run here. ~
+    ProofCompiledPackageCollection:compiled = Proof.PlanReplay(run, "export");
+    ProofCompiledExportCollection:exports = Grid.ForEach(package in compiled, two) => Proof.ExportCompiled(package);
+    run = Proof.SettleReplay(run, "export", compiled, exports);
+    compiled = Proof.PlanReplay(run, "export again");
+    exports = Grid.ForEach(package in compiled, three) => Proof.ExportCompiled(package);
+    run = Proof.SettleReplay(run, "export again", compiled, exports);
+
+    ~ 4. The fast stage (stages fast or both): the modules replayed in batches across the group's width. ~
+    compiled = Proof.PlanReplay(run, "modules");
+    ProofReplayModulesCollection:replayed = Grid.ForEach(package in compiled, two) => Proof.ReplayModules(package);
+    run = Proof.SettleReplay(run, "modules", compiled, replayed);
+    compiled = Proof.PlanReplay(run, "modules again");
+    replayed = Grid.ForEach(package in compiled, three) => Proof.ReplayModules(package);
+    run = Proof.SettleReplay(run, "modules again", compiled, replayed);
+
+    ~ 5. The full stage (stages full or both): the comparator and nanoda on the export, one fan-out, under caps from the verified sizes. ~
+    ProofVerificationPackageCollection:full = Proof.PlanReplay(run, "full");
+    ProofVerificationResultCollection:verified = Grid.ForEach(package in full, two) => Proof.Verify(package);
+    run = Proof.SettleReplay(run, "full", full, verified);
+    full = Proof.PlanReplay(run, "full again");
+    verified = Grid.ForEach(package in full, three) => Proof.Verify(package);
+    run = Proof.SettleReplay(run, "full again", full, verified);
+
+    run = Proof.Certify(run);
+    Blob:certificate = Proof.Collect(run, "certificate");
+    Blob:report = Proof.Collect(run, "report");
+    Blob:integrity = Proof.Collect(run, "integrity");
+    Blob:provenance = Proof.Collect(run, "provenance");
+
+    ~ The submitter of a finished job can read its variables, and what the machines returned lies in them as the platform kept it, one machine's after another's: what the documents hold back. ~
+    made = Proof.Forget(made);
+    exported = Proof.Forget(exported);
+    exports = Proof.Forget(exports);
+    replayed = Proof.Forget(replayed);
+    verified = Proof.Forget(verified);
+}

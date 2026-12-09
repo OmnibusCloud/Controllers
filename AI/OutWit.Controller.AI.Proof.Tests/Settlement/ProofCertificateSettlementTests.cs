@@ -27,9 +27,9 @@ public sealed class ProofCertificateSettlementTests
         var counts = new Dictionary<string, int>
         {
             ["export/full"] = 48_168,
-            ["compiled/full"] = 144_576,
-            ["compiled/fast"] = 2_556,
-            ["compiled/both"] = 2_591_964
+            ["compiled/full"] = 159_480,
+            ["compiled/fast"] = 26_532,
+            ["compiled/both"] = 2_849_220
         };
 
         // The rules of the outcome each shape reaches: a rule no combination reaches is a rule the
@@ -37,7 +37,7 @@ public sealed class ProofCertificateSettlementTests
         var full = new[]
         {
             "a preparation did not complete", "a preparation refused", "a cap passed the ceiling", "the pre-check refused the export", "compare rejected",
-            "a verification's dispute stands", "kernel rejected what compare accepted", "compare did not accept", "accepted"
+            "a verification's dispute stands", "Lean's kernel rejected what nanoda accepted", "kernel rejected what compare accepted", "compare did not accept", "accepted"
         };
 
         foreach (var (form, stages) in ProofCertificateCombinations.Shapes())
@@ -47,11 +47,13 @@ public sealed class ProofCertificateSettlementTests
             {
                 "fast" => new[]
                 {
-                    "a preparation did not complete", "a preparation refused", "a preparation's dispute stands", "the fast stage refused the files", "a verification's dispute stands",
-                    "the fast stage alone accepted", "the fast stage alone rejected", "the fast stage alone did not answer"
+                    "a preparation did not complete", "a preparation refused", "a preparation's dispute stands", "the statement check refused", "the fast stage refused the files",
+                    "a verification's dispute stands", "the fast stage alone accepted, the statement check passed", "the fast stage alone accepted without the statement check's pass",
+                    "the fast stage alone rejected", "the fast stage alone did not answer"
                 },
-                "both" => [.. full, "a preparation's dispute stands", "the fast stage refused the files", "the fast stage rejected what the full stage accepted", "the fast stage did not complete beside the full stage"],
-                _ => form == "compiled" ? [.. full, "a preparation's dispute stands"] : full
+                "both" => [.. full, "a preparation's dispute stands", "the statement check refused", "the fast stage refused the files", "the fast stage rejected what the full stage accepted",
+                    "the fast stage did not complete beside the full stage"],
+                _ => form == "compiled" ? [.. full, "a preparation's dispute stands", "the statement check refused"] : full
             };
 
             yield return new TestCaseData(form, stages, counts[name], rules).SetName($"{{m}}({name})");

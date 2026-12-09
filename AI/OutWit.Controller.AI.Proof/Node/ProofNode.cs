@@ -73,6 +73,7 @@ internal sealed class ProofNode
         Means = settings?.Means ?? (() => ProofReplayProbe.Read(Store.Folder));
         KernelProgram = settings?.KernelProgram;
         ComparatorProgram = settings?.ComparatorProgram;
+        Releases = settings?.Releases;
         m_set = settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current);
         m_fetcher = new ProofProfileFetcher(settings?.Fetch);
         m_tools = settings?.Tools;
@@ -262,6 +263,9 @@ internal sealed class ProofNode
 
     /// <summary>The program in lake's place for a verification's comparator, and its first arguments; null: the toolchain's lake.</summary>
     public IReadOnlyList<string>? ComparatorProgram { get; }
+
+    /// <summary>Where a Lean release is described when a profile is made; null: GitHub's API.</summary>
+    public string? Releases { get; }
 
     #endregion
 }

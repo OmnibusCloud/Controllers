@@ -10,8 +10,8 @@ states the limits and the words, and the schemas beside it are the contract of t
 
 A `check` run exists: the script `ProofRun` gives the documents of section 3, and the scripts
 `ProofPreflight`, `ProofPrepareProfile` and `ProofRuntimeDiagnostics` stand around it, the last of which gives
-the capabilities document. Of `replay` the documents' contracts and their writers exist, and what a node does with
-a project's compiled form; the host's side that runs it does not yet. The examples under [`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples)
+the capabilities document. A `replay` run exists too: the script `ProofReplay` gives the documents of section 4,
+and `ProofReplayPreflight` says before it what a submission comes to. The examples under [`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples)
 are written by the controller's own writers from the model's data, and a test holds the files to
 what the writers write.
 
@@ -64,7 +64,9 @@ axiom audit, and the replay in Lean's kernel. `kernel` replays the same export i
 kernel accepts a truncated export, and a statement redefined as `True`, so a certificate's outcome
 needs `compare`'s answer; `two_kernels` means both settled acceptance, `one_kernel` that only
 Lean's kernel did (the second did not complete, or was disputed), and the certificate is then
-`partial`.
+`partial`. Lean's kernel inside `compare` rejecting what nanoda accepted is no rejection of the
+proof: Lean gives up on a deep unfolding with the words of a rejection, so the outcome is
+`undetermined` with the alarm `kernels_disagree`.
 
 **What is not claimed.** That a statement means what its author intended (it is the job owner's,
 and printed); that Lean's logic is consistent; that statement matching was implemented twice (one
@@ -214,7 +216,7 @@ A certificate carries three outcomes kept apart:
 | Partial certificate | `accepted` | `partial`, with its reasons; never to be shown as a full certificate |
 | Refusal (the proof failed) | `kernel_rejected`, `statement_mismatch`, `axioms_refused` | `complete` on two bound copies, else `partial` |
 | Disputed | `undetermined` | `disputed` |
-| Undetermined | `undetermined` | `complete` or `partial`: the input was refused before any kernel (`refusal`), no required verification completed, or the stages disagree |
+| Undetermined | `undetermined` | `complete` or `partial`: the input was refused before any kernel (`refusal`), no required verification completed, the stages disagree, or Lean's kernel rejected what nanoda accepted |
 
 **`refusal`** names the code and where it was found: a code of the structural pre-check
 (`meta_invalid`, `index_invalid`, `entry_duplicate`, `line_too_long`, `literal_too_long`,
@@ -264,6 +266,7 @@ loudly:
 | `not_bound` | the platform did not say which package each result came back for |
 | `accepted_confirmation_refused` | a check row is accepted and its confirmation refused |
 | `counts_mismatch` | the report does not count the rows or the verifications it was written from |
+| `statement_checks_disagree` | compiled form: the statement check without a kernel and `compare` settled differently on one export, or the copies that made the same export differed on the check |
 
 Worth showing and no alarm: flips, copies without a sandbox (trusted machines), a refusal of the
 pre-check (it did its work), a compiled form's fast stage that trusts Mathlib's build, a partial

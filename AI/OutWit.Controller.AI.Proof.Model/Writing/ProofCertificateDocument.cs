@@ -91,12 +91,14 @@ public static class ProofCertificateDocument
         dimensions.StatementIntegrity.Matcher = ProofDocumentWords.PROGRAM_COMPARATOR;
         dimensions.StatementIntegrity.IndependentMatchers = 0;
 
-        // The settled state holds the statement as the full stage's comparator checked it.
-        dimensions.StatementIntegrity.CheckedBy = settlement.StatementIntegrity == ProofRunWords.NOT_CHECKED ? null : ProofResultWords.COMPARE;
+        // The settled state holds the statement as the full stage's comparator checked it, or as the
+        // compiled form's check without a kernel did when it decides (its refusal, or a fast-only run).
+        dimensions.StatementIntegrity.CheckedBy = settlement.CheckedBy;
 
-        // The axioms used are the union the settled copies of compare audited: the step's own list.
+        // The axioms used are the union the settled copies of the deciding step audited: its own list.
+        var deciding = settlement.CheckedBy == ProofRunWords.STATEMENT_CHECK ? state.StatementCheck : state.Compare;
         dimensions.AxiomIntegrity.Result = settlement.AxiomIntegrity;
-        dimensions.AxiomIntegrity.Used = demands.Contains(ProofPresenceRules.AXIOMS_USED) ? null : ProofAxioms.Canonical(state.Compare?.Axioms ?? []);
+        dimensions.AxiomIntegrity.Used = demands.Contains(ProofPresenceRules.AXIOMS_USED) ? null : ProofAxioms.Canonical(deciding?.Axioms ?? []);
         if (demands.Contains(ProofPresenceRules.AXIOMS_NATIVE))
             dimensions.AxiomIntegrity.Native = null;
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
+using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Engine.Interfaces;
 
@@ -27,8 +28,11 @@ internal sealed class WitActivityAdapterProofCollect : WitActivityAdapterProofHo
     /// <inheritdoc />
     protected override async Task RunAsync(WitActivityProofCollect activity, IWitVariablesCollection pool, ProofHostCall call)
     {
-        var word = ProofAdapterTools.Word(pool, activity.Document, ProofRunDocuments.ALL, "Document");
-        var document = (await ProofLedger.OpenAsync(ProofAdapterTools.Blob(pool, activity.Run, "Run"), call.Blobs)).Document(word);
+        // A replay's ledger names its own documents; a check run's, the run's.
+        var run = ProofAdapterTools.Blob(pool, activity.Run, "Run");
+        var replay = ProofReplayLedgerFile.IsReplay(await call.Blobs.GetLocalPathAsync(run));
+        var word = ProofAdapterTools.Word(pool, activity.Document, replay ? ProofReplayCertify.ALL : ProofRunDocuments.ALL, "Document");
+        var document = replay ? (await ProofReplayLedger.OpenAsync(run, call.Blobs)).Document(word) : (await ProofLedger.OpenAsync(run, call.Blobs)).Document(word);
 
         Logger.LogInformation("Proof.Collect: {Document}: {Bytes} bytes, SHA-256 {Sha256}", word, document.Bytes, document.Sha256);
         Return(activity, pool, document.BlobId);

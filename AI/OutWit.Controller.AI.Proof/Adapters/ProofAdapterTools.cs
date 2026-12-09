@@ -117,5 +117,14 @@ internal static class ProofAdapterTools
         return pool.TryGetValue(reference, out ProofCheckOptionsData? options) && options != null ? options : new ProofCheckOptionsData();
     }
 
+    /// <summary>The options of a replay a parameter names; a new instance of the defaults when it names none.</summary>
+    /// <param name="pool">The job's variables.</param>
+    /// <param name="reference">The parameter's reference.</param>
+    /// <returns>The options.</returns>
+    public static ProofReplayOptionsData ReplayOptions(IWitVariablesCollection pool, IWitReference? reference)
+    {
+        return pool.TryGetValue(reference, out ProofReplayOptionsData? options) && options != null ? options : new ProofReplayOptionsData();
+    }
+
     #endregion
 }

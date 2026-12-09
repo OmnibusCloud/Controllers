@@ -5,7 +5,7 @@ Content-only NuGet package that ships the bundled `.wit` job scripts of the
 texts and a consumer-side MSBuild `.targets` file that stages them into `$(OutputPath)@Scripts/`,
 the layout the runtime reads at start-up.
 
-**Status: 0.2.0, not published. The run of `check` and the scripts around it; `replay` is not in it.**
+**Status: 0.2.0, not published. The run of `check` and the scripts around it, and the run of `replay` with its preflight.**
 
 ## Contents
 
@@ -15,6 +15,8 @@ the layout the runtime reads at start-up.
 | `ProofPreflight.wit` | `ProofPreflight(Blob:items, ProofCheckOptions:opts)` | `result`: a `ProofCheckPreflight` |
 | `ProofPrepareProfile.wit` | `ProofPrepareProfile(String:profile)` | `result`: a `ProofPreparationCollection` |
 | `ProofRuntimeDiagnostics.wit` | `ProofRuntimeDiagnostics()` | `result`: a `ProofRuntimeDiagnostics`; `capabilities`: a blob |
+| `ProofReplay.wit` | `ProofReplay(Blob:manifest, Blob:challenge, Blob:project, ProofReplayOptions:opts)` | `certificate`, `report`, `integrity`, `provenance`: a blob each |
+| `ProofReplayPreflight.wit` | `ProofReplayPreflight(Blob:manifest, Blob:challenge, Blob:project, ProofReplayOptions:opts)` | `result`: a `ProofReplayPreflight` |
 
 ## What they do
 
@@ -39,6 +41,14 @@ the layout the runtime reads at start-up.
 - **ProofRuntimeDiagnostics** says what the controller of the server carries and can do, and gives the
   capabilities document (`proof-capabilities/1`): everything a form needs without a run, with the pool in
   totals when the server can say them.
+- **ProofReplay** certifies one submission: a manifest, the job owner's challenge, and the export or the archive of
+  compiled files the manifest names. Five steps follow one another, each sent once to two machines and, for the
+  packages whose answers were short or differ, once more to three: the revision's profile when it is not the `check`
+  profile's, the challenge's export on it, the compiled form's export with its statement check, the fast stage's
+  batches across the group's width, and the comparator and nanoda on the export. A step with nothing to send is
+  empty. The documents name no machine.
+- **ProofReplayPreflight** says what a submission and its options come to, within bounds, and asks no machine: what
+  a run would refuse, the profile it needs and the caps its copies would run under.
 
 What the documents say and what a lab can rely on is in the controller's
 [`docs/capabilities.md`](../OutWit.Controller.AI.Proof/docs/capabilities.md).

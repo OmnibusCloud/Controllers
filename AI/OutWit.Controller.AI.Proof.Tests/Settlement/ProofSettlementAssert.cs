@@ -25,7 +25,7 @@ internal static class ProofSettlementAssert
         Check(differences, "alarms", string.Join(",", actual.Alarms), string.Join(",", expected.Alarms));
         Check(differences, "full", $"{actual.FullState}:{actual.FullOutcome}", $"{expected.FullState}:{expected.FullOutcome}");
         Check(differences, "fast", $"{actual.FastState}:{actual.FastOutcome}", $"{expected.FastState}:{expected.FastOutcome}");
-        Check(differences, "statement_integrity", actual.StatementIntegrity, expected.StatementIntegrity);
+        Check(differences, "statement_integrity", $"{actual.StatementIntegrity}/{actual.CheckedBy}", $"{expected.StatementIntegrity}/{expected.CheckedBy}");
         Check(differences, "axiom_integrity", actual.AxiomIntegrity, expected.AxiomIntegrity);
         Check(differences, "kernel_verification", $"{actual.KernelVerification}/{actual.KernelScope}", $"{expected.KernelVerification}/{expected.KernelScope}");
         Check(differences, "execution_integrity", actual.ExecutionIntegrity, expected.ExecutionIntegrity);

@@ -24,7 +24,21 @@ public sealed class ProofCertificateMatrixTests
         yield return Cell("compare accepted, kernel rejected", Full(Accept("compare"), Reject("kernel", "kernel_rejected")),
             "kernel_rejected", "completed", "complete", "", "kernels_disagree");
         yield return Cell("compare kernel rejected, kernel accepted", Full(Reject("compare", "kernel_rejected"), Accept("kernel")),
-            "kernel_rejected", "completed", "complete", "", "kernels_disagree");
+            "undetermined", "completed", "complete", "", "kernels_disagree");
+        yield return Cell("compare kernel rejected, kernel unavailable", Full(Reject("compare", "kernel_rejected"), Fail("kernel", "unavailable")),
+            "kernel_rejected", "unavailable", "complete", "", "");
+        yield return Cell("the statement check refused the statement", Checked(Reject("statement_check", "statement_mismatch"), "full"),
+            "statement_mismatch", "completed", "complete", "", "");
+        yield return Cell("the statement check refused an axiom, fast only", Checked(Reject("statement_check", "axioms_refused"), "fast"),
+            "axioms_refused", "completed", "complete", "", "");
+        yield return Cell("fast accepted, the statement check passed", Checked(Accept("statement_check"), "fast", Accept("fast")),
+            "accepted", "completed", "partial", "fast_only", "");
+        yield return Cell("fast accepted, the statement check did not complete", Checked(Fail("statement_check", "crashed"), "fast", Accept("fast")),
+            "undetermined", "crashed", "complete", "", "");
+        yield return Cell("the statement check passed, compare refused the statement", Checked(Accept("statement_check"), "full", null, Reject("compare", "statement_mismatch"), Accept("kernel")),
+            "statement_mismatch", "completed", "complete", "", "statement_checks_disagree");
+        yield return Cell("the statement check did not complete beside the full stage", Checked(Fail("statement_check", "unsupported"), "full", null, Accept("compare"), Accept("kernel")),
+            "accepted", "completed", "complete", "", "");
         yield return Cell("compare statement mismatch, kernel accepted", Full(Reject("compare", "statement_mismatch"), Accept("kernel")),
             "statement_mismatch", "completed", "complete", "", "");
         yield return Cell("compare statement mismatch, kernel unavailable", Full(Reject("compare", "statement_mismatch"), Fail("kernel", "unavailable")),
@@ -115,6 +129,23 @@ public sealed class ProofCertificateMatrixTests
             Compare = compare,
             Kernel = kernel
         };
+    }
+
+    private static ProofCertificateStateData Checked(ProofStepData check, string stages, ProofStepData? fast = null, ProofStepData? compare = null, ProofStepData? kernel = null)
+    {
+        var state = Full(compare!, kernel!);
+        state.Form = "compiled";
+        state.Stages = stages;
+        state.ExportCompiled = Accept("export_compiled");
+        state.StatementCheck = check;
+        state.Fast = fast;
+        if (compare is null)
+        {
+            state.Caps = null;
+            state.Precheck = null;
+        }
+
+        return state;
     }
 
     private static ProofCertificateStateData Both(ProofStepData fast, ProofStepData compare, ProofStepData kernel)

@@ -122,7 +122,10 @@ internal static class ProofDegree
         ArgumentOutOfRangeException.ThrowIfNegative(beside);
 
         if (machine.TotalMemory < bytes + SYSTEM)
-            return Zero(ProofDegreeLimit.Machine, $"this machine cannot run it: it has {Shown(machine.TotalMemory)} GiB of memory, and the process may hold {Shown(bytes)} GiB");
+        {
+            var (total, held, unit) = Shown(machine.TotalMemory, bytes);
+            return Zero(ProofDegreeLimit.Machine, $"this machine cannot run it: it has {total} {unit} of memory, and the process may hold {held} {unit}");
+        }
 
         var (mapped, own) = machine.Platform switch
         {
@@ -140,7 +143,8 @@ internal static class ProofDegree
         }
 
         var fit = memory <= 0 ? 0 : memory / bytes;
-        var figures = $"{Shown(Math.Max(0, memory))} GiB are left for processes of {Shown(bytes)} GiB each" + Reserved(reserved);
+        var (left, each, units) = Shown(Math.Max(0, memory), bytes);
+        var figures = $"{left} {units} are left for processes of {each} {units} each" + Reserved(reserved);
         return fit < 1
             ? Zero(limit, "this machine cannot run it now: " + figures)
             : Bound(Math.Max(1, machine.Cores), fit, limit, figures);
@@ -224,6 +228,20 @@ internal static class ProofDegree
     private static string Shown(long bytes)
     {
         return (bytes / (double)(1L << 30)).ToString("F1", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Two figures that are compared, in GiB to one decimal; in MiB when they would read the same there ("13.5 GiB are
+    /// left for processes of 13.5 GiB each" said nothing of why it did not fit), in bytes when they still would.
+    /// </summary>
+    private static (string First, string Second, string Unit) Shown(long first, long second)
+    {
+        if (first == second || Shown(first) != Shown(second))
+            return (Shown(first), Shown(second), "GiB");
+
+        return (first >> 20) != (second >> 20)
+            ? ((first >> 20).ToString(CultureInfo.InvariantCulture), (second >> 20).ToString(CultureInfo.InvariantCulture), "MiB")
+            : (first.ToString(CultureInfo.InvariantCulture), second.ToString(CultureInfo.InvariantCulture), "bytes");
     }
 
     private static long Gibibytes(double count)
