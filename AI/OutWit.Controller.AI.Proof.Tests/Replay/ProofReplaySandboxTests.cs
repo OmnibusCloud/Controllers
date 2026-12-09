@@ -107,6 +107,14 @@ public sealed class ProofReplaySandboxTests
     }
 
     [Test]
+    public void AProgramWithoutAMemoryCapIsHeldByAScopeWithoutABoundTest()
+    {
+        var arguments = ProofReplayScope.Arguments("wit-proof-0123", new ProofCapsData { MemoryBytes = 0, WallSeconds = 600 }, FOLDER + "/" + ProofReplayScope.RECORD, [PROGRAM]);
+
+        Assert.That(Pairs(arguments, "-p").Select(pair => pair.Item1).First(), Is.EqualTo("MemoryMax=" + ProofReplayScope.NO_MEMORY_MAX), "never MemoryMax=0, which ends the tree at once");
+    }
+
+    [Test]
     public void WithoutASandboxTheProgramGetsAClearedEnvironmentInTheScopeTest()
     {
         var command = ProofReplayScope.Cleared(new Dictionary<string, string> { ["PATH"] = "/x/bin", ["HOME"] = FOLDER }, PROGRAM, ["config"]);

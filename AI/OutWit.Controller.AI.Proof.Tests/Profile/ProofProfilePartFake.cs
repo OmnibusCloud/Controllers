@@ -5,8 +5,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 /// <summary>
 /// A part of one small file, for the tests of the store.
 /// </summary>
-/// <param name="name">The part's name: another one is another part.</param>
-internal sealed class ProofProfilePartFake(string name) : ProofProfilePart
+/// <param name="name">The part's name: another one is another part (its first letter makes its key).</param>
+/// <param name="kind">The kind it stands for: a toolchain unless said.</param>
+internal sealed class ProofProfilePartFake(string name, ProofProfilePartKind kind = ProofProfilePartKind.Toolchain) : ProofProfilePart
 {
     #region Functions
 
@@ -37,7 +38,7 @@ internal sealed class ProofProfilePartFake(string name) : ProofProfilePart
     #region Properties
 
     /// <inheritdoc />
-    public override ProofProfilePartKind Kind => ProofProfilePartKind.Toolchain;
+    public override ProofProfilePartKind Kind => kind;
 
     /// <inheritdoc />
     public override string Id => "id of " + name;

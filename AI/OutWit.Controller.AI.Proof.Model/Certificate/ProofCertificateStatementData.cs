@@ -7,7 +7,8 @@ namespace OutWit.Controller.AI.Proof.Model.Certificate;
 
 /// <summary>
 /// Statement integrity: whether the comparator matched the project's theorems to the challenge, with
-/// the matcher named and the count of independent matchers (0 in this version).
+/// the matcher named, the count of independent matchers (0 in this version), and which verification
+/// checked the statement.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
@@ -31,7 +32,8 @@ public sealed partial class ProofCertificateStatementData : ModelBase
         return Result.Is(other.Result)
                && Matcher.Is(other.Matcher)
                && MatcherVersion.Is(other.MatcherVersion)
-               && IndependentMatchers.Is(other.IndependentMatchers);
+               && IndependentMatchers.Is(other.IndependentMatchers)
+               && CheckedBy.Is(other.CheckedBy);
     }
 
     /// <summary>Deep copy.</summary>
@@ -43,7 +45,8 @@ public sealed partial class ProofCertificateStatementData : ModelBase
             Result = Result,
             Matcher = Matcher,
             MatcherVersion = MatcherVersion,
-            IndependentMatchers = IndependentMatchers
+            IndependentMatchers = IndependentMatchers,
+            CheckedBy = CheckedBy
         };
     }
 
@@ -70,6 +73,15 @@ public sealed partial class ProofCertificateStatementData : ModelBase
     [ToString]
     [MemoryPackOrder(3)]
     public int IndependentMatchers { get; set; }
+
+    /// <summary>
+    /// <c>checked_by</c>: <c>compare</c> (the full stage's comparator) or <c>statement_check</c> (the compiled
+    /// form's check without kernels: a fast-only certificate, or a refusal that ended the job); null when the
+    /// statement was not checked.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(4)]
+    public string? CheckedBy { get; set; }
 
     #endregion
 }

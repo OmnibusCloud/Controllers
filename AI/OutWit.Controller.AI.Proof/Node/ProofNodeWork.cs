@@ -15,5 +15,14 @@ internal enum ProofNodeWork
     Challenges,
 
     /// <summary>Confirms exports.</summary>
-    Confirm
+    Confirm,
+
+    /// <summary>Makes a replay profile with Mathlib's own tool.</summary>
+    Profile,
+
+    /// <summary>Exports a project's compiled files and checks the export's statement.</summary>
+    Export,
+
+    /// <summary>Replays a project's modules.</summary>
+    Replay
 }

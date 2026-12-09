@@ -24,6 +24,8 @@ public sealed class ProofWordsTests
         yield return List("assurances", ProofRunWords.ASSURANCES, "complete", "partial", "disputed");
         yield return List("assurance_reasons", ProofRunWords.ASSURANCE_REASONS, "one_kernel", "copies_short", "unbound", "fast_only", "fast_incomplete");
         yield return List("statement_integrity", ProofRunWords.STATEMENT_INTEGRITIES, "matched", "mismatch", "not_checked");
+        yield return List("checked_by", ProofRunWords.CHECKED_BY, "compare", "statement_check");
+        yield return List("statement_check_outcome", ProofRunWords.STATEMENT_CHECK_OUTCOMES, "passed", "statement_mismatch", "axioms_refused");
         yield return List("axiom_integrity", ProofRunWords.AXIOM_INTEGRITIES, "standard", "extended", "refused", "not_checked");
         yield return List("kernel_verification", ProofRunWords.KERNEL_VERIFICATIONS, "two_kernels", "one_kernel", "rejected", "not_checked");
         yield return List("kernel_scope", ProofRunWords.KERNEL_SCOPES, "closure", "project");

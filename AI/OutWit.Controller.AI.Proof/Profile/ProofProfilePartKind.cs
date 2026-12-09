@@ -19,5 +19,14 @@ internal enum ProofProfilePartKind
     Loop,
 
     /// <summary>The program <c>which</c> the toolchain's comparator asks, built with the toolchain.</summary>
-    Which
+    Which,
+
+    /// <summary>The program that runs the comparator's statement check alone, built with the toolchain.</summary>
+    StatementCheck,
+
+    /// <summary>The official Lean release of a replay profile's revision, held to the SHA-256 GitHub states for it.</summary>
+    Release,
+
+    /// <summary>A replay profile's compiled files of Mathlib, fetched by key from Mathlib's cache and unpacked with the revision's own toolchain.</summary>
+    Cache
 }

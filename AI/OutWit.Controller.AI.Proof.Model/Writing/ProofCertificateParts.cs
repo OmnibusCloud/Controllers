@@ -38,6 +38,7 @@ internal static class ProofCertificateParts
             ProofJsonOut.Flag(writer, "verified", export.Verified);
             WriteMeta(writer, export.Meta);
             ProofJsonOut.Precheck(writer, "precheck", export.Precheck);
+            WriteStatementCheck(writer, export.StatementCheck);
             writer.WriteEndObject();
         }
 
@@ -230,6 +231,30 @@ internal static class ProofCertificateParts
     #endregion
 
     #region Tools
+
+    private static void WriteStatementCheck(Utf8JsonWriter writer, ProofCertificateStatementCheckData? check)
+    {
+        if (check is null)
+        {
+            writer.WriteNull("statement_check");
+            return;
+        }
+
+        writer.WriteStartObject("statement_check");
+        ProofJsonOut.Text(writer, "outcome", check.Outcome);
+        ProofJsonOut.Text(writer, "message", check.Message is null ? null : ProofDocumentText.Kept(check.Message));
+        writer.WriteString("function", check.Function);
+        writer.WriteString("version", check.Version);
+        writer.WriteString("kernel", check.Kernel);
+        ProofJsonOut.TextsOrNull(writer, "axioms_used", check.AxiomsUsed);
+        writer.WriteNumber("copies_asked", check.CopiesAsked);
+        writer.WriteNumber("copies_completed", check.CopiesCompleted);
+        writer.WriteNumber("machines_agreed", check.MachinesAgreed);
+        writer.WriteString("settled_by", check.SettledBy);
+        ProofJsonOut.Seconds(writer, "seconds", check.Seconds);
+        ProofJsonOut.Number(writer, "peak_bytes", check.PeakBytes);
+        writer.WriteEndObject();
+    }
 
     private static void WriteMeta(Utf8JsonWriter writer, ProofExportMetaData? meta)
     {

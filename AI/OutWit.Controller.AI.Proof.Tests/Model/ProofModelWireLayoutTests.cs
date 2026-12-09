@@ -61,6 +61,7 @@ public sealed class ProofModelWireLayoutTests
         [nameof(ProofCertificateSourceData)] = 3,
         [nameof(ProofCertificateStagesData)] = 2,
         [nameof(ProofCertificateStateData)] = 12,
+        [nameof(ProofCertificateStatementCheckData)] = 12,
         [nameof(ProofCertificateStatementData)] = 4,
         [nameof(ProofCertificateToolchainData)] = 2,
         [nameof(ProofCertificateVerificationData)] = 15,

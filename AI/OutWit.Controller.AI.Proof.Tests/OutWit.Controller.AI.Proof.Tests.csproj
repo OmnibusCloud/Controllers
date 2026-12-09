@@ -50,6 +50,18 @@
     <None Update="Export\Real\pins.env" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The projects of the compiled form the tests of the categories LeanCompiled* run on are never committed either:
+       Compiled/Real/kits.py builds them on the build server from the pins of Compiled/Real/pins.env, which the tests
+       read from their output folder. -->
+  <ItemGroup>
+    <None Update="Compiled\Real\pins.env" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The tests of a replay run a stand-in of leanchecker with the machine's Python (Compiled/fake_checker.py). -->
+  <ItemGroup>
+    <None Update="Compiled\fake_checker.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The tests of the pool read the read-eval-print loop's answers as it writes them (Pool/Fixtures),
        and run a stand-in of the loop with the machine's Python (Pool/fake_repl.py). -->
   <ItemGroup>

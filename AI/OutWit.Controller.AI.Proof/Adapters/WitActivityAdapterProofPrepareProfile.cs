@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
 using OutWit.Controller.AI.Proof.Node;
+using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Utils;
@@ -8,18 +9,23 @@ using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Adapters;
 
-/// <summary><c>Proof.PrepareProfile</c>: the profile made ready on this node (<see cref="ProofNodePreparation"/>).</summary>
+/// <summary>
+/// <c>Proof.PrepareProfile</c>: the profile made ready on this node (<see cref="ProofNodePreparation"/>): the <c>check</c> profile by its
+/// id, or a replay profile by its document.
+/// </summary>
 internal sealed class WitActivityAdapterProofPrepareProfile : WitActivityAdapterFunction<WitActivityProofPrepareProfile>
 {
     #region Constructors
 
     /// <summary>Makes the adapter of a host or a node.</summary>
     /// <param name="processingManager">The host's processing manager.</param>
+    /// <param name="blobService">The host's blob service.</param>
     /// <param name="services">The host's services.</param>
     /// <param name="logger">The host's logger.</param>
-    public WitActivityAdapterProofPrepareProfile(IWitProcessingManager processingManager, IServiceProvider services, ILogger logger)
+    public WitActivityAdapterProofPrepareProfile(IWitProcessingManager processingManager, IWitBlobService blobService, IServiceProvider services, ILogger logger)
         : base(processingManager, ProofLoggerGuarded.Wrap(logger))
     {
+        BlobService = blobService;
         Services = services;
     }
 
@@ -35,14 +41,21 @@ internal sealed class WitActivityAdapterProofPrepareProfile : WitActivityAdapter
     /// <returns>A task that ends when the profile is held, or cannot be.</returns>
     protected override async Task Process(WitActivityProofPrepareProfile activity, IWitVariablesCollection pool, IWitActivityStatus? activityStatus, WitProcessingStatus status)
     {
-        if (!pool.TryGetValue(activity.Profile, out string? profile))
+        // The check profile by its id (a String), or a replay profile by its document (a ProofProfileRef).
+        string? profile = null;
+        var replay = pool.TryGetValue(activity.Profile, out ProofProfileRefData? reference) && reference != null;
+        if (!replay && !pool.TryGetValue(activity.Profile, out profile))
             throw new InvalidOperationException("Failed to get parameter 'Profile'.");
 
         var progress = ProofNodeProgress.Enter(status.JobId, ProofNodeWork.Prepare, 1, ProofActivityProgressReporter.Create(ProcessingManager, status.JobId), Logger);
         ProofPreparationData prepared;
         try
         {
-            prepared = await ProofNodePreparation.RunAsync(ProofNode.Of(Services, Logger), profile ?? "", progress, Logger, ProcessingManager.CancellationToken(status.JobId)).ConfigureAwait(false);
+            var node = ProofNode.Of(Services, Logger);
+            var token = ProcessingManager.CancellationToken(status.JobId);
+            prepared = replay
+                ? await ProofNodePreparation.RunAsync(node, reference!, BlobService, progress, Logger, token).ConfigureAwait(false)
+                : await ProofNodePreparation.RunAsync(node, profile ?? "", progress, Logger, token).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -73,6 +86,8 @@ internal sealed class WitActivityAdapterProofPrepareProfile : WitActivityAdapter
     #endregion
 
     #region Properties
+
+    private IWitBlobService BlobService { get; }
 
     private IServiceProvider Services { get; }
 

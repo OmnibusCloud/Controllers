@@ -44,7 +44,8 @@
       "result": "matched",
       "matcher": "lake comparator",
       "matcher_version": "4.36.0",
-      "independent_matchers": 0
+      "independent_matchers": 0,
+      "checked_by": "compare"
     },
     "axiom_integrity": {
       "result": "standard",
@@ -126,7 +127,8 @@
           "Quot.sound",
           "propext"
         ]
-      }
+      },
+      "statement_check": null
     },
     "compiled": null
   },

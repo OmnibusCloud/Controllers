@@ -45,6 +45,10 @@ internal sealed class ProofNode
 
     private static ProofNodeSettings? m_given;
 
+    private readonly ProofProfileSet? m_set;
+    private readonly ProofProfileFetcher m_fetcher;
+    private readonly IProofProfileTools? m_tools;
+    private readonly Func<string, long>? m_free;
     private readonly ProofProfilePreparation m_preparation;
     private readonly SemaphoreSlim m_turns = new(TURNS, TURNS);
     private Tuple<WitBenchmarkResult, long>? m_measured;
@@ -69,7 +73,11 @@ internal sealed class ProofNode
         Means = settings?.Means ?? (() => ProofReplayProbe.Read(Store.Folder));
         KernelProgram = settings?.KernelProgram;
         ComparatorProgram = settings?.ComparatorProgram;
-        m_preparation = new ProofProfilePreparation(settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current), Store, new ProofProfileFetcher(settings?.Fetch), settings?.Tools, settings?.Free);
+        m_set = settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current);
+        m_fetcher = new ProofProfileFetcher(settings?.Fetch);
+        m_tools = settings?.Tools;
+        m_free = settings?.Free;
+        m_preparation = new ProofProfilePreparation(m_set, Store, m_fetcher, m_tools, m_free);
     }
 
     #endregion
@@ -123,16 +131,25 @@ internal sealed class ProofNode
     /// <param name="logger">The node's log.</param>
     /// <param name="token">Cancels it.</param>
     /// <returns>The profile with a hold on it, or why there is none.</returns>
-    public async Task<ProofProfileAnswer> PrepareAsync(ProofProfileUse use, IProofProfileProgress? progress, ILogger logger, CancellationToken token)
+    public Task<ProofProfileAnswer> PrepareAsync(ProofProfileUse use, IProofProfileProgress? progress, ILogger logger, CancellationToken token)
     {
-        var answer = await m_preparation.RunAsync(progress, token, use).ConfigureAwait(false);
-        foreach (var line in answer.Report.Lines())
-            logger.LogInformation("Proof: the profile: {Line}", line);
+        return PrepareAsync(m_preparation, use, progress, logger, token);
+    }
 
-        if (!answer.IsReady && answer.Fault != ProofProfileFault.Cancelled)
-            logger.LogWarning("Proof: the profile is not held: {Fault}: {Reason}", answer.Fault, answer.Reason);
-
-        return answer;
+    /// <summary>
+    /// Makes ready what a project's compiled files of a revision are exported and replayed with, or finds it held:
+    /// the revision's toolchain and library (a replay profile's, or the <c>check</c> profile's), and the pinned
+    /// toolchain with the program of the statement check.
+    /// </summary>
+    /// <param name="replay">The replay profile; null: the revision is the <c>check</c> profile's.</param>
+    /// <param name="progress">Hears how it goes; null: nobody does.</param>
+    /// <param name="logger">The log the preparation's report goes to.</param>
+    /// <param name="token">Cancels the preparation.</param>
+    /// <param name="use">What it is for: a project's compiled files, or the making of the replay profile (the revision's toolchain alone).</param>
+    /// <returns>The profile with a hold on it, or why there is none.</returns>
+    public Task<ProofProfileAnswer> PrepareAsync(ProofProfileReplay? replay, IProofProfileProgress? progress, ILogger logger, CancellationToken token, ProofProfileUse use = ProofProfileUse.Compiled)
+    {
+        return PrepareAsync(new ProofProfilePreparation(m_set?.With(replay), Store, m_fetcher, m_tools, m_free), use, progress, logger, token);
     }
 
     /// <summary>
@@ -184,6 +201,19 @@ internal sealed class ProofNode
 
     #region Tools
 
+    /// <summary>Runs a preparation, and says in the node's log what it did.</summary>
+    private static async Task<ProofProfileAnswer> PrepareAsync(ProofProfilePreparation preparation, ProofProfileUse use, IProofProfileProgress? progress, ILogger logger, CancellationToken token)
+    {
+        var answer = await preparation.RunAsync(progress, token, use).ConfigureAwait(false);
+        foreach (var line in answer.Report.Lines())
+            logger.LogInformation("Proof: the profile: {Line}", line);
+
+        if (!answer.IsReady && answer.Fault != ProofProfileFault.Cancelled)
+            logger.LogWarning("Proof: the profile is not held: {Fault}: {Reason}", answer.Fault, answer.Reason);
+
+        return answer;
+    }
+
     private static IProofProfileRoot RootOf(IServiceProvider? services, ILogger logger)
     {
         var problem = "";
@@ -202,6 +232,12 @@ internal sealed class ProofNode
 
     /// <summary>The store of toolchains and profiles.</summary>
     public ProofProfileStore Store { get; }
+
+    /// <summary>The fetcher of the node's archives: one for the process, which keeps its connections.</summary>
+    public ProofProfileFetcher Fetcher => m_fetcher;
+
+    /// <summary>The toolchain's programs a preparation runs: the toolchain's own, or what stands in for them.</summary>
+    public IProofProfileTools Tools => m_tools ?? new ProofProfileTools();
 
     /// <summary>What every program of the controller takes its share of the machine from.</summary>
     public ProofDegreeAdmission Admission { get; }

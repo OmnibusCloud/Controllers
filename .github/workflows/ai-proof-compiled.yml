@@ -1,0 +1,547 @@
+name: AI Proof compiled
+run-name: "AI Proof compiled: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# The compiled form of the Proof controller on a node: a replay profile for another Mathlib revision
+# made with Mathlib's own tool and taken by another machine by key, the export a node makes from a
+# project's compiled files with the comparator's own statement check run alone on it
+# (Proof.ExportCompiled), and every module of the project replayed by Lean's kernel, one process a
+# module (Proof.ReplayModules).
+#
+# The projects are built here from their pinned commits, as whoever submits a proof would build them,
+# and packed as a node takes them (AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py): PFR on
+# the check profile's revision, Carleson on another one, each with its doctored copies. Nothing of a
+# project is committed; the archives are kept between runs under the hash of their pins.
+
+on:
+  # By hand: the large project alone (built in the job, about two hours), or everything with it.
+  workflow_dispatch:
+    inputs:
+      large_only:
+        description: The large project alone
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof/**'
+      - 'AI/OutWit.Controller.AI.Proof.Model/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - '.github/workflows/ai-proof-compiled.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'AI/OutWit.Controller.AI.Proof/**'
+      - 'AI/OutWit.Controller.AI.Proof.Model/**'
+      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - '.github/workflows/ai-proof-compiled.yml'
+
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
+# main have a group each and never end one another.
+concurrency:
+  group: ai-proof-compiled-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+  KITS: AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real
+  DATA: AI/OutWit.Controller.AI.Proof.Tests/@Data/compiled
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Each project and its doctored copies: a Lean release and Mathlib's cache, a build of a few minutes, and a
+  # build again for every copy. Kept between runs under the hash of their pins, each project on its own, in a
+  # form every platform restores (a Windows runner takes no cache a Linux one saved without it).
+  kits:
+    name: kit ${{ matrix.kit }}
+    if: github.event_name != 'workflow_dispatch' || !inputs.large_only
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [pfr, carleson, probe]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The project kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/${{ matrix.kit }}
+          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', matrix.kit == 'probe' && 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py' || 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          enableCrossOsArchive: true
+
+      - name: Free disk
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build and pack the project
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          KIT: ${{ matrix.kit }}
+        run: |
+          if [ "$KIT" = probe ]; then python3 -I "$KITS/probe.py" "$DATA"; else python3 -I "$KITS/kits.py" build "$DATA" "$KIT"; fi
+
+      - name: Keep the project
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/${{ matrix.kit }}
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
+
+      - name: What was built
+        env:
+          KIT: ${{ matrix.kit }}
+        run: |
+          python3 -I -c "import json,sys; f=json.load(open(sys.argv[1])); print(json.dumps({k: v for k, v in f.items() if k != 'pins'}, indent=1))" "$DATA/$KIT/facts.json"
+          ls -l "$DATA/$KIT" "$DATA/$KIT/honest"
+
+  # The small project of core Lean and its copies whose proofs only the kernel rejects, on each platform: the replay
+  # rejects exactly that module under its own name, the statement check (no kernel) passes it, the comparator's kernel
+  # rejects it; and a manifest naming a module the revision holds is refused before any program runs.
+  probe:
+    name: probe (${{ matrix.platform }})
+    needs: kits
+    if: ${{ !cancelled() && needs.kits.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64 }
+          - { os: windows-2022, platform: win-x64 }
+          - { os: macos-15, platform: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The project
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/probe
+          key: proof-compiled-kit-probe-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - name: Free disk
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true; fi
+          if [ "$RUNNER_OS" = macOS ]; then sudo rm -rf "$HOME/Library/Android" /Users/runner/hostedtoolcache/CodeQL || true; fi
+          df -h . || true
+
+      # As in "AI Proof": the helper's signature is what Apple Silicon runs it by.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # As the replay workflow runs its verifications on Linux: the programs of a stranger's compiled files run in our
+      # bubblewrap inside a scope of the user's systemd, and the tests hold the node's probe to that.
+      - name: A sandbox inside a scope (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --version
+          cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" || true
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          export PROOF_COMPILED_STORE="$(native "$RUNNER_TEMP")/s" PROOF_COMPILED_OUT="$(native "$RUNNER_TEMP")/out"
+          export PROOF_COMPILED_DATA="$(native "$GITHUB_WORKSPACE")/$DATA"
+          log="$RUNNER_TEMP/probe.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCompiledProbe" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 5 ] || { echo "::error::the filter LeanCompiledProbe passed ${passed:-no} test(s), not 5"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-compiled-probe-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/out/*.json
+          retention-days: 30
+
+  # Carleson's revision's replay profile, made by Proof.MakeProfile with Mathlib's own tool on two machines of
+  # two platforms: the release by GitHub's digest, the tool at the revision with its home and caches in the
+  # job's folder, the files unpacked by the release's leantar into the node's store.
+  make:
+    name: make (${{ matrix.platform }})
+    if: github.event_name != 'workflow_dispatch' || !inputs.large_only
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64 }
+          - { os: windows-2022, platform: win-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # GitHub answers 403 to the unauthenticated asks of a runner's shared address once their hourly bound is spent:
+      # the release's description is asked for here with the job's own token, and the node takes it as GitHub's answer
+      # (it still holds the archive it fetches to the digest GitHub states).
+      - name: The release's description
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lean="$(sed -n 's/^CARLESON_LEAN=//p' "$KITS/pins.env")"
+          curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/leanprover/lean4/releases/tags/v$lean" -o "$RUNNER_TEMP/release.json"
+
+      - name: Make the profile
+        run: |
+          set -o pipefail
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          export PROOF_COMPILED_STORE="$(native "$RUNNER_TEMP")/s" PROOF_COMPILED_OUT="$(native "$RUNNER_TEMP")/out" PROOF_COMPILED_MAKE=carleson
+          export PROOF_COMPILED_RELEASE="$(native "$RUNNER_TEMP")/release.json"
+          log="$RUNNER_TEMP/make.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanProfileMake" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 1 ] || { echo "::error::the filter LeanProfileMake passed ${passed:-no} test(s), not 1"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-compiled-made-${{ matrix.platform }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # The two documents must be the same bytes: the same files from Mathlib's cache, the same release.
+  settle:
+    needs: make
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: proof-compiled-made-*
+          path: made
+
+      - name: The two documents are the same bytes
+        run: |
+          ls -l made/*
+          cmp made/proof-compiled-made-linux-x64/profile.bin made/proof-compiled-made-win-x64/profile.bin
+          cmp made/proof-compiled-made-linux-x64/profile.json made/proof-compiled-made-win-x64/profile.json
+          python3 -I -c "import json,sys; p=json.load(open(sys.argv[1])); print(p['id'], p['environment']['manifest_sha256'], p['environment']['files'], p['environment']['bytes'], p['cache']['files'], p['cache']['bytes'])" made/proof-compiled-made-linux-x64/profile.json
+          mkdir -p settled && cp made/proof-compiled-made-linux-x64/profile.bin made/proof-compiled-made-linux-x64/profile.json settled/
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proof-compiled-profile
+          path: settled
+          retention-days: 14
+
+  # Each project through Proof.ExportCompiled and Proof.ReplayModules on each platform, from an empty store: the
+  # check profile from its release, the other revision's replay profile taken by key from Mathlib's cache.
+  compiled:
+    name: compiled ${{ matrix.kit }} (${{ matrix.platform }})
+    needs: [kits, settle]
+    if: ${{ !cancelled() && needs.kits.result == 'success' && needs.settle.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+        kit: [pfr, carleson]
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64 }
+          - { os: windows-2022, platform: win-x64 }
+          - { os: macos-15, platform: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The project
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/${{ matrix.kit }}
+          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: proof-compiled-profile
+          path: ${{ runner.temp }}/profile
+
+      - name: Free disk
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true; fi
+          if [ "$RUNNER_OS" = macOS ]; then sudo rm -rf "$HOME/Library/Android" /Users/runner/hostedtoolcache/CodeQL || true; fi
+          df -h . || true
+
+      # As in "AI Proof": the helper's signature is what Apple Silicon runs it by.
+      - name: Restore and sign the AspectInjector helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # As the replay workflow runs its verifications on Linux: the programs of a stranger's compiled files run in our
+      # bubblewrap inside a scope of the user's systemd, and the tests hold the node's probe to that.
+      - name: A sandbox inside a scope (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --version
+          cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" || true
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        env:
+          PROOF_COMPILED_KIT: ${{ matrix.kit }}
+        run: |
+          set -o pipefail
+          native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+          export PROOF_COMPILED_STORE="$(native "$RUNNER_TEMP")/s" PROOF_COMPILED_OUT="$(native "$RUNNER_TEMP")/out"
+          export PROOF_COMPILED_DATA="$(native "$GITHUB_WORKSPACE")/$DATA" PROOF_COMPILED_PROFILE="$(native "$RUNNER_TEMP")/profile/profile.bin"
+          log="$RUNNER_TEMP/compiled.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCompiled" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 1 ] || { echo "::error::the filter LeanCompiled passed ${passed:-no} test(s), not 1"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-compiled-${{ matrix.kit }}-${{ matrix.platform }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # The export of each project is the same bytes on every platform; what each step took, side by side.
+  platforms:
+    needs: compiled
+    if: ${{ !cancelled() && needs.compiled.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: proof-compiled-*-*
+          path: results
+
+      - name: Compare
+        run: |
+          python3 -I - results << 'PY'
+          import glob, json, os, sys
+          rows = {}
+          for path in sorted(glob.glob(os.path.join(sys.argv[1], "*", "*-*-*.json"))):
+              record = json.load(open(path))
+              # The kits' records only: the probe's name a variant, not a project.
+              if "project" in record and "export" in record and "platform" in record:
+                  rows.setdefault(record["project"], []).append(record)
+          status = 0
+          summary = open(os.environ["GITHUB_STEP_SUMMARY"], "a")
+          summary.write("| project | platform | export | check | replay | modules | steps (s, peak MiB) |\n|---|---|---|---|---|---|---|\n")
+          for project, records in sorted(rows.items()):
+              digests = {r["export"]["sha256"] for r in records}
+              print(project, len(records), "platforms", digests)
+              if len(records) != 3 or len(digests) != 1 or None in digests:
+                  print(f"::error::{project}: the exports of the platforms differ, or a platform is missing")
+                  status = 1
+              for r in records:
+                  steps = ", ".join(f"{s['Step']} {s['Seconds']:.1f} s {s['PeakBytes'] >> 20}" for s in r["export"]["steps"] + r["replay"]["steps"])
+                  summary.write(f"| {project} | {r['platform']} | {r['export']['sha256'][:12]} | {r['export']['check']} | {r['replay']['Outcome']} | {r['replay']['Accepted']}/{r['replay']['Modules']} | {steps} |\n")
+          sys.exit(status)
+          PY
+
+  # The doctored copies of both projects and the comparator beside the check; a compiled file cut short; the caps.
+  doctored:
+    needs: [kits, settle]
+    if: ${{ !cancelled() && needs.kits.result == 'success' && needs.settle.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: PFR
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/pfr
+          key: proof-compiled-kit-pfr-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - name: Carleson
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/carleson
+          key: proof-compiled-kit-carleson-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: proof-compiled-profile
+          path: ${{ runner.temp }}/profile
+
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # As the replay workflow runs its verifications on Linux: the programs of a stranger's compiled files run in our
+      # bubblewrap inside a scope of the user's systemd, and the tests hold the node's probe to that.
+      - name: A sandbox inside a scope (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap dbus-user-session > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --version
+          cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" || true
+          {
+            echo "PROOF_REPLAY_SANDBOX=bwrap"
+            echo "PROOF_REPLAY_SCOPE=scope"
+          } >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          export PROOF_COMPILED_STORE="$RUNNER_TEMP/s" PROOF_COMPILED_OUT="$RUNNER_TEMP/out"
+          export PROOF_COMPILED_DATA="$GITHUB_WORKSPACE/$DATA" PROOF_COMPILED_PROFILE="$RUNNER_TEMP/profile/profile.bin"
+          log="$RUNNER_TEMP/doctored.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCompiledDoctored|Category=LeanCompiledFaults" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = 15 ] || { echo "::error::the filters passed ${passed:-no} test(s), not 15"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-compiled-doctored
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # The shorter RH/GRH formalization (compact edition) on a 16 GB Linux runner, started by hand: the project built
+  # once (about two hours, with swap), its revision's replay profile made, the export from its compiled files held
+  # to the published one, the statement check, and every module replayed.
+  grh:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Free disk and swap
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 16G /mnt/proof-swap && sudo chmod 600 /mnt/proof-swap && sudo mkswap -q /mnt/proof-swap && sudo swapon /mnt/proof-swap
+          free -g; df -h / /mnt
+
+      - name: Build and pack the project
+        timeout-minutes: 240
+        run: python3 -I "$KITS/kits.py" grh "$DATA"
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # GitHub answers 403 to the unauthenticated asks of a runner's shared address once their hourly bound is spent:
+      # the release's description is asked for here with the job's own token, and the node takes it as GitHub's answer
+      # (it still holds the archive it fetches to the digest GitHub states).
+      - name: The release's description
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lean="$(sed -n 's/^GRH_LEAN=//p' "$KITS/pins.env")"
+          curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/leanprover/lean4/releases/tags/v$lean" -o "$RUNNER_TEMP/release.json"
+
+      - name: The revision's replay profile, then the compiled form
+        timeout-minutes: 300
+        run: |
+          set -o pipefail
+          export PROOF_COMPILED_STORE="$RUNNER_TEMP/s" PROOF_COMPILED_OUT="$RUNNER_TEMP/out" PROOF_COMPILED_MAKE=grh PROOF_COMPILED_RELEASE="$RUNNER_TEMP/release.json"
+          export PROOF_COMPILED_DATA="$GITHUB_WORKSPACE/$DATA" PROOF_COMPILED_PROFILE="$RUNNER_TEMP/out/profile.bin"
+          log="$RUNNER_TEMP/grh.log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanProfileMake" --logger "console;verbosity=detailed" | tee "$log"
+          dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanCompiledLarge" --logger "console;verbosity=detailed" | tee -a "$log"
+          [ "$(grep -c '^ *Passed: *1' "$log")" = 2 ] || { echo "::error::the two filters did not pass one test each"; exit 1; }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof-compiled-grh
+          path: |
+            ${{ runner.temp }}/out/*.json
+          retention-days: 30

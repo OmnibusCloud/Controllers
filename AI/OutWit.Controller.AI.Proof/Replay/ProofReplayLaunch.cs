@@ -73,9 +73,11 @@ internal sealed class ProofReplayLaunch
     /// <param name="caps">The caps of the whole tree.</param>
     /// <param name="sink">What takes the program's standard output.</param>
     /// <param name="freeCommit">On Windows, reads the machine's free commit in place of the system; null: the system's.</param>
+    /// <param name="reads">More files and folders the program reads, bound read-only beside the toolchain's (the compiled form's
+    /// programs: the revision's library, the unpacked files, the exports); null: none.</param>
     /// <returns>The start.</returns>
     public static ProofReplayLaunch Of(ProofReplayMeans means, ProofLeanSetup setup, string folder, string program, IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, IProofProcessSink? sink = null, Func<long>? freeCommit = null)
+        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, IProofProcessSink? sink = null, Func<long>? freeCommit = null, IReadOnlyList<string>? reads = null)
     {
         ArgumentNullException.ThrowIfNull(means);
         ArgumentNullException.ThrowIfNull(setup);
@@ -100,7 +102,7 @@ internal sealed class ProofReplayLaunch
             }, ProofResultWords.NONE, null, "");
         }
 
-        return Linux(means, setup, folder, program, arguments, environment, caps, wall);
+        return Linux(means, setup, folder, program, arguments, environment, caps, wall, reads ?? []);
     }
 
     /// <summary>
@@ -150,14 +152,14 @@ internal sealed class ProofReplayLaunch
 
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static ProofReplayLaunch Linux(ProofReplayMeans means, ProofLeanSetup setup, string folder, string program, IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, TimeSpan wall)
+        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, TimeSpan wall, IReadOnlyList<string> reads)
     {
         var mark = "";
         List<string>? sandboxed = null;
         if (means.Bwrap.Length > 0)
         {
             var own = Path.GetFullPath(folder);
-            sandboxed = [means.Bwrap, .. ProofReplaySandbox.Arguments(own, [.. new[] { setup.Root }.Concat(setup.Tools).Select(Path.GetFullPath)], environment, program, arguments)];
+            sandboxed = [means.Bwrap, .. ProofReplaySandbox.Arguments(own, [.. new[] { setup.Root }.Concat(setup.Tools).Concat(reads).Select(Path.GetFullPath)], environment, program, arguments)];
             mark = ProofReplaySandbox.MarkOf(own);
         }
 

@@ -91,6 +91,9 @@ public static class ProofCertificateDocument
         dimensions.StatementIntegrity.Matcher = ProofDocumentWords.PROGRAM_COMPARATOR;
         dimensions.StatementIntegrity.IndependentMatchers = 0;
 
+        // The settled state holds the statement as the full stage's comparator checked it.
+        dimensions.StatementIntegrity.CheckedBy = settlement.StatementIntegrity == ProofRunWords.NOT_CHECKED ? null : ProofResultWords.COMPARE;
+
         // The axioms used are the union the settled copies of compare audited: the step's own list.
         dimensions.AxiomIntegrity.Result = settlement.AxiomIntegrity;
         dimensions.AxiomIntegrity.Used = demands.Contains(ProofPresenceRules.AXIOMS_USED) ? null : ProofAxioms.Canonical(state.Compare?.Axioms ?? []);
@@ -128,6 +131,10 @@ public static class ProofCertificateDocument
 
         if (demands.Contains(ProofPresenceRules.INPUTS_PRECHECK))
             export.Precheck = null;
+
+        // The check without kernels runs on the export machines made from compiled files, and on no other.
+        if (state.Form != ProofRunWords.COMPILED || export.Precheck is null)
+            export.StatementCheck = null;
 
         // The pre-check's verdict is the one its copies settled: a code of its own, or accepted (an
         // export whose identity differs from the manifest's is refused by the caller of the reader,

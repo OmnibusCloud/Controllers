@@ -45,6 +45,12 @@ public static class ProofRunWords
     /// <summary>A dimension that was not checked.</summary>
     public const string NOT_CHECKED = "not_checked";
 
+    /// <summary>Statement integrity checked by the compiled form's check without kernels; and that check's word for itself.</summary>
+    public const string STATEMENT_CHECK = "statement_check";
+
+    /// <summary>The compiled form's statement check: the statements and the axioms are the challenge's and the policy's.</summary>
+    public const string PASSED = "passed";
+
     /// <summary>Axiom integrity: only <c>propext</c>, <c>Classical.choice</c>, <c>Quot.sound</c>.</summary>
     public const string STANDARD = "standard";
 
@@ -269,6 +275,12 @@ public static class ProofRunWords
 
     /// <summary>Statement integrity.</summary>
     public static readonly IReadOnlyList<string> STATEMENT_INTEGRITIES = [MATCHED, MISMATCH, NOT_CHECKED];
+
+    /// <summary>Which verification checked the statement.</summary>
+    public static readonly IReadOnlyList<string> CHECKED_BY = [ProofResultWords.COMPARE, STATEMENT_CHECK];
+
+    /// <summary>What the compiled form's statement check came to.</summary>
+    public static readonly IReadOnlyList<string> STATEMENT_CHECK_OUTCOMES = [PASSED, ProofResultWords.STATEMENT_MISMATCH, ProofResultWords.AXIOMS_REFUSED];
 
     /// <summary>Axiom integrity.</summary>
     public static readonly IReadOnlyList<string> AXIOM_INTEGRITIES = [STANDARD, EXTENDED, REFUSED, NOT_CHECKED];

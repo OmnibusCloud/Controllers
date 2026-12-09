@@ -65,6 +65,12 @@ internal sealed class ProofProfileTools : IProofProfileTools
         return Build(toolchain, ProofProfilePartWhich.NAME, source, home, program, token);
     }
 
+    /// <inheritdoc />
+    public ProofProfileToolRun BuildStatementCheck(ProofLeanSetup toolchain, string source, string home, string program, CancellationToken token)
+    {
+        return Build(toolchain, ProofProfilePartStatementCheck.NAME, source, home, program, token);
+    }
+
     #endregion
 
     #region Tools

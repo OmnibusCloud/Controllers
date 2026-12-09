@@ -50,5 +50,16 @@ internal interface IProofProfileTools
     /// <returns>How it went.</returns>
     ProofProfileToolRun BuildWhich(ProofLeanSetup toolchain, string source, string home, string program, CancellationToken token);
 
+    /// <summary>
+    /// Builds the program of the statement check from its sources.
+    /// </summary>
+    /// <param name="toolchain">The toolchain.</param>
+    /// <param name="source">The folder of the sources; the build writes into it.</param>
+    /// <param name="home">A folder of the build's own: its home and its temporary folder.</param>
+    /// <param name="program">Where the built program goes.</param>
+    /// <param name="token">Ends the program and its whole tree.</param>
+    /// <returns>How it went.</returns>
+    ProofProfileToolRun BuildStatementCheck(ProofLeanSetup toolchain, string source, string home, string program, CancellationToken token);
+
     #endregion
 }

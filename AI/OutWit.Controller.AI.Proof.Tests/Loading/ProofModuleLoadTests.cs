@@ -21,7 +21,8 @@ public sealed class ProofModuleLoadTests
     private const string INTERFACES_VARIABLE = "PROOF_ENGINE_INTERFACES";
 
     private const string ACTIVITIES =
-        "Proof.Begin Proof.Capabilities Proof.ChallengeExport Proof.CheckBatch Proof.Collect Proof.Compare Proof.ConfirmBatch Proof.Forget Proof.Kernel Proof.Plan Proof.PlanPreparations Proof.Preflight Proof.PrepareProfile Proof.RuntimeDiagnostics Proof.Settle Proof.Split Proof.Take";
+        "Proof.Begin Proof.Capabilities Proof.ChallengeExport Proof.CheckBatch Proof.Collect Proof.Compare Proof.ConfirmBatch Proof.ExportCompiled Proof.Forget Proof.Kernel "
+        + "Proof.MakeProfile Proof.Plan Proof.PlanPreparations Proof.Preflight Proof.PrepareProfile Proof.ReplayModules Proof.RuntimeDiagnostics Proof.Settle Proof.Split Proof.Take";
     private const string TESTS = "OutWit.Controller.AI.Proof.Tests.dll";
     private const string CONTROLLERS = "OutWit.Controller.";
     private const string ZSTD = "ZstdSharp.dll";

@@ -103,7 +103,8 @@
       "4: Bytes: Int64 = 0",
       "5: Verified: Boolean? = null",
       "6: Meta: ProofExportMetaData? = null",
-      "7: Precheck: ProofExportCheckData? = null"
+      "7: Precheck: ProofExportCheckData? = null",
+      "8: StatementCheck: ProofCertificateStatementCheckData? = null"
     ],
     "ProofCertificateFastData": [
       "0: State: String = \"\"",
@@ -200,11 +201,26 @@
       "10: Compare: ProofStepData? = null",
       "11: Kernel: ProofStepData? = null"
     ],
+    "ProofCertificateStatementCheckData": [
+      "0: Outcome: String? = null",
+      "1: Message: String? = null",
+      "2: Function: String = \"\"",
+      "3: Version: String = \"\"",
+      "4: Kernel: String = \"\"",
+      "5: AxiomsUsed: List<String>? = null",
+      "6: CopiesAsked: Int32 = 0",
+      "7: CopiesCompleted: Int32 = 0",
+      "8: MachinesAgreed: Int32 = 0",
+      "9: SettledBy: String = \"\"",
+      "10: Seconds: Double? = null",
+      "11: PeakBytes: Int64? = null"
+    ],
     "ProofCertificateStatementData": [
       "0: Result: String = \"\"",
       "1: Matcher: String = \"\"",
       "2: MatcherVersion: String = \"\"",
-      "3: IndependentMatchers: Int32 = 0"
+      "3: IndependentMatchers: Int32 = 0",
+      "4: CheckedBy: String? = null"
     ],
     "ProofCertificateToolchainData": [
       "0: Lean: String = \"\"",
@@ -410,7 +426,8 @@
       "0: BlobSha256: String = \"\"",
       "1: BlobBytes: Int64 = 0",
       "2: Archive: String = \"\"",
-      "3: Modules: List<ProofReplayManifestModuleData> = []"
+      "3: Modules: List<ProofReplayManifestModuleData> = []",
+      "4: SolutionModule: String? = null"
     ],
     "ProofReplayManifestData": [
       "0: Form: String = \"\"",

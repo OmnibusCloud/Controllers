@@ -127,13 +127,14 @@ internal sealed class ProofProfilePreparation
         // What ended preparations left goes too before the disk is asked for; an archive stays when its part is still to be made.
         var missing = parts.Where(part => !held.ContainsKey(part.Kind)).ToList();
         // What this use has no need of and another one may have is left as it is.
-        var others = m_set.Parts().Where(part => parts.All(needed => needed.Kind != part.Kind)).ToList();
+        var others = m_set.Pinned().Where(part => parts.All(needed => needed.Kind != part.Kind)).ToList();
         m_store.Tidy(missing.Concat(others).Select(part => part.Archive).OfType<ProofProfileArchive>());
-        var planned = Room(missing);
+        var planned = Room(missing, held.Values, report);
         progress?.Planned(planned);
         foreach (var part in missing)
         {
-            var toolchain = held.TryGetValue(ProofProfilePartKind.Toolchain, out var lean) ? new ProofLeanSetup { Root = lean.Files } : null;
+            // A part is made with the toolchain it names: the pinned one, or the revision's own release.
+            var toolchain = held.TryGetValue(part.MadeWith, out var lean) ? new ProofLeanSetup { Root = lean.Files } : null;
             held[part.Kind] = await MakeAsync(part, toolchain, report, progress, token).ConfigureAwait(false);
         }
 
@@ -143,7 +144,12 @@ internal sealed class ProofProfilePreparation
 
         var holds = Hold(held.Values);
         Removed(m_store.Sweep(held.Values, others), report);
-        return new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Setup(held), Report = report };
+        return use switch
+        {
+            ProofProfileUse.Compiled => new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Revision(held), Checker = Checker(held), Report = report },
+            ProofProfileUse.Make => new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = new ProofLeanSetup { Root = Toolchain(held).Files }, Report = report },
+            _ => new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Setup(held), Report = report }
+        };
     }
 
     /// <summary>Makes one part in a folder of its own and puts it into its place.</summary>
@@ -183,12 +189,21 @@ internal sealed class ProofProfilePreparation
         }
     }
 
-    /// <summary>Holds the volume's free disk to what the missing parts need. Gives the bytes that are to be fetched.</summary>
-    private long Room(List<ProofProfilePart> missing)
+    /// <summary>
+    /// Holds the volume's free disk to what the missing parts need; replay parts nobody holds give their disk first,
+    /// the one used the longest ago first. Gives the bytes that are to be fetched.
+    /// </summary>
+    private long Room(List<ProofProfilePart> missing, IEnumerable<ProofProfileHeld> held, ProofProfileReport report)
     {
         var needs = missing.Select(part => part.Need(There)).ToList();
         var needed = ProofProfileNeed.Of(needs);
         var free = m_free(m_store.Folder);
+        if (free >= 0 && free < needed)
+        {
+            Removed(ProofProfileKeeping.MakeRoom(m_store, held.Select(part => part.Folder).ToList(), needed, () => m_free(m_store.Folder)), report);
+            free = m_free(m_store.Folder);
+        }
+
         if (free >= 0 && free < needed)
         {
             throw new ProofProfileException(ProofProfileFault.Disk,
@@ -236,6 +251,30 @@ internal sealed class ProofProfilePreparation
             Profile = library.Files,
             Repl = Path.Combine(held[ProofProfilePartKind.Loop].Files, ProofProfilePartLoop.Program),
             Tools = tools
+        };
+    }
+
+    /// <summary>The Lean a project of the revision is exported and replayed with: the revision's toolchain and its library.</summary>
+    private static ProofLeanSetup Revision(IReadOnlyDictionary<ProofProfilePartKind, ProofProfileHeld> held)
+    {
+        var toolchain = Toolchain(held);
+        var library = held.TryGetValue(ProofProfilePartKind.Cache, out var cache) ? cache : held[ProofProfilePartKind.Library];
+        return new ProofLeanSetup { Root = toolchain.Files, SearchPath = [.. Modules(library)], Profile = library.Files };
+    }
+
+    /// <summary>The revision's toolchain: its release, or the pinned toolchain when that is the revision's.</summary>
+    private static ProofProfileHeld Toolchain(IReadOnlyDictionary<ProofProfilePartKind, ProofProfileHeld> held)
+    {
+        return held.TryGetValue(ProofProfilePartKind.Release, out var release) ? release : held[ProofProfilePartKind.Toolchain];
+    }
+
+    /// <summary>The pinned toolchain, which runs the program of the statement check on the revision's exports.</summary>
+    private static ProofLeanSetup Checker(IReadOnlyDictionary<ProofProfilePartKind, ProofProfileHeld> held)
+    {
+        return new ProofLeanSetup
+        {
+            Root = held[ProofProfilePartKind.Toolchain].Files,
+            Comparator = Path.Combine(held[ProofProfilePartKind.StatementCheck].Files, ProofProfilePartStatementCheck.Program)
         };
     }
 

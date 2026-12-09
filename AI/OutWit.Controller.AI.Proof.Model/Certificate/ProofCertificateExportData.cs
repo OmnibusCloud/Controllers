@@ -7,7 +7,8 @@ namespace OutWit.Controller.AI.Proof.Model.Certificate;
 
 /// <summary>
 /// The export a certificate rests on: the blob, the declared identity after decompression, whether the
-/// nodes found that identity, the meta line, and the pre-check's verdict and counts.
+/// nodes found that identity, the meta line, the pre-check's verdict and counts, and for the compiled
+/// form the statement check the machines that made the export ran on it.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
@@ -35,7 +36,8 @@ public sealed partial class ProofCertificateExportData : ModelBase
                && Bytes.Is(other.Bytes)
                && Verified.Is(other.Verified)
                && Meta.Check(other.Meta)
-               && Precheck.Check(other.Precheck);
+               && Precheck.Check(other.Precheck)
+               && StatementCheck.Check(other.StatementCheck);
     }
 
     /// <summary>Deep copy.</summary>
@@ -51,7 +53,8 @@ public sealed partial class ProofCertificateExportData : ModelBase
             Bytes = Bytes,
             Verified = Verified,
             Meta = Meta?.Clone(),
-            Precheck = Precheck?.Clone()
+            Precheck = Precheck?.Clone(),
+            StatementCheck = StatementCheck?.Clone()
         };
     }
 
@@ -97,6 +100,15 @@ public sealed partial class ProofCertificateExportData : ModelBase
     /// <summary><c>precheck</c>: the nodes' agreed verdict and counts; null when the pre-check did not settle.</summary>
     [MemoryPackOrder(7)]
     public ProofExportCheckData? Precheck { get; set; }
+
+
+    /// <summary>
+    /// <c>statement_check</c>: the comparator's statement check and axiom audit without its kernels, as the
+    /// copies that made the compiled form's export ran it; null in the export form, and when the export or its
+    /// pre-check did not complete or was refused.
+    /// </summary>
+    [MemoryPackOrder(8)]
+    public ProofCertificateStatementCheckData? StatementCheck { get; set; }
 
     #endregion
 }

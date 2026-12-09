@@ -163,6 +163,7 @@ public static class ProofCertificateWriter
         writer.WriteString("matcher", statement.Matcher);
         writer.WriteString("matcher_version", statement.MatcherVersion);
         writer.WriteNumber("independent_matchers", statement.IndependentMatchers);
+        ProofJsonOut.Text(writer, "checked_by", statement.CheckedBy);
         writer.WriteEndObject();
 
         var axioms = dimensions.AxiomIntegrity;

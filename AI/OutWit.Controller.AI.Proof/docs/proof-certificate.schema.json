@@ -117,14 +117,21 @@
       "properties": {
         "statement_integrity": {
           "type": "object",
-          "required": ["result", "matcher", "matcher_version", "independent_matchers"],
+          "required": ["result", "matcher", "matcher_version", "independent_matchers", "checked_by"],
           "additionalProperties": false,
           "properties": {
             "result": { "type": "string", "enum": ["matched", "mismatch", "not_checked"] },
             "matcher": { "const": "lake comparator" },
             "matcher_version": { "type": "string" },
-            "independent_matchers": { "type": "integer", "minimum": 0, "description": "0 in this version: no second statement comparison ran." }
-          }
+            "independent_matchers": { "type": "integer", "minimum": 0, "description": "0 in this version: no second statement comparison ran." },
+            "checked_by": {
+              "enum": ["compare", "statement_check", null],
+              "description": "Which verification checked the statement: compare (the full stage's comparator) or statement_check (the compiled form's check without kernels: a fast-only certificate, or a refusal that ended the job); null when it was not checked."
+            }
+          },
+          "if": { "properties": { "result": { "const": "not_checked" } } },
+          "then": { "properties": { "checked_by": { "const": null } } },
+          "else": { "properties": { "checked_by": { "type": "string" } } }
         },
         "axiom_integrity": {
           "type": "object",
@@ -210,7 +217,7 @@
         "export": {
           "type": ["object", "null"],
           "description": "The export the full stage read: the blob as uploaded, the identity after decompression the manifest declares (always there), whether the nodes found that identity (true, or null when they did not compare or found a mismatch, which is the refusal export_size_mismatch or export_digest_mismatch), the meta line as read, and the pre-check. For the compiled form, the export machines made from the files; null when it did not complete.",
-          "required": ["blob_sha256", "blob_bytes", "compression", "sha256", "bytes", "verified", "meta", "precheck"],
+          "required": ["blob_sha256", "blob_bytes", "compression", "sha256", "bytes", "verified", "meta", "precheck", "statement_check"],
           "additionalProperties": false,
           "properties": {
             "blob_sha256": { "$ref": "#/$defs/digest" },
@@ -231,7 +238,8 @@
                 "lean_githash": { "type": "string" }
               }
             },
-            "precheck": { "$ref": "#/$defs/precheck" }
+            "precheck": { "$ref": "#/$defs/precheck" },
+            "statement_check": { "$ref": "#/$defs/statement_check" }
           }
         },
         "compiled": {
@@ -244,7 +252,7 @@
       "allOf": [
         {
           "if": { "properties": { "form": { "const": "export" } } },
-          "then": { "properties": { "export": { "type": "object" }, "compiled": { "type": "null" } } },
+          "then": { "properties": { "export": { "type": "object", "properties": { "statement_check": { "const": null } } }, "compiled": { "type": "null" } } },
           "else": { "properties": { "compiled": { "type": "object" } } }
         }
       ]
@@ -416,6 +424,36 @@
     "outcome": { "type": "string", "enum": ["accepted", "kernel_rejected", "statement_mismatch", "axioms_refused", "undetermined"] },
     "execution": { "type": "string", "enum": ["completed", "unsupported", "timeout", "memory_cap", "crashed", "cancelled", "unavailable"] },
     "settled_by": { "type": "string", "enum": ["one_copy", "copies", "dispute", ""], "description": "How the answer was settled; empty when nothing settled." },
+    "statement_check": {
+      "type": ["object", "null"],
+      "description": "The compiled form's statement check: the comparator's statement check and axiom audit (Lake.Check.verifyMatch.verifyCompare of the pinned toolchain, the part of lake comparator before its kernels), run alone by each copy of Proof.ExportCompiled on the export it made, after the pre-check, against the challenge's export. No kernel runs. Null in the export form, and when the export or its pre-check did not complete or was refused. A settled refusal ends the job before the module replay and the full stage.",
+      "required": ["outcome", "message", "function", "version", "kernel", "axioms_used", "copies_asked", "copies_completed", "machines_agreed", "settled_by", "seconds", "peak_bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": { "enum": ["passed", "statement_mismatch", "axioms_refused", null], "description": "Settled from the copies: equal outcome, equal message, the same export; null when no copy completed or the copies did not settle." },
+        "message": { "type": ["string", "null"], "maxLength": 1024, "description": "The comparator's message of a refusal, normalised; null for passed and when there is no outcome." },
+        "function": { "const": "Lake.Check.verifyMatch.verifyCompare" },
+        "version": { "type": "string" },
+        "kernel": { "const": "not_run" },
+        "axioms_used": { "$ref": "#/$defs/names_or_null", "description": "The comparator's own audit of the export: every axiom a constant of the closure refers to, sorted; null when the check did not pass." },
+        "copies_asked": { "$ref": "#/$defs/count" },
+        "copies_completed": { "$ref": "#/$defs/count" },
+        "machines_agreed": { "$ref": "#/$defs/count" },
+        "settled_by": { "$ref": "#/$defs/settled_by" },
+        "seconds": { "$ref": "#/$defs/seconds" },
+        "peak_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "passed" } } },
+          "then": { "properties": { "message": { "const": null }, "axioms_used": { "type": "array" } } }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": null } } },
+          "then": { "properties": { "message": { "const": null }, "axioms_used": { "const": null } } }
+        }
+      ]
+    },
     "challenge_options": {
       "type": "object",
       "description": "The Lean options the challenge is elaborated with, from an allow-list.",

@@ -47,8 +47,8 @@
     },
     "compiled": {
       "type": ["object", "null"],
-      "description": "The compiled form: the archive as uploaded, and one entry a module of the project's own packages with the SHA-256 of each of its files (null where the module has no such file). Module names are unique.",
-      "required": ["blob_sha256", "blob_bytes", "archive", "modules"],
+      "description": "The compiled form: the archive as uploaded, one entry a module of the project's own packages with the SHA-256 of each of its files (null where the module has no such file), and the module whose environment holds the main theorems. Module names are unique. The archive holds each listed file at its module's path below a folder of compiled modules (A/B/C.olean, A/B/C.olean.server, A/B/C.olean.private, A/B/C.ir) and nothing else.",
+      "required": ["blob_sha256", "blob_bytes", "archive", "modules", "solution_module"],
       "additionalProperties": false,
       "properties": {
         "blob_sha256": { "$ref": "#/$defs/digest" },
@@ -70,6 +70,12 @@
               "ir": { "$ref": "#/$defs/digest_or_null" }
             }
           }
+        },
+        "solution_module": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "One of modules' module: the module whose environment holds the main theorems. The export is made from it, as `leanexport <solution_module> -- <theorems> ...` makes it; a manifest that names a module it does not list is refused."
         }
       }
     },
