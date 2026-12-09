@@ -123,10 +123,7 @@ public static class ProofRunWords
     /// <summary>Re-check and expected agreement: the answers agree.</summary>
     public const string AGREE = "agree";
 
-    /// <summary>
-    /// Re-check and expected agreement: the answers differ. Kernel verification: Lean's kernel, inside <c>compare</c>,
-    /// rejected what nanoda accepted.
-    /// </summary>
+    /// <summary>Re-check and expected agreement: the answers differ. Kernel verification: Lean's kernel alone rejected.</summary>
     public const string DISAGREE = "disagree";
 
     /// <summary>Expected: the dataset's label says the item is not accepted.</summary>
