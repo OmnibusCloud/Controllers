@@ -278,6 +278,10 @@ internal sealed class ProofReplayDrive : IDisposable
     /// <summary>A pre-check's verdict and counts, the standard axioms used.</summary>
     private static ProofExportCheckData Precheck(string what, string verdict = ProofExportCodes.ACCEPTED)
     {
+        // A refusal stops the reader where it found it: no counts, the repeated-entry rule not finished, no axioms.
+        if (verdict != ProofExportCodes.ACCEPTED)
+            return new ProofExportCheckData { Verdict = verdict, Line = 50, Reason = "the export breaks a rule", Sha256 = ProofProfileSample.Digest(Encoding.UTF8.GetBytes(what)), Bytes = 1_000 };
+
         return new ProofExportCheckData
         {
             Verdict = verdict, Sha256 = ProofProfileSample.Digest(Encoding.UTF8.GetBytes(what)), Bytes = 1_000, Lines = 50, Names = 10, Levels = 2, Expressions = 30, Constants = 8, Theorems = 1,

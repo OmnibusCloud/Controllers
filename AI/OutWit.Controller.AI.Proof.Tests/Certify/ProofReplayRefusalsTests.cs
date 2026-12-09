@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Export;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Controller.AI.Proof.Tests.Profile;
 
@@ -81,6 +82,23 @@ public sealed class ProofReplayRefusalsTests
             Assert.That(Refusal(certificate), Is.EqualTo(ProofRunRefusals.CAP_OVER_CEILING));
             Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED));
             Assert.That(drive.Sent["full"], Is.Empty, "a cap past the ceilings is refused, never cut down");
+        });
+    }
+
+    [TestCase(ProofExportCodes.THEOREM_MISSING)]
+    [TestCase(ProofExportCodes.JSON_INVALID)]
+    public async Task AnExportThePrecheckRefusesIsRefusedBeforeAnyKernelTest(string code)
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (_, package, _) => package is ProofVerificationPackageData full ? new ProofReplayDrive.Said(ProofReplayDrive.Verified(full, ProofResultWords.UNDETERMINED, code)) : null;
+        await drive.RunAsync(await drive.SubmitAsync());
+
+        var certificate = await ProofReplayRunTests.Certified(drive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Refusal(certificate), Is.EqualTo(code));
+            Assert.That(certificate.GetProperty("refusal").GetProperty("where").GetString(), Is.EqualTo("precheck"));
+            Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED), "a refused input, never a rejection");
         });
     }
 

@@ -311,8 +311,12 @@
       "allOf": [
         {
           "if": { "properties": { "duplicates_checked": { "const": true } } },
-          "then": { "properties": { "duplicates_skipped_reason": { "type": "null" } } },
-          "else": { "properties": { "duplicates_skipped_reason": { "type": "string" } } }
+          "then": { "properties": { "duplicates_skipped_reason": { "type": "null" } } }
+        },
+        {
+          "description": "An accepted export read without the repeated-entry rule says why; a refused one stopped before the rule could finish, and says nothing of it.",
+          "if": { "properties": { "duplicates_checked": { "const": false }, "verdict": { "const": "accepted" } } },
+          "then": { "properties": { "duplicates_skipped_reason": { "type": "string" } } }
         }
       ]
     },
