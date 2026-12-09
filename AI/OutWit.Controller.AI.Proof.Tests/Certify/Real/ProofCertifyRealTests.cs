@@ -8,9 +8,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Certify.Real;
 
 /// <summary>
 /// <c>ProofReplay</c> end to end with Lean, as the build server runs it (<see cref="ProofCertifyRig"/>): PFR (the
-/// check profile's revision) in the export form and in the compiled form with each <c>stages</c>, verified; Carleson
-/// (Carleson, another revision), whose profile two machines make and the host settles before the job; and the doctored
-/// set, each copy ending in the certificate the documents' contract gives it. Every certificate is held to its schema
+/// check profile's revision) in the export form and in the compiled form with each <c>stages</c>, verified; another
+/// revision (Carleson's, and a project of core Lean on its Lean), whose profile two machines make and the host settles
+/// before the job; and the doctored set, each copy ending in the certificate the documents' contract gives it. Every certificate is held to its schema
 /// and with the other documents to the validator.
 /// </summary>
 [TestFixture]
@@ -63,6 +63,26 @@ public sealed class ProofCertifyRealTests
         var export = Kit("carleson", "solution");
         var certificate = await rig.RunAsync("carleson-export-full", ProofCertifyRig.ExportManifest(ProofReplayPins.CARLESON, export, ["classical_carleson_theorem"]), rig.Challenge("carleson"),
             export, new ProofReplayOptionsData());
+
+        Verified(certificate, "accepted complete", "two_kernels");
+        Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");
+    }
+
+    [Test]
+    [Category(ProofCertifyRig.REVISION)]
+    public async Task AnotherRevisionMakesItsProfileThenCertifiesAProjectOfCoreLeanTest()
+    {
+        using var rig = ProofCertifyRig.Require();
+        var folder = Environment.GetEnvironmentVariable(ProofCertifyRig.REVISION_VARIABLE) ?? "";
+        Assert.That(File.Exists(Path.Combine(folder, "facts.json")), Is.True, $"revision.py wrote its project ({ProofCertifyRig.REVISION_VARIABLE})");
+        using var facts = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "facts.json")));
+        var root = facts.RootElement;
+        var revision = new ProofCertifyRevision(root.GetProperty("lean").GetString()!, root.GetProperty("lean_githash").GetString()!, root.GetProperty("mathlib").GetString()!);
+        var export = Path.Combine(folder, "solution.ndjson.zst");
+        var manifest = ProofCertifyRig.ExportManifest(revision, "probe", "https://github.com/OmnibusCloud/Controllers", root.GetProperty("commit").GetString()!,
+            root.GetProperty("solution_module").GetString()!, export, ["Probe.main"]);
+
+        var certificate = await rig.RunAsync("probe-revision-export-full", manifest, rig.Challenge("probe"), export, new ProofReplayOptionsData());
 
         Verified(certificate, "accepted complete", "two_kernels");
         Assert.That(certificate.GetProperty("versions").GetProperty("profile").GetProperty("machines_agreed").GetInt32(), Is.EqualTo(2), "two machines made the same profile");

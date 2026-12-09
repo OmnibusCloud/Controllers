@@ -48,6 +48,9 @@ internal sealed class ProofCertifyRig : IDisposable
     /// <summary>The variable that names the folder of what the runs said.</summary>
     public const string OUT_VARIABLE = "PROOF_CERTIFY_OUT";
 
+    /// <summary>The variable that names the folder revision.py wrote: a small project of core Lean on another revision's Lean.</summary>
+    public const string REVISION_VARIABLE = "PROOF_CERTIFY_REVISION";
+
     /// <summary>The nodes of the engine: three, so that a package sent again finds three machines.</summary>
     public const int NODES = 3;
 
@@ -133,21 +136,36 @@ internal sealed class ProofCertifyRig : IDisposable
     public static byte[] ExportManifest(string kit, string export, IReadOnlyList<string> theorems)
     {
         var pins = ProofReplayPins.Read();
+        var revision = new ProofCertifyRevision(pins.Of(kit, "LEAN"), pins.Of(kit, "LEAN_GITHASH"), ProofCompiledPins.Of(kit.ToLowerInvariant(), "MATHLIB"));
+        return ExportManifest(revision, kit, pins.Of(kit, "REPO"), pins.Of(kit, "COMMIT"), pins.Of(kit, "SOLUTION_MODULE"), export, theorems);
+    }
+
+    /// <summary>The manifest of an export of any project, as its submitter declares it.</summary>
+    /// <param name="revision">The project's Lean and Mathlib.</param>
+    /// <param name="name">The project's name.</param>
+    /// <param name="url">Its repository.</param>
+    /// <param name="commit">Its commit.</param>
+    /// <param name="solution">The module the export was made of.</param>
+    /// <param name="export">The export's file: packed or plain.</param>
+    /// <param name="theorems">The main theorems.</param>
+    /// <returns>The manifest's bytes.</returns>
+    public static byte[] ExportManifest(ProofCertifyRevision revision, string name, string url, string commit, string solution, string export, IReadOnlyList<string> theorems)
+    {
         var (bytes, sha256) = ProofReplayDoctor.Measure(export);
         var packed = export.EndsWith(".zst", StringComparison.Ordinal);
         var manifest = new Dictionary<string, object?>
         {
             ["schema"] = "proof-replay-manifest/1",
             ["form"] = "export",
-            ["lean"] = pins.Of(kit, "LEAN"),
-            ["lean_githash"] = pins.Of(kit, "LEAN_GITHASH"),
-            ["mathlib"] = ProofCompiledPins.Of(kit.ToLowerInvariant(), "MATHLIB"),
-            ["project"] = new Dictionary<string, object?> { ["name"] = kit, ["url"] = pins.Of(kit, "REPO"), ["commit"] = pins.Of(kit, "COMMIT") },
+            ["lean"] = revision.Lean,
+            ["lean_githash"] = revision.LeanGithash,
+            ["mathlib"] = revision.Mathlib,
+            ["project"] = new Dictionary<string, object?> { ["name"] = name, ["url"] = url, ["commit"] = commit },
             ["theorems"] = theorems,
             ["export"] = new Dictionary<string, object?>
             {
                 ["blob_sha256"] = ProofPackageCodec.HashFile(export), ["blob_bytes"] = new FileInfo(export).Length, ["compression"] = packed ? "zstd" : "none",
-                ["sha256"] = sha256, ["bytes"] = bytes, ["command"] = "lake env leanexport " + pins.Of(kit, "SOLUTION_MODULE") + " -- " + string.Join(' ', theorems)
+                ["sha256"] = sha256, ["bytes"] = bytes, ["command"] = "lake env leanexport " + solution + " -- " + string.Join(' ', theorems)
             },
             ["sources"] = null
         };
