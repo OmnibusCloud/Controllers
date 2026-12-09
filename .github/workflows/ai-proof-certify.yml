@@ -326,6 +326,11 @@ jobs:
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           [ "${passed:-0}" = 1 ] || { echo "::error::the filter LeanCertifyRevision passed ${passed:-no} test(s), not 1"; exit 1; }
 
+      # When the comparator says the statements differ: the theorem's statement as each export of the run states it.
+      - name: The statements, as the exports state them
+        if: failure()
+        run: python3 -I "$TESTS/Certify/Real/statement.py" "$RUNNER_TEMP/c/blobs" classical_carleson_theorem | cut -c1-20000
+
       - name: The certificates
         if: ${{ !cancelled() }}
         run: cat "$RUNNER_TEMP/out/certificates.txt" >> "$GITHUB_STEP_SUMMARY" || true
