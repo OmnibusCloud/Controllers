@@ -926,17 +926,20 @@ leading the next by more than a tie on two machines, settles it, or the dispute 
 settled answer is a lie, counted once a copy. A copy that did not complete is never a lie nor a rejection; two of
 the first round that ended alike (the same execution, the same normalised message) are the package's fault: it is
 not sent again and ends without an answer. A package no machine can hold (`memory_insufficient` on every copy, the
-second round's too) gives a certificate whose execution is `unavailable`, its outcome `undetermined`, and the faults
-counted in the integrity document.
+second round's too) gives a certificate whose execution is `unavailable`, its outcome `undetermined`, a sentence that
+names the verification and the memory cap no machine had free, and the faults counted in the integrity document. An
+archive the nodes refuse is the certificate's refusal `compiled_invalid`; `load_error` is Lean failing to load a file
+the nodes took.
 
 The certificate combines the steps by the model's one settlement: a kernel's acceptance stands only beside the
-comparator's settled acceptance; Lean's kernel rejecting (in `compare`) where nanoda accepts is `kernels_disagree`,
-never a rejection; the fast and the full stages settling opposite answers is `stages_disagree`; copies that made the
-same export and disagree on its statement check are `statement_checks_disagree`; two machines that made a profile or
-a challenge's export that differ are `profile_disagree` and `challenge_export_disagree`. A fast-only run accepts only
-with the statement check's pass; under `full` and `both` a pass claims nothing, the comparator checks the statement
-again. Answers the platform bound to no package (a Grid before 1.4.0) settle, and the certificate claims no two
-machines (`unbound`). No document names a machine.
+comparator's settled acceptance; Lean's kernel rejecting (in `compare`) where nanoda accepts is `kernels_disagree` and
+the kernel verification `disagree`, never a rejection; the fast and the full stages settling opposite answers is
+`stages_disagree`; copies that made the same export and disagree on its statement check are
+`statement_checks_disagree`; two machines that made a profile or a challenge's export that differ are
+`profile_disagree` and `challenge_export_disagree`. A fast-only run accepts only with the statement check's pass;
+under `full` and `both` a pass claims nothing, the comparator checks the statement again. Answers the platform bound
+to no package (a Grid before 1.4.0) settle, and the certificate claims no two machines (`unbound`). No document names
+a machine.
 
 ## Tests
 
@@ -1039,4 +1042,9 @@ challenge's export ran its programs in our bubblewrap;
 and on Linux the doctored set (a statement replaced by `True`, another wording, a changed definition, an axiom outside the
 policy, `sorry`, the theorem removed, the export cut short, a proof only the kernel rejects) to the certificates the
 documents' contract gives, and the pre-check's `axioms_used` held equal to the statement check's on the projects and
-their doctored copies.
+their doctored copies. Then, on Linux, a reader re-checks the run's certificates alone (`Certify/Real/reader.py`, with
+the certificate, the challenge and the project's blob and nothing of the controller): it holds the certificate's
+commands to the lines derived from its recipe and every digest a step reads to an earlier check, runs the recipe step
+by step from an empty folder, and holds its comparator's and nanoda's endings to the certificate's: the public project
+in both forms, the proof only the kernel rejects, and Carleson on another revision's Lean, each with its seconds and
+disk.

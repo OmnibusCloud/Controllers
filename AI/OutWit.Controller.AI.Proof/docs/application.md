@@ -223,8 +223,19 @@ A certificate carries three outcomes kept apart:
 `term_too_deep`, `json_invalid`, `theorem_missing`, `too_large`, `compression_invalid`), the
 export's identity against the manifest (`export_size_mismatch`, `export_digest_mismatch`), a cap
 past the ceiling (`cap_over_ceiling`), the profile (`profile_unavailable`), the challenge
-(`challenge_error`, `challenge_mismatch`) or the compiled files (`load_error`). A refusal is never a
-rejection.
+(`challenge_error`, `challenge_mismatch`) or the compiled files: `compiled_invalid` when the nodes
+refused the archive before any program read it (a name, an entry or a size outside the rules, a
+file the manifest does not list or of another digest, a module the library already holds),
+`load_error` when Lean could not load a file the nodes took. A refusal is never a rejection.
+
+**`kernel_verification`** says which kernels settled what: `two_kernels`, `one_kernel` (only
+Lean's kernel inside `compare`), `rejected` (a kernel's rejection stands: `compare`'s, or nanoda's
+of what `compare` accepted), `disagree` (Lean's kernel inside `compare` rejected what nanoda
+accepted, which is no rejection: the outcome is `undetermined`, with the alarm
+`kernels_disagree`), or `not_checked`.
+
+**`claim.theorems[].axioms`** is null: the nodes audit the axioms of the whole export in one pass,
+which keeps no theorem's own closure. Their union is `axiom_integrity.used`.
 
 **A run that ends early still writes a valid certificate.** A member a step computes is null when
 that step never ran or none of its copies completed: no placeholder digest, no exit code a program
@@ -240,14 +251,47 @@ stage that accepted what the full stage rejected leaves the rejection standing; 
 alarm `stages_disagree` is raised, both stages are kept as they settled, and a sentence says which.
 
 **`recheck`** is how a reader checks the certificate alone: the configurations the verifications
-ran with, the toolchains with their digests, the machine-readable `recipe` (one argument an entry,
-never one shell line) and the `commands` derived from it, and what `compare` took on the fleet's
-slowest copy (a measurement, not an estimate). The commands run Lean on files the reader did not
-make: run them in a virtual machine or a container that can be lost, as the certificate's warning
-says. A fast-only certificate, and one whose `compare` did not complete, has no recipe.
+ran with, the toolchains with their digests, the machine-readable `recipe` and the `commands`
+derived from it, and what `compare` took on the fleet's slowest copy (a measurement, not an
+estimate). The recipe runs from an empty folder into which the reader puts the project's blob,
+under the name its first check of it gives; it needs `git`, `curl`, `tar`, `zstd`, `unzip`,
+`sha256sum` (`shasum` on macOS) and a POSIX shell (Git Bash on Windows), and on Linux `bwrap` for
+Lake's sandbox. In order it:
+
+1. fetches each toolchain of `toolchains` (the revision's, for the challenge and the compiled
+   files; the pinned one, for the comparator and nanoda), checks its digest and unpacks it into
+   `lean-<version>`;
+2. gets the solution's export: the export form's blob checked, unpacked when it is zstd and
+   checked again; the compiled form's archive checked and unpacked to the manifest's files only,
+   each checked;
+3. checks out Mathlib at the revision in `mathlib4` and gets its official cache with the
+   revision's `lake`;
+4. for the compiled form, exports the files with the revision's `leanexport` as a node does,
+   and checks the export against the certificate's digest;
+5. writes each module of the challenge under its name, checks it, elaborates the modules in order
+   with the challenge's options and thread stack (the challenge's folder on the search path after
+   Mathlib's), exports the last into `challenge.ndjson` and checks it;
+6. writes `comparator.json` and `nanoda_config.json` as the verifications ran with them, and runs
+   `lake comparator` and `nanoda_bin` of the pinned toolchain, each of which should end as the
+   certificate's verification did.
+
+Each step names its program and version, its arguments one an entry, the digests it reads and its
+resources, and in members of its own what it needs beside them: `platforms` where a platform needs
+another archive, flag or program (the comparator runs with `--inadvisably-no-sandbox` on Windows
+and macOS), `folder`, `environment`, `output` (the file its standard output goes to; a file
+written from the certificate is `printf`'s output), `checks` (the files it holds to their
+digests) and `verification` (`compare` or `kernel` for the step that repeats it). Each line of
+`commands` is its step for a POSIX shell, run from the reader's folder as printed: every value that
+is not a plain word between single quotes, a step's folder in a subshell, a step for some platforms
+inside a `case` on `uname`. The commands run Lean on files the reader did not make: run them in a
+virtual machine or a container that can be lost, as the certificate's warning says. A fast-only
+certificate, and one whose `compare` did not complete, has no recipe.
 
 **`messages`** are fixed sentences, each when it applies: always that the source is declared;
-then one for each reason, for native-evaluation axioms, and for each alarm the certificate states.
+then one for each reason, one for each required verification no machine of the group could hold
+under its memory cap (every copy, in both rounds, refused for want of memory: the verification is
+`unavailable`, and the sentence names it and its cap in GiB), one for native-evaluation axioms, and
+one for each alarm the certificate states.
 
 ## 5. When a run is alarming
 
