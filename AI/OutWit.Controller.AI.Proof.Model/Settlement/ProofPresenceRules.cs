@@ -279,11 +279,15 @@ public static class ProofPresenceRules
             NotRun(demands, STAGES_FULL, STAGES_FULL_OUTCOME);
 
         // The pre-check's verdict is there when the copies settled it, accepted or refused; the
-        // closure's declarations only when it was accepted.
+        // closure's declarations only when it was accepted. A statement check's refusal ended the run
+        // before the full stage: the pre-check is then the one the export's copies ran, and no node
+        // compared the export again.
         var precheck = state.Precheck;
         if (!Accepted(precheck) && !Refused(precheck))
         {
-            demands[INPUTS_PRECHECK] = NULL;
+            if (!Rejected(StatementCheck(state)))
+                demands[INPUTS_PRECHECK] = NULL;
+
             demands[INPUTS_VERIFIED] = NULL;
         }
 

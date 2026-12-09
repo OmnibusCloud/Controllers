@@ -2,6 +2,7 @@ using System.Collections;
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Utils;
@@ -44,15 +45,34 @@ internal sealed class WitActivityAdapterProofForget : WitActivityAdapterFunction
         if (!string.Equals(activity.Results?.Reference, activity.ReturnReference, StringComparison.Ordinal))
             throw new InvalidOperationException("Proof.Forget empties the variable it is given: the call is assigned back to that variable.");
 
-        if (!pool.TryGetObject(activity.Results, out var results) || results is not IEnumerable<ProofResultBatchData?>)
-            throw new InvalidOperationException("Failed to get parameter 'Results': Proof.Forget empties a collection of result packages.");
+        if (!pool.TryGetObject(activity.Results, out var results) || EmptyOf(results) is not { } empty)
+            throw new InvalidOperationException("Failed to get parameter 'Results': Proof.Forget empties a collection of what machines returned.");
 
         // A variable that does not take the value is not told apart by the pool: it is read back.
-        if (!pool.TrySetValue(activity.ReturnReference, Array.Empty<ProofResultBatchData?>())
+        if (!pool.TrySetValue(activity.ReturnReference, empty)
             || !pool.TryGetObject(activity.ReturnReference, out var emptied) || emptied is not ICollection { Count: 0 })
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
 
         return Task.CompletedTask;
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>An empty list of the kind a collection of returned results holds: a check run's, or a replay step's; null for another collection.</summary>
+    private static object? EmptyOf(object? results)
+    {
+        return results switch
+        {
+            IEnumerable<ProofResultBatchData?> => Array.Empty<ProofResultBatchData?>(),
+            IEnumerable<ProofProfileMadeData?> => Array.Empty<ProofProfileMadeData?>(),
+            IEnumerable<ProofChallengeExportData?> => Array.Empty<ProofChallengeExportData?>(),
+            IEnumerable<ProofCompiledExportData?> => Array.Empty<ProofCompiledExportData?>(),
+            IEnumerable<ProofReplayModulesData?> => Array.Empty<ProofReplayModulesData?>(),
+            IEnumerable<ProofVerificationResultData?> => Array.Empty<ProofVerificationResultData?>(),
+            _ => null
+        };
     }
 
     #endregion

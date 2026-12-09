@@ -89,7 +89,7 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
     {
         using var folder = new ProofWorkFolder(Services, WORK_LABEL);
         var progress = new ProofReplayProgress(ProofActivityProgressReporter.Create(ProcessingManager, jobId));
-        return await new ProofVerificationTask(ProofNode.Of(Services, Logger), BlobService, Logger).RunAsync(Verification, package, folder.Path, progress, token).ConfigureAwait(false);
+        return await new ProofVerificationTask(ProofNode.Of(Services, Logger), BlobService, Logger).RunAsync(VerificationOf(package), package, folder.Path, progress, token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
     protected sealed override double EstimateWork(TActivity activity, IWitVariablesCollection pool)
     {
         return pool.TryGetValue(PackageOf(activity), out ProofVerificationPackageData? package) && package != null
-            ? Math.Max(1, (package.ExportBytes + (Verification == ProofResultWords.COMPARE ? package.ChallengeExportBytes : 0)) / BytesPerUnit)
+            ? Math.Max(1, (package.ExportBytes + (VerificationOf(package) == ProofResultWords.COMPARE ? package.ChallengeExportBytes : 0)) / BytesPerUnit)
             : 1.0;
     }
 
@@ -154,6 +154,18 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
     /// <param name="package">The reference.</param>
     /// <returns>The activity.</returns>
     protected abstract TActivity CreateActivity(IWitReference package);
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>The verification a package is worked on as: the activity's own, which the package must ask for.</summary>
+    /// <param name="package">The package.</param>
+    /// <returns>The verification.</returns>
+    protected virtual string VerificationOf(ProofVerificationPackageData package)
+    {
+        return Verification;
+    }
 
     #endregion
 

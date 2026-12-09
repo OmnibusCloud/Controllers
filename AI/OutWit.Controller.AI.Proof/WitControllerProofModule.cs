@@ -25,7 +25,10 @@ namespace OutWit.Controller.AI.Proof;
 /// (<c>Proof.PlanPreparations</c>), writes what the controller can do as a document (<c>Proof.Capabilities</c>),
 /// and runs a <c>check</c>: it makes the packages of each fan-out (<c>Proof.Split</c>, <c>Proof.Plan</c>), takes
 /// in what came back (<c>Proof.Take</c>), settles the run and hands out its documents (<c>Proof.Settle</c>,
-/// <c>Proof.Collect</c>). The host's side of a <c>replay</c> is not in this version.
+/// <c>Proof.Collect</c>). Of a <c>replay</c> it says what a submission comes to before a run (the replay form of
+/// <c>Proof.Preflight</c>), begins the run after the same bounded checks (<c>Proof.Begin</c>), plans each round once from
+/// the run's ledger (<c>Proof.PlanReplay</c>), takes in and settles what came back (<c>Proof.SettleReplay</c>), and writes
+/// the certificate, the report, the integrity document and the provenance (<c>Proof.Certify</c>, <c>Proof.Collect</c>).
 /// </summary>
 [WitPluginManifest(ControllerBuildInfo.NAME, Version = ControllerBuildInfo.VERSION)]
 [WitPluginDependency("Variables", MinimumVersion = "1.0.0")]
@@ -77,6 +80,9 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddActivityAdapter<WitActivityProofSettle, WitActivityAdapterProofSettle>();
         services.AddActivityAdapter<WitActivityProofCollect, WitActivityAdapterProofCollect>();
         services.AddActivityAdapter<WitActivityProofForget, WitActivityAdapterProofForget>();
+        services.AddActivityAdapter<WitActivityProofPlanReplay, WitActivityAdapterProofPlanReplay>();
+        services.AddActivityAdapter<WitActivityProofSettleReplay, WitActivityAdapterProofSettleReplay>();
+        services.AddActivityAdapter<WitActivityProofCertify, WitActivityAdapterProofCertify>();
         services.AddActivityAdapter<WitActivityProofPlanPreparations, WitActivityAdapterProofPlanPreparations>();
         services.AddActivityAdapter<WitActivityProofCapabilities, WitActivityAdapterProofCapabilities>();
 
@@ -87,6 +93,7 @@ public sealed class WitControllerProofModule : WitPluginBase, IWitControllerNode
         services.AddActivityAdapter<WitActivityProofRuntimeDiagnostics, WitActivityAdapterProofRuntimeDiagnostics>();
         services.AddActivityAdapter<WitActivityProofCompare, WitActivityAdapterProofCompare>();
         services.AddActivityAdapter<WitActivityProofKernel, WitActivityAdapterProofKernel>();
+        services.AddActivityAdapter<WitActivityProofVerify, WitActivityAdapterProofVerify>();
         services.AddActivityAdapter<WitActivityProofMakeProfile, WitActivityAdapterProofMakeProfile>();
         services.AddActivityAdapter<WitActivityProofExportCompiled, WitActivityAdapterProofExportCompiled>();
         services.AddActivityAdapter<WitActivityProofReplayModules, WitActivityAdapterProofReplayModules>();

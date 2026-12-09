@@ -71,7 +71,8 @@ internal abstract class WitActivityAdapterProofHost<TActivity> : WitActivityAdap
 
     private IWitBlobService BlobService { get; }
 
-    private IServiceProvider Services { get; }
+    /// <summary>The host's services.</summary>
+    protected IServiceProvider Services { get; }
 
     #endregion
 }
