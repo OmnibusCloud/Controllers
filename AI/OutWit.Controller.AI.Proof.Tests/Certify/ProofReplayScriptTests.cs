@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Tests.Certify.Real;
@@ -88,6 +89,21 @@ public sealed class ProofReplayScriptTests
         {
             Assert.That(job.Activities, Has.Count.LessThanOrEqualTo(50), "the local host's bound of activities");
             Assert.That(() => m_engine.Engine.ScheduleProcessing(job), Throws.Nothing, "the local host takes it within its bounds");
+        });
+    }
+
+    [Test]
+    public void EveryStepGoesToTwoMachinesAndOnceMoreToThreeTest()
+    {
+        var script = m_engine.ScriptOf(REPLAY);
+        var fanOuts = script.Split('\n').Select(line => line.Trim()).Where(line => line.Contains("Grid.ForEach(", StringComparison.Ordinal)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(script, Does.Contain($"Grid.Replicas({ProofReplayStep.FIRST_COPIES})").And.Contain($"Grid.Replicas({ProofReplayStep.AGAIN_COPIES})"));
+            Assert.That(fanOuts, Has.Count.EqualTo(2 * ProofReplayStep.ALL.Count), "a fan-out of each step's first round and one of the round sent again");
+            Assert.That(fanOuts.Where((_, place) => place % 2 == 0), Has.All.Contain(", two)"), "a step's first round on two machines");
+            Assert.That(fanOuts.Where((_, place) => place % 2 == 1), Has.All.Contain(", three)"), "what goes once more, on three");
         });
     }
 
