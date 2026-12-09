@@ -39,6 +39,19 @@ public sealed class ProofDegreeAdmissionSmallTests
         });
     }
 
+    [TestCase(10, "this machine cannot run it now: 13824 MiB are left for processes of 13834 MiB each")]
+    [TestCase(200, "this machine cannot run it now: 13.5 GiB are left for processes of 13.7 GiB each")]
+    public void FiguresThatReadTheSameInGibibytesAreShownInMebibytesTest(int more, string reason)
+    {
+        var answer = ProofDegree.Small(Linux(cores: 4, total: 16, available: 13.5), 27 * GIB / 2 + ((long)more << 20));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Degree, Is.Zero);
+            Assert.That(answer.Reason, Is.EqualTo(reason));
+        });
+    }
+
     [Test]
     public void AMachineWithoutTheMemoryInAllIsToldSoTest()
     {
