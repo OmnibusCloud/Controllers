@@ -21,8 +21,7 @@ run-name: "AI Proof certify: ${{ github.event.pull_request.title || github.ref_n
 #     axioms beside the statement check's on the projects and their doctored copies.
 #
 # On Linux the programs run in our bubblewrap inside a scope of the user's systemd, as in the replay workflow, the
-# challenge's lean and exporter among them. Every
-# job's records go out as artifacts.
+# challenge's lean and exporter among them. Every job's records go out as artifacts.
 
 on:
   pull_request:

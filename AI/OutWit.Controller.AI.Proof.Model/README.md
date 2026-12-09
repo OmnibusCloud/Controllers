@@ -353,15 +353,31 @@ no attribute, no `... in` before the keyword. Its first token decides which of t
 A body takes the challenge's own text, up to and including the sign that ends its head, in
 place of a head. Names are compared part by part; a part between `«` and `»` is the part.
 
-**A module of a `replay` challenge** holds only: `import` lines first, each of a module the
-caller allows (the profile's own and the challenge's earlier modules, by their full names);
-then `theorem ... := sorry` (or `:= by sorry`, by the rule of a challenge's head), plain `def`
-and `noncomputable def`, `open`, `namespace`, `section`, `end`, `variable`, `universe`. No
-attribute stands before or inside a command, no other modifier and no `... in` before one. An
-accepted module gives the modules it imports and the full names of the theorems it declares,
-with the namespaces around them (`namespace A` ... `theorem b` is `A.b`; `theorem _root_.c` is
-`c`), so that a caller can hold them to a manifest. An `end` that closes nothing, or another
-name than the open one, is refused.
+**A module of a `replay` challenge** is a project's own challenge file as the project wrote
+it, held to an allow-list (`ProofLangModuleWords`, each entry with its reason): at most `module`
+first (Lean's module system); then `import` lines, each of a module the caller allows (the
+profile's own and the challenge's earlier modules, by their full names), `public import` in a
+file of the module system, never `import all` nor `meta import`; then only `theorem ... := sorry`
+(or `:= by sorry`, by the rule of a challenge's head), `def`, `abbrev`, `instance`, `structure`,
+`class`, `class inductive`, `inductive`, `open`, `namespace`, `section`, `end`, `variable`,
+`universe`, `export`, `attribute`, `set_option`, `notation` and `notation3`. A declaration takes
+`private`, `public`, `protected` and, but a theorem, `noncomputable`; an instance and a notation
+`local` or `scoped`; a section `public` and `noncomputable` (and `@[expose]`); `meta`, `partial`
+and `nonrec` stand nowhere. The attributes are named one by one: `simp`, `instance`,
+`reducible`, `implicit_reducible`, `expose`, `fun_prop`, `mk_iff`, `nolint`, `ext`, with `local`
+or `scoped` before one or not. Only `open ... in`, `set_option ... in` and `variable ... in`
+stand before a command. A module may set the options every text may set, a linter's to `true` or
+`false`, and the options a challenge is elaborated with to a value of their kind (never 0). A
+notation's atoms (the strings before its `=>`) hold no blank, no quote, apostrophe, backtick,
+guillemet or backslash, none of `- / # % : @`, and are no keyword: then no later reading of the
+text can differ from Lean's. A module names no native evaluation (`native_decide`, `decide
++native`, `reduceBool`, `reduceNat`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`), which
+would compile the text's own definitions and run them. An accepted module gives the modules it
+imports and the full names of the theorems it declares, with the namespaces around them
+(`namespace A` ... `theorem b` is `A.b`; `theorem _root_.c` is `c`; a `private` theorem declares
+none a manifest can name), so that a caller can hold them to a manifest, and says whether it is
+of the module system and defines notation. An `end` that closes nothing, or another name than the
+open one, is refused.
 
 **A name** a caller hands in (a theorem a manifest names) is one Lean name of plain parts, no
 keyword, at most 255 bytes.
@@ -396,7 +412,8 @@ any depth of brackets, also inside a proof:
   they start an external SAT solver (and with one setting write a file); `idbg`: it opens a
   debugging server on the machine when Lean runs as a language server; `html%` and `jsx%`: they
   hand what follows to a reader of their own, which this lexer does not read;
-- `import`, but as a command of a challenge's module;
+- `import`, `notation` and `notation3`, but as commands of a challenge's module (a notation
+  under the rule of its atoms, above);
 - a namespace whose scoped syntax reads text by rules of its own, opened by `open`,
   `open ... in` or `namespace` (below);
 - the attributes `extern` and `implemented_by` (compiled code in place of a definition), `init`
