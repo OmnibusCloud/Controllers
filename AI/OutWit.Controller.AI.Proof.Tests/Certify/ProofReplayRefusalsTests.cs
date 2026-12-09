@@ -1,0 +1,103 @@
+using System.Text;
+using System.Text.Json;
+using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Replay;
+using OutWit.Controller.AI.Proof.Tests.Profile;
+
+namespace OutWit.Controller.AI.Proof.Tests.Certify;
+
+/// <summary>
+/// The inputs a <c>replay</c> refuses before any kernel, each a valid certificate of its own: a revision every machine
+/// finds outside Mathlib's cache, a challenge whose exports differ on every machine, and a compiled form's export whose
+/// caps pass the ceilings. Nothing is sent after the refusal; the outcome is <c>undetermined</c>, never a rejection.
+/// </summary>
+[TestFixture]
+public sealed class ProofReplayRefusalsTests
+{
+    #region Refusal Tests
+
+    [Test]
+    public async Task ARevisionMathlibsCacheLacksIsRefusedTest()
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (_, package, _) => package is ProofProfileRequestData request
+            ? new ProofReplayDrive.Said(new ProofProfileMadeData { Ticket = request.Ticket, FaultCode = ProofResultWords.PROFILE_UNAVAILABLE, FaultMessage = "the cache has no file of the revision" })
+            : null;
+        await drive.RunAsync(await drive.SubmitAsync(ProofRunWords.COMPILED, pinned: false));
+
+        var certificate = await ProofReplayRunTests.Certified(drive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Refusal(certificate), Is.EqualTo(ProofRunRefusals.PROFILE_UNAVAILABLE));
+            Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED));
+            Assert.That(drive.Sent["challenge"], Is.Empty, "nothing is sent without the revision's profile");
+        });
+    }
+
+    [Test]
+    public async Task ChallengeExportsThatDifferOnEveryMachineAreRefusedTest()
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (word, package, copy) =>
+        {
+            if (package is not ProofChallengePackageData)
+                return null;
+
+            var exported = (ProofChallengeExportData)drive.HonestAsync(package, copy).GetAwaiter().GetResult();
+            exported.Export!.Sha256 = ProofProfileSample.Digest(Encoding.UTF8.GetBytes($"{word} {copy}"));
+            return new ProofReplayDrive.Said(exported);
+        };
+        await drive.RunAsync(await drive.SubmitAsync());
+
+        var certificate = await ProofReplayRunTests.Certified(drive);
+        var alarms = Alarms(await drive.DocumentAsync("integrity"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Refusal(certificate), Is.EqualTo(ProofRunRefusals.CHALLENGE_MISMATCH));
+            Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED));
+            Assert.That(drive.Sent["full"], Is.Empty, "no kernel runs without the challenge's export");
+            Assert.That(alarms, Does.Contain(ProofRunWords.CHALLENGE_EXPORT_DISAGREE));
+        });
+    }
+
+    [Test]
+    public async Task AnExportWhoseCapsPassTheCeilingsIsRefusedBeforeTheFullStageTest()
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (_, package, copy) =>
+        {
+            if (package is not ProofCompiledPackageData { Verification: ProofResultWords.EXPORT_COMPILED })
+                return null;
+
+            var exported = (ProofCompiledExportData)drive.HonestAsync(package, copy).GetAwaiter().GetResult();
+            exported.Export!.Bytes = 16L << 30;
+            return new ProofReplayDrive.Said(exported);
+        };
+        await drive.RunAsync(await drive.SubmitAsync(ProofRunWords.COMPILED));
+
+        var certificate = await ProofReplayRunTests.Certified(drive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Refusal(certificate), Is.EqualTo(ProofRunRefusals.CAP_OVER_CEILING));
+            Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED));
+            Assert.That(drive.Sent["full"], Is.Empty, "a cap past the ceilings is refused, never cut down");
+        });
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static string? Refusal(JsonElement certificate)
+    {
+        var refusal = certificate.GetProperty("refusal");
+        return refusal.ValueKind == JsonValueKind.Null ? null : refusal.GetProperty("code").GetString();
+    }
+
+    private static List<string?> Alarms(JsonElement integrity)
+    {
+        return [.. integrity.GetProperty("alarms").EnumerateArray().Select(alarm => alarm.GetString())];
+    }
+
+    #endregion
+}
