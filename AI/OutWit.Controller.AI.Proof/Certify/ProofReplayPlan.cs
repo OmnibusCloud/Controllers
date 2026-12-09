@@ -82,7 +82,8 @@ internal static class ProofReplayPlan
                 var record = round.Packages[^1];
                 var origin = first!.Packages.Find(known => known.Verification == record.Verification && known.Batch.SequenceEqual(record.Batch));
                 var cause = origin is null ? null : Verifications(origin.Verification).Select(word => Cause(ledger, step, word, origin.Key)).FirstOrDefault(found => found is not null);
-                if (origin is null || cause is null || round.Packages.Count(known => known.Key == origin.Key) > 0)
+                // Each package of the first round goes out once more at most: none sent before this one stands for it.
+                if (origin is null || cause is null || round.Packages.Take(round.Packages.Count - 1).Any(known => known.Key == origin.Key))
                     throw new InvalidOperationException($"A package the script sent for '{round.Word}' was not short of answers, nor did its answers differ.");
 
                 record.Key = origin.Key;

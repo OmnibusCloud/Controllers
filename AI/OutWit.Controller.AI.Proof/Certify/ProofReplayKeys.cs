@@ -122,7 +122,8 @@ internal static class ProofReplayKeys
         if (!completed)
             return exported.CheckExecution is null ? Fault(copy, "", "") : Failed(copy, exported.CheckExecution, exported.CheckMessage ?? "");
 
-        return new ProofReplayView(copy, new ProofReplayKey($"{exported.CheckOutcome} {exported.CheckMessage ?? ""}", "", Export(exported.Export?.Sha256, exported.Export?.Bytes ?? 0),
+        // The export it checked is the export's own key: a copy whose export differs lied there once, not twice.
+        return new ProofReplayView(copy, new ProofReplayKey($"{exported.CheckOutcome} {exported.CheckMessage ?? ""}", "", "",
             string.Join(' ', ProofAxioms.Canonical(exported.AxiomsUsed ?? []))), "", "", "");
     }
 

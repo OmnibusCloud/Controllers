@@ -72,8 +72,9 @@ internal static class ProofReplayIntegrity
             Agreements = agreements,
             Disagreements = compared - agreements,
             DisputeCauses = Counts(causes),
-            Lies = entries.Sum(entry => entry.Ruling.Lies),
-            WithLies = entries.Count(entry => entry.Ruling.Lies > 0),
+            // A copy whose export lied lied once, though the statement check it rode with differs too.
+            Lies = entries.SelectMany(entry => entry.Ruling.Liars).Select(view => view.Copy).Distinct(ReferenceEqualityComparer.Instance).Count(),
+            WithLies = entries.Count(entry => entry.Ruling.Lies > 0 && !Repeats(entry, entries)),
             ExecutionFailures = Counts(failures),
             RepairsByReason = Counts(repairs),
             Rejected = Sum(ledger.Data.Rounds.SelectMany(round => round.Rejected)),
@@ -120,6 +121,17 @@ internal static class ProofReplayIntegrity
             .. ProofReplayRulings.Of(ledger, ProofReplayStep.EXPORT, ProofRunWords.STATEMENT_CHECK)
                 .Where(entry => entry.Ruling.FirstCopies.Concat(entry.Ruling.AgainCopies ?? []).Any(view => view.IsAnswer || view.RanAndFailed))
         ];
+    }
+
+    /// <summary>Whether a statement check's lies are all copies its export's entry already counts.</summary>
+    private static bool Repeats(ProofReplayEntry entry, List<ProofReplayEntry> entries)
+    {
+        if (entry.Verification != ProofRunWords.STATEMENT_CHECK)
+            return false;
+
+        var counted = entries.Where(other => other.Verification == ProofResultWords.EXPORT_COMPILED && ReferenceEquals(other.Record, entry.Record)).SelectMany(other => other.Ruling.Liars)
+            .Select(view => view.Copy).ToHashSet(ReferenceEqualityComparer.Instance);
+        return entry.Ruling.Liars.All(view => counted.Contains(view.Copy));
     }
 
     /// <summary>The verification a dispute is recorded under: the statement check under its export's word, which the documents list.</summary>

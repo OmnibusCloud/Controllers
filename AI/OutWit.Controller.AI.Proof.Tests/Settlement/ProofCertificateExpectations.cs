@@ -59,13 +59,14 @@ internal static class ProofCertificateExpectations
         ("stages_disagree", view => view.State.Stages == "both"
                                     && ((Class(view.Fast) == "rej" && FullOutcome(view) == "accepted")
                                         || (Class(view.Fast) == "ok" && FullOutcome(view) is "kernel_rejected" or "statement_mismatch" or "axioms_refused"))),
-        ("profile_disagree", view => Class(view.Profile) == "ref" && view.Profile!.Dispute is "no_majority" or "too_few_copies" or "surplus_copies"),
-        ("challenge_export_disagree", view => Class(view.ChallengeExport) == "ref" && view.ChallengeExport!.Refusal == "challenge_mismatch"),
+        ("profile_disagree", view => Differed(view.Profile) || (Class(view.Profile) == "ref" && view.Profile!.Dispute is "no_majority" or "too_few_copies" or "surplus_copies")),
+        ("challenge_export_disagree", view => Differed(view.ChallengeExport) || (Class(view.ChallengeExport) == "ref" && view.ChallengeExport!.Refusal == "challenge_mismatch")),
         ("cap_on_passed_export", view => Class(view.Precheck) == "ok" && new[] { view.Compare, view.Kernel }.Any(step => step?.Execution is "timeout" or "memory_cap" or "crashed")),
         ("machines_below_two", view => view.Ran.Any(step => step.Step != "caps" && Class(step) is "ok" or "rej" or "ref" && step.MachinesAgreed < 2)),
         ("not_bound", view => view.State.Binding != "bound"),
         ("statement_checks_disagree", view => view.AnyCheck is { } check
-                                             && (check.Dispute.Length > 0 || (Class(check) == "ok" && Class(view.Compare) == "rej" && view.Compare!.Outcome is "statement_mismatch" or "axioms_refused")))
+                                             && ((check.Dispute.Length > 0 && !Differed(view.ExportCompiled))
+                                                 || (Class(check) == "ok" && Class(view.Compare) == "rej" && view.Compare!.Outcome is "statement_mismatch" or "axioms_refused")))
     ];
 
     #endregion
@@ -141,6 +142,12 @@ internal static class ProofCertificateExpectations
     #endregion
 
     #region Tools
+
+    /// <summary>Whether the step's copies differed: three more machines settled it, or found no majority.</summary>
+    private static bool Differed(ProofStepData? step)
+    {
+        return step?.Dispute is "resolved" or "no_majority";
+    }
 
     private static string Where(ProofStepData step)
     {

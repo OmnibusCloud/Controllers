@@ -292,8 +292,19 @@ internal static class ProofReplayCertificate
     /// <summary>A copy as the report lists it: its verification's result, a fast stage's in the same form; one no program ran for ended <c>unavailable</c>.</summary>
     private static ProofVerificationResultData Listed(ProofReplayCopyData copy, string verification)
     {
+        // A copy that ran nothing (the node's fault) ran in no sandbox; neither did one whose node named none.
         if (copy.Verification is { } result)
-            return result.FaultCode.Length > 0 ? new ProofVerificationResultData { Verification = verification, Execution = ProofResultWords.UNAVAILABLE, Outcome = ProofResultWords.UNDETERMINED } : result;
+        {
+            if (result.FaultCode.Length > 0)
+                return new ProofVerificationResultData { Verification = verification, Execution = ProofResultWords.UNAVAILABLE, Outcome = ProofResultWords.UNDETERMINED, Sandbox = ProofResultWords.NONE };
+
+            if (result.Sandbox.Length > 0)
+                return result;
+
+            var listed = result.Clone();
+            listed.Sandbox = ProofResultWords.NONE;
+            return listed;
+        }
 
         var replayed = copy.Modules!;
         return new ProofVerificationResultData
@@ -306,7 +317,7 @@ internal static class ProofReplayCertificate
             Seconds = replayed.Seconds,
             PeakBytes = replayed.PeakBytes,
             Caps = replayed.Caps?.Clone(),
-            Sandbox = replayed.Sandbox
+            Sandbox = replayed.Sandbox.Length == 0 ? ProofResultWords.NONE : replayed.Sandbox
         };
     }
 

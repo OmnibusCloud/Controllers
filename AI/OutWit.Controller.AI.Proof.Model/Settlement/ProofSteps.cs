@@ -41,6 +41,18 @@ internal static class ProofSteps
         return step is not null && ProofRunWords.DISPUTES_STANDING.Contains(step.Dispute, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// Whether the step's copies gave answers that differ: three more machines then settled it
+    /// (<c>resolved</c>) or found no majority. A package short of answers that more machines answered
+    /// alike did not differ.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    /// <returns>True when its copies differed.</returns>
+    public static bool Differed(ProofStepData? step)
+    {
+        return step is not null && step.Dispute is ProofRunWords.RESOLVED or ProofRunWords.NO_MAJORITY;
+    }
+
     /// <summary>Whether the step settled an answer: it completed, refused nothing, and no dispute stands.</summary>
     /// <param name="step">The step.</param>
     /// <returns>True for a settled answer.</returns>

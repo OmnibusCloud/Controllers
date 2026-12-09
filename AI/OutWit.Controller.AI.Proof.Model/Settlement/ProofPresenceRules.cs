@@ -279,13 +279,13 @@ public static class ProofPresenceRules
             NotRun(demands, STAGES_FULL, STAGES_FULL_OUTCOME);
 
         // The pre-check's verdict is there when the copies settled it, accepted or refused; the
-        // closure's declarations only when it was accepted. A statement check's refusal ended the run
-        // before the full stage: the pre-check is then the one the export's copies ran, and no node
-        // compared the export again.
+        // closure's declarations only when it was accepted. The compiled form's export settled its own
+        // pre-check, and its statement check, with the copies that made it: they stand whatever the
+        // full stage came to (a refusal of the check ended the run before it).
         var precheck = state.Precheck;
         if (!Accepted(precheck) && !Refused(precheck))
         {
-            if (!Rejected(StatementCheck(state)))
+            if (!(state.Form == ProofRunWords.COMPILED && Accepted(state.ExportCompiled)))
                 demands[INPUTS_PRECHECK] = NULL;
 
             demands[INPUTS_VERIFIED] = NULL;

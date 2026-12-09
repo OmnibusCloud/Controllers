@@ -59,7 +59,7 @@ internal sealed class ProofReplayRuling
             return ruling.SendAgain(ProofReplayKey.Cause(answers[0].Key!.Value, other.Key!.Value)!);
 
         if (answers.Count >= MAJORITY)
-            return ruling.Settle(answers[0], ProofRunWords.COPIES, Bound(answers), lies: 0);
+            return ruling.Settle(answers[0], ProofRunWords.COPIES, Bound(answers), []);
 
         if (answers.Count == 0 && Alike(first) is { } alike)
         {
@@ -109,12 +109,12 @@ internal sealed class ProofReplayRuling
         {
             var leader = groups[0][0];
             ruling.Dispute = settledBy == ProofRunWords.DISPUTE ? ProofRunWords.RESOLVED : "";
-            return ruling.Settle(leader, settledBy, Bound(groups[0]), all.Count(answer => answer.Key != leader.Key));
+            return ruling.Settle(leader, settledBy, Bound(groups[0]), [.. all.Where(answer => answer.Key != leader.Key)]);
         }
 
         // A short package whose few answers all agree stands on them: on no two machines of one fan-out.
         if (ruling.Cause == ProofRunWords.COPIES_SHORT && all.All(answer => answer.Key == all[0].Key))
-            return ruling.Settle(all[0], ProofRunWords.ONE_COPY, Math.Min(1, Bound(all)), lies: 0);
+            return ruling.Settle(all[0], ProofRunWords.ONE_COPY, Math.Min(1, Bound(all)), []);
 
         ruling.Dispute = votes.Count < MAJORITY ? ProofRunWords.TOO_FEW_COPIES
             : most < MAJORITY || most <= next ? ProofRunWords.NO_MAJORITY
@@ -134,12 +134,12 @@ internal sealed class ProofReplayRuling
         return this;
     }
 
-    private ProofReplayRuling Settle(ProofReplayView answer, string settledBy, int machines, int lies)
+    private ProofReplayRuling Settle(ProofReplayView answer, string settledBy, int machines, List<ProofReplayView> liars)
     {
         Settled = answer;
         SettledBy = settledBy;
         MachinesAgreed = machines;
-        Lies = settledBy == ProofRunWords.ONE_COPY ? 0 : lies;
+        Liars = settledBy == ProofRunWords.ONE_COPY ? [] : liars;
         Execution = ProofResultWords.COMPLETED;
         return this;
     }
@@ -190,7 +190,10 @@ internal sealed class ProofReplayRuling
     public int MachinesAgreed { get; private set; }
 
     /// <summary>The completed copies against the settled answer.</summary>
-    public int Lies { get; private set; }
+    public int Lies => Liars.Count;
+
+    /// <summary>The completed copies against the settled answer, each the ledger's own copy.</summary>
+    public IReadOnlyList<ProofReplayView> Liars { get; private set; } = [];
 
     /// <summary>The copies asked for, both rounds.</summary>
     public int CopiesAsked { get; private set; }

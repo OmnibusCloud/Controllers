@@ -203,11 +203,12 @@ public static class ProofCertificateSettlement
         if (full && fast is not null && ((Rejected(fast) && fullOutcome == ProofResultWords.ACCEPTED) || (Accepted(fast) && IsRejection(fullOutcome))))
             alarms.Add(ProofRunWords.STAGES_DISAGREE);
 
+        // Two machines made a profile, or a challenge's export, that differ: settled by three more or not.
         var profile = state.ProfilePinned ? null : state.Profile;
-        if (Refused(profile) && profile!.Refusal == ProofRunRefusals.PROFILE_UNAVAILABLE && Standing(profile))
+        if (Differed(profile) || (Refused(profile) && profile!.Refusal == ProofRunRefusals.PROFILE_UNAVAILABLE && Standing(profile)))
             alarms.Add(ProofRunWords.PROFILE_DISAGREE);
 
-        if (Refused(state.ChallengeExport) && state.ChallengeExport!.Refusal == ProofRunRefusals.CHALLENGE_MISMATCH)
+        if (Differed(state.ChallengeExport) || (Refused(state.ChallengeExport) && state.ChallengeExport!.Refusal == ProofRunRefusals.CHALLENGE_MISMATCH))
             alarms.Add(ProofRunWords.CHALLENGE_EXPORT_DISAGREE);
 
         if (full && Accepted(state.Precheck) && new[] { compare, kernel }.Any(step => step?.Execution is ProofResultWords.TIMEOUT or ProofResultWords.MEMORY_CAP or ProofResultWords.CRASHED))
@@ -221,7 +222,7 @@ public static class ProofCertificateSettlement
 
         // The check without a kernel and compare are one function on the same bytes: they cannot settle
         // differently, nor can copies that made the same export disagree on the check, without a fault or a lie.
-        if (check is not null && (!string.IsNullOrEmpty(check.Dispute)
+        if (check is not null && ((!string.IsNullOrEmpty(check.Dispute) && !Differed(state.ExportCompiled))
                                   || (Accepted(check) && Answered(compare) && compare!.Outcome is ProofResultWords.STATEMENT_MISMATCH or ProofResultWords.AXIOMS_REFUSED)))
             alarms.Add(ProofRunWords.STATEMENT_CHECKS_DISAGREE);
 
