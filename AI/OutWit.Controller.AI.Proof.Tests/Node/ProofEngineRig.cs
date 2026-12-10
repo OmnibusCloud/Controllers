@@ -13,7 +13,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Node;
 /// The engine with in-process nodes: the modules a package needs (<see cref="ProofRigModules.ENGINE"/>)
 /// loaded by the engine's own plugin loader, nodes of their own ids, a blob store of files and a temp
 /// storage shared by the host and the nodes, and the nodes' log, which is kept. Packages are sent by a
-/// script, as a run sends them: references go out, references come back.
+/// script, as a run sends them: references go out, references come back. When a job the rig runs ends,
+/// every variable of it is held to being kept by a server as it is (<see cref="AssertKept"/>).
 /// </summary>
 internal sealed class ProofEngineRig : IDisposable
 {
@@ -126,7 +127,7 @@ internal sealed class ProofEngineRig : IDisposable
     /// <returns>How the job ended.</returns>
     public Task<IWitProcessingStatus> StartAsync(params ProofBatchData[] packages)
     {
-        return Engine.ScheduleAndWaitAsync(Engine.Compile(CHECK), packages.ToList());
+        return EndAsync(Engine.Compile(CHECK), packages.ToList());
     }
 
     /// <summary>Cancels every job a node was given work of, as a host does.</summary>
@@ -153,14 +154,25 @@ internal sealed class ProofEngineRig : IDisposable
         return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), SCRIPTS, name + ".wit"));
     }
 
-    /// <summary>Runs a script to its end.</summary>
+    /// <summary>Runs a script to its end; whatever the end, every variable of the job is held to being kept by a server as it is.</summary>
     /// <param name="script">Its text.</param>
     /// <param name="parameters">The job's parameters.</param>
     /// <returns>How the job ended, and its variables.</returns>
     public async Task<(IWitProcessingStatus Status, IWitVariablesCollection Variables)> TextAsync(string script, params object[] parameters)
     {
         var job = Engine.Compile(script);
-        return (await Engine.ScheduleAndWaitAsync(job, parameters), job.Variables);
+        return (await EndAsync(job, parameters), job.Variables);
+    }
+
+    /// <summary>
+    /// Holds every variable of a job that ended to being kept by a server as it is: written by the type its value has
+    /// and read back the same (<see cref="ProofJobSnapshot"/>). A server saves a job's variables when the job ends, and
+    /// one it cannot write leaves the job unsaved.
+    /// </summary>
+    /// <param name="variables">The job's variables.</param>
+    public void AssertKept(IWitVariablesCollection variables)
+    {
+        ProofJobSnapshot.AssertKept(variables);
     }
 
     /// <summary>Holds what came back, and everything the nodes logged, to naming no folder, no user and no machine.</summary>
@@ -187,9 +199,16 @@ internal sealed class ProofEngineRig : IDisposable
     private async Task<T> RunAsync<T>(string script, string variable, params object[] parameters)
     {
         var job = Engine.Compile(script);
-        var status = await Engine.ScheduleAndWaitAsync(job, parameters);
+        var status = await EndAsync(job, parameters);
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
         return (T)job.Variables[variable].Value!;
+    }
+
+    private async Task<IWitProcessingStatus> EndAsync(IWitJob job, params object[] parameters)
+    {
+        var status = await Engine.ScheduleAndWaitAsync(job, parameters);
+        AssertKept(job.Variables);
+        return status;
     }
 
     #endregion

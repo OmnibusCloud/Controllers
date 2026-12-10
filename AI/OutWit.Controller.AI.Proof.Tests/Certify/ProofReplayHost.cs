@@ -111,7 +111,9 @@ internal sealed class ProofReplayHost : IDisposable
 
         task.Cancel();
         m_cancel.Cancel();
-        return (await ended.Task.WaitAsync(patience), job.Variables);
+        var status = await ended.Task.WaitAsync(patience);
+        Engine.AssertKept(job.Variables);
+        return (status, job.Variables);
     }
 
     /// <summary>The packages a round sent, each once.</summary>

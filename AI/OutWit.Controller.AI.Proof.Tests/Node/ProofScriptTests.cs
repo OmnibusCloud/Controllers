@@ -102,6 +102,7 @@ public sealed class ProofScriptTests
         Assert.Multiple(() =>
         {
             Assert.That(prepared, Has.Count.EqualTo(machines));
+            Assert.That(variables["machines"].Value, Is.TypeOf<List<string>>().And.Count.EqualTo(machines), "the entries are kept by a server as a list");
             Assert.That(prepared.Select(entry => (entry.Prepared, entry.FaultCode)), Has.All.EqualTo((ProofPreparationData.PROFILE, "")));
             Assert.That(m_engine.Nodes.Given, Is.EquivalentTo(m_engine.Nodes.CompatibleNodes.Select(node => node.NodeId)), "one for each machine, as machines that are not measured are given their shares");
         });
@@ -163,6 +164,7 @@ public sealed class ProofScriptTests
         var status = await m_engine.Engine.ScheduleAndWaitAsync(job, blob, new ProofCheckOptionsData());
 
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        m_engine.AssertKept(job.Variables);
         var packages = ((IEnumerable)job.Variables["packages"].Value!).OfType<ProofBatchData>().ToList();
         var answers = ((IEnumerable)job.Variables["results"].Value!).OfType<ProofResultBatchData>().ToDictionary(answer => answer.Ticket);
         Assert.Multiple(() =>

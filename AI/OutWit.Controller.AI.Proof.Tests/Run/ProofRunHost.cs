@@ -120,7 +120,9 @@ internal sealed class ProofRunHost : IDisposable
 
         task.Cancel();
         Engine.Cancel();
-        return (await ended.Task.WaitAsync(patience), job.Variables);
+        var status = await ended.Task.WaitAsync(patience);
+        Engine.AssertKept(job.Variables);
+        return (status, job.Variables);
     }
 
     /// <summary>

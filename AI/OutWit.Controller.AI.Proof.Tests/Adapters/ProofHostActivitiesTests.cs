@@ -76,6 +76,7 @@ public sealed class ProofHostActivitiesTests
             Assert.That(packages.Select(package => package.Options.HardCapSeconds), Has.All.EqualTo(30));
             Assert.That(m_blobs.Count, Is.EqualTo(3), "the set and the packages");
             Assert.That(m_temp.Left, Is.Empty);
+            Assert.That(ProofJobSnapshot.Unkept(packages), Is.Null, "a server keeps the variable as it is");
         });
     }
 
@@ -153,6 +154,7 @@ public sealed class ProofHostActivitiesTests
 
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.ToString());
         Assert.That(variables.Of(RETURNED), Is.EqualTo(Enumerable.Repeat(ProofProfilePins.ID, 3)));
+        Assert.That(ProofJobSnapshot.Unkept(variables.Of(RETURNED)), Is.Null, "a server keeps the variable as it is");
     }
 
     [Test]
