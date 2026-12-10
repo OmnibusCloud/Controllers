@@ -77,8 +77,10 @@ def read_header(path):
             header["height"] = y1 - y0 + 1
         elif name == "lineOrder":
             header["line_order"] = value[0]
-        elif kind == "string" and name in ("type", "name", "BlenderMultiChannel", "Note"):
-            header["attr_" + name] = value.decode("utf-8", "replace")
+        header.setdefault("attributes", {})[name] = kind
+        if kind == "string":
+            # Every text a renderer leaves in the header (Blender's metadata: file, date, render time, ...).
+            header.setdefault("strings", {})[name] = value.decode("utf-8", "replace")[:200]
     return header
 
 
