@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The live client of the Proof controller: drives ProofRuntimeDiagnostics, ProofPrepareProfile,
+       ProofPreflight, ProofRun, ProofReplayPreflight and ProofReplay on a real server through the
+       public SDK, the way a lab's application does; holds every document a run gives to its schema
+       and to the controller's own validator, and every document and printed line to the rule that
+       no machine, node or folder is named; and holds a run's documents to what a kit expects of
+       them. A developer tool, not a package: never packed or published. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>proof-live</AssemblyName>
+    <RootNamespace>OutWit.Controller.AI.Proof.Live</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The tool's unit tests live in this folder; they are not its sources. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OutWit.Cloud.SDK" Version="2.2.0" />
+  </ItemGroup>
+
+  <!-- The model package: the options, the preflights and the diagnostics travel as its types, and
+       the documents of a run are held to each other by its validator. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
+  </ItemGroup>
+
+  <!-- The controller, for one type: what a machine answers to a preparation of the profile
+       (ProofPreparationData), which the model package does not carry. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Proof\OutWit.Controller.AI.Proof.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OutWit.Controller.AI.Proof.Live.Tests" />
+  </ItemGroup>
+
+  <!-- The schemas of the controller's documents, beside the tool under docs/: every document a
+       run or a diagnostics job gives is held to its schema as the controller publishes it. -->
+  <ItemGroup>
+    <None Include="..\OutWit.Controller.AI.Proof\docs\proof-*.schema.json" Link="docs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
