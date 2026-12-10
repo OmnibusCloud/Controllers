@@ -466,6 +466,8 @@ The `render-metadata` workflow holds this on every change: with the pinned Blend
 
 The controller expects portable Blender runtimes inside the `blender/` subdirectory of the controller module and portable ffmpeg runtimes inside the `ffmpeg/` subdirectory. The package currently carries platform-specific subdirectories and resolves the active runtime automatically.
 
+Every Blender the controller starts runs with `--disable-autoexec` (Render ≥ 1.24.0): the Python a scene carries (registered text scripts, Python drivers) never runs on a node or on the host, even when the machine's user has allowed scripts in their own Blender preferences; the controller's own scripts (`--python`, `--python-expr`) still run.
+
 The packaged controller manifest now records explicit archive compatibility conditions for each supported runtime target:
 - `win-x64` + `windows` + `x64`
 - `linux-x64` + `linux` + `x64`

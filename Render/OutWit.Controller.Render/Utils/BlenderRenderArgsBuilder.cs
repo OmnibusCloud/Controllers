@@ -27,9 +27,31 @@ internal static class BlenderRenderArgsBuilder
     /// <summary>The codec a multilayer EXR is written with: lossless, and readable by every EXR reader.</summary>
     public const string MULTI_LAYER_CODEC = "ZIP";
 
+    /// <summary>
+    /// Blender's switch that keeps the Python a scene carries from running (registered text scripts,
+    /// Python drivers), whatever the preferences of the machine's user say. Scripts given on the command
+    /// line (<c>--python</c>, <c>--python-expr</c>) still run.
+    /// </summary>
+    public const string DISABLE_AUTOEXEC = "--disable-autoexec";
+
     #endregion
 
     #region Public
+
+    /// <summary>
+    /// The start of every Blender command line the controller builds: background mode, the Python of the
+    /// scene switched off (<see cref="DISABLE_AUTOEXEC"/>), and the scene to open when there is one. The
+    /// controller runs Blender without <c>--factory-startup</c>, so the node user's preferences apply: one
+    /// that allows scripts to run would otherwise let every scene the node opens run its Python.
+    /// </summary>
+    /// <param name="blendFilePath">The scene to open, or null for none.</param>
+    /// <returns><c>-b --disable-autoexec</c>, followed by the quoted scene path when there is one.</returns>
+    public static string BuildBackgroundArgs(string? blendFilePath = null)
+    {
+        return string.IsNullOrEmpty(blendFilePath)
+            ? $"-b {DISABLE_AUTOEXEC}"
+            : $"-b {DISABLE_AUTOEXEC} \"{blendFilePath}\"";
+    }
 
     /// <summary>
     /// Cycles device-selection Python. <paramref name="forcedDevice"/>:

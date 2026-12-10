@@ -162,7 +162,7 @@ public sealed class BlenderRunner
     /// <returns>Version string (e.g., "Blender 4.2.19").</returns>
     public async Task<string> GetVersionAsync(CancellationToken cancellationToken = default)
     {
-        var (exitCode, stdout, _) = await RunProcessAsync("-b --version", cancellationToken, HOST_PROBE_WALL_CLOCK_LIMIT);
+        var (exitCode, stdout, _) = await RunProcessAsync($"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --version", cancellationToken, HOST_PROBE_WALL_CLOCK_LIMIT);
         if (exitCode != 0)
             throw new InvalidOperationException("Failed to get Blender version");
 
@@ -188,7 +188,7 @@ public sealed class BlenderRunner
             $"print('{endMarker}')"
         };
 
-        var args = $"-b \"{blendFilePath}\" --python-exit-code 1 {BlenderRenderArgsBuilder.BuildPythonExecArgument(pythonLines)}";
+        var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs(blendFilePath)} --python-exit-code 1 {BlenderRenderArgsBuilder.BuildPythonExecArgument(pythonLines)}";
         var (exitCode, stdout, stderr) = await RunProcessAsync(args, cancellationToken, HOST_PROBE_WALL_CLOCK_LIMIT);
         if (exitCode != 0)
             throw new InvalidOperationException($"Failed to read Blender scene resolution: {stderr}");
@@ -233,7 +233,7 @@ public sealed class BlenderRunner
         (int exitCode, string stdout, string stderr) validationProcessResult;
         try
         {
-            var args = $"-b \"{blendFilePath}\" --python-exit-code 1 --python \"{scriptPath}\"";
+            var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs(blendFilePath)} --python-exit-code 1 --python \"{scriptPath}\"";
             validationProcessResult = await RunProcessAsync(args, cancellationToken, HOST_PROBE_WALL_CLOCK_LIMIT);
         }
         finally
@@ -283,7 +283,7 @@ public sealed class BlenderRunner
                         progress(fraction, stage);
                 };
 
-            var args = $"-b \"{blendFilePath}\" --python-exit-code 1 --python \"{scriptPath}\"";
+            var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs(blendFilePath)} --python-exit-code 1 --python \"{scriptPath}\"";
             var (exitCode, stdout, stderr) = await RunProcessAsync(args, cancellationToken, BAKE_WALL_CLOCK_LIMIT, onLine);
 
             if (exitCode != 0)
@@ -359,7 +359,7 @@ public sealed class BlenderRunner
 
         try
         {
-            var args = $"-b --python-exit-code 1 --python \"{scriptPath}\"";
+            var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --python-exit-code 1 --python \"{scriptPath}\"";
             var (exitCode, stdout, stderr) = await RunProcessAsync(args, cancellationToken);
             var invocation = ParseInvocationResult(exitCode, stdout, stderr);
             LogInvocationDiagnostics(invocation);
@@ -399,7 +399,7 @@ public sealed class BlenderRunner
     /// </summary>
     internal async Task<RenderDeviceDiagnostics> GetDeviceDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
-        var args = $"-b --python-exit-code 1 {BlenderRenderArgsBuilder.BuildPythonExecArgument(BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forcedDevice: null))}";
+        var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --python-exit-code 1 {BlenderRenderArgsBuilder.BuildPythonExecArgument(BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forcedDevice: null))}";
         var (exitCode, stdout, stderr) = await RunProcessAsync(args, cancellationToken);
         var result = ParseInvocationResult(exitCode, stdout, stderr);
 
@@ -438,7 +438,7 @@ public sealed class BlenderRunner
         RenderDevice? forcedDevice)
     {
         var args = new StringBuilder();
-        args.Append($"-b \"{blendFilePath}\"");
+        args.Append(BlenderRenderArgsBuilder.BuildBackgroundArgs(blendFilePath));
         args.Append($" -E {BlenderRenderArgsBuilder.GetBlenderEngineArgument(options.Engine)}");
         args.Append($" -o \"{outputPath}\"");
         args.Append($" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)}");
@@ -535,7 +535,7 @@ public sealed class BlenderRunner
         // full-frame), plus a -s/-e/-a animation render over the chunk's contiguous frame range. The
         // animation render is the GUI-free command-line path (macOS-safe) and loads the scene once.
         var args = new StringBuilder();
-        args.Append($"-b \"{blendFilePath}\"");
+        args.Append(BlenderRenderArgsBuilder.BuildBackgroundArgs(blendFilePath));
         args.Append($" -E {BlenderRenderArgsBuilder.GetBlenderEngineArgument(options.Engine)}");
         args.Append($" -o \"{outputBase}\"");
         args.Append($" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)}");
