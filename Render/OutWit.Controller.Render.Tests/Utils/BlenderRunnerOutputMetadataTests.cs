@@ -13,10 +13,10 @@ namespace OutWit.Controller.Render.Tests.Utils;
 /// home, as a node's work copy does, so a file that carried its path would carry the user's name too.
 ///
 /// Shapes: the single frame (<c>-f</c>), the tile (<c>-f</c> with a border), the persistent batch
-/// (<c>-s/-e/-a</c>), and a multilayer EXR: the controller's own single-frame command line with its
-/// <c>-F OPEN_EXR</c> turned into <c>-F OPEN_EXR_MULTILAYER</c>, the one format its options cannot ask
-/// for. Each still PNG of the stamped scene has a pair rendered from the same scene with every field
-/// off, so the checker can tell burnt-in text from none.
+/// (<c>-s/-e/-a</c>), and a multilayer EXR: the controller's own single-frame command line for
+/// <see cref="RenderFormat.EXRMultiLayer"/> (<c>-F OPEN_EXR_MULTILAYER</c> and its Python). Each still
+/// PNG of the stamped scene has a pair rendered from the same scene with every field off, so the checker
+/// can tell burnt-in text from none.
 ///
 /// It runs only where the render-metadata workflow asks for it: <c>OUTWIT_RENDER_METADATA_OUT</c>
 /// names the folder for the files (without it every case is ignored and no Blender starts),
@@ -224,12 +224,12 @@ public sealed class BlenderRunnerOutputMetadataTests
         yield return Case("cycles-tile-png", RenderEngine.Cycles, RenderFormat.PNG, TILE, STAMPED);
         yield return Case("cycles-batch-png", RenderEngine.Cycles, RenderFormat.PNG, BATCH, STAMPED);
         yield return Case("cycles-batch-exr", RenderEngine.Cycles, RenderFormat.EXR, BATCH, STAMPED);
-        yield return Case("cycles-multilayer-exr", RenderEngine.Cycles, RenderFormat.EXR, MULTILAYER, STAMPED);
+        yield return Case("cycles-multilayer-exr", RenderEngine.Cycles, RenderFormat.EXRMultiLayer, MULTILAYER, STAMPED);
         yield return Case("eevee-still-png", RenderEngine.Eevee, RenderFormat.PNG, STILL, STAMPED, "eevee-still-png-plain");
         yield return Case("eevee-still-png-plain", RenderEngine.Eevee, RenderFormat.PNG, STILL, PLAIN);
         yield return Case("eevee-still-exr", RenderEngine.Eevee, RenderFormat.EXR, STILL, STAMPED);
         yield return Case("eevee-batch-exr", RenderEngine.Eevee, RenderFormat.EXR, BATCH, STAMPED);
-        yield return Case("eevee-multilayer-exr", RenderEngine.Eevee, RenderFormat.EXR, MULTILAYER, STAMPED);
+        yield return Case("eevee-multilayer-exr", RenderEngine.Eevee, RenderFormat.EXRMultiLayer, MULTILAYER, STAMPED);
         yield return Case("greasepencil-still-png", RenderEngine.GreasePencil, RenderFormat.PNG, STILL, STAMPED);
     }
 
@@ -258,9 +258,7 @@ public sealed class BlenderRunnerOutputMetadataTests
     }
 
     /// <summary>
-    /// The controller's own command line for the shape, run here as a process: with the device it
-    /// forces, and for the multilayer case with <c>-F OPEN_EXR_MULTILAYER</c> in place of its
-    /// <c>-F OPEN_EXR</c>.
+    /// The controller's own command line for the shape, run here as a process, with the device it forces.
     /// </summary>
     private async Task<IReadOnlyList<string>> RenderCommandLineAsync(
         string blendPath, string shape, string caseDir, string outputBase, RenderOptionsData options, RenderDevice? device)
@@ -281,11 +279,7 @@ public sealed class BlenderRunnerOutputMetadataTests
         }
 
         if (shape == MULTILAYER)
-        {
-            var controllerFormat = $" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)} ";
-            Assert.That(args, Does.Contain(controllerFormat));
-            args = args.Replace(controllerFormat, " -F OPEN_EXR_MULTILAYER ", StringComparison.Ordinal);
-        }
+            Assert.That(args, Does.Contain(" -F OPEN_EXR_MULTILAYER "));
 
         var startInfo = CreateBlenderStartInfo();
         startInfo.Arguments = args;

@@ -1,0 +1,32 @@
+{
+  "size": 64,
+  "frames": [1, 2, 3, 4],
+  "rendered_layers": ["ViewLayer", "Second"],
+  "not_rendered_layers": ["Disabled"],
+  "index_values": [0, 1, 2],
+  "scene_engine": "CYCLES",
+  "objects": [
+    ["Camera", "CAMERA", 0, false],
+    ["Cube", "MESH", 1, false],
+    ["Ground", "MESH", 0, false],
+    ["Hidden", "MESH", 3, true],
+    ["Sphere", "MESH", 2, false],
+    ["Sun", "LIGHT", 0, false]
+  ],
+  "scripted_drivers": [
+    {"starts": "materials[\"CubeMaterial\"].node_tree.nodes[\"Principled BSDF\"].inputs[", "ends": "].default_value"},
+    {"starts": "objects[\"Sphere\"].location[2]", "ends": ".location[2]"}
+  ],
+  "named_files": ["'//textures/missing_relative.png'", "'missing_absolute.png'"],
+  "driven": {
+    "1": {"cube_x": "-0x1.067c4e0000000p-1", "sphere_z": "0x0.0p+0", "roughness": "0x0.0p+0"},
+    "2": {"cube_x": "0x1.e6e80e0000000p-4", "sphere_z": "0x0.0p+0", "roughness": "0x0.0p+0"},
+    "3": {"cube_x": "0x1.6a1f1a0000000p+0", "sphere_z": "0x0.0p+0", "roughness": "0x0.0p+0"},
+    "4": {"cube_x": "0x1.ed58e00000000p-1", "sphere_z": "0x0.0p+0", "roughness": "0x0.0p+0"}
+  },
+  "digests": {
+    "linux": {"1": "2c6bfa3cb9168158628b9934d4346cf9c1b8eadba98e17f80cdc5fc59279b17b", "2": "17ce0170b02ff023a07a46d32f48ee9f8858e18fdc0be713c39173a5a9ec4407", "3": "d74bd0be922f2b9b5c993eef8a1e17eb9652993a171df89023d5e691ee733aca", "4": "c9f510af6998b408c98f17897ea2fa69beac9af967183d11bf6871844435adf1"},
+    "windows": {"1": "2c6bfa3cb9168158628b9934d4346cf9c1b8eadba98e17f80cdc5fc59279b17b", "2": "17ce0170b02ff023a07a46d32f48ee9f8858e18fdc0be713c39173a5a9ec4407", "3": "d74bd0be922f2b9b5c993eef8a1e17eb9652993a171df89023d5e691ee733aca", "4": "c9f510af6998b408c98f17897ea2fa69beac9af967183d11bf6871844435adf1"},
+    "macos": {"1": "2c6bfa3cb9168158628b9934d4346cf9c1b8eadba98e17f80cdc5fc59279b17b", "2": "17ce0170b02ff023a07a46d32f48ee9f8858e18fdc0be713c39173a5a9ec4407", "3": "d74bd0be922f2b9b5c993eef8a1e17eb9652993a171df89023d5e691ee733aca", "4": "c9f510af6998b408c98f17897ea2fa69beac9af967183d11bf6871844435adf1"}
+  }
+}

@@ -65,6 +65,7 @@ public class BlenderRunnerTests
     [TestCase(RenderFormat.JPEG, "JPEG", ".jpg")]
     [TestCase(RenderFormat.TIFF, "TIFF", ".tif")]
     [TestCase(RenderFormat.WEBP, "WEBP", ".webp")]
+    [TestCase(RenderFormat.EXRMultiLayer, "OPEN_EXR_MULTILAYER", ".exr")]
     public void FormatMapsToBlenderTokenAndExtensionTest(RenderFormat format, string token, string extension)
     {
         Assert.That(BlenderRenderArgsBuilder.FormatToBlenderArg(format), Is.EqualTo(token));

@@ -18,14 +18,18 @@ namespace OutWit.Controller.Render.Tests.Variables;
 public sealed class RenderModelWireLayoutTests
 {
     // Field counts frozen 2026-07-12 (Render.Model 1.7.0). Bump a count ONLY when appending a member
-    // at the end of that type, and only alongside a server-first rollout.
+    // at the end of that type, and only alongside a server-first rollout. Render.Model 1.9.0 appended
+    // RenderOptionsData.PassObjectIndex (10 -> 11) and the inventory of RenderValidateBlendData (3 -> 7,
+    // with its new element type RenderObjectPassIndexData).
     private static readonly IReadOnlyDictionary<Type, int> ExpectedFieldCounts = new Dictionary<Type, int>
     {
         [typeof(RenderTaskData)] = 13,
         [typeof(RenderTaskBatchData)] = 4,
         [typeof(RenderResultData)] = 10,
         [typeof(RenderResultBatchData)] = 1,
-        [typeof(RenderOptionsData)] = 10,
+        [typeof(RenderOptionsData)] = 11,
+        [typeof(RenderValidateBlendData)] = 7,
+        [typeof(RenderObjectPassIndexData)] = 4,
         [typeof(RenderRuntimeDiagnosticsData)] = 13,
         [typeof(RenderPreflightData)] = 6,
         [typeof(RenderPreflightFramesData)] = 4,

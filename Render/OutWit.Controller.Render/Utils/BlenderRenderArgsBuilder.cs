@@ -18,6 +18,15 @@ internal static class BlenderRenderArgsBuilder
     /// </summary>
     private static readonly string[] GPU_BACKEND_CANDIDATES = ["OPTIX", "CUDA", "HIP", "METAL"];
 
+    /// <summary>Blender's file format of a multilayer OpenEXR (the <c>-F</c> token and the Python value).</summary>
+    public const string MULTI_LAYER_FILE_FORMAT = "OPEN_EXR_MULTILAYER";
+
+    /// <summary>Blender 5's media type that offers the multilayer format.</summary>
+    public const string MULTI_LAYER_MEDIA_TYPE = "MULTI_LAYER_IMAGE";
+
+    /// <summary>The codec a multilayer EXR is written with: lossless, and readable by every EXR reader.</summary>
+    public const string MULTI_LAYER_CODEC = "ZIP";
+
     #endregion
 
     #region Public
@@ -175,6 +184,11 @@ internal static class BlenderRenderArgsBuilder
     {
         var lines = new List<string>();
 
+        // Multilayer EXR first: the media type, the format and the codec are set before the colour
+        // mode and depth, which depend on the format.
+        if (options.Format == RenderFormat.EXRMultiLayer)
+            lines.AddRange(BuildMultiLayerFormatPython());
+
         // Colour channels. Default reproduces legacy behaviour: force RGB for the 8-bit formats,
         // leave EXR to the scene. RGBA enables alpha output (transparent renders / compositing).
         // Guarded like color_depth: not every mode is valid for every format (JPEG cannot carry
@@ -206,15 +220,10 @@ internal static class BlenderRenderArgsBuilder
                 break;
         }
 
-        // Bit depth. Default leaves the scene/format default untouched. Guarded because not every depth is
-        // valid for every format and Blender raises on an unsupported value.
-        var colorDepth = options.ColorDepth switch
-        {
-            RenderColorDepth.Eight => "8",
-            RenderColorDepth.Sixteen => "16",
-            RenderColorDepth.ThirtyTwo => "32",
-            _ => null
-        };
+        // Bit depth. Default leaves the scene/format default untouched, except for a multilayer EXR, which
+        // is always set (half unless 32-bit is asked). Guarded because not every depth is valid for every
+        // format and Blender raises on an unsupported value.
+        var colorDepth = ResolveColorDepth(options);
         if (colorDepth is not null)
         {
             lines.Add("try:");
@@ -223,7 +232,60 @@ internal static class BlenderRenderArgsBuilder
             lines.Add("    pass");
         }
 
+        lines.AddRange(BuildObjectIndexPassPython(options));
+
         return lines;
+    }
+
+    /// <summary>
+    /// Blender's multilayer OpenEXR with the ZIP codec. In Blender 5 the multilayer format is offered only
+    /// once the media type is <c>MULTI_LAYER_IMAGE</c>, so the media type is set first (Blender 4 has no
+    /// media type: the format alone does it there). Each step is guarded, so a refusal never skips the rest
+    /// of the configuration; the command line's <c>-F OPEN_EXR_MULTILAYER</c> asks for the same format.
+    /// </summary>
+    /// <returns>The script lines.</returns>
+    public static IReadOnlyList<string> BuildMultiLayerFormatPython()
+    {
+        return
+        [
+            "_outwit_image = scene.render.image_settings",
+            "try:",
+            $"    if '{MULTI_LAYER_MEDIA_TYPE}' in _outwit_image.bl_rna.properties['media_type'].enum_items.keys():",
+            $"        _outwit_image.media_type = '{MULTI_LAYER_MEDIA_TYPE}'",
+            "except (KeyError, AttributeError, TypeError, ValueError):",
+            "    pass",
+            "try:",
+            $"    _outwit_image.file_format = '{MULTI_LAYER_FILE_FORMAT}'",
+            "except (TypeError, ValueError):",
+            "    pass",
+            "try:",
+            $"    _outwit_image.exr_codec = '{MULTI_LAYER_CODEC}'",
+            "except (AttributeError, TypeError, ValueError):",
+            "    pass"
+        ];
+    }
+
+    /// <summary>
+    /// Cycles' object index pass, switched on for every view layer of the scene, and so for every layer
+    /// that renders whichever of them are in use. Nothing for Eevee and Grease Pencil, which write no
+    /// such pass, and nothing when <see cref="RenderOptionsData.PassObjectIndex"/> is off. The denoiser is
+    /// not touched: it stays as <see cref="RenderOptionsData.Denoise"/> and the scene have it.
+    /// </summary>
+    /// <param name="options">The render options.</param>
+    /// <returns>The script lines; empty when the pass is not asked for or the engine is not Cycles.</returns>
+    public static IReadOnlyList<string> BuildObjectIndexPassPython(RenderOptionsData options)
+    {
+        if (!options.PassObjectIndex || options.Engine != RenderEngine.Cycles)
+            return [];
+
+        return
+        [
+            "for _outwit_layer in scene.view_layers:",
+            "    try:",
+            "        _outwit_layer.use_pass_object_index = True",
+            "    except (AttributeError, TypeError):",
+            "        pass"
+        ];
     }
 
     public static IReadOnlyList<string> BuildViewLayerRecoveryPython()
@@ -280,6 +342,7 @@ internal static class BlenderRenderArgsBuilder
             RenderFormat.JPEG => "JPEG",
             RenderFormat.TIFF => "TIFF",
             RenderFormat.WEBP => "WEBP",
+            RenderFormat.EXRMultiLayer => MULTI_LAYER_FILE_FORMAT,
             _ => "PNG"
         };
     }
@@ -293,7 +356,27 @@ internal static class BlenderRenderArgsBuilder
             RenderFormat.JPEG => ".jpg",
             RenderFormat.TIFF => ".tif",
             RenderFormat.WEBP => ".webp",
+            RenderFormat.EXRMultiLayer => ".exr",
             _ => ".png"
+        };
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static string? ResolveColorDepth(RenderOptionsData options)
+    {
+        // A multilayer EXR has no 8-bit depth: Default and Eight (which preflight refuses) write half.
+        if (options.Format == RenderFormat.EXRMultiLayer)
+            return options.ColorDepth == RenderColorDepth.ThirtyTwo ? "32" : "16";
+
+        return options.ColorDepth switch
+        {
+            RenderColorDepth.Eight => "8",
+            RenderColorDepth.Sixteen => "16",
+            RenderColorDepth.ThirtyTwo => "32",
+            _ => null
         };
     }
 

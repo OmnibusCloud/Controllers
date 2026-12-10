@@ -24,8 +24,8 @@ Those scripts are only for regenerating the canonical committed assets. Runtime 
 | `Render.Split` | Host | Generates `RenderTaskCollection` for a frame range. |
 | `Render.SplitTiles` | Host | Generates tile-oriented `RenderTaskCollection` for a still frame. |
 | `Render.Frame` | Node | Renders one `RenderTask`. Downloads `.blend` from blob storage, materializes any scene attachments next to a working copy, runs Blender CLI, uploads result. |
-| `Render.Collect` | Host | Sorts `RenderResultCollection` and returns ordered frame blobs. |
-| `Render.CollectStill` | Host | Validates a single still-frame result and returns one final image blob for the public still script surface. |
+| `Render.Collect` | Host | Sorts `RenderResultCollection` and returns ordered frame blobs. For `EXRMultiLayer` it first reads the first bytes of the first result and refuses it when it is not a multipart OpenEXR (see [Multilayer EXR and the object index pass](#multilayer-exr-and-the-object-index-pass)). |
+| `Render.CollectStill` | Host | Validates a single still-frame result and returns one final image blob for the public still script surface. Holds an `EXRMultiLayer` result to its first bytes as `Render.Collect` does. |
 | `Render.CollectTiles` | Host | Validates complete rectangular tile coverage and tile dimensions, then stitches tile render results into one final still image using ffmpeg. |
 | `Render.BuildBlend` | Host | Bootstrap typed-scene activity that uploads an inline prepared `.blend` payload and returns its blob id. |
 | `Render.BuildBlendFromRefs` | Host | Bootstrap typed-scene activity that validates and returns an existing `.blend` blob reference. |
@@ -33,14 +33,14 @@ Those scripts are only for regenerating the canonical committed assets. Runtime 
 | `Render.BlenderVersion` | Node | Returns the Blender version string available in the packaged runtime. |
 | `Render.PreflightStillTiled` | Node | Validates whether the current packaged runtime can execute a tiled still request and returns blocking issues without starting a render. |
 | `Render.RuntimeDiagnostics` | Node | Returns packaged Blender/ffmpeg/ffprobe availability, versions, and tiled-stitch capability diagnostics for the current runtime. |
-| `Render.ValidateBlend` | Node | Validates a prepared `.blend` blob and returns serialized `RenderValidateBlendData` diagnostics JSON. |
+| `Render.ValidateBlend` | Node | Validates a prepared `.blend` blob and returns serialized `RenderValidateBlendData` diagnostics JSON: blocking issues, warnings, and the scene's inventory (see [What Render.ValidateBlend reports](#what-rendervalidateblend-reports)). |
 | `Render.BakeSimulation` | Node | Delegated simulation bake: runs the unbaked simulation (fluid gas/liquid, point-cache sims — cloth/particles/soft body/dynamic paint/rigid body — and Geometry-Nodes simulation zones) on one capable node via `Grid.Delegate`, and returns a self-contained baked `.blend` blob the standard distributed pipeline then renders. Reports live per-frame bake progress into the job (≥ 1.23.21), and fails fast with an actionable message when the rigid body world uses a disk point cache (those files cannot travel; switch the world cache to memory). |
 
 ### Variable Types
 
 | Type | Description |
 |------|-------------|
-| `RenderOptions` | Render parameters: format (PNG/EXR/JPEG), engine family (`Cycles`, `Eevee` / `Eevee Next`, `Grease Pencil`), samples, resolution, denoise |
+| `RenderOptions` | Render parameters: format (PNG/EXR/JPEG/TIFF/WEBP, and `EXRMultiLayer` ≥ 1.24.0), engine family (`Cycles`, `Eevee` / `Eevee Next`, `Grease Pencil`), samples, resolution, denoise, colour mode/depth, film transparency, `PassObjectIndex` (≥ 1.24.0, Cycles' object index pass) |
 | `TileOptions` | Tile-specific parameters for tiled still workflows: `OverlapPx` plus stitch mode (`CenterPriorityCrop` or `AlphaBlend`) |
 | `VideoOptions` | Video encoding parameters for the first production path: MP4/H.264 frame rate + CRF |
 | `RenderScene` | Bootstrap typed-scene payload that currently carries an inline prepared `.blend` file |
@@ -381,6 +381,56 @@ Job:RenderSceneVideoLarge(RenderSceneRef:scene, Int:startFrame, Int:endFrame, Re
 }
 ```
 
+## Multilayer EXR and the object index pass
+
+Render ≥ 1.24.0 (Render.Model ≥ 1.9.0).
+
+**`RenderFormat.EXRMultiLayer`** writes Blender's multilayer OpenEXR: every pass of every rendered view layer in one file. With the pinned Blender 5.1 the file is **multipart**, one part per pass, named `<view layer>.<pass>` (`ViewLayer.Combined`, `ViewLayer.Object Index`, ...), each channel named in full (`ViewLayer.Combined.R`). The controller asks for it on the command line (`-F OPEN_EXR_MULTILAYER`) and again from Python, where Blender 5 needs the media type first (`media_type = 'MULTI_LAYER_IMAGE'`, then `file_format = 'OPEN_EXR_MULTILAYER'`), and pins the codec to **ZIP** (lossless, read by every EXR reader). The depth is **half float** unless `ColorDepth` is `ThirtyTwo`; `Default` and `Sixteen` write half. The colour mode and film transparency stay as `RenderOptions` and the scene say. The file's extension is `.exr`.
+
+**`RenderOptions.PassObjectIndex`** switches on Cycles' object index pass (`use_pass_object_index`) on every view layer of the scene, so on every layer that renders. In the file it is the part `<view layer>.Object Index` with the one channel `<view layer>.Object Index.X`, **float32 whatever the depth**: each pixel holds the `pass_index` of the object it shows (0 for none, and for every object whose `pass_index` is 0). The index is exact (no antialiasing: a pixel's value is the object the first sample hit) and the same bits on every run of one machine; on object boundaries it can differ between platforms' Blender builds by a pixel or two. The pass changes nothing else: the denoiser stays as `RenderOptions.Denoise` and the scene have it.
+
+Limits:
+
+- **Cycles only.** Eevee and Grease Pencil write no object index pass: the render leaves it off for them, and preflight refuses the option.
+- **Frames and stills only.** Tiled stills and video keep PNG/JPEG (their preflights refuse `EXRMultiLayer`; `Render.CollectTiles` refuses it too).
+- **Nodes need Render ≥ 1.24.0.** An older node does not know the format value and renders a PNG without failing. The controller fence keeps a job on nodes that run the server's Render version; behind it, `Render.Collect` and `Render.CollectStill` read the first bytes of the **first result only** (the lowest task index) of an `EXRMultiLayer` job and fail the job, naming the task, when it is not a multipart OpenEXR. One result tells whether the job's nodes know the format, since an old node writes a PNG for every frame it renders; reading every result would cost a server-side copy of every frame (the host's blob service materialises a blob to read it). Other formats are not read.
+
+Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sentence: the issue reads `word: sentence`, and a host matches the word.
+
+| Word | When |
+|---|---|
+| `object_index_needs_multilayer` | `PassObjectIndex` with a `Format` other than `EXRMultiLayer` |
+| `object_index_needs_cycles` | `PassObjectIndex` with `Eevee` or `GreasePencil` |
+| `multilayer_depth_eight` | `EXRMultiLayer` with `ColorDepth.Eight` (an EXR has no 8-bit depth; a render that skips preflight writes half) |
+
+## What Render.ValidateBlend reports
+
+`Render.ValidateBlend` opens the scene with the pinned Blender on a node and returns `RenderValidateBlendData` as JSON (System.Text.Json's default names):
+
+```json
+{"IsValid": false,
+ "Issues": ["Image dependency 'MissingRelative' is missing at '//textures/missing_relative.png'.",
+            "Image dependency 'MissingAbsolute' is missing at 'missing_absolute.png'."],
+ "Warnings": [],
+ "Objects": [{"Name": "Camera", "Type": "CAMERA", "PassIndex": 0, "HideRender": false},
+             {"Name": "Cube", "Type": "MESH", "PassIndex": 1, "HideRender": false},
+             {"Name": "Hidden", "Type": "MESH", "PassIndex": 3, "HideRender": true}],
+ "ScriptedDrivers": ["objects[\"Sphere\"].location[2]"],
+ "RenderedViewLayers": ["ViewLayer", "Second"],
+ "SceneEngine": "CYCLES"}
+```
+
+- `Issues` block the remote render; `Warnings` do not.
+- **No path of the node.** A file a message names is written relative to the scene (`//textures/wood.png`) when it lies in the scene's folder, and by its file name alone otherwise; Blender's own error output, when it cannot open the scene, is held to the same rule. Before 1.24.0 the messages carried the paths Blender resolved on the node.
+- The inventory (≥ 1.24.0; older readers ignore it):
+  - `Objects`: every object of the scene that renders, sorted by name, with its Blender type, `pass_index` (its value in the object index pass) and whether it is hidden from renders;
+  - `ScriptedDrivers`: every driver whose expression is not a simple expression and so needs Python, by data path. A render node runs no Python from a scene: such a driver fails there, silently, and its property keeps the value the failed driver leaves. Simple expressions (arithmetic, `sin`, `floor`, `frame`, a scene property as a variable) are evaluated without Python and are not listed;
+  - `RenderedViewLayers`: the view layers with `use` on, or all of them when none is (the render then switches them all on);
+  - `SceneEngine`: the scene's engine as Blender names it (`CYCLES`, `BLENDER_EEVEE`, `BLENDER_WORKBENCH`, ...).
+  If Blender cannot read the inventory, its fields stay empty and a warning says so.
+
+The `render-blender` workflow holds all of this on a fixed rig (`Render.Tests/ObjectIndex/`): it renders four frames, a single frame and a 32-bit frame through the controller's own command lines and Python, reads every file by hand (multipart, the `Object Index` part and its float32 channel per rendered layer, ZIP, half float), holds each frame's index digest against the one held for the runner's operating system (Linux on every pull request; Windows and macOS when started by hand; never compared across operating systems), the driven values as a node evaluates them, and `Render.ValidateBlend`'s inventory and messages; and runs the render-metadata checker on the same files.
+
 ## Scene Dependencies (Attachments)
 
 A `.blend` scene often references external files — linked `.blend` libraries, Alembic/USD caches, OpenVDB volumes, fonts, image sequences, sounds, movie clips, and (for baked physics) cache directories. These are carried as `RenderSceneRef.AttachedFiles` (`RenderSceneAttachmentRefData`: `Kind`, `BlobId`, `OriginalPath`, `RelativePath`, `PackagingStrategy`) and delivered end-to-end so non‑self‑contained scenes render across distributed nodes:
@@ -405,7 +455,7 @@ No file carries a path of the node, its machine name, its user's name or a date,
 
 **Limit:** Cycles writes its timings into every file it renders, whatever the scene's settings, and Blender gives no setting to keep them out. They tell how long the node took for the frame, so a reader who compares files of one job can tell nodes of different speed apart, though not which machines they are. Eevee and Grease Pencil files carry no timing.
 
-The `render-metadata` workflow holds this on every change: with the pinned Blender it renders a scene whose every metadata field is on through the controller's own command lines (Cycles, Eevee and Grease Pencil; PNG, EXR and a multilayer EXR; single frames, a tile and persistent batches) and reads every file byte for byte.
+The `render-metadata` workflow holds this on every change: with the pinned Blender it renders a scene whose every metadata field is on through the controller's own command lines (Cycles, Eevee and Grease Pencil; PNG, EXR and `EXRMultiLayer`; single frames, a tile and persistent batches) and reads every file byte for byte. The `render-blender` workflow runs the same checker on its multilayer files with the object index on.
 
 ## Dependencies
 

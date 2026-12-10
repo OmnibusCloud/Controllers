@@ -60,6 +60,21 @@ public class RenderOptionsDataTests
         Assert.That(opts1, Was.Not.EqualTo(opts2));
     }
 
+    [Test]
+    public void IsNotEqualDifferentPassObjectIndexTest()
+    {
+        var opts1 = CreateDefault();
+        var opts2 = CreateDefault();
+        opts2.PassObjectIndex = true;
+        Assert.That(opts1, Was.Not.EqualTo(opts2));
+    }
+
+    [Test]
+    public void PassObjectIndexIsOffByDefaultTest()
+    {
+        Assert.That(new RenderOptionsData().PassObjectIndex, Is.False);
+    }
+
     #endregion
 
     #region Clone Tests
@@ -87,6 +102,25 @@ public class RenderOptionsDataTests
         Assert.That(clone.Denoise, Is.True);
     }
 
+    [Test]
+    public void ClonePreservesTheMultiLayerFormatAndThePassTest()
+    {
+        var opts = new RenderOptionsData
+        {
+            Format = RenderFormat.EXRMultiLayer,
+            Engine = RenderEngine.Cycles,
+            ColorDepth = RenderColorDepth.ThirtyTwo,
+            PassObjectIndex = true
+        };
+
+        var clone = (RenderOptionsData)opts.Clone();
+
+        Assert.That(clone.Format, Is.EqualTo(RenderFormat.EXRMultiLayer));
+        Assert.That(clone.ColorDepth, Is.EqualTo(RenderColorDepth.ThirtyTwo));
+        Assert.That(clone.PassObjectIndex, Is.True);
+        Assert.That(clone, Was.EqualTo(opts));
+    }
+
     #endregion
 
     #region MemoryPack Tests
@@ -107,6 +141,36 @@ public class RenderOptionsDataTests
         var clone = opts.MemoryPackClone();
 
         Assert.That(clone, Was.EqualTo(opts));
+    }
+
+    [Test]
+    public void MemoryPackRoundtripOfTheMultiLayerFormatAndThePassTest()
+    {
+        var opts = new RenderOptionsData
+        {
+            Format = RenderFormat.EXRMultiLayer,
+            Engine = RenderEngine.Cycles,
+            Samples = 16,
+            ResolutionX = 1024,
+            ResolutionY = 1024,
+            BatchSize = 64,
+            PassObjectIndex = true
+        };
+
+        var clone = opts.MemoryPackClone();
+
+        Assert.That(clone, Was.EqualTo(opts));
+        Assert.That(clone.Format, Is.EqualTo(RenderFormat.EXRMultiLayer));
+        Assert.That(clone.PassObjectIndex, Is.True);
+    }
+
+    [Test]
+    public void MultiLayerTravelsAsTheAppendedEnumValueTest()
+    {
+        // The enum travels as an int: EXRMultiLayer is appended, every older value keeps its number.
+        Assert.That((int)RenderFormat.PNG, Is.EqualTo(0));
+        Assert.That((int)RenderFormat.WEBP, Is.EqualTo(4));
+        Assert.That((int)RenderFormat.EXRMultiLayer, Is.EqualTo(5));
     }
 
     #endregion

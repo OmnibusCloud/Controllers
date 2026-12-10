@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.Render.Activities;
 using OutWit.Controller.Render.Model;
+using OutWit.Controller.Render.Utils;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Utils;
@@ -14,9 +15,11 @@ internal sealed class WitActivityAdapterRenderCollectStill : WitActivityAdapterF
 
     public WitActivityAdapterRenderCollectStill(
         IWitProcessingManager processingManager,
+        IWitBlobService blobService,
         ILogger logger)
         : base(processingManager, logger)
     {
+        BlobService = blobService;
     }
 
     #endregion
@@ -35,13 +38,13 @@ internal sealed class WitActivityAdapterRenderCollectStill : WitActivityAdapterF
         };
     }
 
-    protected override Task Process(
+    protected override async Task Process(
         WitActivityRenderCollectStill activity,
         IWitVariablesCollection pool,
         IWitActivityStatus? activityStatus,
         WitProcessingStatus status)
     {
-        if (!OutWit.Controller.Render.Utils.RenderResultFlattener.TryFlatten(pool, activity.Results, out var results) || results == null)
+        if (!RenderResultFlattener.TryFlatten(pool, activity.Results, out var results) || results == null)
             throw new InvalidOperationException("Failed to get RenderResultCollection parameter 'results'");
 
         if (!pool.TryGetValue(activity.Options, out RenderOptionsData? options) || options == null)
@@ -62,13 +65,20 @@ internal sealed class WitActivityAdapterRenderCollectStill : WitActivityAdapterF
                 $"Render.CollectStill requires exactly one render result, got {sorted.Count}.");
         }
 
+        await RenderResultFormatGuard.EnsureAsync(
+            BlobService, sorted, options, "Render.CollectStill", ProcessingManager.CancellationToken(status.JobId));
+
         Logger.LogInformation("Render.CollectStill: collected still result for frame index {Index}", sorted[0].Index);
 
         if (!pool.TrySetValue(activity.ReturnReference, sorted[0].ImageBlobId))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}' for Render.CollectStill.");
-
-        return Task.CompletedTask;
     }
+
+    #endregion
+
+    #region Properties
+
+    private IWitBlobService BlobService { get; }
 
     #endregion
 }
