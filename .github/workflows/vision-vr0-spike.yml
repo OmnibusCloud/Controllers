@@ -65,9 +65,59 @@ jobs:
             echo "matrix={\"include\":[$linux,$windows]}" >> "$GITHUB_OUTPUT"
           fi
 
+  scenes:
+    # The rig, V0's scene and the GPU job's template are built once, here, and every runner renders these
+    # same files: a runner that builds its own rig gets its own camera rotation (mathutils' track-to and
+    # Euler conversion are not the same bits on every platform), and the comparison between runners
+    # would measure the template, not the render.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: The Blender the Render controller pins
+        id: pin
+        run: |
+          read -r sha size url < <(python "$SPIKE/passes/blender_asset.py" pin "$RENDER_PROJECT" blender-linux-x64)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: vision-spike-blender-linux-x64-${{ steps.pin.outputs.sha }}
+
+      - name: Fetch Blender and its libraries
+        run: |
+          python "$SPIKE/passes/blender_asset.py" fetch "$RENDER_PROJECT" blender-linux-x64 "$RUNNER_TEMP/blender-asset/blender.zip"
+          mkdir -p "$RUNNER_TEMP/blender"
+          unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$RUNNER_TEMP/blender"
+          chmod u+x "$RUNNER_TEMP/blender/blender"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
+
+      - name: Build the scenes
+        run: |
+          python "$SPIKE/vr0/run_vr0.py" --blender "$RUNNER_TEMP/blender/blender" --out "$RUNNER_TEMP/scenes-out" --runner linux --scenes-only
+          ls -la "$RUNNER_TEMP/scenes-out/scenes"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vr0-scenes
+          path: ${{ runner.temp }}/scenes-out/scenes
+          retention-days: 30
+
   vr0:
     name: vr0 (${{ matrix.runner }})
-    needs: plan
+    needs: [plan, scenes]
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -136,12 +186,17 @@ jobs:
             libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
             libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
 
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vr0-scenes
+          path: ${{ runner.temp }}/scenes
+
       - name: Render (the PNG ways, the RLE frames, the GPU template, the hostile seed)
         id: render
         env:
           BLENDER: ${{ steps.blender.outputs.exe }}
         run: |
-          args=(--blender "$BLENDER" --out "$OUT" --runner "${{ matrix.runner }}" --reference)
+          args=(--blender "$BLENDER" --out "$OUT" --runner "${{ matrix.runner }}" --reference --scenes "$RUNNER_TEMP/scenes")
           python "$SPIKE/vr0/run_vr0.py" "${args[@]}"
           python -c "import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({k: (v['exit'], v['ok'], v['png_ok']) for k, v in r['runs'].items()}, indent=1)); print(r.get('q1_method'))" "$OUT/results.json"
 
@@ -223,7 +278,7 @@ jobs:
         run: |
           ref="$RUNNER_TEMP/vr0-gpu-reference-${{ matrix.runner }}"
           mkdir -p "$ref/frames"
-          cp "$OUT/gpu/vision-vr0-gpu-template.blend" "$OUT/gpu/template.json" "$ref/" 2>/dev/null || true
+          cp "$RUNNER_TEMP/scenes/vision-vr0-gpu-template.blend" "$RUNNER_TEMP/scenes/template.json" "$ref/" 2>/dev/null || true
           cp "$OUT"/gpu/gpu_reference/exr/f_*.exr "$ref/frames/" 2>/dev/null || true
           cp "$SPIKE/vr0/gpu_check.py" "$SPIKE/passes/exrfile.py" "$ref/"
           ls "$ref/frames" | wc -l

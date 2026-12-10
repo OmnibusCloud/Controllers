@@ -108,6 +108,29 @@ def render(blender, logs, root, name, blend, fmt, frames, opts, stamps=True, aft
     }
 
 
+def build_scenes(blender, scenes, logs, results):
+    """The rig, V0's scene and the GPU job's template, built once: every runner renders the same files.
+    (A runner that builds its own rig gets its own camera rotation: mathutils' track-to and Euler
+    conversion are not the same bits on every platform.)"""
+    os.makedirs(scenes, exist_ok=True)
+    rig = os.path.join(scenes, "rig.blend")
+    steps = (
+        ("rig", ["-b", "--factory-startup", "--python-exit-code", "1", "--python", os.path.join(SCRIPTS, "make_rig.py"),
+                 "--", rig, os.path.join(scenes, "rig.json")]),
+        ("v0", ["-b", "--factory-startup", "--python-exit-code", "1", "--python", os.path.join(PASSES, "make_scene.py"),
+                "--", os.path.join(scenes, "v0.blend"), os.path.join(scenes, "v0.json")]),
+        ("gpu_template", ["-b", rig, "--python-exit-code", "1", "--python", os.path.join(SCRIPTS, "make_gpu_template.py"),
+                          "--", os.path.join(scenes, "vision-vr0-gpu-template.blend"), os.path.join(scenes, "template.json")]),
+    )
+    for name, arguments in steps:
+        code, _, output = run_blender(blender, arguments, os.path.join(logs, "make_%s.log" % name))
+        results[name + "_exit"] = code
+        if code != 0:
+            results[name + "_log_tail"] = tail(output)
+            return 1
+    return 0
+
+
 def write(out, results):
     with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as handle:
         json.dump(results, handle, indent=2)
@@ -119,6 +142,8 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--runner", required=True)
     parser.add_argument("--reference", action="store_true")
+    parser.add_argument("--scenes", help="a folder with the scenes another runner built (rig, V0's scene, the GPU template)")
+    parser.add_argument("--scenes-only", action="store_true", help="build the scenes into <out>/scenes and stop")
     args = parser.parse_args()
 
     out = os.path.abspath(args.out)
@@ -139,28 +164,23 @@ def main():
     _, _, output = run_blender(args.blender, ["-b", "--version"], os.path.join(logs, "version.log"), timeout=300)
     results["blender_version"] = [line for line in output.splitlines() if line.strip()][:2]
 
-    rig = os.path.join(out, "rig.blend")
-    code, _, output = run_blender(
-        args.blender,
-        ["-b", "--factory-startup", "--python-exit-code", "1", "--python", os.path.join(SCRIPTS, "make_rig.py"),
-         "--", rig, os.path.join(out, "rig.json")],
-        os.path.join(logs, "make_rig.log"))
-    results["rig_exit"] = code
-    if os.path.exists(os.path.join(out, "rig.json")):
-        with open(os.path.join(out, "rig.json"), encoding="utf-8") as handle:
-            results["rig"] = json.load(handle)
-    if code != 0:
-        results["rig_log_tail"] = tail(output)
+    scenes = args.scenes or os.path.join(out, "scenes")
+    if not args.scenes:
+        if build_scenes(args.blender, scenes, logs, results) != 0:
+            write(out, results)
+            return 1
+    results["scenes"] = "built here" if not args.scenes else "given"
+    if args.scenes_only:
         write(out, results)
-        return 1
-
-    v0 = os.path.join(out, "v0.blend")
-    code, _, output = run_blender(
-        args.blender,
-        ["-b", "--factory-startup", "--python-exit-code", "1", "--python", os.path.join(PASSES, "make_scene.py"),
-         "--", v0, os.path.join(out, "v0.json")],
-        os.path.join(logs, "make_v0.log"))
-    results["v0_exit"] = code
+        return 0
+    for name in ("rig.json", "v0.json", "template.json"):
+        if os.path.exists(os.path.join(scenes, name)):
+            with open(os.path.join(scenes, name), encoding="utf-8") as handle:
+                results[name[:-5]] = json.load(handle)
+    rig = os.path.join(scenes, "rig.blend")
+    v0 = os.path.join(scenes, "v0.blend")
+    template = os.path.join(scenes, "vision-vr0-gpu-template.blend")
+    results["v0_exit"] = 0 if os.path.exists(v0) else "missing"
 
     runs = results["runs"]
     exr_ml = "OPEN_EXR_MULTILAYER"
@@ -217,14 +237,7 @@ def main():
     # 4. The GPU job's template, rendered the way an unmodified Render.FrameBatch renders an EXR job.
     gpu = os.path.join(out, "gpu")
     os.makedirs(gpu, exist_ok=True)
-    template = os.path.join(gpu, "vision-vr0-gpu-template.blend")
-    code, _, output = run_blender(
-        args.blender,
-        ["-b", rig, "--python-exit-code", "1", "--python", os.path.join(SCRIPTS, "make_gpu_template.py"),
-         "--", template, os.path.join(gpu, "template.json")],
-        os.path.join(logs, "make_gpu_template.log"))
-    results["gpu_template_exit"] = code
-    if code == 0:
+    if os.path.exists(template):
         check_opts = {"samples": str(RLE_SAMPLES), "size": str(RLE_SIZE), "depth": "32", "codec": "scene",
                       "denoise": "scene", "png": "none", "index": "0"}
         runs["gpu_check"] = render(args.blender, logs, gpu, "gpu_check", template, "OPEN_EXR", (1, 4), check_opts)
@@ -232,8 +245,6 @@ def main():
             reference_opts = dict(check_opts, samples=str(GPU_JOB_SAMPLES), size=str(GPU_JOB_SIZE))
             runs["gpu_reference"] = render(args.blender, logs, gpu, "gpu_reference", template, "OPEN_EXR",
                                            GPU_JOB_FRAMES, reference_opts, timeout=3600)
-    else:
-        results["gpu_template_log_tail"] = tail(output)
     write(out, results)
 
     # 5. The seed of the hostile files: one small frame as R-4 would read it.
