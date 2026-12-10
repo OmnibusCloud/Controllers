@@ -19,7 +19,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Certify;
 /// them, and between them machines whose answers the test writes by hand (<see cref="Answer"/>). Without a word from the
 /// test a machine is honest: every step makes what it is asked, every verification accepts. A copy the test answers with
 /// null brought nothing back. The platform binds every answer to its package unless the test says it does not (an older
-/// Grid).
+/// Grid). The same machines answer the copies of a whole <c>ProofReplay</c> through the engine (<see cref="ProofReplayHost"/>),
+/// which gives the drive the engine's blobs.
 /// </summary>
 internal sealed class ProofReplayDrive : IDisposable
 {
@@ -42,11 +43,12 @@ internal sealed class ProofReplayDrive : IDisposable
     #region Constructors
 
     /// <summary>Makes a drive in a folder of its own.</summary>
-    public ProofReplayDrive()
+    /// <param name="blobs">The server's blobs; null: a store in the drive's folder.</param>
+    public ProofReplayDrive(ProofTestBlobService? blobs = null)
     {
         Root = Path.Combine(Path.GetTempPath(), "proof-replay-drive-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(Root, "work"));
-        Blobs = new ProofTestBlobService(Path.Combine(Root, "blobs"));
+        Blobs = blobs ?? new ProofTestBlobService(Path.Combine(Root, "blobs"));
         Call = new ProofHostCall(Blobs, Path.Combine(Root, "work"));
     }
 

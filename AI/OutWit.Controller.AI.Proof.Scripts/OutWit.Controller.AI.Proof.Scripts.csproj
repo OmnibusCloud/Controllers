@@ -4,26 +4,29 @@
 
   <PropertyGroup>
     <ControllerName>Proof</ControllerName>
-    <Version>0.2.0</Version>
+    <Version>1.0.0</Version>
     <Description>Bundled .wit scripts for the OutWit Proof controller: ProofRun (a set of Lean 4 proofs checked on the machines of the pool, with its documents), ProofPreflight (what an item set and a check run's options come to before anything is sent), ProofPrepareProfile (the pinned Lean and Mathlib made ready on the machines of the pool ahead of a run), ProofRuntimeDiagnostics (what the server's controller carries and can do, and the capabilities document), ProofReplay (one submission's replay to its certificate and documents) and ProofReplayPreflight (what a replay's submission comes to before anything is sent).</Description>
     <PackageTags>lean;lean4;proof;mathlib;scripts;witengine;witcloud;controller</PackageTags>
   </PropertyGroup>
 
   <!-- Compatibility marker (see docs/adr-001-script-controller-version-compatibility.md).
-       ENABLE WHEN THE CONTROLLER IS FIRST PUBLISHED TO NUGET.ORG. No version of the Proof
-       controller is there: until one is, the feed these packages are restored from has no
-       controller package, and a reference to a package a feed does not have breaks restore.
-       The scripts need the activities the controller has since 0.2.0: those of a run (Proof.Begin,
-       Proof.Split, Proof.Plan, Proof.Take, Proof.Settle, Proof.Collect, Proof.Forget, Proof.CheckBatch,
-       Proof.ChallengeExport, Proof.ConfirmBatch), those around one (Proof.Preflight,
+       ENABLE AT THE CONTROLLER'S FIRST PUBLICATION TO NUGET.ORG. No version of the Proof controller is
+       there yet, and a reference to a package no feed has breaks every restore of this project and of
+       the solution. At the first publication, in this order: publish the Model, then the controller;
+       uncomment the reference below (and change the test of ProofScriptsPackageTests that holds it as a
+       comment to hold it as a part of the project); then publish this package.
+       The scripts need the activities of the controller's first release, 1.0.0: those of a run
+       (Proof.Begin, Proof.Split, Proof.Plan, Proof.Take, Proof.Settle, Proof.Collect, Proof.Forget,
+       Proof.CheckBatch, Proof.ChallengeExport, Proof.ConfirmBatch), those around one (Proof.Preflight,
        Proof.PlanPreparations, Proof.PrepareProfile, Proof.RuntimeDiagnostics, Proof.Capabilities), and
        those of a replay (Proof.PlanReplay, Proof.SettleReplay, Proof.Certify, Proof.MakeProfile,
-       Proof.ExportCompiled, Proof.ReplayModules, Proof.Verify).
-       The lower bound is the first controller version that feed will have (the decision record: a
-       lower bound no feed has is noise at every restore), which is 1.0.0 at the earliest: a product
-       release is never 0.x. The upper bound is the next major, exclusive. When the first published
-       version is a later one, the lower bound moves to it first, and the test's constant with it
-       (ProofScriptsPackageTests holds the range to the release it waits for).
+       Proof.ExportCompiled, Proof.ReplayModules, Proof.Verify). The lower bound is 1.0.0, the first
+       version a feed will have (the decision record: a lower bound no feed has is noise at every
+       restore); the upper bound is the next major, exclusive. When the first published version is a
+       later one, the lower bound moves to it first, and the test's constant with it.
+       The reference keeps NuGet's default private assets, as every scripts package of the repository
+       does: it states which controllers the scripts work with, and a consumer takes the controller's
+       package itself, whose targets stage the module.
   <ItemGroup>
     <PackageReference Include="OutWit.Controller.AI.Proof" Version="[1.0.0, 2.0.0)" />
   </ItemGroup>

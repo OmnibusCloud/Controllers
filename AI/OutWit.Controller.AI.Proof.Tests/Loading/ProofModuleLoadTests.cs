@@ -9,7 +9,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Loading;
 /// the engine's plugin loader into a context of its own, in a program that has nothing of the controller
 /// beside it. With the engine's interfaces of this repository, which know no cache storage, the store lies in
 /// the host's temp storage; with those of an engine that has one, in the folder it gives the controller. The
-/// same module loads in both. No module but the variables' is there: it is the scripts that need Grid.
+/// same module loads in both. No module but the variables' is there: it is the scripts that need Grid. And the module a
+/// project that took the packages had staged by their targets, when the build server names it: the same host loads it
+/// and lists its activities, so that what a consumer of the packages gets is what is loaded, not only what the build
+/// staged.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -19,6 +22,9 @@ public sealed class ProofModuleLoadTests
 
     /// <summary>The variable that names another build of the engine's interfaces, to load the module with that one too.</summary>
     private const string INTERFACES_VARIABLE = "PROOF_ENGINE_INTERFACES";
+
+    /// <summary>The variable that names the module a project that took the packages had staged (its <c>@Controllers/proof.module</c>), to load that one.</summary>
+    private const string CONSUMER_VARIABLE = "PROOF_CONSUMER_MODULE";
 
     private const string ACTIVITIES =
         "Proof.Begin Proof.Capabilities Proof.Certify Proof.ChallengeExport Proof.CheckBatch Proof.Collect Proof.Compare Proof.ConfirmBatch Proof.ExportCompiled Proof.Forget "
@@ -84,6 +90,23 @@ public sealed class ProofModuleLoadTests
         AssertCached(said, "named");
     }
 
+    /// <summary>
+    /// The module of the packages as a consumer has it: the build server packs the controller, its model and the scripts,
+    /// builds a project that takes the controller and the scripts, and names the module the packages' targets staged in its output. The
+    /// controller's assembly in it is the one this build made, and the host loads it as it loads the build's own.
+    /// </summary>
+    [Test]
+    public async Task AHostLoadsTheModuleAConsumerOfThePackagesHasTest()
+    {
+        var consumer = Environment.GetEnvironmentVariable(CONSUMER_VARIABLE);
+        if (string.IsNullOrEmpty(consumer))
+            Assert.Ignore($"No module of a consumer of the packages is named ({CONSUMER_VARIABLE}).");
+
+        var said = await LoadAsync("consumer", null, consumer);
+
+        Assert.That(said[ProofLoadHost.CACHE], Is.EqualTo("the engine knows none"));
+    }
+
     #endregion
 
     #region Tools
@@ -98,9 +121,9 @@ public sealed class ProofModuleLoadTests
     }
 
     /// <summary>Loads the module in a process whose folder has the tests and the engine and nothing of the controller, and checks what every host must see.</summary>
-    private async Task<Dictionary<string, string>> LoadAsync(string name, Action<string>? interfaces)
+    private async Task<Dictionary<string, string>> LoadAsync(string name, Action<string>? interfaces, string? consumer = null)
     {
-        var modules = ProofRigModules.Stage("load", ProofRigModules.CONTROLLER);
+        var modules = consumer == null ? ProofRigModules.Stage("load", ProofRigModules.CONTROLLER) : ProofRigModules.Stage("load-" + name, ProofRigModules.CONTROLLER, consumer);
         var host = Directory.CreateDirectory(m_folder.In(name)).FullName;
         foreach (var file in Directory.GetFiles(TestContext.CurrentContext.TestDirectory).Where(IsOfTheHost))
             File.Copy(file, Path.Combine(host, Path.GetFileName(file)));

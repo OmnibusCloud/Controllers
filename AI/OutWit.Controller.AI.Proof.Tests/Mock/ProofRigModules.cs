@@ -60,15 +60,23 @@ internal static class ProofRigModules
     /// </summary>
     /// <param name="name">The folder's name; a folder of that name from an earlier process is replaced.</param>
     /// <param name="modules">The modules to load.</param>
+    /// <param name="proof">
+    /// The folder the Proof module is taken from instead of the one this build staged: the module a project that took the
+    /// packages had staged by their targets. Its assembly too must be byte for byte the one this build produced.
+    /// </param>
     /// <returns>The folder.</returns>
-    public static string Stage(string name, IReadOnlyList<string> modules)
+    public static string Stage(string name, IReadOnlyList<string> modules, string? proof = null)
     {
         if (STAGED.TryGetValue(name, out var known))
             return known;
 
         var root = ProofTestPaths.SolutionRoot();
         var staged = Path.Combine(root, STAGED_FOLDER, Configuration);
-        if (modules.Any(module => !File.Exists(Path.Combine(staged, module, MANIFEST))))
+        var sources = modules.ToDictionary(module => module, module => module == PROOF && proof != null ? proof : Path.Combine(staged, module), StringComparer.Ordinal);
+        if (proof != null)
+            Assert.That(File.Exists(Path.Combine(proof, MANIFEST)), Is.True, $"the module named to be loaded has its {MANIFEST}");
+
+        if (modules.Any(module => !File.Exists(Path.Combine(sources[module], MANIFEST))))
         {
             var message = $"The build staged no {string.Join(", ", modules)}.";
             if (ProofTestPaths.OnBuildServer)
@@ -78,14 +86,14 @@ internal static class ProofRigModules
         }
 
         foreach (var module in modules)
-            Assert.That(Problem(Path.Combine(staged, module), module, root), Is.Empty);
+            Assert.That(Problem(sources[module], module, root), Is.Empty);
 
         var folder = Path.Combine(TestContext.CurrentContext.TestDirectory, RIG_FOLDER, name);
         if (Directory.Exists(folder))
             Directory.Delete(folder, recursive: true);
 
         foreach (var module in modules)
-            Copy(Path.Combine(staged, module), Path.Combine(folder, module));
+            Copy(sources[module], Path.Combine(folder, module));
 
         return STAGED[name] = folder;
     }

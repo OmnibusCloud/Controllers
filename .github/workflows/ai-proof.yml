@@ -10,7 +10,10 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # node does, with stand-ins of Lean's programs: packages through the engine's own plugin loader
 # and in-process nodes, and the controller's module loaded in a host's process of its own, with
 # the engine's interfaces of this repository and with a copy of them that has a cache storage.
-# The same activities with Lean itself are the jobs "activities" of "AI Proof profile".
+# And the packages as a consumer takes them: the controller, its model and the scripts packed from
+# the build into a local feed, a project that takes the controller and the scripts built against
+# them, its output holding the scripts and, byte for byte, the module the build staged, which the
+# same host loads. The same activities with Lean itself are the jobs "activities" of "AI Proof profile".
 #
 # One job more reads real exports, which are never committed: the compact export of the
 # shorter RH/GRH formalization (5.2 GB) is downloaded from where its verification report
@@ -147,28 +150,91 @@ jobs:
         shell: bash
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
-      # The scripts package: the bundled scripts and the consumer's targets, nothing else; and a project that
-      # takes the package has the scripts in its @Scripts folder, where a server reads them.
-      - name: The scripts package, and a project that takes it
-        if: runner.os == 'Linux'
+      # The three packages as a consumer takes them. The model and the controller are packed from the Release build
+      # above (a pack builds nothing here) into one local feed, and the scripts package is built and packed into it
+      # too: the six scripts and its targets, nothing else. A project that references the controller and the scripts,
+      # as a server does, restores the three from the feed (and the rest from nuget.org) into an empty folder of
+      # packages, and its build output must hold the six scripts in @Scripts, where a server reads them, and in
+      # @Controllers exactly one module, proof.module, which is byte for byte the module the build above staged: every
+      # file, nothing more, nothing less. AspectInjector's helper in that folder of packages is signed on macOS, as
+      # above. The next step loads that module.
+      - name: The packages, and a project that takes them
         shell: bash
         run: |
+          set -euo pipefail
+          if command -v python3 > /dev/null && python3 -c "" 2> /dev/null; then py=python3; else py=python; fi
+          sign() {
+            [ "$RUNNER_OS" = "macOS" ] || return 0
+            for helper in "$NUGET_PACKAGES"/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+              [ -e "$helper" ] || continue
+              chmod +x "$helper"
+              codesign --force -s - "$helper"
+            done
+          }
           scripts=AI/OutWit.Controller.AI.Proof/Scripts
-          feed="$RUNNER_TEMP/proof-scripts"
-          dotnet pack AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj -c Release -o "$feed"
-          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/ProofPreflight.wit', 'content/scripts/ProofPrepareProfile.wit', 'content/scripts/ProofReplay.wit', 'content/scripts/ProofReplayPreflight.wit', 'content/scripts/ProofRun.wit', 'content/scripts/ProofRuntimeDiagnostics.wit', 'build/OutWit.Controller.AI.Proof.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$feed"/OutWit.Controller.AI.Proof.Scripts.*.nupkg
-          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj)"
+          scripts_project=AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj
+          feed="$RUNNER_TEMP/proof-feed"
           consumer="$RUNNER_TEMP/proof-consumer"
-          mkdir -p "$consumer"
+          mkdir -p "$feed" "$consumer"
+          dotnet pack AI/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj -c Release --no-build -o "$feed"
+          dotnet pack AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj -c Release --no-build -o "$feed"
+          cat > "$consumer/nuget.config" << EOF
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$feed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local">
+                <package pattern="OutWit.Controller.AI.Proof" />
+                <package pattern="OutWit.Controller.AI.Proof.*" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          dotnet build "$scripts_project" -c Release
+          dotnet pack "$scripts_project" -c Release --no-build -o "$feed"
+          "$py" -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/ProofPreflight.wit', 'content/scripts/ProofPrepareProfile.wit', 'content/scripts/ProofReplay.wit', 'content/scripts/ProofReplayPreflight.wit', 'content/scripts/ProofRun.wit', 'content/scripts/ProofRuntimeDiagnostics.wit', 'build/OutWit.Controller.AI.Proof.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$feed"/OutWit.Controller.AI.Proof.Scripts.*.nupkg
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$scripts_project")"
+          controller="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj)"
           cat > "$consumer/Consumer.csproj" << EOF
           <Project Sdk="Microsoft.NET.Sdk">
             <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
-            <ItemGroup><PackageReference Include="OutWit.Controller.AI.Proof.Scripts" Version="[$version]" /></ItemGroup>
+            <ItemGroup>
+              <PackageReference Include="OutWit.Controller.AI.Proof" Version="[$controller]" />
+              <PackageReference Include="OutWit.Controller.AI.Proof.Scripts" Version="[$version]" />
+            </ItemGroup>
           </Project>
           EOF
-          echo "<configuration><packageSources><clear /><add key=\"local\" value=\"$feed\" /></packageSources></configuration>" > "$consumer/nuget.config"
-          NUGET_PACKAGES="$RUNNER_TEMP/proof-consumer-packages" dotnet build "$consumer/Consumer.csproj" -c Release
-          diff -r "$scripts" "$consumer/bin/Release/net10.0/@Scripts"
+          export NUGET_PACKAGES="$RUNNER_TEMP/proof-consumer-packages"
+          dotnet restore "$consumer/Consumer.csproj"
+          sign
+          dotnet build "$consumer/Consumer.csproj" -c Release --no-restore
+          out="$consumer/bin/Release/net10.0"
+          diff -r "$scripts" "$out/@Scripts"
+          [ "$(ls "$out/@Controllers")" = "proof.module" ] || { echo "::error::the consumer's @Controllers holds $(ls "$out/@Controllers" | tr '\n' ' '), not proof.module alone"; exit 1; }
+          diff -r "@Controllers/Release/proof.module" "$out/@Controllers/proof.module"
+          ls -l "$out/@Controllers/proof.module"
+
+      # The engine's plugin loader on the module the consumer has: the test copies it beside the variables' module
+      # (its assembly held to this build's, byte for byte), loads it in a host's process of its own with nothing of the
+      # controller, and lists its activities. The filter must run that one test, and it must pass.
+      - name: The engine's plugin loader on the consumer's module
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/proof-consumer-load.log"
+          PROOF_CONSUMER_MODULE="$RUNNER_TEMP/proof-consumer/bin/Release/net10.0/@Controllers/proof.module" dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Name=AHostLoadsTheModuleAConsumerOfThePackagesHasTest" --logger "console;verbosity=normal" | tee "$log"
+          total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          if [ "${total:-0}" -ne 1 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the loader's test on the consumer's module ran ${total:-no} test(s), ${passed:-none} of them passed: it must run the one, and pass"
+            exit 1
+          fi
 
       # Everything but the real exports, the real texts, Lean and the load, which have jobs of their own below.
       # The log states what the fuzzes reached and how long the measured tests took on this platform.

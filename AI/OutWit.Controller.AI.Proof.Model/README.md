@@ -3,7 +3,7 @@
 The model package of the OutWit Proof controller: Lean 4 proofs checked on machines that need
 not trust each other.
 
-This page describes **0.2.0**, which holds the reader of a Lean export with its structural
+This page describes **1.0.0**, the first release, which holds the reader of a Lean export with its structural
 pre-check; the language layer, which reads the Lean texts that reach a machine before Lean does
 (a lexer, a command splitter, a sanitizer, and the assembler of the text an item becomes); and
 the model of the controller's runs: the wire types of a `check` run and of a `replay`, the closed
