@@ -160,7 +160,14 @@ public sealed class ProofLangModuleRulesTests
         Assert.Multiple(() =>
         {
             Assert.That(ProofLangRuns.Solution("by native_decide").IsAccepted, Is.True, "a solution's native evaluation is its policy's to judge, as before");
-            ProofLangRuns.Refused(ProofLangRuns.Solution("by decide +native").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "native");
+            foreach (var form in new[] { "decide +native", "decide (native := true)", "decide (config := { native := true })" })
+            {
+                Assert.That(ProofLangRuns.Solution($"by {form}").IsAccepted, Is.True, $"{form}: the policy of axioms holds it in a solution, as it holds native_decide");
+                ProofLangRuns.Refused(ProofLangRuns.Module($"def k : 10 < 20 := by {form}").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "decide");
+            }
+
+            ProofLangRuns.Refused(ProofLangRuns.Module("def c : Lean.Parser.Tactic.DecideConfig := { native := true }").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "native");
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by decide (config := \u27e8false, true, true, false\u27e9)").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, "config");
             foreach (var name in ProofLangModuleWords.NATIVE)
                 ProofLangRuns.Refused(ProofLangRuns.Module($"def f := Foo.{name}").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 1, $"Foo.{name}");
 

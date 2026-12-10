@@ -5,7 +5,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// <summary>
 /// The parameters through which a tactic would take code of the text, each refused in a proof, beside the ordinary use
 /// of the same tactic next to it: linarith's oracle, preprocessors and discharger, Aesop's rule builder <c>tactic</c>, a
-/// configuration given otherwise than by named fields, and the field or flag <c>native</c>; and a namespace made the scope
+/// configuration given otherwise than by named fields; native evaluation, which the policy of axioms holds in a proof and
+/// a module refuses by name; and a namespace made the scope
 /// whose leading parts are a namespace no text may open.
 /// </summary>
 internal static class ProofLangCorpusTacticParameters
@@ -82,13 +83,11 @@ internal static class ProofLangCorpusTacticParameters
 
     private static IEnumerable<ProofLangCase> Native()
     {
-        yield return Solution("decide asked to evaluate natively", "by\n  decide +native", COMMAND, 2, "native");
-        yield return Solution("the flag switched off", "by\n  decide -native", COMMAND, 2, "native");
-        yield return Solution("native as an item", "by\n  decide (native := true)", COMMAND, 2, "native");
-        yield return Solution("native as an item by the structure's name", "by\n  decide (Lean.Parser.Tactic.DecideConfig.native := true)", COMMAND, 2, "Lean.Parser.Tactic.DecideConfig.native");
-        yield return Solution("native as a field", "by\n  decide (config := { kernel := false, native := true })", COMMAND, 2, "native");
-        yield return Solution("native as a field given by a local name alone", "by\n  have native : Bool := true\n  decide (config := { native })", COMMAND, 3, "native");
-        yield return Solution("inclusion made native", "by\n  inclusion +native", COMMAND, 2, "native");
+        yield return Solution("decide asked to evaluate natively, which the policy of axioms holds", "by\n  decide +native", ProofLangCase.ACCEPTED);
+        yield return Solution("native as an item", "by\n  decide (native := true)", ProofLangCase.ACCEPTED);
+        yield return Solution("native as a field of a configuration of named fields", "by\n  decide (config := { kernel := false, native := true })", ProofLangCase.ACCEPTED);
+        yield return Solution("inclusion made native", "by\n  inclusion +native", ProofLangCase.ACCEPTED);
+        yield return Module("native as a field of a definition's value, in a module", "def c : Lean.Parser.Tactic.DecideConfig := { native := true }", COMMAND, 1, "native");
         yield return Solution("decide with its other flags", "by\n  decide +kernel +revert", ProofLangCase.ACCEPTED);
         yield return Solution("native_decide, which the policy of axioms holds", "by\n  native_decide", ProofLangCase.ACCEPTED);
         yield return Solution("a field native read, not set", "by\n  exact h.native", ProofLangCase.ACCEPTED);

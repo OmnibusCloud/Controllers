@@ -200,11 +200,12 @@ Lean reads it. What keeps a solution from writing it:
   reads a text that it knows (evaluation commands, elaborators, macros, initializers, every
   attribute off a short list of those that register no code, the parameters through which a
   tactic takes code: linarith's oracle, preprocessors and discharger, Aesop's rule builder
-  `tactic`, a configuration given otherwise than by named fields, `native`) and every string
-  with a brace, so a solution cannot write a JSON object. Tactics that evaluate terms of the
-  text without input or output (`plausible`, `inclusion`, `trace`, `success_if_fail_with_msg`,
-  `from_lrat`, `pi_lower_bound`, `pi_upper_bound`) stay: only the wall-clock and memory caps
-  bound them.
+  `tactic`, a configuration given otherwise than by named fields) and every string with a
+  brace, so a solution cannot write a JSON object. Tactics that evaluate terms of the text
+  without input or output (`plausible`, `inclusion`, `trace`, `success_if_fail_with_msg`,
+  `from_lrat`, `pi_lower_bound`, `pi_upper_bound`, and native evaluation, however spelled) stay:
+  only the wall-clock and memory caps bound them, and the axiom native evaluation leaves is the
+  policy of axioms' to hold (`allow_native`).
 - **Lean's exit.** Lean ends with 1 when it gave an error and with 0 when it gave none; any other
   ending, or an exit code that does not fit the errors, leaves the item without a verdict.
 

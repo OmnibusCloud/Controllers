@@ -529,8 +529,7 @@ the process. `ProofLangTacticParameters` refuses those parameters in every text
 |---|---|---|
 | `oracle`, `preprocessors`, `discharger` and `disch`, as an item of the configuration of `linarith`, `linarith!`, `linarith?`, `linarith?!`, `nlinarith` or `nlinarith!` (`(oracle := ...)`, `+oracle`); `oracle`, `preprocessors` and `discharger` as a field of any configuration | Mathlib evaluates them with `Meta.evalExpr'`: the term is compiled and run, and linarith calls what it gives | `linarith [h₁, h₂]`, `linarith only [...]`, `nlinarith [...]`, the other flags and fields |
 | the rule builder `tactic` in a clause `(add ...)` of `aesop`, `aesop?` or a tactic built on Aesop's clauses (`aesop_cat`, `finiteness` and their kin); Aesop's attribute is off the attributes a text may use | Aesop runs the definition a rule names as a tactic; the attribute `tactic` makes a definition a tactic's elaborator | the other builders, `(erase ...)`, `(rule_sets := ...)`, options by named fields |
-| a configuration given otherwise than by named fields: the items `config` and `simp_config` (Aesop's), `(config := ...)`, whose value is no structure instance `{ field := value, ... }`; a source behind `with`, `..`, an anonymous constructor as a field's value | such a value sets fields the text does not name: `decide (config := ⟨false, true, true, false⟩)` sets `native` | `+flag`, `-flag`, `(field := value)`, `(config := { field := value })` |
-| `native` as a flag (`+native`, `-native`), an item or a field (`native := ...`, or `native` anywhere inside a configuration), of `decide` and of Mathlib's `inclusion` | native evaluation compiles the text's own definitions and runs them | `native_decide`, whose axiom the job's policy judges |
+| a configuration given otherwise than by named fields: the items `config` and `simp_config` (Aesop's), `(config := ...)`, whose value is no structure instance `{ field := value, ... }`; a source behind `with`, `..`, an anonymous constructor as a field's value | such a value sets fields the text does not name: an anonymous constructor of linarith's configuration sets its oracle, preprocessors and discharger, and `decide (config := ⟨false, true, true, false⟩)` sets `native` | `+flag`, `-flag`, `(field := value)`, `(config := { field := value })` |
 
 These are what a reading finds of every tactic whose configuration or parameter is evaluated into
 code, in Lean's sources, Mathlib's and the packages of its manifest at the commits the profile
@@ -538,9 +537,13 @@ pins: Lean's own elaborator of a configuration reads the term without compiling 
 default builder tries `tactic` for a name of a tactic's type: a solution declares no such name
 before its proof runs, so only the library's own tactics can be named. What stays is a limit:
 `plausible`, `inclusion`, `trace`, `success_if_fail_with_msg`, `from_lrat`, `pi_lower_bound` and
-`pi_upper_bound`, and Aesop's options, evaluate terms of the text without input or output (pure
-code reaches neither without `unsafe`, which is refused); only the wall-clock and memory caps
-bound them.
+`pi_upper_bound`, Aesop's options, and native evaluation (`native_decide`, and the flag and the
+field `native` of `decide` and `inclusion`) evaluate terms of the text without input or output
+(pure code reaches neither without `unsafe`, which is refused); only the wall-clock and memory
+caps bound them. Native evaluation on the check path is not this layer's to hold: it leaves an
+axiom, and the policy of axioms holds it (`allow_native`: refused unless the job allows it, and
+never verified when allowed), whatever its spelling. A challenge's module refuses every native
+form by name.
 
 ### The options a text may set
 
@@ -597,7 +600,7 @@ Two machines that read the same text give the same refusal, member for member.
 | `text_too_long` | a text past the size of its kind, a name past 255 bytes, an entry past 1,024; found before anything is read |
 | `character_not_allowed` | a text that is no UTF-8, or holds a character of the list above; an entry that holds a control character; found before anything else is read |
 | `syntax_error` | a comment, a string, a raw string or a `«` left open; an escape Lean does not have; a character literal that is not closed; a number Lean refuses, or a name directly behind the index of a field; a string with a brace; an apostrophe behind a symbol that takes none; a comment directly behind a symbol that is no bracket, comma or semicolon; an `end` that closes nothing or another name; a module that starts with something that is no command; a solution without a token; a name that is not of plain parts; an entry of none of the four forms |
-| `command_not_allowed` | a refused word or command of a hash sign; a parameter through which a tactic takes code, a configuration not given by named fields, `native` set; a namespace no text may open; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow; a keyword as a name |
+| `command_not_allowed` | a refused word or command of a hash sign; a parameter through which a tactic takes code, a configuration not given by named fields; a namespace no text may open; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow; a keyword as a name |
 | `attribute_not_allowed` | an attribute off the list every text may use, or an erased one; `extern`, `implemented_by`, `init` or `builtin_init` anywhere in a list of attributes; an attribute before a solution's declaration |
 | `option_not_allowed` | `set_option` of an option that is not on the list above, or with no name behind it |
 | `declaration_count` | a second declaration in a solution, or a declaration in a proof body |

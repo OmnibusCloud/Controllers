@@ -29,8 +29,8 @@ public sealed class ProofLangTacticParametersTests
                 "the tactics of linarith's frontend at the profiles' revision of Mathlib");
             Assert.That(ProofLangTacticParameters.LINARITH_CODE, Is.EquivalentTo(new[] { "oracle", "preprocessors", "discharger", "disch" }));
             Assert.That(ProofLangTacticParameters.CONFIGURATIONS, Is.EquivalentTo(new[] { "config", "simp_config" }));
-            Assert.That(ProofLangTacticParameters.FIELDS, Is.EquivalentTo(new[] { "native", "oracle", "preprocessors", "discharger" }));
-            Assert.That((ProofLangTacticParameters.NATIVE, ProofLangTacticParameters.TACTIC_BUILDER, ProofLangTacticParameters.RULE_CLAUSE), Is.EqualTo(("native", "tactic", "add")));
+            Assert.That(ProofLangTacticParameters.FIELDS, Is.EquivalentTo(new[] { "oracle", "preprocessors", "discharger" }), "native evaluation is the policy of axioms' to hold");
+            Assert.That((ProofLangTacticParameters.TACTIC_BUILDER, ProofLangTacticParameters.RULE_CLAUSE), Is.EqualTo(("tactic", "add")));
             Assert.That(ProofLangWords.REFUSED.Intersect(ProofLangTacticParameters.LINARITH.Concat(ProofLangTacticParameters.FIELDS)), Is.Empty,
                 "the tactics and the fields stay words a text may hold in their ordinary use");
         });
@@ -45,10 +45,10 @@ public sealed class ProofLangTacticParametersTests
     {
         Assert.Multiple(() =>
         {
-            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  decide +native\n  linarith (oracle := x)").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "native");
-            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  linarith (oracle := x)\n  decide +native").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "oracle");
-            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  run_tac pure ()\n  decide +native").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "run_tac");
-            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  decide +native\n  run_tac pure ()").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "native");
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  decide (config := c)\n  linarith (oracle := x)").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "config");
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  linarith (oracle := x)\n  decide (config := c)").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "oracle");
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  run_tac pure ()\n  decide (config := c)").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "run_tac");
+            ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  decide (config := c)\n  run_tac pure ()").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "config");
             ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  aesop (add safe tactic t)\n  exact f \"a{b\"").Refusal, ProofRefusalCodes.COMMAND_NOT_ALLOWED, 2, "tactic");
             ProofLangRuns.Refused(ProofLangRuns.Solution("by\n  exact f \"a{b\"\n  aesop (add safe tactic t)").Refusal, ProofRefusalCodes.SYNTAX_ERROR, 2, "\"a{b\"");
         });

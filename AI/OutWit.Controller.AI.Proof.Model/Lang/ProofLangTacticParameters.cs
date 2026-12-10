@@ -16,18 +16,20 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <item>a configuration given otherwise than by named fields: <c>(config := ...)</c> and Aesop's
 /// <c>(simp_config := ...)</c> take a structure instance <c>{ field := value, ... }</c> and nothing else, with no source
 /// behind <c>with</c>, no <c>..</c> and no anonymous constructor as a field's value: such a value sets fields the text does
-/// not name (<c>decide (config := &#x27E8;false, true, true, false&#x27E9;)</c> sets <c>native</c>);</item>
-/// <item>the field or flag <c>native</c> (<c>+native</c>, <c>-native</c>, <c>(native := ...)</c>, <c>native</c> inside a
-/// configuration), of <c>decide</c> and of Mathlib's <c>inclusion</c>: native evaluation compiles the text's own
-/// definitions and runs them; and inside a configuration the fields <c>oracle</c>, <c>preprocessors</c> and
-/// <c>discharger</c>.</item>
+/// not name (an anonymous constructor of linarith's configuration sets its oracle, preprocessors and discharger;
+/// <c>decide (config := &#x27E8;false, true, true, false&#x27E9;)</c> sets <c>native</c>);</item>
+/// <item>inside a configuration, the fields <c>oracle</c>, <c>preprocessors</c> and <c>discharger</c>.</item>
 /// </list>
 /// <para>
 /// The pure routes stay a limit: <c>plausible</c>, <c>inclusion</c>, <c>trace</c>, <c>success_if_fail_with_msg</c>,
-/// <c>from_lrat</c>, <c>pi_lower_bound</c> and <c>pi_upper_bound</c>, and Aesop's options, evaluate terms of the text
-/// without input or output; only the wall-clock and memory caps bound them. Aesop's attribute is off the attributes
-/// every text may use (<see cref="ProofLangAttributeRules"/>), and its command <c>add_aesop_rules</c> stands in no
-/// text: a module's commands are a list that does not hold it, and an item's texts take no second command.
+/// <c>from_lrat</c>, <c>pi_lower_bound</c> and <c>pi_upper_bound</c>, Aesop's options, and native evaluation
+/// (<c>native_decide</c>, the flag and the field <c>native</c> of <c>decide</c> and <c>inclusion</c>), evaluate terms of the
+/// text without input or output (pure code reaches none without <c>unsafe</c>); only the wall-clock and memory caps bound
+/// them. Native evaluation leaves an axiom, which the policy of axioms holds on the check path (<c>allow_native</c>); a
+/// module of a challenge refuses every native form by name (<see cref="ProofLangModuleWords.NATIVE"/>). Aesop's
+/// attribute is off the attributes every text may use (<see cref="ProofLangAttributeRules"/>), and its command
+/// <c>add_aesop_rules</c> stands in no text: a module's commands are a list that does not hold it, and an item's texts
+/// take no second command.
 /// </para>
 /// <para>
 /// One pass over the tokens, the brackets matched beforehand: a time linear in the text's length.
@@ -36,9 +38,6 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 internal static class ProofLangTacticParameters
 {
     #region Constants
-
-    /// <summary>The field and the flag of native evaluation, of <c>decide</c> and of <c>inclusion</c>.</summary>
-    public const string NATIVE = "native";
 
     /// <summary>Aesop's rule builder that runs a definition as a tactic.</summary>
     public const string TACTIC_BUILDER = "tactic";
@@ -52,8 +51,8 @@ internal static class ProofLangTacticParameters
     /// <summary>The items whose value is a whole configuration: <c>(config := ...)</c> of every tactic, and Aesop's <c>(simp_config := ...)</c>.</summary>
     public static readonly FrozenSet<string> CONFIGURATIONS = new[] { "config", "simp_config" }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>The fields a configuration may not name: <c>native</c>, and linarith's parameters that take code.</summary>
-    public static readonly FrozenSet<string> FIELDS = new[] { NATIVE, "oracle", "preprocessors", "discharger" }.ToFrozenSet(StringComparer.Ordinal);
+    /// <summary>The fields a configuration may not name: linarith's parameters that take code.</summary>
+    public static readonly FrozenSet<string> FIELDS = new[] { "oracle", "preprocessors", "discharger" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>The word that opens a clause of Aesop that adds rules: <c>(add ...)</c>.</summary>
     public const string RULE_CLAUSE = "add";
@@ -73,7 +72,6 @@ internal static class ProofLangTacticParameters
     private const string LINARITH_REFUSED = "linarith's oracle, preprocessors and discharger are code: Mathlib compiles the term given for them and runs it with every right of the process. A text gives none of them; linarith and nlinarith with their facts and other options stay.";
     private const string BUILDER_REFUSED = "Aesop's rule builder `tactic` runs a definition the text names as a tactic, with every right of the process. A text adds no rule with it; Aesop's other builders stay.";
     private const string CONFIGURATION_REFUSED = "A tactic's configuration is given by named fields only: `+flag`, `-flag`, `(field := value)`, `(config := { field := value, ... })`. Another value (a name, an anonymous constructor, a source behind `with`, `..`) sets fields the text does not name.";
-    private const string NATIVE_REFUSED = "The field or flag `native` has Lean compile the text's own definitions and run them while it reads the text (native evaluation). A text does not set it.";
     private const string FIELD_REFUSED = "A configuration names no field that takes code: linarith's oracle, preprocessors and discharger are compiled and run with every right of the process.";
 
     #endregion
@@ -195,8 +193,7 @@ internal static class ProofLangTacticParameters
     }
 
     /// <summary>
-    /// The fault of a name: <c>native</c> as a field or a flag (before <c>:=</c>, glued behind a sign, or anywhere inside a
-    /// configuration), a field that takes code or a source behind <c>with</c> inside a configuration, and Aesop's
+    /// The fault of a name: a field that takes code or a source behind <c>with</c> inside a configuration, and Aesop's
     /// builder <c>tactic</c> inside a clause that adds rules.
     /// </summary>
     private static ProofLangFault? Name(ProofLangText text, int at, int configurations, int clauses)
@@ -208,16 +205,7 @@ internal static class ProofLangTacticParameters
         if (configurations > 0 && text.IsWord(token, WITH))
             return ProofLangRules.Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, CONFIGURATION_REFUSED);
 
-        var assigned = at + 1 < text.Code.Length && text.IsSymbol(text.CodeToken(at + 1), ASSIGN);
-        var signed = at > 0 && text.CodeToken(at - 1) is var sign && IsIn(text, sign, SIGNS) && sign.End == token.Offset;
-        if (configurations == 0 && !assigned && !signed)
-            return null;
-
-        var last = text.Parts(token)[^1];
-        if (last == NATIVE)
-            return ProofLangRules.Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, NATIVE_REFUSED);
-
-        return configurations > 0 && FIELDS.Contains(last) ? ProofLangRules.Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, FIELD_REFUSED) : null;
+        return configurations > 0 && FIELDS.Contains(text.Parts(token)[^1]) ? ProofLangRules.Fault(token, ProofRefusalCodes.COMMAND_NOT_ALLOWED, FIELD_REFUSED) : null;
     }
 
     /// <summary>Whether a parenthesis opens an item of a whole configuration: <c>(config :=</c> or <c>(simp_config :=</c>.</summary>
