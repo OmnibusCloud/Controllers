@@ -391,6 +391,21 @@ A `.blend` scene often references external files — linked `.blend` libraries, 
 
 A worker only downloads the scene blob into an isolated cache directory, so without step 3 external dependencies are missing on remote nodes (they were previously resolved host‑side only). Self‑contained scenes skip the extra work entirely.
 
+## What a rendered file carries
+
+A rendered file says nothing about the node that rendered it. Blender writes metadata into the files it renders, and with its defaults that metadata names the node's local path of the work copy, its date and its render time; a scene can also ask for the node's machine name, or burn the text into the pixels. So before every render the controller starts (`Render.Frame` and its tiles, `Render.FrameBatch`, on every engine, and the node benchmark), it switches off every boolean `use_stamp*` setting of the render settings on every scene of the file, enumerated from the running Blender rather than from a list (with the pinned Blender 5.1: date, time, render time, frame, frame range, memory, host name, camera, lens, scene, marker, file name, sequencer strip, note, labels, and `use_stamp`, the burnt-in text), and takes the metadata from the scene, never from sequencer strips. This overrides the scene: a stamp the scene asks for is neither written nor burnt in, and the controller has no option that asks for one. If Blender cannot switch a field off (a scene linked from a library is read-only), the render fails with a message naming the fields instead of writing a file.
+
+What a rendered file still carries:
+
+- **PNG**: no text and no time chunk; pixels only.
+- **EXR**: the attributes OpenEXR needs (channels, compression, windows), `Software` (the Blender version) and, in a multilayer file, the names of its layers and passes; from Cycles also `cycles.<view layer>.samples`.
+
+No file carries a path of the node, its machine name, its user's name or a date.
+
+**Limit:** Cycles writes its own timings into every EXR it renders, whatever the scene's settings: `cycles.<view layer>.render_time`, `synchronization_time` and `total_time`. They tell how fast the node rendered the frame, so files rendered by different nodes can tell those nodes apart by speed. Render PNG, or keep EXR files of one job away from readers who should not compare render speeds, when that matters.
+
+The `render-metadata` workflow holds this on every change: with the pinned Blender it renders a scene whose every metadata field is on through the controller's own command lines (Cycles and Eevee; PNG, EXR and multilayer EXR; single frames, a tile and persistent batches) and reads every file byte for byte.
+
 ## Dependencies
 
 - `Variables` — Blob type, Int, IntCollection

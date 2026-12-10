@@ -429,7 +429,7 @@ public sealed class BlenderRunner
 
     #region Tools
 
-    private string BuildFrameArgs(
+    internal static string BuildFrameArgs(
         string blendFilePath,
         int frame,
         string outputPath,
@@ -442,6 +442,7 @@ public sealed class BlenderRunner
         args.Append($" -E {BlenderRenderArgsBuilder.GetBlenderEngineArgument(options.Engine)}");
         args.Append($" -o \"{outputPath}\"");
         args.Append($" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)}");
+        AppendStampSuppression(args);
 
         var pythonLines = new List<string>
         {
@@ -487,6 +488,17 @@ public sealed class BlenderRunner
         return args.ToString();
     }
 
+    /// <summary>
+    /// The metadata fields go off in a script of their own, before the configuration script: Blender
+    /// runs each <c>--python-expr</c> on its own, so a failure in the configuration cannot skip them, and
+    /// a scene whose fields cannot be switched off ends Blender before anything else is done.
+    /// </summary>
+    private static void AppendStampSuppression(StringBuilder args)
+    {
+        args.Append(' ');
+        args.Append(BlenderRenderArgsBuilder.BuildPythonExecArgument(BlenderStampScript.BuildSuppressionPython()));
+    }
+
     private static string ChunkOutputBase(string outputDir)
     {
         // One base for the whole chunk. Blender's -o appends the 4-digit frame number per rendered frame
@@ -510,7 +522,7 @@ public sealed class BlenderRunner
         return await RunBlenderAsync(args, cancellationToken);
     }
 
-    private string BuildFrameRangeArgs(
+    internal static string BuildFrameRangeArgs(
         string blendFilePath,
         int startFrame,
         int endFrame,
@@ -527,6 +539,7 @@ public sealed class BlenderRunner
         args.Append($" -E {BlenderRenderArgsBuilder.GetBlenderEngineArgument(options.Engine)}");
         args.Append($" -o \"{outputBase}\"");
         args.Append($" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)}");
+        AppendStampSuppression(args);
 
         var pythonLines = new List<string>
         {
@@ -694,7 +707,8 @@ public sealed class BlenderRunner
             Stderr = stderr,
             SelectedRenderBackend = ParseSelectedRenderDevice(stdout),
             AvailableGpuBackends = ParseAvailableGpuBackends(stdout),
-            SelectionMessage = ParseMarker(stdout, SELECTION_MESSAGE_PREFIX)
+            SelectionMessage = ParseMarker(stdout, SELECTION_MESSAGE_PREFIX),
+            StampsRefused = ParseMarker(stdout, BlenderStampScript.REFUSED_MARKER)
         };
     }
 
@@ -736,6 +750,9 @@ public sealed class BlenderRunner
 
     private static string BuildFailureMessage(RenderBlenderInvocationResult result)
     {
+        if (result.StampsRefused != null)
+            return BlenderStampScript.BuildRefusedMessage(result.StampsRefused);
+
         var stdoutSummary = ExtractFailureSummary(result.Stdout);
         var stderrSummary = ExtractFailureSummary(result.Stderr);
 
@@ -842,6 +859,11 @@ public sealed class BlenderRunner
                 RememberBackendSuccess(result.SelectedRenderBackend);
                 return result;
             }
+
+            // The scene refused to switch its metadata fields off: no device renders it, and the
+            // device that was asked for did not fail, so it is neither retried nor remembered as bad.
+            if (result.StampsRefused != null)
+                return result;
 
             var outOfMemory = IndicatesOutOfMemory(result.Stderr);
             var outcome = RenderDeviceFallbackPlanner.ResolveAfterFailure(

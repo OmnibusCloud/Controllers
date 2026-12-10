@@ -21,5 +21,9 @@ internal sealed class RenderBlenderInvocationResult
 
     public string? SelectionMessage { get; set; }
 
+    /// <summary>The <c>scene:field</c> list Blender printed when it could not switch a metadata field off
+    /// (<see cref="BlenderStampScript.REFUSED_MARKER"/>); null when every field went off.</summary>
+    public string? StampsRefused { get; set; }
+
     #endregion
 }
