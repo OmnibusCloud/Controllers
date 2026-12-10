@@ -19,9 +19,11 @@ namespace OutWit.Controller.Render.Tests.Utils;
 /// off, so the checker can tell burnt-in text from none.
 ///
 /// It runs only where the render-metadata workflow asks for it: <c>OUTWIT_RENDER_METADATA_OUT</c>
-/// names the folder for the files (without it every case is ignored and no Blender starts), and
-/// <c>OUTWIT_RENDER_METADATA_ENGINES</c> the engines the machine can render. When the folder is
-/// named, a missing Blender fails the fixture instead of skipping it.
+/// names the folder for the files (without it every case is ignored and no Blender starts),
+/// <c>OUTWIT_RENDER_METADATA_ENGINES</c> the engines the machine can render, and
+/// <c>OUTWIT_RENDER_METADATA_CYCLES_CPU</c> (set to 1) renders Cycles through the controller's CPU
+/// command line, the rung its device fallback ends on, for a runner whose GPU Cycles may pick but
+/// cannot use. When the folder is named, a missing Blender fails the fixture instead of skipping it.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -32,6 +34,8 @@ public sealed class BlenderRunnerOutputMetadataTests
     private const string OUT_VARIABLE = "OUTWIT_RENDER_METADATA_OUT";
 
     private const string ENGINES_VARIABLE = "OUTWIT_RENDER_METADATA_ENGINES";
+
+    private const string CYCLES_CPU_VARIABLE = "OUTWIT_RENDER_METADATA_CYCLES_CPU";
 
     private const string SCENE_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/Metadata/make_stamped_scene.py";
 
@@ -73,6 +77,8 @@ public sealed class BlenderRunnerOutputMetadataTests
 
     private string m_blenderVersion = string.Empty;
 
+    private bool m_cyclesOnCpu;
+
     #endregion
 
     #region Setup
@@ -94,6 +100,7 @@ public sealed class BlenderRunnerOutputMetadataTests
         Assert.That(m_runner.IsAvailable, Is.True, $"No Blender under {blenderDir}.");
 
         m_engines = ParseEngines(Environment.GetEnvironmentVariable(ENGINES_VARIABLE));
+        m_cyclesOnCpu = Environment.GetEnvironmentVariable(CYCLES_CPU_VARIABLE) == "1";
         m_outDir = Path.GetFullPath(outDir!);
         Directory.CreateDirectory(m_outDir);
 
@@ -162,17 +169,22 @@ public sealed class BlenderRunnerOutputMetadataTests
         Directory.CreateDirectory(caseDir);
         var outputBase = Path.Combine(caseDir, "render_");
 
-        IReadOnlyList<string> rendered = shape switch
+        // Multilayer and a forced CPU run the controller's own command line as a process here; the
+        // other cases go through BlenderRunner itself, device fallback and output lookup included.
+        var onCpu = engine == RenderEngine.Cycles && (m_cyclesOnCpu || shape == MULTILAYER);
+        using var timeout = new CancellationTokenSource(BLENDER_TIMEOUT);
+        IReadOnlyList<string> rendered;
+        try
         {
-            STILL => [await m_runner.RenderFrameAsync(blendPath, 1, outputBase, options)],
-            TILE => [await m_runner.RenderFrameAsync(blendPath, 1, outputBase, options, default,
-                new RenderTaskData { Frame = 1, TileMinX = 0f, TileMaxX = 0.5f, Options = options })],
-            BATCH => (await m_runner.RenderFrameBatchAsync(blendPath, [FrameTask(1, options), FrameTask(2, options)], caseDir, options))
-                .Select(result => result.RenderedPath)
-                .ToList(),
-            MULTILAYER => [await RenderMultilayerAsync(blendPath, outputBase, options)],
-            _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, null)
-        };
+            rendered = shape == MULTILAYER || onCpu
+                ? await RenderCommandLineAsync(blendPath, shape, caseDir, outputBase, options, onCpu ? RenderDevice.CPU : null)
+                : await RenderThroughRunnerAsync(blendPath, shape, caseDir, outputBase, options, timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Assert.Fail($"{name}: no render within {BLENDER_TIMEOUT.TotalMinutes:0} minutes.");
+            throw;
+        }
 
         var files = new List<string>();
         foreach (var path in rendered)
@@ -194,6 +206,7 @@ public sealed class BlenderRunnerOutputMetadataTests
             ["shape"] = shape,
             ["scene"] = scene,
             ["pair"] = pair,
+            ["device"] = onCpu ? "CPU" : "as the controller picks",
             ["files"] = files
         });
         WriteManifest();
@@ -230,20 +243,57 @@ public sealed class BlenderRunnerOutputMetadataTests
 
     #region Tools
 
-    private async Task<string> RenderMultilayerAsync(string blendPath, string outputBase, RenderOptionsData options)
+    private async Task<IReadOnlyList<string>> RenderThroughRunnerAsync(
+        string blendPath, string shape, string caseDir, string outputBase, RenderOptionsData options, CancellationToken token)
     {
-        var device = options.Engine == RenderEngine.Cycles ? RenderDevice.CPU : (RenderDevice?)null;
-        var args = BlenderRunner.BuildFrameArgs(blendPath, 1, outputBase, options, null, device);
-        var controllerFormat = $" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)} ";
-        Assert.That(args, Does.Contain(controllerFormat));
+        return shape switch
+        {
+            STILL => [await m_runner.RenderFrameAsync(blendPath, 1, outputBase, options, token)],
+            TILE => [await m_runner.RenderFrameAsync(blendPath, 1, outputBase, options, token, TileTask(options))],
+            BATCH => (await m_runner.RenderFrameBatchAsync(blendPath, [FrameTask(1, options), FrameTask(2, options)], caseDir, options, token))
+                .Select(result => result.RenderedPath)
+                .ToList(),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, null)
+        };
+    }
+
+    /// <summary>
+    /// The controller's own command line for the shape, run here as a process: with the device it
+    /// forces, and for the multilayer case with <c>-F OPEN_EXR_MULTILAYER</c> in place of its
+    /// <c>-F OPEN_EXR</c>.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> RenderCommandLineAsync(
+        string blendPath, string shape, string caseDir, string outputBase, RenderOptionsData options, RenderDevice? device)
+    {
+        var extension = BlenderRenderArgsBuilder.FormatToExtension(options.Format);
+        string args;
+        IReadOnlyList<string> expected;
+        if (shape == BATCH)
+        {
+            var batchBase = Path.Combine(caseDir, "f_");
+            args = BlenderRunner.BuildFrameRangeArgs(blendPath, 1, 2, batchBase, options, device);
+            expected = [$"{batchBase}0001{extension}", $"{batchBase}0002{extension}"];
+        }
+        else
+        {
+            args = BlenderRunner.BuildFrameArgs(blendPath, 1, outputBase, options, shape == TILE ? TileTask(options) : null, device);
+            expected = [$"{outputBase}0001{extension}"];
+        }
+
+        if (shape == MULTILAYER)
+        {
+            var controllerFormat = $" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(options.Format)} ";
+            Assert.That(args, Does.Contain(controllerFormat));
+            args = args.Replace(controllerFormat, " -F OPEN_EXR_MULTILAYER ", StringComparison.Ordinal);
+        }
 
         var startInfo = CreateBlenderStartInfo();
-        startInfo.Arguments = args.Replace(controllerFormat, " -F OPEN_EXR_MULTILAYER ", StringComparison.Ordinal);
+        startInfo.Arguments = args;
 
         var (exitCode, output) = await RunBlenderAsync(startInfo);
-        Assert.That(exitCode, Is.EqualTo(0), $"The multilayer render failed:\n{Tail(output)}");
+        Assert.That(exitCode, Is.EqualTo(0), $"The {shape} render failed:\n{Tail(output)}");
 
-        return $"{outputBase}0001{BlenderRenderArgsBuilder.FormatToExtension(options.Format)}";
+        return expected;
     }
 
     private ProcessStartInfo CreateBlenderStartInfo()
@@ -313,6 +363,11 @@ public sealed class BlenderRunnerOutputMetadataTests
     private string BlendPath(string scene)
     {
         return Path.Combine(m_workDir, $"{scene}.blend");
+    }
+
+    private static RenderTaskData TileTask(RenderOptionsData options)
+    {
+        return new RenderTaskData { Frame = 1, TileMinX = 0f, TileMaxX = 0.5f, Options = options };
     }
 
     private static RenderTaskData FrameTask(int frame, RenderOptionsData options)

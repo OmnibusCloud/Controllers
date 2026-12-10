@@ -197,10 +197,14 @@ jobs:
       - name: Build
         run: dotnet build "$TESTS_PROJECT" -c Debug
 
+      # On macOS the controller's GPU probe finds the runner's paravirtual Metal device, and the first
+      # macOS run sat in its first Cycles render for an hour: there Cycles renders through the
+      # controller's CPU command line, the rung its device fallback ends on.
       - name: Render through the controller, every metadata field on
         env:
           OUTWIT_RENDER_METADATA_OUT: ${{ runner.temp }}/render-metadata
           OUTWIT_RENDER_METADATA_ENGINES: Cycles,Eevee,GreasePencil
+          OUTWIT_RENDER_METADATA_CYCLES_CPU: ${{ matrix.runner == 'macos' && '1' || '0' }}
           GALLIUM_DRIVER: llvmpipe
         run: |
           dotnet test "$TESTS_PROJECT" -c Debug --no-build \
