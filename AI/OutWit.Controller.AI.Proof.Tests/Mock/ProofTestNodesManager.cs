@@ -1,5 +1,9 @@
 using System.Collections.Concurrent;
+using MemoryPack;
+using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Engine.Data.Status;
+using OutWit.Engine.Data.Variables;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
@@ -9,7 +13,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// node has an id of its own, so copies of a package (<c>Grid.Replicas</c>) go to different ones.
 /// A share whose activity allows it is started all at once, as the client starts it. A test can have
 /// a node return something else than the work gave (<see cref="Returned"/>) or leave with its share
-/// (<see cref="Leaves"/>); the server sees a node by what it returns, and so do the tests.
+/// (<see cref="Leaves"/>); the server sees a node by what it returns, and so do the tests. A node given a
+/// package of a <c>replay</c> answers what the test says (<see cref="Answer"/>) instead of doing the work, when the
+/// test says anything: the package reaches it as it travels, and the answer comes back as it travels.
 /// </summary>
 internal sealed class ProofTestNodesManager : IWitNodesManager
 {
@@ -113,6 +119,9 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
     private async Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> RunAsync(Guid nodeId, Guid jobId, IWitActivity activity, IWitVariablesCollection pool, IReadOnlyList<string> returnVariables)
     {
         Jobs[jobId] = true;
+        if (Answer != null && pool.Select(variable => variable.Value).FirstOrDefault(value => ProofReplayBindings.TicketOfPackage(value) != null) is { } replay)
+            return await AnswerAsync(nodeId, jobId, replay, returnVariables);
+
         var (status, variables) = await m_node.Process(jobId, activity, pool, returnVariables);
         Ended.Enqueue(status.Result);
         return Returned == null ? (status, variables) : (status, await ReturnedAsync(nodeId, pool, variables));
@@ -139,6 +148,36 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
         return kept;
     }
 
+    /// <summary>
+    /// What a node of the test answers to a package of a replay: what the test says of it, through the wire both ways, under
+    /// the name the task asks for; nothing when the test says nothing comes back; a cancelled ending when the test's answer
+    /// is cancelled, as a node told of the job's cancel ends.
+    /// </summary>
+    private async Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> AnswerAsync(Guid nodeId, Guid jobId, object package, IReadOnlyList<string> returnVariables)
+    {
+        var status = new WitProcessingStatus(nodeId, jobId);
+        object? answer;
+        try
+        {
+            answer = await Answer!(new ProofTestReplayCopy(Place(nodeId), FanOuts, Travelled(package)!));
+        }
+        catch (OperationCanceledException)
+        {
+            Ended.Enqueue(WitProcessingResult.Cancelled);
+            return (status.Cancelled(TimeSpan.Zero), []);
+        }
+
+        Ended.Enqueue(WitProcessingResult.Completed);
+        IReadOnlyList<IWitVariable> variables = answer == null ? [] : [.. returnVariables.Select(name => (IWitVariable)new WitVariableObject(name, Travelled(answer)))];
+        return (status.Completed(TimeSpan.Zero), variables);
+    }
+
+    /// <summary>A value as the other side reads it: written as it travels and read back, another object.</summary>
+    private static object? Travelled(object value)
+    {
+        return MemoryPackSerializer.Deserialize(value.GetType(), MemoryPackSerializer.Serialize(value.GetType(), value));
+    }
+
     private int Place(Guid nodeId)
     {
         return CompatibleNodes.Select(node => node.NodeId).ToList().IndexOf(nodeId);
@@ -153,6 +192,12 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
     /// <summary>What a node returns for a package it worked on; null: what the work gave. Given null the package's answer is lost.</summary>
     public Func<ProofTestNodeWork, Task<ProofResultBatchData?>>? Returned { get; set; }
+
+    /// <summary>
+    /// What a node answers to a package of a replay instead of working on it: the answer (null: nothing of it comes back),
+    /// or a cancel, which ends the copy as a node told of the job's cancel ends it; null: a node works on every package.
+    /// </summary>
+    public Func<ProofTestReplayCopy, Task<object?>>? Answer { get; set; }
 
     /// <summary>Told of every share a node is given, by its fan-out, before the node starts on it.</summary>
     public Action<int>? Asked { get; set; }
