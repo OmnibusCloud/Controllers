@@ -341,7 +341,11 @@ def main():
     parser.add_argument("--report")
     args = parser.parse_args()
 
-    with open(os.path.join(args.files, "manifest.json"), encoding="utf-8") as handle:
+    manifest_path = os.path.join(args.files, "manifest.json")
+    if not os.path.exists(manifest_path):
+        print("No manifest.json in %s: the render step wrote nothing to check." % args.files)
+        return 1
+    with open(manifest_path, encoding="utf-8") as handle:
         manifest = json.load(handle)
     scene = {}
     scene_path = os.path.join(args.files, "scene.json")

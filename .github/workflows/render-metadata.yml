@@ -183,6 +183,17 @@ jobs:
           7z x -y -bso0 -bsp0 "-o$RUNNER_TEMP/mesa" "$RUNNER_TEMP/mesa.7z"
           python -c "import glob,shutil,sys; dlls=glob.glob(sys.argv[1]+'/mesa/x64/*.dll'); [shutil.copy2(p, sys.argv[2]) for p in dlls]; print(len(dlls), 'Mesa DLLs beside blender.exe')" "$RUNNER_TEMP" "$BLENDER_DIR"
 
+      # macOS kills the AspectInjector helper a restore unpacks until it is signed.
+      - name: Sign the AspectInjector helper (macOS)
+        if: matrix.runner == 'macos'
+        run: |
+          dotnet restore "$TESTS_PROJECT"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
       - name: Build
         run: dotnet build "$TESTS_PROJECT" -c Debug
 
