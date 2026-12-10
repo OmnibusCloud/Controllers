@@ -5,8 +5,9 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// Lean read a stretch of a text otherwise than the lexer does: in <c>ProofWidgets.Jsx</c> the
 /// text between two tags of a markup is read by a reader of its own, and <c>--</c> there is text,
 /// where the lexer reads a comment and Lean goes on to the command behind it. No text may open
-/// such a namespace, by <c>open</c>, <c>open ... in</c> or <c>namespace</c>, and no item may
-/// name it among the namespaces it opens.
+/// such a namespace, by <c>open</c>, <c>open ... in</c> or <c>namespace</c> (of it, or of a
+/// namespace inside it, which enters it too), and no item may name it among the namespaces it
+/// opens.
 /// <para>
 /// The table is what a reading of the sources finds: a <c>scoped</c> or <c>local</c> declaration
 /// of syntax whose syntax names a parser that reads characters itself, in Lean's own sources at

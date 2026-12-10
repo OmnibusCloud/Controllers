@@ -363,8 +363,7 @@ file of the module system, never `import all` nor `meta import`; then only `theo
 `universe`, `export`, `attribute`, `set_option`, `notation` and `notation3`. A declaration takes
 `private`, `public`, `protected` and, but a theorem, `noncomputable`; an instance and a notation
 `local` or `scoped`; a section `public` and `noncomputable` (and `@[expose]`); `meta`, `partial`
-and `nonrec` stand nowhere. The attributes are named one by one: `simp`, `instance`,
-`reducible`, `implicit_reducible`, `expose`, `fun_prop`, `mk_iff`, `nolint`, `ext`, with `local`
+and `nonrec` stand nowhere. The attributes are those every text may use (below), with `local`
 or `scoped` before one or not. Only `open ... in`, `set_option ... in` and `variable ... in`
 stand before a command. A tactic block is `by sorry`, or `by` and one tactic of a short list
 (`volume_tac`, `infer_instance`) with nothing behind it; `decreasing_by` stands nowhere: other
@@ -379,7 +378,8 @@ character of a name behind another character and ends in none): then no later re
 can differ from Lean's. A string inside a `notation3` action keeps the rule of every string. A
 module holds no interpolated string, no antiquotation (`$` directly before `(`, `[`, `_`, `$` or a
 name; `f $ x` passes), names no native evaluation (`native_decide`, `decide +native`,
-`Lean.Meta.nativeEqTrue`), and opens no `Qq`. Lean compiles a computable definition of a module
+`Lean.Meta.nativeEqTrue`), and opens no `Qq`, nor enters it through a namespace inside it
+(`namespace Qq.X`). Lean compiles a computable definition of a module
 but runs nothing written in it. An accepted module gives the modules it imports and the full names
 of the theorems it declares, with the namespaces around them (`namespace A` ... `theorem b` is
 `A.b`; `theorem _root_.c` is `c`; a `private` theorem declares none a manifest can name), so that
@@ -424,8 +424,10 @@ any depth of brackets, also inside a proof:
 - a namespace whose scoped syntax reads text by rules of its own, opened by `open`,
   `open ... in` or `namespace` (below);
 - the attributes `extern` and `implemented_by` (compiled code in place of a definition), `init`
-  and `builtin_init` (a definition run when a module is loaded), in any list of attributes
-  (`@[...]`, and the list of the command `attribute`);
+  and `builtin_init` (a definition run when a module is loaded), wherever they stand in a list
+  of attributes; and any attribute off the list every text may use (below);
+- a parameter through which a tactic takes code of the text, and a configuration given
+  otherwise than by named fields (below);
 - `set_option` of an option that is not on the list below.
 
 The keywords of commands that define code or syntax (`simproc`, `declare_syntax_cat`,
@@ -464,7 +466,9 @@ own: `--` there is text, where this lexer reads a comment, so a command behind i
 line would be hidden from every rule here and run by Lean. So no text opens such a namespace,
 and no item names one among its entries: `command_not_allowed`, about the name. A name is
 refused when it is such a namespace, read from the root or not, or its last parts (`Jsx`,
-which an open `ProofWidgets` resolves to it). The table is what a reading of the sources finds:
+which an open `ProofWidgets` resolves to it). A `namespace` enters every namespace its leading
+parts make (`namespace ProofWidgets.Jsx.Html` enters `ProofWidgets.Jsx` first), so its name is
+refused when any of them is. The table is what a reading of the sources finds:
 the `scoped` or `local` declarations of syntax, in Lean's own sources, the packages of
 Mathlib's manifest and Mathlib at the commits the tests pin, whose syntax names a parser that
 reads characters itself; a test on the build server reads those sources and holds the table to
@@ -493,6 +497,53 @@ closed and a number Lean refuses are refusals. And a string that holds a brace i
 an interpolated string (`s!"... {x} ..."`) what follows a brace is code, the text alone does
 not say whether a string is interpolated, and when the code behind a brace does not parse,
 Lean reads on through the rest of the string as code.
+
+### The attributes a text may use
+
+Every list of attributes in every text (`@[...]` before a declaration, on a `where` or `let rec`
+declaration of a proof, and the list of the command `attribute`) holds only attributes of one
+list (`ProofLangWords.ATTRIBUTES`), each entry with at most one `local` or `scoped` before it:
+`simp`, `instance`, `reducible`, `implicit_reducible`, `expose`, `fun_prop`, `mk_iff`, `nolint`
+and `ext`. Each records a fact about a declaration, or makes a theorem of it by the library's own
+code; none compiles the declaration, runs it, or registers code that runs later. Any other
+attribute, and an erased one (`@[-simp]`), is refused with `attribute_not_allowed`: an elaborator
+of commands, terms or tactics, a macro, a delaborator, an unexpander, a simplification procedure,
+a linter, an extension of a tactic (`positivity`, `norm_num`), Aesop's rules, compiled code in a
+definition's place (`csimp`, `inline` and their kin) are code of the text that Lean runs later.
+A solution's own `where` declarations are compiled before the command that reports on the item,
+so an elaborator one of them registered would run there. The four attributes refused by name
+(`extern`, `implemented_by`, `init`, `builtin_init`) stay refused wherever they stand in a list.
+
+The list rests on what real texts use: no text of the golden set holds a list of attributes; of
+the 51,742 proofs of the dataset the set is drawn from, 30 hold one, before a declaration of their
+own file, with `simp`, `ext` and `reducible`, and two attributes off the list, once each
+(`to_additive`, `pp_nodot`).
+
+### The parameters through which a tactic takes code
+
+Some tactics take a term of the text and have Lean compile it and run it, with every right of
+the process. `ProofLangTacticParameters` refuses those parameters in every text
+(`command_not_allowed`, about the name or the word) and keeps the ordinary use of each tactic:
+
+| Refused | Why | Stays |
+|---|---|---|
+| `oracle`, `preprocessors`, `discharger` and `disch`, as an item of the configuration of `linarith`, `linarith!`, `linarith?`, `linarith?!`, `nlinarith` or `nlinarith!` (`(oracle := ...)`, `+oracle`); `oracle`, `preprocessors` and `discharger` as a field of any configuration | Mathlib evaluates them with `Meta.evalExpr'`: the term is compiled and run, and linarith calls what it gives | `linarith [h₁, h₂]`, `linarith only [...]`, `nlinarith [...]`, the other flags and fields |
+| the rule builder `tactic` in a clause `(add ...)` of `aesop`, `aesop?` or a tactic built on Aesop's clauses (`aesop_cat`, `finiteness` and their kin); Aesop's attribute is off the attributes a text may use | Aesop runs the definition a rule names as a tactic; the attribute `tactic` makes a definition a tactic's elaborator | the other builders, `(erase ...)`, `(rule_sets := ...)`, options by named fields |
+| a configuration given otherwise than by named fields: the items `config` and `simp_config` (Aesop's), `(config := ...)`, whose value is no structure instance `{ field := value, ... }`; a source behind `with`, `..`, an anonymous constructor as a field's value | such a value sets fields the text does not name: an anonymous constructor of linarith's configuration sets its oracle, preprocessors and discharger, and `decide (config := ⟨false, true, true, false⟩)` sets `native` | `+flag`, `-flag`, `(field := value)`, `(config := { field := value })` |
+
+These are what a reading finds of every tactic whose configuration or parameter is evaluated into
+code, in Lean's sources, Mathlib's and the packages of its manifest at the commits the profile
+pins: Lean's own elaborator of a configuration reads the term without compiling it. Aesop's
+default builder tries `tactic` for a name of a tactic's type: a solution declares no such name
+before its proof runs, so only the library's own tactics can be named. What stays is a limit:
+`plausible`, `inclusion`, `trace`, `success_if_fail_with_msg`, `from_lrat`, `pi_lower_bound` and
+`pi_upper_bound`, Aesop's options, and native evaluation (`native_decide`, and the flag and the
+field `native` of `decide` and `inclusion`) evaluate terms of the text without input or output
+(pure code reaches neither without `unsafe`, which is refused); only the wall-clock and memory
+caps bound them. Native evaluation on the check path is not this layer's to hold: it leaves an
+axiom, and the policy of axioms holds it (`allow_native`: refused unless the job allows it, and
+never verified when allowed), whatever its spelling. A challenge's module refuses every native
+form by name.
 
 ### The options a text may set
 
@@ -549,8 +600,8 @@ Two machines that read the same text give the same refusal, member for member.
 | `text_too_long` | a text past the size of its kind, a name past 255 bytes, an entry past 1,024; found before anything is read |
 | `character_not_allowed` | a text that is no UTF-8, or holds a character of the list above; an entry that holds a control character; found before anything else is read |
 | `syntax_error` | a comment, a string, a raw string or a `«` left open; an escape Lean does not have; a character literal that is not closed; a number Lean refuses, or a name directly behind the index of a field; a string with a brace; an apostrophe behind a symbol that takes none; a comment directly behind a symbol that is no bracket, comma or semicolon; an `end` that closes nothing or another name; a module that starts with something that is no command; a solution without a token; a name that is not of plain parts; an entry of none of the four forms |
-| `command_not_allowed` | a refused word or command of a hash sign; a namespace no text may open; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow; a keyword as a name |
-| `attribute_not_allowed` | `extern`, `implemented_by`, `init` or `builtin_init` in a list of attributes; an attribute before a solution's declaration; any attribute in a module |
+| `command_not_allowed` | a refused word or command of a hash sign; a parameter through which a tactic takes code, a configuration not given by named fields; a namespace no text may open; a second command in a solution that is no declaration; a modifier or a `... in` before a solution's declaration; a command a module may not hold, an `import` behind another command or of a module the caller did not allow; a keyword as a name |
+| `attribute_not_allowed` | an attribute off the list every text may use, or an erased one; `extern`, `implemented_by`, `init` or `builtin_init` anywhere in a list of attributes; an attribute before a solution's declaration |
 | `option_not_allowed` | `set_option` of an option that is not on the list above, or with no name behind it |
 | `declaration_count` | a second declaration in a solution, or a declaration in a proof body |
 | `name_mismatch` | a solution that declares another name than its challenge's, or none |

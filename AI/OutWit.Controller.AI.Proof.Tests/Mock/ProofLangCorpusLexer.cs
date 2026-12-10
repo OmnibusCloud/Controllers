@@ -85,8 +85,8 @@ internal static class ProofLangCorpusLexer
         yield return Syntax("a block comment directly behind a symbol, the word in it", DECLARATION + " \u2218/- run_cmd x -/", "/-");
         yield return Syntax("a line comment directly behind an arrow", DECLARATION + " <--- run_cmd x", "--");
         yield return Pass("comments directly behind a bracket, a comma and a name, the word in them", TERM + "(-- run_cmd x\n a,/- run_cmd -/ b)-- run_cmd y");
-        yield return Pass("the tag of a cross-reference in a list of attributes", DECLARATION + "\nwhere\n  @[stacks 0BC3 \"run_cmd\"] aux : True := trivial");
-        yield return new ProofLangCase("a tag that only starts like one, the word behind its digits", ProofLangCaseKind.Solution, DECLARATION + "\nwhere\n  @[stacks 0Brun_cmd] aux : True := trivial", ProofRefusalCodes.SYNTAX_ERROR, 3, "0B");
+        yield return new ProofLangCase("the tag of a cross-reference in a list of attributes, an attribute off the list", ProofLangCaseKind.Solution, DECLARATION + "\nwhere\n  @[stacks 0BC3 \"run_cmd\"] aux : True := trivial", ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, 3, "stacks");
+        yield return new ProofLangCase("a tag that only starts like one, the word behind its digits", ProofLangCaseKind.Solution, DECLARATION + "\nwhere\n  @[stacks 0Brun_cmd] aux : True := trivial", ProofRefusalCodes.ATTRIBUTE_NOT_ALLOWED, 3, "stacks");
 
         // Names and words.
         yield return Word("a name that ends in a dot, the word on the next line", TERM + "Foo.\nrun_cmd x", 2);

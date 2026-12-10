@@ -85,7 +85,7 @@ internal static class ProofLangCorpusItems
         yield return Solution("a definition run when Lean itself starts, behind another attribute", DECLARATION + "\nwhere\n  @[simp, builtin_init setUp] aux : IO Unit := pure ()", code, 3, "builtin_init");
         yield return Solution("a run at loading in a list that is never closed", DECLARATION + "\nwhere @[simp aux : IO Unit := (init)", code, 2, "init");
         yield return Solution("the name of an attribute that runs at loading, outside every list", TERM + "init builtin_init", ProofLangCase.ACCEPTED);
-        yield return Solution("an attribute whose name only starts like one that runs at loading", DECLARATION + "\nwhere\n  @[initFn, simp] aux : True := trivial", ProofLangCase.ACCEPTED);
+        yield return Solution("an attribute whose name only starts like one that runs at loading, off the list too", DECLARATION + "\nwhere\n  @[initFn, simp] aux : True := trivial", code, 3, "initFn");
         yield return Solution("the name of a refused attribute outside every list", TERM + "extern implemented_by", ProofLangCase.ACCEPTED);
         yield return Solution("the name of a refused attribute behind a closed list", DECLARATION + "\nwhere @[simp] aux : Nat := extern", ProofLangCase.ACCEPTED);
         yield return Solution("an attribute before a solution's declaration", "@[simp] " + DECLARATION, code, 1, "@[");

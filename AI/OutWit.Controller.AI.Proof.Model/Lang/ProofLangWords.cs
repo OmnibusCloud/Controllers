@@ -5,7 +5,7 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <summary>
 /// The words of Lean the language layer knows by their spelling, each list in one place: the
 /// keywords that start a command, the modifiers that stand before one, the words a text is
-/// refused for, the attributes it may not use, and the few spellings the lexer needs to read a
+/// refused for, the attributes it may use and those it is refused for, and the few spellings the lexer needs to read a
 /// quote the way Lean does. The commands of a hash sign are a table of their own
 /// (<see cref="ProofLangHashCommands"/>), and so are the options a text may set
 /// (<see cref="ProofLangOptions"/>).
@@ -138,6 +138,33 @@ internal static class ProofLangWords
         "prefix", "postfix", "notation3", "initialize", "builtin_initialize", "axiom", "unsafe", IMPORT, "html%", "include_str", "bv_decide", "bv_decide?", "bv_check",
         "idbg", "jsx%", "by_elabq", "run_tacq"
     }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The attributes a text of any kind may use, in every list of attributes (<c>@[...]</c> before a declaration, on a
+    /// <c>where</c> or <c>let rec</c> declaration of a proof, and the command <c>attribute [...]</c>), with at most one
+    /// <c>local</c> or <c>scoped</c> before one (<see cref="ProofLangAttributeRules"/>). Each records a fact about a
+    /// declaration or makes a theorem of it by the library's own code; none compiles the declaration, runs it, or
+    /// registers code that runs later (an elaborator of commands, terms or tactics, a macro, a delaborator, an
+    /// unexpander, a simplification procedure, a linter, an extension of a tactic, code run when a module loads,
+    /// compiled code in a definition's place). Everything else is refused, and the four of
+    /// <see cref="REFUSED_ATTRIBUTES"/> stay refused wherever they stand in a list.
+    /// <list type="bullet">
+    /// <item><c>simp</c>: the declaration's equations become rewrite rules of <c>simp</c>.</item>
+    /// <item><c>instance</c>: the declaration joins instance search.</item>
+    /// <item><c>reducible</c>, <c>implicit_reducible</c>: how far the elaborator unfolds the definition
+    /// (<c>Lean.ReducibilityAttrs</c>).</item>
+    /// <item><c>expose</c>: the module system shows the definition's body to the modules that import it.</item>
+    /// <item><c>fun_prop</c>: Mathlib's <c>fun_prop</c> learns the declaration (<c>Mathlib.Tactic.FunProp.Attr</c>:
+    /// it reads the declaration's type).</item>
+    /// <item><c>mk_iff</c>: Mathlib makes the theorem <c>..._iff</c> of an inductive proposition
+    /// (<c>Mathlib.Tactic.MkIffOfInductiveProp</c>).</item>
+    /// <item><c>nolint</c>: Batteries' linters skip the declaration (a parameter of names, stored).</item>
+    /// <item><c>ext</c>: Lean makes the extensionality theorems of a structure, or records one
+    /// (<c>Lean.Elab.Tactic.Ext</c>).</item>
+    /// </list>
+    /// </summary>
+    public static readonly FrozenSet<string> ATTRIBUTES = new[] { "simp", "instance", "reducible", "implicit_reducible", "expose", "fun_prop", "mk_iff", "nolint", "ext" }
+        .ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The attributes a text is refused for, wherever they stand in a list of attributes: two

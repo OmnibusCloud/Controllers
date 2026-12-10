@@ -8,7 +8,8 @@ namespace OutWit.Controller.AI.Proof.Model.Lang;
 /// <item><c>import</c> lines before every other command, each of one module the caller allows; <c>public import</c>
 /// in a file of the module system; never <c>import all</c> nor <c>meta import</c>.</item>
 /// <item>Then only the commands of <see cref="ProofLangModuleWords.COMMANDS"/>, each with only the modifiers its kind
-/// takes, the attributes of the allow-list (<see cref="ProofLangAttributeRules"/>), and as prefixes only
+/// takes, the attributes every text may use (<see cref="ProofLangAttributeRules"/>, a rule of every text), and as
+/// prefixes only
 /// <c>open ... in</c>, <c>set_option ... in</c> and <c>variable ... in</c>.</item>
 /// <item>A theorem's body is <c>sorry</c> or <c>by sorry</c>: a challenge states, it does not prove. Every other tactic
 /// block is <c>by</c> and one tactic of a short list (<see cref="ProofLangTacticRules"/>).</item>
@@ -64,11 +65,9 @@ internal static class ProofLangModuleRules
         var first = text.IsWord(text.CodeToken(0), ProofLangModuleWords.MODULE) ? 1 : 0;
         reading.IsModule = first == 1;
         var shape = first == count ? null : Commands(text, commands, first, allowed, reading);
-        foreach (var other in new[] { ProofLangAttributeRules.First(text), ProofLangTacticRules.First(text, commands) })
-        {
-            if (other != null && (shape == null || other.Value.Order < shape.Value.Order))
-                shape = other;
-        }
+        var tactic = ProofLangTacticRules.First(text, commands);
+        if (tactic != null && (shape == null || tactic.Value.Order < shape.Value.Order))
+            shape = tactic;
 
         return shape;
     }

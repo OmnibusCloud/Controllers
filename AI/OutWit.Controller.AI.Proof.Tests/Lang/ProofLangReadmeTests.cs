@@ -51,11 +51,18 @@ public sealed class ProofLangReadmeTests
             foreach (var code in ProofRefusalCodes.All)
                 Assert.That(readme, Does.Contain($"| `{code}` |"), "a code without its row");
 
+            foreach (var attribute in ProofLangWords.ATTRIBUTES)
+                Assert.That(readme, Does.Contain($"`{attribute}`"), "an attribute a text may use that the README does not name");
+
             foreach (var word in ProofLangWords.REFUSED.Concat(ProofLangWords.REFUSED_ATTRIBUTES).Concat(ProofLangHashCommands.ALL))
                 Assert.That(readme, Does.Contain($"`{word}`"), "a refused word the README does not name");
 
             foreach (var option in ProofLangOptions.ALLOWED)
                 Assert.That(readme, Does.Contain($"`{option}`"), "an option a text may set that the README does not name");
+
+            foreach (var word in ProofLangTacticParameters.LINARITH.Concat(ProofLangTacticParameters.LINARITH_CODE).Concat(ProofLangTacticParameters.CONFIGURATIONS)
+                         .Concat(ProofLangTacticParameters.FIELDS).Append(ProofLangTacticParameters.TACTIC_BUILDER))
+                Assert.That(readme, Does.Contain($"`{word}`"), "a tactic or a parameter of the rule of tactic parameters that the README does not name");
 
             Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangHashCommands.ALL.Count} entries")).And.Contain(FormattableString.Invariant($"{ProofLangOptions.ALLOWED.Count} options")));
             Assert.That(readme, Does.Contain(FormattableString.Invariant($"{ProofLangLimits.OPEN_BYTES:N0} bytes")));
