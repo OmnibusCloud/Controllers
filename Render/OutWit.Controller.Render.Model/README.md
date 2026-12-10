@@ -32,6 +32,15 @@ into the job request document at those positions. Managed (.NET) hosts keep
 using the typed SDK and never see the documents. Type ids are frozen once
 published; a wire-shape change is a new major (`@2`).
 
+## 1.9.0
+
+- `RenderFormat.EXRMultiLayer` (appended: the value 5) and `RenderOptionsData.PassObjectIndex`
+  (appended last): a multilayer OpenEXR with Cycles' object index pass. They need Render ≥ 1.24.0
+  on the node; see the controller's README.
+- `RenderValidateBlendData` gains the scene inventory, appended last: `Objects` (each a
+  `RenderObjectPassIndexData`, `render.objectPassIndex@1`: name, Blender type, `pass_index`,
+  hidden from renders), `ScriptedDrivers`, `RenderedViewLayers`, `SceneEngine`.
+
 ## License
 
 MIT. See [LICENSE](https://github.com/OmnibusCloud/Controllers/blob/main/LICENSE).
