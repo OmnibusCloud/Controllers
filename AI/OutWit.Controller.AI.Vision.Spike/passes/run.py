@@ -74,7 +74,7 @@ def render(blender, scene, folder, engine, first, last, logs, name, mode, extra=
         "-F", "OPEN_EXR_MULTILAYER",
         "--python", os.path.join(HERE, "configure.py"),
         "-s", str(first), "-e", str(last), "-a",
-        "--", "engine=" + engine, "samples=%d" % SAMPLES, "report=" + report,
+        "--", "engine=" + engine, "samples=%d" % SAMPLES, "report=" + report, "first=%d" % first, "last=%d" % last,
     ] + list(extra)
     code, seconds, output = run_blender(blender, args, os.path.join(logs, name + ".log"), env, wrapper, timeout)
     files = outputs(folder)

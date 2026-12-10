@@ -45,25 +45,35 @@ def image_settings_state(settings):
 
 
 def make_multilayer(settings):
-    """Asks for a multilayer EXR by whichever name this Blender knows it; every step is recorded."""
+    """Blender 5 offers OPEN_EXR_MULTILAYER as a file format only once the media type is MULTI_LAYER_IMAGE."""
     steps = []
     try:
-        settings.file_format = "OPEN_EXR_MULTILAYER"
-        steps.append("file_format=OPEN_EXR_MULTILAYER")
-        return steps
-    except (TypeError, ValueError) as error:
-        steps.append("file_format=OPEN_EXR_MULTILAYER refused: " + str(error))
-    try:
-        settings.media_type = "MULTI_LAYER_IMAGE"
-        steps.append("media_type=MULTI_LAYER_IMAGE")
+        if "MULTI_LAYER_IMAGE" in enum_keys(settings, "media_type"):
+            settings.media_type = "MULTI_LAYER_IMAGE"
+            steps.append("media_type=MULTI_LAYER_IMAGE")
+        if settings.file_format != "OPEN_EXR_MULTILAYER":
+            settings.file_format = "OPEN_EXR_MULTILAYER"
+            steps.append("file_format=OPEN_EXR_MULTILAYER")
     except (TypeError, ValueError, AttributeError) as error:
-        steps.append("media_type=MULTI_LAYER_IMAGE refused: " + str(error))
-    try:
-        settings.file_format = "OPEN_EXR"
-        steps.append("file_format=OPEN_EXR")
-    except (TypeError, ValueError) as error:
-        steps.append("file_format=OPEN_EXR refused: " + str(error))
+        steps.append("refused: " + str(error))
     return steps
+
+
+def driven_values(scene, first, last):
+    """The driven properties per frame, from the scene's own depsgraph (frame_set evaluates the drivers)."""
+    values = []
+    current = scene.frame_current
+    for frame in range(first, last + 1):
+        scene.frame_set(frame)
+        cube = scene.objects.get("Cube")
+        sphere = scene.objects.get("Sphere")
+        values.append({
+            "frame": frame,
+            "cube_x": cube.matrix_world.translation.x if cube else None,
+            "sphere_z": sphere.matrix_world.translation.z if sphere else None,
+        })
+    scene.frame_set(current)
+    return values
 
 
 def main():
@@ -115,6 +125,9 @@ def main():
         for layer in scene.view_layers:
             layer.use_pass_cryptomatte_object = True
 
+    if opts.get("first") and opts.get("last"):
+        report["driven"] = driven_values(scene, int(opts["first"]), int(opts["last"]))
+
     report["engine_used"] = scene.render.engine
     report["before_render"] = image_settings_state(settings)
     report["view_layers"] = [
@@ -141,13 +154,9 @@ def main():
 
     def on_render_post(current_scene, *_):
         frame = current_scene.frame_current
-        cube = current_scene.objects.get("Cube")
-        sphere = current_scene.objects.get("Sphere")
         report["frames"].append({
             "frame": frame,
             "seconds": time.perf_counter() - starts.get(frame, time.perf_counter()),
-            "cube_x": cube.matrix_world.translation.x if cube else None,
-            "sphere_z": sphere.matrix_world.translation.z if sphere else None,
         })
         write_report()
 

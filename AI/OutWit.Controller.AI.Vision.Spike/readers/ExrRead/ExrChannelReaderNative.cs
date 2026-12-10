@@ -3,7 +3,8 @@ using System.Text;
 namespace OutWit.Controller.AI.Vision.Spike;
 
 /// <summary>
-/// tinyexr 1.0.13 (BSD-3-Clause, with miniz) through P/Invoke, a native build per platform.
+/// tinyexr 1.0.13 (BSD-3-Clause, with miniz) through P/Invoke, a native build per platform; single-part
+/// and multipart files.
 /// </summary>
 internal sealed class ExrChannelReaderNative : IExrChannelReader
 {
@@ -35,6 +36,7 @@ internal sealed class ExrChannelReaderNative : IExrChannelReader
                 Compression = compression >= 0 && compression < COMPRESSIONS.Length ? COMPRESSIONS[compression] : compression.ToString()
             };
 
+            set.PixelTypes["parts"] = TinyExrNativeMethods.PartCount(handle).ToString();
             var count = TinyExrNativeMethods.ChannelCount(handle);
             var name = new byte[512];
             for (var index = 0; index < count; index++)

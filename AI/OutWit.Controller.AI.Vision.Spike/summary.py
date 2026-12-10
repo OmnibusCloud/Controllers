@@ -73,8 +73,9 @@ def main():
             probe.get("exit"), probe.get("files"),
             [a.get("multilayer") for a in probe.get("analysis", [])],
             (probe.get("configure") or {}).get("after_cli")))
-        frames = ((results.get("engines", {}).get("cycles", {}).get("runs", {}).get("a") or {}).get("configure") or {}).get("frames", [])
-        lines.append("- driven values per frame (cube x, sphere z): %s" % [(f["frame"], round(f["cube_x"], 4), round(f["sphere_z"], 4)) for f in frames])
+        driven = ((results.get("engines", {}).get("cycles", {}).get("runs", {}).get("a") or {}).get("configure") or {}).get("driven", [])
+        lines.append("- driven values per frame (cube x, sphere z): %s" % [
+            (f["frame"], repr(f["cube_x"]), repr(f["sphere_z"])) for f in driven])
         variants = results.get("variants", {})
         lines.append("- defaults: codec %s, depth %s, mode %s; multilayer by %s" % (
             variants.get("default_exr_codec"), variants.get("default_color_depth"),

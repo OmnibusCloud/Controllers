@@ -25,6 +25,9 @@ internal static class TinyExrNativeMethods
     [DllImport(LIBRARY, EntryPoint = "vx_height", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int Height(IntPtr handle);
 
+    [DllImport(LIBRARY, EntryPoint = "vx_part_count", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int PartCount(IntPtr handle);
+
     [DllImport(LIBRARY, EntryPoint = "vx_channel_count", CallingConvention = CallingConvention.Cdecl)]
     internal static extern int ChannelCount(IntPtr handle);
 

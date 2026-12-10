@@ -131,7 +131,7 @@ internal static class Program
         result["compression"] = set.Compression;
         result["channel_count"] = set.ChannelNames.Count;
         result["pixel_types"] = set.PixelTypes
-            .Where(me => SUFFIXES.Any(suffix => me.Key.EndsWith(suffix, StringComparison.Ordinal)) || me.Key == "layers")
+            .Where(me => SUFFIXES.Any(suffix => me.Key.EndsWith(suffix, StringComparison.Ordinal)) || me.Key is "layers" or "parts")
             .ToDictionary(me => me.Key, me => me.Value);
 
         var channels = new Dictionary<string, object?>();

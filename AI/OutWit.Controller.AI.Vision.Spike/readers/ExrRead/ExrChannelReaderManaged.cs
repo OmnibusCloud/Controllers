@@ -16,23 +16,29 @@ internal sealed class ExrChannelReaderManaged : IExrChannelReader
         if (!load.IsSuccess || load.Value is not Image image)
             throw new InvalidOperationException($"TinyEXR.NET: {load.Status} {load.Error?.Message}");
 
-        Part part = image.Parts[0];
-        PartLevel level = part.GetLevel(0, 0);
+        // Blender 5 writes a multilayer EXR as a multipart file: one part per pass.
+        Part first = image.Parts[0];
+        PartLevel firstLevel = first.GetLevel(0, 0);
         var set = new ExrChannelSet
         {
-            Width = (int)level.Width,
-            Height = (int)level.Height,
-            Compression = part.Header.Compression.ToString().ToUpperInvariant()
+            Width = (int)firstLevel.Width,
+            Height = (int)firstLevel.Height,
+            Compression = first.Header.Compression.ToString().ToUpperInvariant()
         };
+        set.PixelTypes["parts"] = image.Parts.Count.ToString();
 
-        foreach (ChannelBuffer channel in level.Channels)
+        foreach (Part part in image.Parts)
         {
-            set.ChannelNames.Add(channel.Name);
-            set.PixelTypes[channel.Name] = channel.PixelType.ToString().ToLowerInvariant();
+            PartLevel level = part.GetLevel(0, 0);
+            foreach (ChannelBuffer channel in level.Channels)
+            {
+                set.ChannelNames.Add(channel.Name);
+                set.PixelTypes[channel.Name] = channel.PixelType.ToString().ToLowerInvariant();
 
-            var suffix = suffixes.FirstOrDefault(me => channel.Name.EndsWith(me, StringComparison.Ordinal));
-            if (suffix != null)
-                set.Values[suffix] = Widen(channel);
+                var suffix = suffixes.FirstOrDefault(me => channel.Name.EndsWith(me, StringComparison.Ordinal));
+                if (suffix != null)
+                    set.Values[suffix] = Widen(channel);
+            }
         }
 
         return set;

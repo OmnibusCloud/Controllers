@@ -31,8 +31,50 @@ def _cstring(data, pos):
     return data[pos:end].decode("utf-8", "replace"), end + 1
 
 
+def _attributes(data, pos):
+    """The attributes of one header, up to the null byte that ends it."""
+    attributes = []
+    while True:
+        name, pos = _cstring(data, pos)
+        if name == "":
+            return attributes, pos
+        kind, pos = _cstring(data, pos)
+        (size,) = struct.unpack_from("<i", data, pos)
+        pos += 4
+        attributes.append((name, kind, data[pos:pos + size]))
+        pos += size
+
+
+def _part(attributes):
+    part = {"channels": [], "attributes": {}, "strings": {}}
+    for name, kind, value in attributes:
+        part["attributes"][name] = kind
+        if name == "channels" and kind == "chlist":
+            cpos = 0
+            while cpos < len(value) and value[cpos] != 0:
+                cname, cpos = _cstring(value, cpos)
+                pixel_type, _linear, x_sampling, y_sampling = struct.unpack_from("<iB3xii", value, cpos)
+                cpos += 16
+                part["channels"].append({
+                    "name": cname,
+                    "type": PIXEL_TYPES.get(pixel_type, str(pixel_type)),
+                    "sampling": [x_sampling, y_sampling],
+                })
+        elif name == "compression":
+            part["compression"] = COMPRESSIONS.get(value[0], str(value[0]))
+        elif name == "dataWindow":
+            x0, y0, x1, y1 = struct.unpack_from("<iiii", value, 0)
+            part["data_window"] = [x0, y0, x1, y1]
+            part["width"] = x1 - x0 + 1
+            part["height"] = y1 - y0 + 1
+        elif kind == "string":
+            # Every text a renderer leaves in the header (Blender's metadata: file, date, render time, ...).
+            part["strings"][name] = value.decode("utf-8", "replace")[:200]
+    return part
+
+
 def read_header(path):
-    """The first part's header attributes that matter here."""
+    """Every part's header: a multipart file (what Blender 5 writes for a multilayer EXR) has one per pass."""
     with open(path, "rb") as handle:
         data = handle.read(4 * 1024 * 1024)
     magic, version = struct.unpack_from("<ii", data, 0)
@@ -45,58 +87,52 @@ def read_header(path):
         "long_names": bool(version & 0x400),
         "deep": bool(version & 0x800),
         "multipart": bool(version & 0x1000),
-        "channels": [],
+        "parts": [],
     }
     pos = 8
     while True:
-        name, pos = _cstring(data, pos)
-        if name == "":
+        attributes, pos = _attributes(data, pos)
+        if not attributes:
             break
-        kind, pos = _cstring(data, pos)
-        (size,) = struct.unpack_from("<i", data, pos)
-        pos += 4
-        value = data[pos:pos + size]
-        pos += size
-        if name == "channels" and kind == "chlist":
-            cpos = 0
-            while cpos < len(value) and value[cpos] != 0:
-                cname, cpos = _cstring(value, cpos)
-                pixel_type, _linear, x_sampling, y_sampling = struct.unpack_from("<iB3xii", value, cpos)
-                cpos += 16
-                header["channels"].append({
-                    "name": cname,
-                    "type": PIXEL_TYPES.get(pixel_type, str(pixel_type)),
-                    "sampling": [x_sampling, y_sampling],
-                })
-        elif name == "compression":
-            header["compression"] = COMPRESSIONS.get(value[0], str(value[0]))
-        elif name == "dataWindow":
-            x0, y0, x1, y1 = struct.unpack_from("<iiii", value, 0)
-            header["data_window"] = [x0, y0, x1, y1]
-            header["width"] = x1 - x0 + 1
-            header["height"] = y1 - y0 + 1
-        elif name == "lineOrder":
-            header["line_order"] = value[0]
-        header.setdefault("attributes", {})[name] = kind
-        if kind == "string":
-            # Every text a renderer leaves in the header (Blender's metadata: file, date, render time, ...).
-            header.setdefault("strings", {})[name] = value.decode("utf-8", "replace")[:200]
+        header["parts"].append(_part(attributes))
+        if not header["multipart"]:
+            break
+    first = header["parts"][0] if header["parts"] else {}
+    header["channels"] = [dict(channel, part=part.get("strings", {}).get("name", ""))
+                          for part in header["parts"] for channel in part["channels"]]
+    header["compression"] = first.get("compression")
+    header["compressions"] = sorted({part.get("compression") for part in header["parts"]})
+    header["width"] = first.get("width")
+    header["height"] = first.get("height")
+    header["strings"] = first.get("strings", {})
+    header["part_names"] = [part.get("strings", {}).get("name", "") for part in header["parts"]]
     return header
 
 
 def read_pixels(path):
-    """Every channel of the first part as a numpy array, by its full name."""
+    """Every channel of every part as a numpy array, by its full name."""
     import OpenEXR  # noqa: PLC0415 - only the analysis needs the bindings
 
     result = {}
     with OpenEXR.File(path, separate_channels=True) as handle:
-        for name, channel in handle.channels().items():
-            pixels = np.asarray(channel.pixels)
-            if pixels.ndim == 3:
-                for index, suffix in enumerate("RGBA"[:pixels.shape[2]]):
-                    result[name + "." + suffix] = pixels[:, :, index]
-            else:
-                result[name] = pixels
+        parts = list(getattr(handle, "parts", []) or [None])
+        for index, part in enumerate(parts):
+            channels = getattr(part, "channels", None) if part is not None else None
+            if channels is None or callable(channels):
+                channels = handle.channels(index)
+            part_name = ""
+            try:
+                part_name = part.name() if part is not None and callable(getattr(part, "name", None)) else ""
+            except Exception:  # noqa: BLE001
+                part_name = ""
+            for name, channel in channels.items():
+                full = name if ("." in name or not part_name) else part_name + "." + name
+                pixels = np.asarray(channel.pixels)
+                if pixels.ndim == 3:
+                    for plane, suffix in enumerate("RGBA"[:pixels.shape[2]]):
+                        result[full + "." + suffix] = pixels[:, :, plane]
+                else:
+                    result[full] = pixels
     return result
 
 

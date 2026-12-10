@@ -33,13 +33,15 @@ def enum_keys(struct, name):
 
 
 def make_multilayer(settings):
-    try:
-        settings.file_format = "OPEN_EXR_MULTILAYER"
-        return "file_format=OPEN_EXR_MULTILAYER"
-    except (TypeError, ValueError):
+    """Blender 5 offers OPEN_EXR_MULTILAYER as a file format only once the media type is MULTI_LAYER_IMAGE."""
+    steps = []
+    if "MULTI_LAYER_IMAGE" in enum_keys(settings, "media_type"):
         settings.media_type = "MULTI_LAYER_IMAGE"
-        settings.file_format = "OPEN_EXR"
-        return "media_type=MULTI_LAYER_IMAGE,file_format=OPEN_EXR"
+        steps.append("media_type=MULTI_LAYER_IMAGE")
+    if settings.file_format != "OPEN_EXR_MULTILAYER":
+        settings.file_format = "OPEN_EXR_MULTILAYER"
+        steps.append("file_format=OPEN_EXR_MULTILAYER")
+    return ",".join(steps)
 
 
 def save(scene, path, codec=None, depth=None):
