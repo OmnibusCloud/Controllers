@@ -92,7 +92,7 @@ public sealed class ProofModuleLoadTests
 
     /// <summary>
     /// The module of the packages as a consumer has it: the build server packs the controller, its model and the scripts,
-    /// builds a project that takes the scripts alone, and names the module the packages' targets staged in its output. The
+    /// builds a project that takes the controller and the scripts, and names the module the packages' targets staged in its output. The
     /// controller's assembly in it is the one this build made, and the host loads it as it loads the build's own.
     /// </summary>
     [Test]

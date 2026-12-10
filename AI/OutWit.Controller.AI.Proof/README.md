@@ -970,9 +970,9 @@ real plugin loader and a node of its own, with stand-ins for Lean: from items to
 refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
 of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
 cache storage and by one whose engine has not. On the build server, on Linux, Windows and macOS, the model, the
-controller and the scripts are packed from the build into a local feed, and a project that takes the scripts package
-alone is built against it: its output holds the six scripts and one module, byte for byte the one the build staged,
-which the same host loads and lists the activities of. The scripts run from their files through the same loader
+controller and the scripts are packed from the build into a local feed, and a project that takes the controller and
+the scripts, as a server does, is built against it: its output holds the six scripts and one module, byte for byte
+the one the build staged, which the same host loads and lists the activities of. The scripts run from their files through the same loader
 with Grid's fan-out, a preparation reaching each of one and of five machines once; and a set goes through the
 host's packages to the machines and back.
 

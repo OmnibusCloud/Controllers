@@ -11,9 +11,9 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # and in-process nodes, and the controller's module loaded in a host's process of its own, with
 # the engine's interfaces of this repository and with a copy of them that has a cache storage.
 # And the packages as a consumer takes them: the controller, its model and the scripts packed from
-# the build into a local feed, a project that takes the scripts package alone built against them,
-# its output holding the scripts and, byte for byte, the module the build staged, which the same
-# host loads. The same activities with Lean itself are the jobs "activities" of "AI Proof profile".
+# the build into a local feed, a project that takes the controller and the scripts built against
+# them, its output holding the scripts and, byte for byte, the module the build staged, which the
+# same host loads. The same activities with Lean itself are the jobs "activities" of "AI Proof profile".
 #
 # One job more reads real exports, which are never committed: the compact export of the
 # shorter RH/GRH formalization (5.2 GB) is downloaded from where its verification report
@@ -151,14 +151,14 @@ jobs:
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
       # The three packages as a consumer takes them. The model and the controller are packed from the Release build
-      # above (a pack builds nothing here) into one local feed; the scripts package is restored from that feed, since
-      # it depends on the controller, built and packed into it too, and holds the six scripts and its targets, nothing
-      # else. A project that references the scripts package alone restores all three from the feed (and the rest from
-      # nuget.org) into an empty folder of packages, and its build output must hold the six scripts in @Scripts, where
-      # a server reads them, and in @Controllers exactly one module, proof.module, which is byte for byte the module the
-      # build above staged: every file, nothing more, nothing less. AspectInjector's helper in that folder of packages
-      # is signed on macOS, as above. The next step loads that module.
-      - name: The packages, and a project that takes the scripts package
+      # above (a pack builds nothing here) into one local feed, and the scripts package is built and packed into it
+      # too: the six scripts and its targets, nothing else. A project that references the controller and the scripts,
+      # as a server does, restores the three from the feed (and the rest from nuget.org) into an empty folder of
+      # packages, and its build output must hold the six scripts in @Scripts, where a server reads them, and in
+      # @Controllers exactly one module, proof.module, which is byte for byte the module the build above staged: every
+      # file, nothing more, nothing less. AspectInjector's helper in that folder of packages is signed on macOS, as
+      # above. The next step loads that module.
+      - name: The packages, and a project that takes them
         shell: bash
         run: |
           set -euo pipefail
@@ -196,19 +196,21 @@ jobs:
             </packageSourceMapping>
           </configuration>
           EOF
-          export NUGET_PACKAGES="$RUNNER_TEMP/proof-consumer-packages"
-          dotnet restore "$scripts_project" --configfile "$consumer/nuget.config"
-          sign
-          dotnet build "$scripts_project" -c Release --no-restore
+          dotnet build "$scripts_project" -c Release
           dotnet pack "$scripts_project" -c Release --no-build -o "$feed"
           "$py" -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/ProofPreflight.wit', 'content/scripts/ProofPrepareProfile.wit', 'content/scripts/ProofReplay.wit', 'content/scripts/ProofReplayPreflight.wit', 'content/scripts/ProofRun.wit', 'content/scripts/ProofRuntimeDiagnostics.wit', 'build/OutWit.Controller.AI.Proof.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$feed"/OutWit.Controller.AI.Proof.Scripts.*.nupkg
           version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$scripts_project")"
+          controller="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj)"
           cat > "$consumer/Consumer.csproj" << EOF
           <Project Sdk="Microsoft.NET.Sdk">
             <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
-            <ItemGroup><PackageReference Include="OutWit.Controller.AI.Proof.Scripts" Version="[$version]" /></ItemGroup>
+            <ItemGroup>
+              <PackageReference Include="OutWit.Controller.AI.Proof" Version="[$controller]" />
+              <PackageReference Include="OutWit.Controller.AI.Proof.Scripts" Version="[$version]" />
+            </ItemGroup>
           </Project>
           EOF
+          export NUGET_PACKAGES="$RUNNER_TEMP/proof-consumer-packages"
           dotnet restore "$consumer/Consumer.csproj"
           sign
           dotnet build "$consumer/Consumer.csproj" -c Release --no-restore

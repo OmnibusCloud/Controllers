@@ -10,28 +10,27 @@
   </PropertyGroup>
 
   <!-- Compatibility marker (see docs/adr-001-script-controller-version-compatibility.md).
+       ENABLE AT THE CONTROLLER'S FIRST PUBLICATION TO NUGET.ORG. No version of the Proof controller is
+       there yet, and a reference to a package no feed has breaks every restore of this project and of
+       the solution. At the first publication, in this order: publish the Model, then the controller;
+       uncomment the reference below (and change the test of ProofScriptsPackageTests that holds it as a
+       comment to hold it as a part of the project); then publish this package.
        The scripts need the activities of the controller's first release, 1.0.0: those of a run
        (Proof.Begin, Proof.Split, Proof.Plan, Proof.Take, Proof.Settle, Proof.Collect, Proof.Forget,
        Proof.CheckBatch, Proof.ChallengeExport, Proof.ConfirmBatch), those around one (Proof.Preflight,
        Proof.PlanPreparations, Proof.PrepareProfile, Proof.RuntimeDiagnostics, Proof.Capabilities), and
        those of a replay (Proof.PlanReplay, Proof.SettleReplay, Proof.Certify, Proof.MakeProfile,
        Proof.ExportCompiled, Proof.ReplayModules, Proof.Verify). The lower bound is 1.0.0, the first
-       version a feed has of the controller (the decision record: a lower bound no feed has is noise
-       at every restore); the upper bound is the next major, exclusive. ProofScriptsPackageTests holds
-       the range.
-
-       The controller's package stages its module through build/ targets, and NuGet leaves the build
-       assets of a dependency out of a consumer's build unless the dependency lets them through: the
-       default PrivateAssets would write exclude="Build" into this package's dependency, and a project
-       that takes the scripts would have no @Controllers/proof.module. So the build assets flow; the
-       other defaults hold.
-
-       A restore of this project finds the controller only where a feed has it: on nuget.org once
-       1.0.0 is published there (the controller and its Model first, then this package), and before
-       that in the local feed the workflow packs the three packages into. -->
+       version a feed will have (the decision record: a lower bound no feed has is noise at every
+       restore); the upper bound is the next major, exclusive. When the first published version is a
+       later one, the lower bound moves to it first, and the test's constant with it.
+       The reference keeps NuGet's default private assets, as every scripts package of the repository
+       does: it states which controllers the scripts work with, and a consumer takes the controller's
+       package itself, whose targets stage the module.
   <ItemGroup>
-    <PackageReference Include="OutWit.Controller.AI.Proof" Version="[1.0.0, 2.0.0)" PrivateAssets="contentfiles;analyzers" />
+    <PackageReference Include="OutWit.Controller.AI.Proof" Version="[1.0.0, 2.0.0)" />
   </ItemGroup>
+  -->
 
   <ItemGroup>
     <None Include="..\OutWit.Controller.AI.Proof\Scripts\*.wit"
