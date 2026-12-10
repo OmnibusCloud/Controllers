@@ -29,6 +29,8 @@ internal static class RenderPreflightEvaluator
         if (options.Samples < 0)
             issues.Add($"RenderOptions.Samples must be >= 0, got {options.Samples}.");
 
+        issues.AddRange(RenderOutputPassPreflight.Evaluate(options));
+
         return new RenderPreflightFramesData
         {
             CanRender = issues.Count == 0,
@@ -93,6 +95,8 @@ internal static class RenderPreflightEvaluator
         if (tileOptions.BlendMode == TileBlendMode.AlphaBlend && !diagnostics.SupportsAlphaBlend)
             issues.Add("Alpha-blend tiled stitching is not supported by the current packaged runtime.");
 
+        issues.AddRange(RenderOutputPassPreflight.Evaluate(options));
+
         return new RenderPreflightStillTiledData
         {
             CanRender = issues.Count == 0,
@@ -125,6 +129,8 @@ internal static class RenderPreflightEvaluator
         // (the frames are not the deliverable here; the encoded video is).
         if (options.Format is not (RenderFormat.PNG or RenderFormat.JPEG))
             issues.Add("Video rendering currently supports PNG and JPEG frame formats only.");
+
+        issues.AddRange(RenderOutputPassPreflight.Evaluate(options));
 
         return new RenderPreflightVideoData
         {

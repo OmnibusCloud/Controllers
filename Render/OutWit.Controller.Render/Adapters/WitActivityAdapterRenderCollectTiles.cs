@@ -200,7 +200,7 @@ internal sealed class WitActivityAdapterRenderCollectTiles : WitActivityAdapterF
 
     private static void ValidateOptions(RenderOptionsData options)
     {
-        if (options.Format == RenderFormat.EXR)
+        if (options.Format is RenderFormat.EXR or RenderFormat.EXRMultiLayer)
             throw new InvalidOperationException("Render.CollectTiles bootstrap implementation currently supports PNG and JPEG only.");
     }
 

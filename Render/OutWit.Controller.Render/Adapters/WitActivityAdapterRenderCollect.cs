@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.Render.Activities;
 using OutWit.Controller.Render.Model;
+using OutWit.Controller.Render.Utils;
 using OutWit.Controller.Render.Variables;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
@@ -14,7 +15,8 @@ namespace OutWit.Controller.Render.Adapters;
 /// Collects render results and assembles the final output.
 /// For frame-based rendering: sorts results by index, returns ordered BlobCollection.
 /// For tile-based (Phase 5): will perform image stitching + optional denoise.
-/// Host-side only. No Blender required for frame collection.
+/// Host-side only. No Blender required for frame collection. A multilayer EXR job's results are held to
+/// their first bytes (<see cref="RenderResultFormatGuard"/>): a node too old to know the format writes PNG.
 /// </summary>
 internal sealed class WitActivityAdapterRenderCollect :
     WitActivityAdapterFunction<WitActivityRenderCollect>
@@ -23,9 +25,11 @@ internal sealed class WitActivityAdapterRenderCollect :
 
     public WitActivityAdapterRenderCollect(
         IWitProcessingManager processingManager,
+        IWitBlobService blobService,
         ILogger logger)
         : base(processingManager, logger)
     {
+        BlobService = blobService;
     }
 
     #endregion
@@ -44,13 +48,13 @@ internal sealed class WitActivityAdapterRenderCollect :
         };
     }
 
-    protected override Task Process(
+    protected override async Task Process(
         WitActivityRenderCollect activity,
         IWitVariablesCollection pool,
         IWitActivityStatus? activityStatus,
         WitProcessingStatus status)
     {
-        if (!OutWit.Controller.Render.Utils.RenderResultFlattener.TryFlatten(pool, activity.Results, out var results) || results == null)
+        if (!RenderResultFlattener.TryFlatten(pool, activity.Results, out var results) || results == null)
             throw new InvalidOperationException("Failed to get RenderResultCollection parameter 'results'");
 
         if (!pool.TryGetValue(activity.Options, out RenderOptionsData? options))
@@ -65,6 +69,9 @@ internal sealed class WitActivityAdapterRenderCollect :
         if (sorted.Count == 0)
             throw new InvalidOperationException("No render results to collect");
 
+        await RenderResultFormatGuard.EnsureAsync(
+            BlobService, sorted.Select(r => r!), options, "Render.Collect", ProcessingManager.CancellationToken(status.JobId));
+
         // For frame-based: return sorted list of image blob IDs
         var blobIds = sorted.Select(r => (Guid?)r!.ImageBlobId).ToList();
 
@@ -72,9 +79,13 @@ internal sealed class WitActivityAdapterRenderCollect :
             sorted.Count, sorted.First()!.Index, sorted.Last()!.Index);
 
         pool.TrySetValue(activity.ReturnReference, blobIds);
-
-        return Task.CompletedTask;
     }
+
+    #endregion
+
+    #region Properties
+
+    private IWitBlobService BlobService { get; }
 
     #endregion
 }

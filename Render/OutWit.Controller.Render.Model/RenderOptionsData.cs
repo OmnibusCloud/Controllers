@@ -1,6 +1,7 @@
 using MemoryPack;
 using OutWit.Cloud.Documents;
 using OutWit.Common.Abstract;
+using OutWit.Common.Values;
 
 namespace OutWit.Controller.Render.Model;
 
@@ -83,6 +84,16 @@ public partial class RenderOptionsData : ModelBase
     [MemoryPackOrder(9)]
     public RenderColorDepth ColorDepth { get; set; } = RenderColorDepth.Default;
 
+    /// <summary>
+    /// Writes Cycles' object index pass (each pixel's <c>pass_index</c> of the object it shows, 0 for
+    /// none) on every view layer of the scene. Cycles only, and only in a multilayer EXR
+    /// (<see cref="RenderFormat.EXRMultiLayer"/>): preflight refuses it otherwise, and the render
+    /// leaves it off for Eevee and Grease Pencil, which write no such pass. Appended last for wire
+    /// back-compat: old callers deserialize to false and render as before.
+    /// </summary>
+    [MemoryPackOrder(10)]
+    public bool PassObjectIndex { get; set; }
+
     #endregion
 
     #region ModelBase
@@ -92,16 +103,17 @@ public partial class RenderOptionsData : ModelBase
         if (modelBase is not RenderOptionsData other)
             return false;
 
-        return Format == other.Format
-               && Engine == other.Engine
-               && Samples == other.Samples
-               && ResolutionX == other.ResolutionX
-               && ResolutionY == other.ResolutionY
-               && Denoise == other.Denoise
-               && BatchSize == other.BatchSize
-               && ColorMode == other.ColorMode
-               && FilmTransparent == other.FilmTransparent
-               && ColorDepth == other.ColorDepth;
+        return Format.Is(other.Format)
+               && Engine.Is(other.Engine)
+               && Samples.Is(other.Samples)
+               && ResolutionX.Is(other.ResolutionX)
+               && ResolutionY.Is(other.ResolutionY)
+               && Denoise.Is(other.Denoise)
+               && BatchSize.Is(other.BatchSize)
+               && ColorMode.Is(other.ColorMode)
+               && FilmTransparent.Is(other.FilmTransparent)
+               && ColorDepth.Is(other.ColorDepth)
+               && PassObjectIndex.Is(other.PassObjectIndex);
     }
 
     public override ModelBase Clone()
@@ -117,7 +129,8 @@ public partial class RenderOptionsData : ModelBase
             BatchSize = BatchSize,
             ColorMode = ColorMode,
             FilmTransparent = FilmTransparent,
-            ColorDepth = ColorDepth
+            ColorDepth = ColorDepth,
+            PassObjectIndex = PassObjectIndex
         };
     }
 

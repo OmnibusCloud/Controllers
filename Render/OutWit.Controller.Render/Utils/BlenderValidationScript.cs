@@ -14,6 +14,13 @@ namespace OutWit.Controller.Render.Utils;
 /// modifiers that the current v1 distributed-render flow cannot transport
 /// portably.
 ///
+/// Every file a message names goes through <c>display_path</c>
+/// (<see cref="RenderNodePaths"/>): relative to the scene (<c>//textures/a.png</c>)
+/// when it lies in the scene's folder, else by its file name alone, never by a
+/// path of the node; <see cref="ParseResult"/> holds every message to the same
+/// rule. After the dependency checks the script takes the scene's inventory
+/// (<see cref="BlenderValidationInventoryScript"/>).
+///
 /// Stateless — extracted from BlenderRunner to keep that orchestrator under
 /// the 600-line readability ceiling. The Blender invocation itself stays on
 /// BlenderRunner (it owns the process and blender-path).
@@ -49,7 +56,9 @@ internal static class BlenderValidationScript
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new List<string>
+        var lines = new List<string>();
+        lines.AddRange(RenderNodePaths.BuildDisplayPathPython());
+        lines.AddRange(new List<string>
         {
             "import bpy, glob, json, os, re",
             "issues = []",
@@ -111,11 +120,11 @@ internal static class BlenderValidationScript
             "        continue",
             "    resolved_library_path = bpy.path.abspath(library_path)",
             "    if not os.path.exists(resolved_library_path):",
-            "        add_unique(issues, f\"Linked library '{library.name}' is missing at '{resolved_library_path}'.\")",
+            "        add_unique(issues, f\"Linked library '{library.name}' is missing at '{display_path(resolved_library_path)}'.\")",
             "    elif normalize_path(resolved_library_path) in supported_attached_linked_library_paths:",
             "        continue",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses linked library '{library.name}' from '{resolved_library_path}'. Ensure that this dependency remains portable for remote rendering.\")",
+            "        add_unique(warnings, f\"Scene uses linked library '{library.name}' from '{display_path(resolved_library_path)}'. Ensure that this dependency remains portable for remote rendering.\")",
             "for image in bpy.data.images:",
             "    source = str(getattr(image, 'source', '') or '')",
             "    if source in {'GENERATED', 'VIEWER', 'RENDER_RESULT'}:",
@@ -131,15 +140,15 @@ internal static class BlenderValidationScript
             "        udim_pattern = resolved_image_path.replace('<UDIM>', '[1-9][0-9][0-9][0-9]')",
             "        udim_matches = sorted(glob.glob(udim_pattern))",
             "        if not udim_matches:",
-            "            add_unique(issues, f\"UDIM image dependency '{image.name}' is missing at '{resolved_image_path}'.\")",
+            "            add_unique(issues, f\"UDIM image dependency '{image.name}' is missing at '{display_path(resolved_image_path)}'.\")",
             "        else:",
-            "            add_unique(warnings, f\"Scene uses external UDIM image set '{image.name}' from '{resolved_image_path}'. Ensure the full tile set is transferred for remote rendering.\")",
+            "            add_unique(warnings, f\"Scene uses external UDIM image set '{image.name}' from '{display_path(resolved_image_path)}'. Ensure the full tile set is transferred for remote rendering.\")",
             "        continue",
             "    if not os.path.exists(resolved_image_path):",
             "        if source == 'SEQUENCE':",
-            "            add_unique(issues, f\"Image sequence dependency '{image.name}' is missing at '{resolved_image_path}'. Ensure the full sequence is available for remote rendering.\")",
+            "            add_unique(issues, f\"Image sequence dependency '{image.name}' is missing at '{display_path(resolved_image_path)}'. Ensure the full sequence is available for remote rendering.\")",
             "        else:",
-            "            add_unique(issues, f\"Image dependency '{image.name}' is missing at '{resolved_image_path}'.\")",
+            "            add_unique(issues, f\"Image dependency '{image.name}' is missing at '{display_path(resolved_image_path)}'.\")",
             "    elif normalize_path(resolved_image_path) in supported_attached_vse_image_frame_paths:",
             "        continue",
             "    elif source == 'SEQUENCE':",
@@ -150,9 +159,9 @@ internal static class BlenderValidationScript
             "            continue",
             "        if normalize_path(os.path.dirname(resolved_image_path)) in supported_attached_image_sequence_directories:",
             "            continue",
-            "        add_unique(warnings, f\"Scene uses external image sequence '{image.name}' from '{resolved_image_path}'. Ensure the full sequence is transferred for remote rendering.\")",
+            "        add_unique(warnings, f\"Scene uses external image sequence '{image.name}' from '{display_path(resolved_image_path)}'. Ensure the full sequence is transferred for remote rendering.\")",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses external image asset '{image.name}' from '{resolved_image_path}'.\")",
+            "        add_unique(warnings, f\"Scene uses external image asset '{image.name}' from '{display_path(resolved_image_path)}'.\")",
             "for scene in bpy.data.scenes:",
             "    editor = getattr(scene, 'sequence_editor', None)",
             "    if editor is None:",
@@ -174,87 +183,87 @@ internal static class BlenderValidationScript
             "                if not os.path.exists(resolved_strip_path):",
             "                    missing_paths.append(resolved_strip_path)",
             "            if missing_paths:",
-            "                add_unique(issues, f\"VSE image strip '{strip_name}' in scene '{scene.name}' is missing media under '{directory}'.\")",
+            "                add_unique(issues, f\"VSE image strip '{strip_name}' in scene '{scene.name}' is missing media under '{display_path(directory)}'.\")",
             "            elif normalize_path(directory) in supported_attached_vse_image_directories:",
             "                continue",
             "            else:",
-            "                add_unique(warnings, f\"Scene '{scene.name}' uses VSE image strip '{strip_name}' from '{directory}'. Ensure these media files are transferred for remote rendering.\")",
+            "                add_unique(warnings, f\"Scene '{scene.name}' uses VSE image strip '{strip_name}' from '{display_path(directory)}'. Ensure these media files are transferred for remote rendering.\")",
             "        elif strip_type == 'MOVIE':",
             "            movie_path = bpy.path.abspath(str(getattr(strip, 'filepath', '') or ''))",
             "            if not movie_path:",
             "                continue",
             "            if not os.path.exists(movie_path):",
-            "                add_unique(issues, f\"VSE movie strip '{strip_name}' in scene '{scene.name}' is missing at '{movie_path}'.\")",
+            "                add_unique(issues, f\"VSE movie strip '{strip_name}' in scene '{scene.name}' is missing at '{display_path(movie_path)}'.\")",
             "            elif normalize_path(movie_path) in supported_attached_vse_movie_paths:",
             "                continue",
             "            else:",
-            "                add_unique(warnings, f\"Scene '{scene.name}' uses VSE movie strip '{strip_name}' from '{movie_path}'. Ensure this media file is transferred for remote rendering.\")",
+            "                add_unique(warnings, f\"Scene '{scene.name}' uses VSE movie strip '{strip_name}' from '{display_path(movie_path)}'. Ensure this media file is transferred for remote rendering.\")",
             "        elif strip_type == 'SOUND':",
             "            sound = getattr(strip, 'sound', None)",
             "            sound_path = bpy.path.abspath(str(getattr(sound, 'filepath', '') or getattr(strip, 'filepath', '') or ''))",
             "            if not sound_path:",
             "                continue",
             "            if not os.path.exists(sound_path):",
-            "                add_unique(issues, f\"VSE sound strip '{strip_name}' in scene '{scene.name}' is missing at '{sound_path}'.\")",
+            "                add_unique(issues, f\"VSE sound strip '{strip_name}' in scene '{scene.name}' is missing at '{display_path(sound_path)}'.\")",
             "            elif normalize_path(sound_path) in supported_attached_vse_sound_paths or normalize_path(sound_path) in supported_attached_sound_paths:",
             "                continue",
             "            else:",
-            "                add_unique(warnings, f\"Scene '{scene.name}' uses VSE sound strip '{strip_name}' from '{sound_path}'. Ensure this media file is transferred for remote rendering.\")",
+            "                add_unique(warnings, f\"Scene '{scene.name}' uses VSE sound strip '{strip_name}' from '{display_path(sound_path)}'. Ensure this media file is transferred for remote rendering.\")",
             "for font in bpy.data.fonts:",
             "    font_path = str(getattr(font, 'filepath', '') or '')",
             "    if not font_path or font_path == '<builtin>':",
             "        continue",
             "    resolved_font_path = bpy.path.abspath(font_path)",
             "    if not os.path.exists(resolved_font_path):",
-            "        add_unique(issues, f\"Font dependency '{font.name}' is missing at '{resolved_font_path}'.\")",
+            "        add_unique(issues, f\"Font dependency '{font.name}' is missing at '{display_path(resolved_font_path)}'.\")",
             "    elif normalize_path(resolved_font_path) in supported_attached_font_paths:",
             "        continue",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses external font '{font.name}' from '{resolved_font_path}'.\")",
+            "        add_unique(warnings, f\"Scene uses external font '{font.name}' from '{display_path(resolved_font_path)}'.\")",
             "for movie_clip in getattr(bpy.data, 'movieclips', []):",
             "    clip_path = str(getattr(movie_clip, 'filepath', '') or '')",
             "    if not clip_path:",
             "        continue",
             "    resolved_clip_path = bpy.path.abspath(clip_path)",
             "    if not os.path.exists(resolved_clip_path):",
-            "        add_unique(issues, f\"Movie clip dependency '{movie_clip.name}' is missing at '{resolved_clip_path}'.\")",
+            "        add_unique(issues, f\"Movie clip dependency '{movie_clip.name}' is missing at '{display_path(resolved_clip_path)}'.\")",
             "    elif normalize_path(resolved_clip_path) in supported_attached_movie_clip_paths:",
             "        continue",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses external movie clip '{movie_clip.name}' from '{resolved_clip_path}'.\")",
+            "        add_unique(warnings, f\"Scene uses external movie clip '{movie_clip.name}' from '{display_path(resolved_clip_path)}'.\")",
             "for sound in getattr(bpy.data, 'sounds', []):",
             "    sound_path = str(getattr(sound, 'filepath', '') or '')",
             "    if not sound_path:",
             "        continue",
             "    resolved_sound_path = bpy.path.abspath(sound_path)",
             "    if not os.path.exists(resolved_sound_path):",
-            "        add_unique(issues, f\"Sound dependency '{sound.name}' is missing at '{resolved_sound_path}'.\")",
+            "        add_unique(issues, f\"Sound dependency '{sound.name}' is missing at '{display_path(resolved_sound_path)}'.\")",
             "    elif normalize_path(resolved_sound_path) in supported_attached_sound_paths:",
             "        continue",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses external sound '{sound.name}' from '{resolved_sound_path}'.\")",
+            "        add_unique(warnings, f\"Scene uses external sound '{sound.name}' from '{display_path(resolved_sound_path)}'.\")",
             "for cache_file in getattr(bpy.data, 'cache_files', []):",
             "    cache_path = str(getattr(cache_file, 'filepath', '') or '')",
             "    if not cache_path:",
             "        continue",
             "    resolved_cache_path = bpy.path.abspath(cache_path)",
             "    if not os.path.exists(resolved_cache_path):",
-            "        add_unique(issues, f\"Cache dependency '{cache_file.name}' is missing at '{resolved_cache_path}'.\")",
+            "        add_unique(issues, f\"Cache dependency '{cache_file.name}' is missing at '{display_path(resolved_cache_path)}'.\")",
             "    elif normalize_path(resolved_cache_path) in supported_attached_cache_paths:",
             "        continue",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses external cache file '{cache_file.name}' from '{resolved_cache_path}'. Ensure this cache remains portable for remote rendering.\")",
+            "        add_unique(warnings, f\"Scene uses external cache file '{cache_file.name}' from '{display_path(resolved_cache_path)}'. Ensure this cache remains portable for remote rendering.\")",
             "for volume in getattr(bpy.data, 'volumes', []):",
             "    volume_path = str(getattr(volume, 'filepath', '') or '')",
             "    if not volume_path:",
             "        continue",
             "    resolved_volume_path = bpy.path.abspath(volume_path)",
             "    if not os.path.exists(resolved_volume_path):",
-            "        add_unique(issues, f\"Volume dependency '{volume.name}' is missing at '{resolved_volume_path}'.\")",
+            "        add_unique(issues, f\"Volume dependency '{volume.name}' is missing at '{display_path(resolved_volume_path)}'.\")",
             "    elif normalize_path(resolved_volume_path) in supported_attached_volume_paths:",
             "        continue",
             "    else:",
-            "        add_unique(warnings, f\"Scene uses external volume '{volume.name}' from '{resolved_volume_path}'.\")",
+            "        add_unique(warnings, f\"Scene uses external volume '{volume.name}' from '{display_path(resolved_volume_path)}'.\")",
             "for obj in bpy.data.objects:",
             "    for mod in getattr(obj, 'modifiers', []):",
             "        if mod.type != 'FLUID':",
@@ -295,7 +304,7 @@ internal static class BlenderValidationScript
             "        if baked and cache_attached and mesh_baked_ok:",
             "            continue",
             "        if cache_directory and not cache_attached:",
-            "            add_unique(issues, f\"Fluid domain '{obj.name}' uses external cache directory '{cache_directory}', which is not portable to remote nodes. Bake it and attach the cache, then re-submit.\")",
+            "            add_unique(issues, f\"Fluid domain '{obj.name}' uses external cache directory '{display_path(cache_directory)}', which is not portable to remote nodes. Bake it and attach the cache, then re-submit.\")",
             "        if not baked:",
             "            add_unique(issues, f\"Fluid domain '{obj.name}' requires baked simulation data before remote rendering.\")",
             "        if bool(getattr(domain, 'use_mesh', False)) and not mesh_baked:",
@@ -362,11 +371,14 @@ internal static class BlenderValidationScript
             "            continue",
             "        if node_group_has_simulation_zone(getattr(mod, 'node_group', None), set()):",
             "            add_unique(issues, f\"Geometry nodes simulation zone on '{obj.name}' is not yet portable to remote rendering in the current v1 flow. Bake it to a cache or Alembic and re-submit.\")",
-            "payload = {'isValid': len(issues) == 0, 'issues': issues, 'warnings': warnings}",
-            $"print('{START_MARKER}')",
-            "print(json.dumps(payload))",
-            $"print('{END_MARKER}')"
-        };
+        });
+        lines.AddRange(BlenderValidationInventoryScript.BuildScript());
+        lines.Add("payload = {'isValid': len(issues) == 0, 'issues': issues, 'warnings': warnings}");
+        lines.Add($"payload.update({BlenderValidationInventoryScript.PAYLOAD_VARIABLE})");
+        lines.Add($"print('{START_MARKER}')");
+        lines.Add("print(json.dumps(payload))");
+        lines.Add($"print('{END_MARKER}')");
+        return lines;
     }
 
     public static RenderValidateBlendData ParseResult(
@@ -382,7 +394,7 @@ internal static class BlenderValidationScript
             return new RenderValidateBlendData
             {
                 IsValid = false,
-                Issues = [$"Blender could not validate '{blendFilePath}': {stderr}"]
+                Issues = [$"Blender could not validate the scene: {RenderNodePaths.Scrub(stderr, blendFilePath)}"]
             };
         }
 
@@ -408,12 +420,15 @@ internal static class BlenderValidationScript
             ? warningsElement.EnumerateArray().Select(me => me.GetString() ?? string.Empty).Where(me => !string.IsNullOrWhiteSpace(me)).ToList()
             : [];
 
-        return new RenderValidateBlendData
+        var result = new RenderValidateBlendData
         {
             IsValid = root.GetProperty("isValid").GetBoolean(),
-            Issues = issues,
-            Warnings = warnings
+            Issues = RenderNodePaths.Scrub(issues, blendFilePath),
+            Warnings = RenderNodePaths.Scrub(warnings, blendFilePath)
         };
+
+        BlenderValidationInventoryScript.ReadInventory(root, result);
+        return result;
     }
 
     private static IReadOnlyList<string> LoadSupportedAttachedPaths(string blendFilePath, string kind)
