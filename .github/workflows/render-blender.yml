@@ -1,0 +1,206 @@
+name: Render Blender check
+run-name: "Render Blender check: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# What the Blender the Render controller pins makes of the multilayer EXR (RenderFormat.EXRMultiLayer),
+# Cycles' object index pass (RenderOptions.PassObjectIndex) and Render.ValidateBlend's scene inventory,
+# held on a fixed rig (Render/OutWit.Controller.Render.Tests/ObjectIndex/make_index_rig.py), so that a
+# change of Render or of the pinned Blender that changes the file is seen before it ships.
+#
+# - index: the pinned Blender (its data asset, held to the project file's SHA-256) renders the rig through
+#   the controller's own command lines and Python (BlenderRunnerObjectIndexTests): a persistent batch of
+#   four frames, a single frame and a 32-bit frame, with the object index on; reads the rig's driven
+#   values as a node evaluates them; and runs Render.ValidateBlend's validation on it. Then
+#   - check_object_index.py reads every file by hand and holds: the file's shape (multipart, a
+#     "<layer>.Object Index" part per rendered view layer with one float32 channel, ZIP, half float by
+#     default), the index digest of every frame against the one held for this operating system (never
+#     across operating systems: Cycles' intersection differs on object boundaries between the
+#     platforms' builds), the driven values, the inventory, and that ValidateBlend names no path of the
+#     runner;
+#   - check_render_metadata.py (the render-metadata workflow's checker) reads the same files byte for
+#     byte: no path, host name, user name or date of the runner in them.
+#
+# Linux on every pull request and push to main; Windows and macOS only by hand (their inputs), the
+# digests being held per operating system. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Also run on Windows
+        type: boolean
+        default: true
+      macos:
+        description: Also run on macOS
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - 'Render/**'
+      - 'Build/**'
+      - 'global.json'
+      - 'nuget.config'
+      - '.github/workflows/render-blender.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Render/**'
+      - 'Build/**'
+      - 'global.json'
+      - 'nuget.config'
+      - '.github/workflows/render-blender.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-blender-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  RENDER_PROJECT: Render/OutWit.Controller.Render/OutWit.Controller.Render.csproj
+  TESTS_PROJECT: Render/OutWit.Controller.Render.Tests/OutWit.Controller.Render.Tests.csproj
+  METADATA: Render/OutWit.Controller.Render.Tests/Metadata
+  OBJECT_INDEX: Render/OutWit.Controller.Render.Tests/ObjectIndex
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          WINDOWS: ${{ github.event_name == 'workflow_dispatch' && inputs.windows }}
+          MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
+        run: |
+          linux='{"os":"ubuntu-24.04","runner":"linux","asset":"blender-linux-x64","folder":"linux-x64"}'
+          windows='{"os":"windows-2022","runner":"windows","asset":"blender-win-x64","folder":"windows-x64"}'
+          macos='{"os":"macos-15","runner":"macos","asset":"blender-osx-arm64","folder":"macos-arm64"}'
+          include="$linux"
+          if [ "$WINDOWS" = "true" ]; then include="$include,$windows"; fi
+          if [ "$MACOS" = "true" ]; then include="$include,$macos"; fi
+          echo "matrix={\"include\":[$include]}" >> "$GITHUB_OUTPUT"
+
+  index:
+    name: index (${{ matrix.runner }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      BLENDER_DIR: '@Prerequisites/blender/${{ matrix.folder }}'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      # The SDK global.json pins, exactly: a module's content digest depends on it.
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The Blender the Render controller pins
+        id: pin
+        run: |
+          read -r sha size url < <(python "$METADATA/fetch_blender.py" pin "$RENDER_PROJECT" "${{ matrix.asset }}")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pinned: $sha $size $url"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: render-metadata-${{ matrix.asset }}-${{ steps.pin.outputs.sha }}
+
+      # Where the controller's tests look for it: @Prerequisites/blender/<platform>/.
+      - name: Fetch and unpack Blender
+        run: |
+          python "$METADATA/fetch_blender.py" fetch "$RENDER_PROJECT" "${{ matrix.asset }}" "$RUNNER_TEMP/blender-asset/blender.zip"
+          mkdir -p "$BLENDER_DIR"
+          case "${{ matrix.runner }}" in
+            windows)
+              7z x -y -bso0 -bsp0 "-o$BLENDER_DIR" "$RUNNER_TEMP/blender-asset/blender.zip" ;;
+            macos)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+              chmod -R u+x "$BLENDER_DIR/Blender.app/Contents/MacOS" ;;
+            *)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+              chmod u+x "$BLENDER_DIR/blender" ;;
+          esac
+          ls "$BLENDER_DIR" | head -20
+
+      - name: Linux libraries for Blender
+        if: matrix.runner == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
+
+      # macOS kills the AspectInjector helper a restore unpacks until it is signed.
+      - name: Sign the AspectInjector helper (macOS)
+        if: matrix.runner == 'macos'
+        run: |
+          dotnet restore "$TESTS_PROJECT"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      # Debug on purpose: the engine fixtures look for the staged modules of a Debug build.
+      - name: Build
+        run: dotnet build "$TESTS_PROJECT" -c Debug
+
+      # On macOS the controller's GPU probe finds the runner's paravirtual Metal device, which Cycles
+      # cannot use: there the rig renders through the controller's CPU command line, the rung its
+      # device fallback ends on. Linux and Windows runners have no GPU: the controller's own path ends
+      # on the CPU there by itself.
+      - name: Render the rig through the controller
+        env:
+          OUTWIT_RENDER_INDEX_OUT: ${{ runner.temp }}/render-index
+          OUTWIT_RENDER_INDEX_CYCLES_CPU: ${{ matrix.runner == 'macos' && '1' || '0' }}
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build \
+            --filter "FullyQualifiedName~BlenderRunnerObjectIndexTests" \
+            --logger "console;verbosity=normal"
+
+      - name: Hold the file's shape, the index digests, the driven values and the inventory
+        if: ${{ !cancelled() }}
+        run: |
+          python "$OBJECT_INDEX/check_object_index.py" \
+            --files "$RUNNER_TEMP/render-index" \
+            --expected "$OBJECT_INDEX/expected.json" \
+            --os "${{ matrix.runner }}" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --report "$RUNNER_TEMP/render-index/index-report.json" \
+            --record "$RUNNER_TEMP/render-index/index-digests.json"
+
+      - name: Read every file byte for byte
+        if: ${{ !cancelled() }}
+        run: |
+          python "$METADATA/check_render_metadata.py" \
+            --files "$RUNNER_TEMP/render-index" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --report "$RUNNER_TEMP/render-index/metadata-report.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: render-index-${{ matrix.runner }}
+          path: ${{ runner.temp }}/render-index
+          retention-days: 7
+          if-no-files-found: warn

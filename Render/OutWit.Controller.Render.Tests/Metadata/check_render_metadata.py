@@ -49,6 +49,9 @@ STAMP_KEYS = {
 
 DATE_ATTRIBUTES = {"capDate", "utcOffset"}
 
+# The file format each RenderFormat of a case writes, where its name differs.
+FILE_FORMATS = {"EXRMultiLayer": "EXR"}
+
 LIMIT_KEY = re.compile(r"^cycles\..*\.(render_time|synchronization_time|total_time)$")
 
 STRUCTURAL_KEYS = {
@@ -373,14 +376,15 @@ def main():
             except Exception as error:  # noqa: BLE001 - an unreadable file is a failed case
                 failures.append(("file", file_name, "%s: %s" % (type(error).__name__, error)))
                 continue
-            if info["format"] != case["format"]:
+            expected_format = FILE_FORMATS.get(case["format"], case["format"])
+            if info["format"] != expected_format:
                 failures.append(("file", file_name, "is %s, the case asked for %s" % (info["format"], case["format"])))
             for check, detail in check_file(info, forbidden, dates):
                 failures.append((check, file_name, detail))
             for key, _ in info["texts"]:
                 if LIMIT_KEY.match(key):
                     limits.add(key)
-            if case["shape"] == "multilayer" and not is_multilayer(info):
+            if (case["shape"] == "multilayer" or case["format"] == "EXRMultiLayer") and not is_multilayer(info):
                 failures.append(("multilayer", file_name, "one part, channels %s" % info.get("channels")))
             if info["format"] == "PNG" and (case.get("pair") or case["name"] in pairs):
                 pixels[case["name"]] = (file_name, info["pixels"]())
