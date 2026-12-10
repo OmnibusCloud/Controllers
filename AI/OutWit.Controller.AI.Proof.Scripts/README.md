@@ -3,9 +3,10 @@
 Content-only NuGet package that ships the bundled `.wit` job scripts of the
 `OutWit.Controller.AI.Proof` controller. There is no managed assembly in this package: the script
 texts and a consumer-side MSBuild `.targets` file that stages them into `$(OutputPath)@Scripts/`,
-the layout the runtime reads at start-up.
+the layout the runtime reads at start-up. It depends on the controller's package, whose own targets stage the
+controller's module into `$(OutputPath)@Controllers/proof.module/` of the same project.
 
-**Status: 0.2.0, not published. The run of `check` and the scripts around it, and the run of `replay` with its preflight.**
+**Status: 1.0.0, the first release, not published. The run of `check` and the scripts around it, and the run of `replay` with its preflight.**
 
 ## Contents
 
@@ -55,7 +56,11 @@ What the documents say and what a lab can rely on is in the controller's
 
 ## Compatibility
 
-The scripts call activities the controller has since 0.2.0. The package will depend on the controller by a
-half-open range, as the repository's decision record on scripts and controller versions has it, from the
-first version of the controller that is published. No version is yet, so the reference stands in the project
-as a comment, and a test of the controller's tests holds it there.
+The scripts call the activities of the controller's first release, 1.0.0. The package depends on the
+controller by a half-open range, as the repository's decision record on scripts and controller versions has it:
+from 1.0.0, the first version a feed has, up to the next major, exclusive. The reference lets the controller's
+build assets through (NuGet keeps a dependency's build assets from a consumer by default), so that a project that
+takes this package alone has the controller's module staged beside the scripts. A test of the controller's tests
+holds the range and the build assets; the build server builds such a project and loads the module it gets. A
+restore of the package finds the controller only where a feed has it: the controller and its model are published
+first.

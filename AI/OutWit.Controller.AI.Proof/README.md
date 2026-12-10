@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 0.2.0, not on nuget.org, off by default.** The controller's manifest says
+**Status: 1.0.0, the first release, not on nuget.org yet, off by default.** The controller's manifest says
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds what a node does for a `check`, as five activities (below): a package of proofs
 checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
@@ -394,7 +394,8 @@ environment, and takes its share of the machine as a checking process does.
 
 ### The challenges
 
-Items are grouped by their challenge's key, not by its text: the model's `ProofKeys.Challenge`
+Items share a challenge by its key, not by its text (the packages of the items do not keep a key's items
+together: they are dealt in the set's order, below): the model's `ProofKeys.Challenge`
 (`ProofChallengeExport.Key`) over the profile's manifest digest, the assembler's version
 (`ProofLangAssembler.VERSION`, of which the text a challenge is elaborated alone in is a part),
 the challenge's text, the item's `open` entries in order, and the challenge's budget (the
@@ -818,6 +819,12 @@ and then the repairs said it could not work on them (another version of the cont
 the machines' codes instead of as a thousand rows without a result; and Grid's own failure, when a fan-out finds
 no machine at all.
 
+Which package a result came back for is the platform's word, not the machine's: Grid 1.4.0 and later says it, and
+the manifest asks for 1.4.0 or later. Results the platform binds to no package (an older Grid) are read and settled
+all the same, but no answer then rests on two machines: no row is `complete` or `verified`, the report's
+`run.binding` is `unbound`, the integrity document raises `not_bound` and `machines_below_two`, and no copy is
+counted as a lie.
+
 What a machine can make the host hold is bounded (`ProofIntakeBounds`): at most one answer more than was asked for
 is read of a package; the rows of a package are at most 256 KiB and 8 KiB an entry; a fan-out keeps at most 1 GiB
 of result blobs, and what is over it is no answer. An export is never read by the host: it is a blob's id, a digest
@@ -862,7 +869,9 @@ generator, drawn when the repairs are in and not before, so that no machine can 
 answers will be looked at again; the report names it, and a reader makes the samples again from it.
 
 An accepted item is confirmed on the export its settled answer gave, against the export of its challenge that two
-of three machines made alike. Without two such, or without an export of its own, its confirmation is
+of three machines made alike. Every acceptance is confirmed in the run's one fan-out of confirmations, also one that
+a re-check found and three more machines settled: the package of the dispute round checks the item, and carries no
+confirmation of its own. Without two such exports of the challenge, or without an export of its own, its confirmation is
 `unavailable`, and so is that of every item whose proof rests on a native evaluation, which the comparator
 does not take: such a row is never `verified`, and the report says it.
 
@@ -960,7 +969,10 @@ activities; the preparation of a profile made of small archives. The activities 
 real plugin loader and a node of its own, with stand-ins for Lean: from items to confirmations, every
 refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
 of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
-cache storage and by one whose engine has not. The scripts run from their files through the same loader
+cache storage and by one whose engine has not. On the build server, on Linux, Windows and macOS, the model, the
+controller and the scripts are packed from the build into a local feed, and a project that takes the scripts package
+alone is built against it: its output holds the six scripts and one module, byte for byte the one the build staged,
+which the same host loads and lists the activities of. The scripts run from their files through the same loader
 with Grid's fan-out, a preparation reaching each of one and of five machines once; and a set goes through the
 host's packages to the machines and back.
 
@@ -1032,7 +1044,12 @@ each `stages` to its certificate, a revision's profile made and settled first, t
 copy of each verification outvoted and counted, a copy short of an answer sent again, copies that crashed alike,
 packages no machine can hold, the kernels and the stages that disagree, the statement check's refusal ending the
 compiled form before any kernel, the unbound path, and the preflight's refusals; every document held to its schema
-and to the validator. With Lean, the workflow `ai-proof-certify.yml` runs `ProofReplay` as it ships on three nodes in
+and to the validator. The same machines answer `ProofReplay` as it ships, run from its file through the engine's
+loader and the real Grid on three in-process machines, the packages and the answers written as they travel: each form
+to its certificate with every package on two machines, a copy of either verification that disagrees sent once more to
+three and settled, a refusal at the profile, at the challenge and at the compiled files with nothing sent after it, an
+export whose caps pass the ceilings, an answer lost in each step, and a cancel in four of them, after which nothing is
+sent and nothing is left on the host's disk. With Lean, the workflow `ai-proof-certify.yml` runs `ProofReplay` as it ships on three nodes in
 one process with the real Grid: a public project in the export form and in the compiled form with each `stages` on
 Linux, Windows and macOS; on Linux another revision, whose profile two nodes make and the host settles first: a small
 project of core Lean built on that revision's Lean is certified, Carleson's export is certified against Carleson's own
