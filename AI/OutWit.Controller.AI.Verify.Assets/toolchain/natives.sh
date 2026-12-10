@@ -49,6 +49,18 @@ osx-arm64|$WASMTIME_NATIVE_OSX_ARM64_URL|$WASMTIME_NATIVE_OSX_ARM64_SHA256|lib/l
 NOTICES="$HERE/../modules/wasmtime-$WASMTIME_NATIVE_VERSION/THIRD-PARTY-NOTICES.txt"
 [ -f "$NOTICES" ] || { echo "no third-party notices at $NOTICES (toolchain/notices writes them)"; exit 1; }
 
+# One member of a zip archive to standard output: unzip where the machine has it, else Python's zipfile (a hosted
+# Windows runner's image of 2026-12-07 has no unzip on the path). The bytes are the member's either way.
+member() {
+  if command -v unzip > /dev/null 2>&1; then
+    unzip -p "$1" "$2"
+  else
+    local py=python3
+    command -v python3 > /dev/null 2>&1 && python3 -c "" > /dev/null 2>&1 || py=python
+    "$py" -I -c "import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))" "$1" "$2"
+  fi
+}
+
 echo "== wasmtime $WASMTIME_NATIVE_VERSION, native libraries"
 while IFS='|' read -r rid url pin inner name; do
   archive="$DOWNLOADS/$(basename "$url")"
@@ -64,8 +76,8 @@ while IFS='|' read -r rid url pin inner name; do
 
   case "$archive" in
     *.zip)
-      unzip -p "$archive" "$top/$inner" > "$dir/$name"
-      unzip -p "$archive" "$top/LICENSE" > "$dir/LICENSE-wasmtime.txt"
+      member "$archive" "$top/$inner" > "$dir/$name"
+      member "$archive" "$top/LICENSE" > "$dir/LICENSE-wasmtime.txt"
       ;;
     *.tar.xz)
       # A relative name: GNU tar on Windows reads "C:" in a path as a remote host.
