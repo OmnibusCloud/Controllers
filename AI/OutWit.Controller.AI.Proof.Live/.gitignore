@@ -1,0 +1,4 @@
+# What runs write: the documents of a run, a replay or a fetch, and a saved preflight
+proof-run-*/
+proof-replay-*/
+proof-fetch-*/

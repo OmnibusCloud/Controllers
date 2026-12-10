@@ -140,6 +140,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          dotnet restore AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj
           for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
             chmod +x "$helper"
             codesign --force -s - "$helper"
@@ -259,6 +260,20 @@ jobs:
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
+
+      # The live client, proof-live (AI/OutWit.Controller.AI.Proof.Live): its own tests, which need no
+      # server: the command line, the rule of what no line and no document may name, the schema check
+      # against the controller's schemas, the documents of two real runs held to the controller's
+      # validator, a kit's expectations, and the verbs against a server in memory. Their project lives
+      # in the tool's folder.
+      - name: The tests of proof-live
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj -c Release
+          dotnet test AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee proof-live-tests.log
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' proof-live-tests.log | tail -1)"
+          [ "${passed:-0}" -gt 0 ] || { echo "::error::the tests of proof-live ran no test"; exit 1; }
 
   # What a run costs the server. Ten thousand items through the script, the engine and Grid, all seven
   # fan-outs with something to send, on machines whose programs are stand-ins; and the largest set there
