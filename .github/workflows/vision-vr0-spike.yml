@@ -1,0 +1,253 @@
+name: Vision VR-0 spike
+run-name: "Vision VR-0 spike: ${{ github.event_name }} ${{ github.sha }}"
+
+# The gate before Render's extensions for Vision (AI/OutWit.Controller.AI.Vision.Spike/vr0):
+#
+# - the PNG question: can the Blender the Render controller pins write an 8-bit PNG of the beauty pass
+#   beside the multilayer EXR, in the same process and from the same render; how close are its pixels to
+#   the EXR's Combined under the view transform; what it carries; and the .NET fallback (the EXR's
+#   Combined to sRGB in .NET) against Blender's own PNG; times and sizes at 1024x1024;
+# - TinyEXR.NET on hostile EXR files, each read in a child process under a heap ceiling and a timeout;
+# - a COCO RLE encoder in C# held to pycocotools, byte for byte, on real and synthetic masks;
+# - the template of the GPU-against-CPU job for the test fleet, checked here on the CPU, and its CPU
+#   reference frames.
+#
+# It runs on the hosted runners only: nothing here runs Blender anywhere else. Linux and Windows after a
+# push to the spike branch; macOS too when started by hand. It publishes nothing: no package, no
+# release, no tag. It is not a required check.
+
+on:
+  push:
+    branches: [spike/vision-vr0]
+    paths:
+      - 'AI/OutWit.Controller.AI.Vision.Spike/**'
+      - '.github/workflows/vision-vr0-spike.yml'
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run on macOS
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vision-vr0-spike-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SPIKE: AI/OutWit.Controller.AI.Vision.Spike
+  RENDER_PROJECT: Render/OutWit.Controller.Render/OutWit.Controller.Render.csproj
+  PYTHON_PACKAGES: numpy==2.5.5 OpenEXR==3.5.5 opencolorio==2.5.2 pillow==11.3.0 pycocotools==2.0.11
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
+        run: |
+          linux='{"os":"ubuntu-24.04","runner":"linux","asset":"blender-linux-x64","rid":"linux-x64"}'
+          windows='{"os":"windows-2022","runner":"windows","asset":"blender-win-x64","rid":"win-x64"}'
+          macos='{"os":"macos-15","runner":"macos","asset":"blender-osx-arm64","rid":"osx-arm64"}'
+          if [ "$MACOS" = "true" ]; then
+            echo "matrix={\"include\":[$linux,$windows,$macos]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[$linux,$windows]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  vr0:
+    name: vr0 (${{ matrix.runner }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Publish the probe
+        run: |
+          echo "OUT=$RUNNER_TEMP/vr0-out" >> "$GITHUB_ENV"
+          dotnet publish "$SPIKE/vr0/VisionProbe/VisionProbe.csproj" -c Release -r "${{ matrix.rid }}" --self-contained false -o "$RUNNER_TEMP/probe" -nologo
+          echo "PROBE=$RUNNER_TEMP/probe/VisionProbe.dll" >> "$GITHUB_ENV"
+
+      - name: Python packages for the analysis
+        run: python -m pip install --disable-pip-version-check -q $PYTHON_PACKAGES
+
+      - name: The Blender the Render controller pins
+        id: pin
+        run: |
+          read -r sha size url < <(python "$SPIKE/passes/blender_asset.py" pin "$RENDER_PROJECT" "${{ matrix.asset }}")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pinned: $sha $size $url"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: vision-spike-${{ matrix.asset }}-${{ steps.pin.outputs.sha }}
+
+      - name: Fetch and unpack Blender
+        id: blender
+        run: |
+          python "$SPIKE/passes/blender_asset.py" fetch "$RENDER_PROJECT" "${{ matrix.asset }}" "$RUNNER_TEMP/blender-asset/blender.zip"
+          mkdir -p "$RUNNER_TEMP/blender"
+          case "${{ matrix.runner }}" in
+            windows)
+              7z x -y -bso0 -bsp0 "-o$RUNNER_TEMP/blender" "$RUNNER_TEMP/blender-asset/blender.zip"
+              exe="$RUNNER_TEMP/blender/blender.exe" ;;
+            macos)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$RUNNER_TEMP/blender"
+              chmod -R u+x "$RUNNER_TEMP/blender/Blender.app/Contents/MacOS"
+              exe="$RUNNER_TEMP/blender/Blender.app/Contents/MacOS/Blender" ;;
+            *)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$RUNNER_TEMP/blender"
+              chmod u+x "$RUNNER_TEMP/blender/blender"
+              exe="$RUNNER_TEMP/blender/blender" ;;
+          esac
+          echo "exe=$exe" >> "$GITHUB_OUTPUT"
+
+      - name: Linux libraries for Blender
+        if: matrix.runner == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
+
+      - name: Render (the PNG ways, the RLE frames, the GPU template, the hostile seed)
+        id: render
+        env:
+          BLENDER: ${{ steps.blender.outputs.exe }}
+        run: |
+          args=(--blender "$BLENDER" --out "$OUT" --runner "${{ matrix.runner }}")
+          if [ "${{ matrix.runner }}" = "linux" ]; then args+=(--reference); fi
+          python "$SPIKE/vr0/run_vr0.py" "${args[@]}"
+          python -c "import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({k: (v['exit'], v['ok'], v['png_ok']) for k, v in r['runs'].items()}, indent=1)); print(r.get('q1_method'))" "$OUT/results.json"
+
+      - name: The .NET fallback on the Standard frames
+        if: ${{ !cancelled() && steps.render.outcome == 'success' }}
+        run: dotnet "$PROBE" png --in "$OUT/q1/png_std_d0/exr" --out "$OUT/net/png" --report "$OUT/net-png.json" --repeat 5
+
+      - name: The PNGs against the EXR and each other
+        if: ${{ !cancelled() && steps.render.outcome == 'success' }}
+        run: python "$SPIKE/vr0/png_compare.py" --out "$OUT" --net "$OUT/net/png"
+
+      - name: RLE against pycocotools
+        if: ${{ !cancelled() && steps.render.outcome == 'success' }}
+        run: |
+          exr=(--exr "rle256=$OUT/rle/rle256/exr" --exr "v0=$OUT/rle/v0/exr" --exr "q1=$OUT/q1/exr/exr")
+          python "$SPIKE/vr0/rle_masks.py" "${exr[@]}" --synthetic "$OUT/synthetic" --expected "$OUT/rle-expected.jsonl"
+          dotnet "$PROBE" rle "${exr[@]}" --synthetic "$OUT/synthetic" --out "$OUT/rle-net.jsonl" --report "$OUT/rle-net-report.json"
+          python "$SPIKE/vr0/rle_compare.py" --expected "$OUT/rle-expected.jsonl" --actual "$OUT/rle-net.jsonl" --out "$OUT/rle-compare.json"
+
+      - name: The index at other sample counts, and the GPU template's frames
+        if: ${{ !cancelled() && steps.render.outcome == 'success' }}
+        run: |
+          status=0
+          python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/rle/rle256_s1/exr" --frames 1-4 --out "$OUT/samples1-check.json" || status=1
+          python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/rle/rle256_s16/exr" --frames 1-4 --out "$OUT/samples16-check.json" || status=1
+          python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/gpu/gpu_check/exr" --frames 1-4 --out "$OUT/gpu-check.json" || status=1
+          exit $status
+
+      - name: TinyEXR.NET on hostile files
+        if: ${{ !cancelled() && steps.render.outcome == 'success' }}
+        run: |
+          python "$SPIKE/vr0/hostile_make.py" --seed "$OUT/hostile-seed/seed/exr/f_0001.exr" --large "$OUT/q1/exr/exr/f_0001.exr" --out "$OUT/hostile"
+          dotnet "$PROBE" hostile --in "$OUT/hostile" --out "$OUT/hostile.json" --timeout-ms 20000 --heap-limit-mb 4096
+
+      - name: Collect the report
+        if: ${{ !cancelled() }}
+        run: |
+          report="$RUNNER_TEMP/vr0-report-${{ matrix.runner }}"
+          mkdir -p "$report/images"
+          cd "$OUT"
+          for f in results.json rig.json png.json net-png.json rle-expected.jsonl rle-expected.counts.json rle-net.jsonl \
+                   rle-net-report.json rle-compare.json samples1-check.json samples16-check.json gpu-check.json hostile.json \
+                   hostile/cases.json gpu/template.json; do
+            if [ -f "$f" ]; then cp "$f" "$report/$(echo "$f" | tr '/' '-')"; fi
+          done
+          cp -R logs "$report/" 2>/dev/null || true
+          for run in q1/*/; do
+            name=$(basename "$run")
+            if [ -f "$run/configure.json" ]; then cp "$run/configure.json" "$report/configure-$name.json"; fi
+            first=$(find "$run/png" -name '*.png' 2>/dev/null | sort | head -1)
+            if [ -n "$first" ]; then cp "$first" "$report/images/$name-$(basename "$first")"; fi
+          done
+          if [ -f net/png/f_0001.png ]; then cp net/png/f_0001.png "$report/images/net-f_0001.png"; fi
+          if [ -f q1/exr/exr/f_0001.exr ]; then cp q1/exr/exr/f_0001.exr "$report/images/exr-f_0001.exr"; fi
+          if [ -f hostile-seed/seed/exr/f_0001.exr ]; then cp hostile-seed/seed/exr/f_0001.exr "$report/images/seed-f_0001.exr"; fi
+          ls -la "$report"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: vr0-report-${{ matrix.runner }}
+          path: ${{ runner.temp }}/vr0-report-${{ matrix.runner }}
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Collect the GPU job's template and CPU reference
+        if: ${{ !cancelled() && matrix.runner == 'linux' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/vr0-gpu-reference/frames"
+          cp "$OUT/gpu/vision-vr0-gpu-template.blend" "$OUT/gpu/template.json" "$RUNNER_TEMP/vr0-gpu-reference/" 2>/dev/null || true
+          cp "$OUT"/gpu/gpu_reference/exr/f_*.exr "$RUNNER_TEMP/vr0-gpu-reference/frames/" 2>/dev/null || true
+          cp "$SPIKE/vr0/gpu_check.py" "$SPIKE/passes/exrfile.py" "$RUNNER_TEMP/vr0-gpu-reference/"
+          ls "$RUNNER_TEMP/vr0-gpu-reference/frames" | wc -l
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.runner == 'linux' }}
+        with:
+          name: vr0-gpu-reference
+          path: ${{ runner.temp }}/vr0-gpu-reference
+          retention-days: 30
+          if-no-files-found: warn
+
+  summary:
+    needs: vr0
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: vr0-report-*
+          path: results
+
+      - name: Summary
+        run: |
+          mkdir -p "$RUNNER_TEMP/summary"
+          python3 "$SPIKE/vr0/vr0_summary.py" results "$RUNNER_TEMP/summary/summary.md"
+          cat "$RUNNER_TEMP/summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vr0-summary
+          path: ${{ runner.temp }}/summary
+          retention-days: 30

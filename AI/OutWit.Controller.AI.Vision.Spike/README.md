@@ -40,3 +40,28 @@ Reading the channels of those files in .NET, on Linux, Windows and macOS.
   built on each runner with CMake from sources held to their SHA-256.
 - Each reader is held to the values the reference OpenEXR library reads from the same
   file (Combined RGBA and the object index), and timed on the 1024x1024 frames.
+
+## vr0/
+
+The gate before the Render extensions Vision needs: the answers the specification still lacked,
+with numbers, from GitHub's hosted runners (workflow `.github/workflows/vision-vr0-spike.yml`).
+
+- `blender/make_rig.py`: a rig of 22 labelled objects (pass indexes 1..22) moved frame by frame by
+  simple-expression drivers of the frame and a seed: objects that leave the frame, tori seen from
+  above (holes), a fence of posts (one object in several pieces), a pole in front of the others, a
+  bright emitter. The view transform is the factory scene's.
+- `blender/configure_vr0.py`: what R-1/R-2 would set (multilayer EXR, half, ZIP, object index,
+  the denoiser set explicitly), stamps off first (`blender/stamps_off.py`), and a second output, an
+  8-bit RGB PNG, in the same Blender process: a compositor File Output node, a render-write handler,
+  or (`blender/png_after.py`) each written EXR loaded and saved after the frame range.
+- `run_vr0.py` runs it all through the controller's persistent-batch command line; `png_compare.py`
+  holds the PNGs to the EXR's Combined under the view transform (OpenColorIO with Blender's config)
+  and to the .NET fallback.
+- `VisionProbe/`: the .NET side. `png`: an EXR's Combined to an 8-bit sRGB PNG (the fallback);
+  `rle`: COCO's compressed RLE from an object index image, held to pycocotools by `rle_masks.py`
+  and `rle_compare.py`; `hostile`: TinyEXR.NET on the files `hostile_make.py` writes, each read in a
+  child process under a heap ceiling and a timeout, with the reader's default limits, with limits set
+  from the task, and behind the checks R-4 would make first (`Hostile/ExrPreflight.cs`).
+- `blender/make_gpu_template.py` and `gpu_check.py`: a template whose rendered frame is the object
+  index itself (the pass sent to the output by the compositor), so that an unmodified Render job can
+  bring the index back from GPU machines; checked here on the CPU, with CPU reference frames.

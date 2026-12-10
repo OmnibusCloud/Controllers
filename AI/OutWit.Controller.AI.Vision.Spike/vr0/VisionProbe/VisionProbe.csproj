@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The .NET side of the Vision VR-0 gate: the PNG fallback (an EXR's Combined to an 8-bit sRGB
+       PNG), the COCO RLE encoder held to pycocotools, and TinyEXR.NET on hostile files. A console
+       program run on CI only; not part of the solution, never packed. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <RootNamespace>OutWit.Controller.AI.Vision.Spike</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TinyEXR.NET" Version="1.3.0" />
+  </ItemGroup>
+
+</Project>
