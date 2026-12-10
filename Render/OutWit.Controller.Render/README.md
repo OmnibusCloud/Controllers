@@ -397,14 +397,15 @@ A rendered file says nothing about the node that rendered it. Blender writes met
 
 What a rendered file still carries:
 
-- **PNG**: no text and no time chunk; pixels only.
-- **EXR**: the attributes OpenEXR needs (channels, compression, windows), `Software` (the Blender version) and, in a multilayer file, the names of its layers and passes; from Cycles also `cycles.<view layer>.samples`.
+- **PNG**: the pixels; from Eevee and Grease Pencil nothing else, from Cycles the text chunks below.
+- **EXR**: the attributes OpenEXR needs (channels, compression, windows, density, colour space), `Software` (the Blender version, e.g. `Blender 5.1.0`), and from Cycles the attributes below.
+- **From Cycles, in both**: `cycles.<view layer>.samples` and the timings `cycles.<view layer>.render_time`, `synchronization_time` and `total_time`.
 
-No file carries a path of the node, its machine name, its user's name or a date.
+No file carries a path of the node, its machine name, its user's name or a date, and no text is burnt into the pixels.
 
-**Limit:** Cycles writes its own timings into every EXR it renders, whatever the scene's settings: `cycles.<view layer>.render_time`, `synchronization_time` and `total_time`. They tell how fast the node rendered the frame, so files rendered by different nodes can tell those nodes apart by speed. Render PNG, or keep EXR files of one job away from readers who should not compare render speeds, when that matters.
+**Limit:** Cycles writes its timings into every file it renders, whatever the scene's settings, and Blender gives no setting to keep them out. They tell how long the node took for the frame, so a reader who compares files of one job can tell nodes of different speed apart, though not which machines they are. Eevee and Grease Pencil files carry no timing.
 
-The `render-metadata` workflow holds this on every change: with the pinned Blender it renders a scene whose every metadata field is on through the controller's own command lines (Cycles and Eevee; PNG, EXR and multilayer EXR; single frames, a tile and persistent batches) and reads every file byte for byte.
+The `render-metadata` workflow holds this on every change: with the pinned Blender it renders a scene whose every metadata field is on through the controller's own command lines (Cycles, Eevee and Grease Pencil; PNG, EXR and a multilayer EXR; single frames, a tile and persistent batches) and reads every file byte for byte.
 
 ## Dependencies
 

@@ -84,9 +84,14 @@ jobs:
       - name: Build
         run: dotnet build "$TESTS_PROJECT" -c Debug
 
-      # No Blender here: the tests that need one are ignored, the metadata cases among them.
+      # No Blender here: the tests that need one are ignored, the metadata cases among them. Left
+      # out: the tests that need what a bare runner lacks and fail instead of being ignored: ffmpeg
+      # in the module (EncodeVideo, CollectTiles), the Render.Dcc module (its scripts' DccScene) and
+      # the video benchmark scene.
       - name: Test
-        run: dotnet test "$TESTS_PROJECT" -c Debug --no-build --logger "console;verbosity=normal"
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build --logger "console;verbosity=normal" \
+            --filter "FullyQualifiedName!~RenderEncodeVideoTests&FullyQualifiedName!~RenderTiledTests.CollectTiles&FullyQualifiedName!~RenderDccScene&Name!=RenderPreflightVideoBenchmarkReturnsUnavailableResultWhenVideoBenchmarkAssetsAreMissingTest"
 
   plan:
     runs-on: ubuntu-24.04

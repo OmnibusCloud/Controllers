@@ -21,7 +21,8 @@ file). No image library is used, so no field can be skipped. The checks, by name
     file         a planned case has no file, or a file is not the format its case asked for
 
 Cycles' own per-layer timings (cycles.<layer>.render_time, synchronization_time, total_time) are
-reported as the known limit, not failed: Cycles writes them into an EXR whatever the settings.
+reported as the known limit, not failed: Cycles writes them into every file (a PNG text chunk, an
+EXR attribute) whatever the settings.
 Exit code 0 when every check passes, 1 otherwise.
 """
 
