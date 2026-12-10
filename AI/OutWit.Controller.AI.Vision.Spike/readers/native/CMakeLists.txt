@@ -6,6 +6,8 @@ project(vxexr C CXX)
 if(NOT TINYEXR_DIR)
   message(FATAL_ERROR "Set TINYEXR_DIR to the fetched tinyexr sources.")
 endif()
+# A Windows path from the runner (D:\a\_temp) would be read as escapes.
+file(TO_CMAKE_PATH "${TINYEXR_DIR}" TINYEXR_DIR)
 
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -37,8 +37,10 @@ def frame_files(runner, engine, run):
         return {}
     files = {}
     for relative in run_entry["files"]:
-        frame = int(os.path.basename(relative)[2:6])
-        files[frame] = os.path.join(runner["folder"], engine, relative)
+        # A path written on Windows uses backslashes; the comparison may run anywhere.
+        parts = relative.replace("\\", "/").split("/")
+        frame = int(parts[-1][2:6])
+        files[frame] = os.path.join(runner["folder"], engine, *parts)
     return files
 
 

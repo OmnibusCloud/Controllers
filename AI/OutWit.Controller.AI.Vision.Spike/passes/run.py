@@ -87,7 +87,7 @@ def render(blender, scene, folder, engine, first, last, logs, name, mode, extra=
         "mode": mode,
         "exit": code,
         "wall_seconds": seconds,
-        "files": [os.path.relpath(path, os.path.dirname(folder)) for path in files],
+        "files": [os.path.relpath(path, os.path.dirname(folder)).replace(os.sep, "/") for path in files],
         "ok": code == 0 and len(files) == last - first + 1 and all(path.endswith(".exr") for path in files),
         "configure": configured,
         "log_tail": None if code == 0 else tail(output),
