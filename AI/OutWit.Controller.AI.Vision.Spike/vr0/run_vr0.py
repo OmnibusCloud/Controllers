@@ -31,7 +31,8 @@ PASSES = os.path.join(os.path.dirname(HERE), "passes")
 Q1_FRAMES = (1, 4)
 Q1_SIZE = 1024
 Q1_SAMPLES = 16
-RLE_FRAMES = (1, 48)
+RLE_FRAMES = (1, 96)
+X512_FRAMES = (1, 24)
 RLE_SIZE = 256
 RLE_SAMPLES = 4
 GPU_JOB_FRAMES = (1, 128)
@@ -80,7 +81,7 @@ def render(blender, logs, root, name, blend, fmt, frames, opts, stamps=True, aft
     if after:
         args += ["--python", os.path.join(SCRIPTS, "png_after.py")]
     args += ["--"] + ["%s=%s" % item for item in sorted(opts.items())] + [
-        "pngdir=" + png, "exrdir=" + exr, "report=" + report]
+        "pngdir=" + png, "exrdir=" + exr, "report=" + report, "first=%d" % frames[0], "last=%d" % frames[1]]
     code, seconds, output = run_blender(blender, args, os.path.join(logs, name + ".log"), timeout)
     configured = None
     if os.path.exists(report):
@@ -124,6 +125,15 @@ def main():
     os.makedirs(logs, exist_ok=True)
     results = {"runner": args.runner, "platform": platform.platform(), "machine": platform.machine(),
                "cpu_count": os.cpu_count(), "runs": {}}
+    try:
+        import cpuinfo  # noqa: PLC0415
+
+        info = cpuinfo.get_cpu_info()
+        flags = set(info.get("flags", []))
+        results["cpu"] = {"brand": info.get("brand_raw"), "arch": info.get("arch"),
+                          "simd": sorted(f for f in flags if f.startswith(("avx", "sse4", "fma", "neon", "asimd")))}
+    except Exception as error:  # noqa: BLE001
+        results["cpu"] = {"error": str(error)}
 
     _, _, output = run_blender(args.blender, ["-b", "--version"], os.path.join(logs, "version.log"), timeout=300)
     results["blender_version"] = [line for line in output.splitlines() if line.strip()][:2]
@@ -165,7 +175,7 @@ def main():
 
     # 2. The PNG question. First what each way gives with the scene as it is (its view transform,
     # Blender's default dither); then the variants with the way that worked.
-    q1_run("exr", {"png": "none"})
+    q1_run("exr", {"png": "none", "transforms": "1"})
     q1_run("fo", {"png": "fo"})
     q1_run("fogo", {"png": "fogo"})
     q1_run("handler", {"png": "handler"}, timeout=600)
@@ -178,6 +188,8 @@ def main():
     q1_run("png_std", {"png": best, "view": "Standard"})
     q1_run("png_std_f32_d0", {"png": best, "view": "Standard", "dither": "0", "depth": "32"})
     q1_run("png_stamps_scene", {"png": best}, stamps=False)
+    q1_run("after_d0", {"png": "after", "dither": "0"}, after=True)
+    q1_run("after_std_d0", {"png": "after", "view": "Standard", "dither": "0"}, after=True)
     q1_run("exr_again", {"png": "none"})
     q1_run("png_again", {"png": best})
 
@@ -185,7 +197,9 @@ def main():
     rle = os.path.join(out, "rle")
     rle_opts = {"samples": str(RLE_SAMPLES), "size": str(RLE_SIZE), "depth": "16", "codec": "ZIP",
                 "denoise": "0", "png": "none"}
-    runs["rle256"] = render(args.blender, logs, rle, "rle256", rig, exr_ml, RLE_FRAMES, rle_opts)
+    runs["rle256"] = render(args.blender, logs, rle, "rle256", rig, exr_ml, RLE_FRAMES, dict(rle_opts, transforms="1"))
+    write(out, results)
+    runs["x512"] = render(args.blender, logs, rle, "x512", rig, exr_ml, X512_FRAMES, dict(rle_opts, size="512", transforms="1"))
     write(out, results)
     for samples in ("1", "16"):
         opts = dict(rle_opts, samples=samples)

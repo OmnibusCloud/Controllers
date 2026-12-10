@@ -43,7 +43,9 @@ def main():
         gpu = load(os.path.join(folder, "gpu-check.json")) or {}
 
         lines += ["## %s" % runner, "", "- Blender: %s" % " / ".join(results.get("blender_version", [])[:1]),
-                  "- PNG method used for the variants: %s" % results.get("q1_method"), ""]
+                  "- CPU: %s" % json.dumps(results.get("cpu")),
+                  "- PNG method used for the variants: %s" % results.get("q1_method"),
+                  "- Combined of frame 1, run by run: %s" % json.dumps(png.get("combined_frame1")), ""]
         lines += ["| run | exit | PNGs | PNG size | EXR size | EXR parts | s/frame | errors |", "|---|---|---|---|---|---|---|---|"]
         for name, item in (png.get("runs") or {}).items():
             lines.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (

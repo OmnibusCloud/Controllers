@@ -202,7 +202,7 @@ def main():
     write_synthetic(args.synthetic, cases)
 
     counts = {"real_frames": 0, "real_masks": 0, "synthetic_masks": 0, "synthetic_index_masks": 0}
-    with open(args.expected, "w", encoding="utf-8") as out:
+    with open(args.expected, "w", encoding="utf-8", newline="\n") as out:
         for spec in args.exr:
             name, folder = spec.split("=", 1)
             for path in sorted(glob.glob(os.path.join(folder, "f_*.exr"))):

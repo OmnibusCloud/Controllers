@@ -43,7 +43,7 @@ defaults:
 env:
   SPIKE: AI/OutWit.Controller.AI.Vision.Spike
   RENDER_PROJECT: Render/OutWit.Controller.Render/OutWit.Controller.Render.csproj
-  PYTHON_PACKAGES: numpy==2.5.5 OpenEXR==3.5.5 opencolorio==2.5.2 pillow==11.3.0 pycocotools==2.0.11
+  PYTHON_PACKAGES: numpy==2.5.5 OpenEXR==3.5.5 opencolorio==2.5.2 pillow==11.3.0 pycocotools==2.0.11 py-cpuinfo==9.0.0
 
 jobs:
   plan:
@@ -146,6 +146,12 @@ jobs:
           python "$SPIKE/vr0/run_vr0.py" "${args[@]}"
           python -c "import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({k: (v['exit'], v['ok'], v['png_ok']) for k, v in r['runs'].items()}, indent=1)); print(r.get('q1_method'))" "$OUT/results.json"
 
+      - name: The object index of every frame, for the comparison between runners
+        if: ${{ !cancelled() && steps.render.outcome == 'success' }}
+        run: |
+          python "$SPIKE/vr0/index_export.py" --exr "rle256=$OUT/rle/rle256/exr" --exr "x512=$OUT/rle/x512/exr" \
+            --exr "v0=$OUT/rle/v0/exr" --exr "q1=$OUT/q1/exr/exr" --out "$OUT/index.npz"
+
       - name: The .NET fallback on the Standard frames
         if: ${{ !cancelled() && steps.render.outcome == 'success' }}
         run: dotnet "$PROBE" png --in "$OUT/q1/png_std_d0/exr" --out "$OUT/net/png" --report "$OUT/net-png.json" --repeat 5
@@ -157,7 +163,7 @@ jobs:
       - name: RLE against pycocotools
         if: ${{ !cancelled() && steps.render.outcome == 'success' }}
         run: |
-          exr=(--exr "rle256=$OUT/rle/rle256/exr" --exr "v0=$OUT/rle/v0/exr" --exr "q1=$OUT/q1/exr/exr")
+          exr=(--exr "rle256=$OUT/rle/rle256/exr" --exr "x512=$OUT/rle/x512/exr" --exr "v0=$OUT/rle/v0/exr" --exr "q1=$OUT/q1/exr/exr")
           python "$SPIKE/vr0/rle_masks.py" "${exr[@]}" --synthetic "$OUT/synthetic" --expected "$OUT/rle-expected.jsonl"
           dotnet "$PROBE" rle "${exr[@]}" --synthetic "$OUT/synthetic" --out "$OUT/rle-net.jsonl" --report "$OUT/rle-net-report.json"
           python "$SPIKE/vr0/rle_compare.py" --expected "$OUT/rle-expected.jsonl" --actual "$OUT/rle-net.jsonl" --out "$OUT/rle-compare.json"
@@ -185,7 +191,7 @@ jobs:
           cd "$OUT"
           for f in results.json rig.json png.json net-png.json rle-expected.jsonl rle-expected.counts.json rle-net.jsonl \
                    rle-net-report.json rle-compare.json samples1-check.json samples16-check.json gpu-check.json hostile.json \
-                   hostile/cases.json gpu/template.json; do
+                   hostile/cases.json gpu/template.json index.npz; do
             if [ -f "$f" ]; then cp "$f" "$report/$(echo "$f" | tr '/' '-')"; fi
           done
           cp -R logs "$report/" 2>/dev/null || true
@@ -194,6 +200,10 @@ jobs:
             if [ -f "$run/configure.json" ]; then cp "$run/configure.json" "$report/configure-$name.json"; fi
             first=$(find "$run/png" -name '*.png' 2>/dev/null | sort | head -1)
             if [ -n "$first" ]; then cp "$first" "$report/images/$name-$(basename "$first")"; fi
+          done
+          for run in rle/*/; do
+            name=$(basename "$run")
+            if [ -f "$run/configure.json" ]; then cp "$run/configure.json" "$report/configure-rle-$name.json"; fi
           done
           if [ -f net/png/f_0001.png ]; then cp net/png/f_0001.png "$report/images/net-f_0001.png"; fi
           if [ -f q1/exr/exr/f_0001.exr ]; then cp q1/exr/exr/f_0001.exr "$report/images/exr-f_0001.exr"; fi
@@ -243,7 +253,9 @@ jobs:
       - name: Summary
         run: |
           mkdir -p "$RUNNER_TEMP/summary"
+          python3 -m pip install --disable-pip-version-check -q numpy==2.5.5
           python3 "$SPIKE/vr0/vr0_summary.py" results "$RUNNER_TEMP/summary/summary.md"
+          python3 "$SPIKE/vr0/cross_os.py" results "$RUNNER_TEMP/summary/cross-os.json" "$RUNNER_TEMP/summary/summary.md" || true
           cat "$RUNNER_TEMP/summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

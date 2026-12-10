@@ -64,6 +64,23 @@ def line_bytes(channels, width):
     return sum(SIZES.get(ptype, 4) for _, ptype, _, _ in channels) * width
 
 
+def zip_block(raw):
+    """OpenEXR's ZIP: the bytes split into even and odd halves, a delta predictor, zlib; raw if no smaller."""
+    half = (len(raw) + 1) // 2
+    split = bytearray(len(raw))
+    split[:half] = raw[0::2]
+    split[half:] = raw[1::2]
+    predicted = bytearray(split)
+    for i in range(1, len(split)):
+        predicted[i] = (split[i] - split[i - 1] + 128) & 0xFF
+    packed = zlib.compress(bytes(predicted), 6)
+    return packed if len(packed) < len(raw) else bytes(raw)
+
+
+def pattern(size, salt):
+    return bytes(((i * 7 + salt) % 13) * 9 for i in range(size))
+
+
 def single_part(channels, window, display=None, compression=0, offsets="valid", chunks=None, extra=(),
                 version=2, table_entries=None):
     """A scanline file. offsets: "valid" (one chunk per line block), "same" (every entry -> the first chunk),
@@ -82,6 +99,12 @@ def single_part(channels, window, display=None, compression=0, offsets="valid", 
     if chunks is None:
         if offsets == "same":
             chunks = [struct.pack("<ii", window[1], len(payload)) + payload]
+        elif compression == 3:
+            chunks = []
+            for i in range(count):
+                rows = min(lines, height - i * lines)
+                block = zip_block(pattern(line_bytes(channels, width) * rows, i))
+                chunks.append(struct.pack("<ii", window[1] + i * lines, len(block)) + block)
         else:
             chunks = [struct.pack("<ii", window[1] + i * lines, len(payload)) + payload for i in range(count)]
     entries = []
@@ -94,15 +117,17 @@ def single_part(channels, window, display=None, compression=0, offsets="valid", 
     return head + b"".join(struct.pack("<Q", e) for e in entries) + b"".join(chunks)
 
 
-def multi_part(parts, version=2 | 0x1000, chunk_count_override=None, chunks="valid"):
-    """A multipart scanline file of NONE parts: parts is a list of (name, channels, window)."""
+def multi_part(parts, version=2 | 0x1000, chunk_count_override=None, chunks="valid", compression=0):
+    """A multipart scanline file (NONE or ZIP): parts is a list of (name, channels, window)."""
+    lines = LINES[compression]
     heads = []
     counts = []
     for number, (name, channels, window) in enumerate(parts):
         height = window[3] - window[1] + 1
-        count = height if chunk_count_override is None else chunk_count_override
-        counts.append(height)
-        attrs = standard_attributes(channels, 0, window) + [
+        blocks_needed = (height + lines - 1) // lines
+        count = blocks_needed if chunk_count_override is None else chunk_count_override
+        counts.append(blocks_needed)
+        attrs = standard_attributes(channels, compression, window) + [
             ("name", "string", name.encode("latin-1")),
             ("type", "string", b"scanlineimage"),
             ("chunkCount", "int", struct.pack("<i", count)),
@@ -114,9 +139,12 @@ def multi_part(parts, version=2 | 0x1000, chunk_count_override=None, chunks="val
     blocks = []
     for number, (name, channels, window) in enumerate(parts):
         width = window[2] - window[0] + 1
-        payload = b"\0" * line_bytes(channels, width)
-        for line in range(counts[number]):
-            blocks.append((number, struct.pack("<iii", number, window[1] + line, len(payload)) + payload))
+        height = window[3] - window[1] + 1
+        for block in range(counts[number]):
+            rows = min(lines, height - block * lines)
+            raw = pattern(line_bytes(channels, width) * rows, block + number)
+            payload = zip_block(raw) if compression == 3 else raw
+            blocks.append((number, struct.pack("<iii", number, window[1] + block * lines, len(payload)) + payload))
     table_size = 8 * sum(counts)
     position = len(head) + table_size
     tables = []
@@ -233,7 +261,10 @@ def seed_cases(seed, layout, rng):
     compression_at = parts[0]["attributes"]["compression"]["at"]
     for name, value in (("255", 255), ("dwaa", 8), ("dwab", 9), ("piz", 4), ("none", 0), ("zips", 2),
                         ("b44", 6), ("pxr24", 5), ("rle", 1), ("lj2k", 12), ("zstd", 13), ("htj2k32", 11)):
-        case("compression", "part0-says-" + name, patched(seed, compression_at, bytes([value])))
+        # PXR24 keeps half data as zlib-compressed bytes of the same size: the ZIP chunks decode as
+        # PXR24 without an error, to other pixels. Only a codec pin tells.
+        expect = "either" if name == "pxr24" else "error"
+        case("compression", "part0-says-" + name, patched(seed, compression_at, bytes([value])), expect)
     if len(parts) > 1:
         case("compression", "part1-says-255", patched(seed, parts[1]["attributes"]["compression"]["at"], bytes([255])))
 
@@ -278,9 +309,12 @@ def crafted_cases():
         cases.append((group, name, data, expect, list(task)))
 
     valid = (0, 0, 63, 63)
-    case("control", "crafted-none-64", single_part(INDEX, valid), "read")
-    case("control", "crafted-multipart-64", multi_part([("ViewLayer.Combined", RGBA, valid),
-                                                        ("ViewLayer.Object Index", INDEX, valid)]), "read")
+    case("control", "crafted-zip-64", single_part(INDEX, valid, compression=3), "read")
+    case("control", "crafted-multipart-zip-64", multi_part([("ViewLayer.Combined", RGBA, valid),
+                                                            ("ViewLayer.Object Index", INDEX, valid)], compression=3), "read")
+    case("codec", "crafted-none-64", single_part(INDEX, valid), "either")
+    case("codec", "crafted-multipart-none-64", multi_part([("ViewLayer.Combined", RGBA, valid),
+                                                           ("ViewLayer.Object Index", INDEX, valid)]), "either")
 
     case("dimensions", "65536sq-float", single_part(INDEX, (0, 0, 65535, 65535), offsets="same"))
     case("dimensions", "20000sq-float", single_part(INDEX, (0, 0, 19999, 19999), offsets="same"))

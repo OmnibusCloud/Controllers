@@ -86,6 +86,29 @@ def colormanagement_folder():
         return None
 
 
+def transforms(scene, first, last):
+    """Every labelled object's and the camera's evaluated transform per frame, as exact hex floats:
+    the driver results (location, rotation) and the world matrix the renderer gets."""
+    frames = []
+    current = scene.frame_current
+    for frame in range(first, last + 1):
+        scene.frame_set(frame)
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        rows = {}
+        for obj in scene.objects:
+            if not (obj.type == "CAMERA" or (obj.type == "MESH" and obj.pass_index > 0)):
+                continue
+            evaluated = obj.evaluated_get(depsgraph)
+            rows[obj.name] = {
+                "location": [float(v).hex() for v in evaluated.location],
+                "rotation": [float(v).hex() for v in evaluated.rotation_euler],
+                "matrix": [float(v).hex() for row in evaluated.matrix_world for v in row],
+            }
+        frames.append({"frame": frame, "objects": rows})
+    scene.frame_set(current)
+    return frames
+
+
 def compositor_tree(scene, steps):
     """The scene's compositing node tree: a node group in Blender 5, scene.node_tree before."""
     if hasattr(scene, "compositing_node_group"):
@@ -132,10 +155,12 @@ def file_output_node(tree, folder, steps, report):
         except (TypeError, ValueError) as error:
             steps.append("format.%s refused: %s" % (key, error))
 
-    # The input: Blender 5 has file_output_items, Blender 4 file_slots; a new node may already have one.
-    if len(node.inputs) == 0:
-        items = getattr(node, "file_output_items", None)
-        if items is not None:
+    # The input. Blender 5 has file_output_items; a new node has none, only the virtual socket that
+    # makes one when a link is dragged to it in the editor (not when linked from Python). Blender 4 has
+    # file_slots, with one slot already.
+    items = getattr(node, "file_output_items", None)
+    if items is not None:
+        if len(items) == 0:
             for socket_type in ("RGBA", "COLOR", "NodeSocketColor"):
                 try:
                     items.new(socket_type, "Image")
@@ -143,9 +168,9 @@ def file_output_node(tree, folder, steps, report):
                     break
                 except (TypeError, ValueError, RuntimeError) as error:
                     steps.append("file_output_items.new(%s) refused: %s" % (socket_type, error))
-        elif hasattr(node, "file_slots"):
-            node.file_slots.new("Image")
-            steps.append("file_slots.new")
+    elif hasattr(node, "file_slots") and len(node.file_slots) == 0:
+        node.file_slots.new("Image")
+        steps.append("file_slots.new")
 
     report["file_output_node"] = rna_dump(node)
     report["file_output_format"] = rna_dump(node.format)
@@ -165,11 +190,13 @@ def setup_compositor(scene, folder, with_group_output, report):
     image = output_socket(layers, "Image")
 
     node = file_output_node(tree, folder, steps, report)
-    if node.inputs:
-        tree.links.new(image, node.inputs[0])
-        steps.append("linked Image -> File Output")
+    real = [socket for socket in node.inputs if socket.bl_idname != "NodeSocketVirtual"]
+    if real:
+        tree.links.new(image, real[0])
+        steps.append("linked Image -> File Output input %r" % real[0].name)
     else:
         steps.append("File Output has no input")
+    report["file_output_inputs_linked"] = [(socket.name, socket.bl_idname, socket.is_linked) for socket in node.inputs]
 
     if with_group_output:
         if hasattr(scene, "compositing_node_group"):
@@ -296,6 +323,12 @@ def main():
     except Exception as error:  # noqa: BLE001 - every refusal is a finding
         report["errors"].append("png setup: %s: %s" % (type(error).__name__, error))
 
+    if opts.get("transforms") == "1":
+        try:
+            report["transforms"] = transforms(scene, int(opts["first"]), int(opts["last"]))
+        except Exception as error:  # noqa: BLE001
+            report["errors"].append("transforms: %s: %s" % (type(error).__name__, error))
+
     report["before_render"] = image_settings_state(settings)
     report["use_compositing"] = bool(getattr(scene.render, "use_compositing", False))
     report["frames"] = []
@@ -321,13 +354,19 @@ def main():
         if method == "handler":
             started = time.perf_counter()
             try:
+                path = os.path.join(folder, "h_%04d.png" % frame)
+                helper = bpy.data.scenes["VisionPngWriter"]
                 image = bpy.data.images.get("Render Result")
-                if image is None:
-                    handler_state["errors"].append("frame %d: no Render Result image" % frame)
+                if image is not None:
+                    image.save_render(filepath=path, scene=helper)
+                    handler_state["saved"].append(os.path.basename(path) + " (Render Result)")
                 else:
-                    path = os.path.join(folder, "h_%04d.png" % frame)
-                    image.save_render(filepath=path, scene=bpy.data.scenes["VisionPngWriter"])
-                    handler_state["saved"].append(os.path.basename(path))
+                    # No Render Result image in a command-line animation render: the file just written.
+                    written = current.render.frame_path(frame=frame)
+                    loaded = bpy.data.images.load(written)
+                    loaded.save_render(filepath=path, scene=helper)
+                    bpy.data.images.remove(loaded)
+                    handler_state["saved"].append(os.path.basename(path) + " (the written EXR)")
             except Exception as error:  # noqa: BLE001
                 handler_state["errors"].append("frame %d: %s: %s" % (frame, type(error).__name__, error))
             entry["handler_seconds"] = time.perf_counter() - started

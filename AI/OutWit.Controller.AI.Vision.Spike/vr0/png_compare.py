@@ -16,6 +16,7 @@ names, sizes and chunks (text, time, colour), the EXR's parts, the time per fram
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import re
@@ -61,6 +62,12 @@ def png_chunks(path):
             texts[key.decode("latin-1")] = rest[:120].decode("utf-8", "replace")
         elif kind == "tIME":
             texts["<tIME>"] = "%04d-%02d-%02d %02d:%02d:%02d" % struct.unpack(">HBBBBB", body)
+        elif kind == "eXIf":
+            texts["<eXIf>"] = body.hex()
+        elif kind == "oFFs":
+            texts["<oFFs>"] = "%d %d unit %d" % struct.unpack(">iiB", body)
+        elif kind == "pHYs":
+            texts["<pHYs>"] = "%d %d unit %d" % struct.unpack(">IIB", body)
         elif kind == "IHDR":
             width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body)
             texts["<IHDR>"] = "%dx%d depth %d colour type %d interlace %d" % (width, height, depth, colour, interlace)
@@ -243,6 +250,16 @@ def main():
         if os.path.isdir(folder):
             report["runs"][name] = run_summary(run, folder)
 
+    # The render is the same in every run on this runner: the Combined of frame 1, run by run.
+    digests = {}
+    for name in report["runs"]:
+        path = exrs_by_frame(os.path.join(q1, name, "exr")).get(1)
+        if path:
+            rgb, _ = combined(path)
+            if rgb is not None:
+                digests[name] = (str(rgb.dtype), hashlib.sha256(np.ascontiguousarray(rgb.astype(np.float32)).tobytes()).hexdigest()[:16])
+    report["combined_frame1"] = digests
+
     # The time a PNG adds to a frame, from the same frames rendered with and without it.
     def frame_time(name):
         return (report["runs"].get(name) or {}).get("frame_seconds_median")
@@ -299,6 +316,8 @@ def main():
             return ocio.apply(rgb, display, "Standard")
 
         try:
+            pixels["after_scene_view_half"] = against_transform("after_d0", "after_d0", scene_transform)
+            pixels["after_standard_ocio_half"] = against_transform("after_std_d0", "after_std_d0", standard_transform)
             pixels["scene_view_half"] = against_transform("png_d0", "png_d0", scene_transform)
             pixels["scene_view_float"] = against_transform("png_f32_d0", "png_f32_d0", scene_transform)
             pixels["standard_ocio_half"] = against_transform("png_std_d0", "png_std_d0", standard_transform)
@@ -309,6 +328,7 @@ def main():
     pixels["standard_srgb_curve_half"] = against_transform("png_std_d0", "png_std_d0", srgb_piecewise)
     pixels["standard_srgb_curve_float"] = against_transform("png_std_f32_d0", "png_std_f32_d0", srgb_piecewise)
     pixels["standard_gamma22_float"] = against_transform("png_std_f32_d0", "png_std_f32_d0", gamma22)
+    pixels["after_standard_srgb_curve_half"] = against_transform("after_std_d0", "after_std_d0", srgb_piecewise)
 
     def png_pair(name_a, pngs_b):
         pngs_a = pixels_of(name_a)
@@ -327,6 +347,8 @@ def main():
         if other != method and other in runs:
             pixels["%s_vs_%s" % (method, other)] = png_pair(method, pixels_of(other))
     pixels["dither_default_vs_0"] = png_pair("png_d0", pixels_of(method))
+    pixels["after_d0_vs_png_d0"] = png_pair("png_d0", pixels_of("after_d0"))
+    pixels["after_std_d0_vs_png_std_d0"] = png_pair("png_std_d0", pixels_of("after_std_d0"))
     pixels["half_vs_float_exr_png"] = png_pair("png_d0", pixels_of("png_f32_d0"))
 
     # The .NET fallback, made from the half EXR of png_std_d0, against Blender's PNGs under Standard.
@@ -334,6 +356,7 @@ def main():
         net = pngs_by_frame(args.net)
         pixels["net_vs_blender_standard_d0"] = png_pair("png_std_d0", net)
         pixels["net_vs_blender_standard_dither"] = png_pair("png_std", net)
+        pixels["net_vs_blender_after_standard_d0"] = png_pair("after_std_d0", net)
         first = next(iter(net.values()), None)
         if first:
             report["net_png_chunks"] = png_chunks(first)

@@ -8,7 +8,7 @@ namespace OutWit.Controller.AI.Vision.Spike.Hostile;
 /// offset tables and every chunk's header, held to the task. A file Blender wrote for the task passes:
 /// version 2, scanline (not tiled, not deep), one part or a multipart file of at most
 /// <see cref="MAX_PARTS"/> parts, every part's data and display window exactly the task's resolution,
-/// a codec the reader knows, at most <see cref="MAX_CHANNELS"/> channels of unit sampling, the chunk count
+/// the codec R-1 pins (ZIP), at most <see cref="MAX_CHANNELS"/> channels of unit sampling, the chunk count
 /// the codec implies, every offset inside the file and every chunk where its part, line and size say.
 /// Anything else is refused with a word, without allocating more than the file.
 /// </summary>
@@ -31,6 +31,11 @@ internal static class ExrPreflight
     /// 20 with the denoiser's Noisy Image, 28 with a Composite part.
     /// </summary>
     public const int MAX_BYTES_PER_PIXEL = 64;
+
+    /// <summary>
+    /// The codec R-1 pins for the frames R-4 reads.
+    /// </summary>
+    public const int ZIP = 3;
 
     private const int MAGIC = 20000630;
 
@@ -56,9 +61,10 @@ internal static class ExrPreflight
     /// <param name="file">The file's bytes.</param>
     /// <param name="width">The task's width.</param>
     /// <param name="height">The task's height.</param>
+    /// <param name="codec">The one codec every part must have (R-1 pins ZIP); null takes any codec the reader knows.</param>
     /// <returns>The parts and channels found.</returns>
     /// <exception cref="ExrPreflightException">The file is refused; the word says why.</exception>
-    public static string Check(ReadOnlySpan<byte> file, int width, int height)
+    public static string Check(ReadOnlySpan<byte> file, int width, int height, int? codec = ZIP)
     {
         if (file.Length < 8 || file.Length > MaxFileBytes(width, height))
             throw Fail("file_size", $"{file.Length} bytes");
@@ -97,6 +103,8 @@ internal static class ExrPreflight
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var part in parts)
         {
+            if (codec.HasValue && part.Compression != codec.Value)
+                throw Fail("compression", $"codec {part.Compression} where {codec.Value} is pinned");
             CheckPart(part, width, height, multipart);
             if (multipart && !names.Add(part.Name!))
                 throw Fail("parts", "two parts with one name");
