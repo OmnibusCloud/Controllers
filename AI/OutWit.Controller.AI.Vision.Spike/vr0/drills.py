@@ -74,6 +74,7 @@ def measures(a, b):
         if union:
             min_iou = min(min_iou, int((mask_a & mask_b).sum()) / union)
     return {
+        "boundary": int((~interior(a)).sum()),
         "objects_differ": len(set(objects_a) ^ set(objects_b)),
         "pixels_differ": int(differ.sum()),
         "non_boundary": int(non_boundary.sum()),
@@ -137,6 +138,12 @@ RULES = {
                           and m["max_count_delta"] <= 4 and m["max_box_delta"] <= 1),
     "flips16-box0": lambda m: (m["objects_differ"] == 0 and m["pixels_differ"] <= 16 and m["non_boundary"] == 0
                                and m["max_count_delta"] <= 4 and m["max_box_delta"] == 0),
+    "flips8": lambda m: (m["objects_differ"] == 0 and m["pixels_differ"] <= 8 and m["non_boundary"] == 0
+                         and m["max_count_delta"] <= 2 and m["max_box_delta"] <= 1),
+    "flips4": lambda m: (m["objects_differ"] == 0 and m["pixels_differ"] <= 4 and m["non_boundary"] == 0
+                         and m["max_count_delta"] <= 2 and m["max_box_delta"] <= 1),
+    "flips-boundary": lambda m: (m["objects_differ"] == 0 and m["pixels_differ"] <= max(4, m["boundary"] // 1000)
+                                 and m["non_boundary"] == 0 and m["max_count_delta"] <= 2 and m["max_box_delta"] <= 1),
 }
 
 
