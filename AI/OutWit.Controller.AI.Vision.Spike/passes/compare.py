@@ -44,7 +44,7 @@ def frame_files(runner, engine, run):
 
 def channels(path):
     pixels = exrfile.read_pixels(path)
-    index_name = exrfile.find(pixels, exrfile.INDEX)
+    index_name = exrfile.find_index(pixels)
     combined = [exrfile.find(pixels, suffix) for suffix in exrfile.COMBINED]
     index = pixels[index_name].astype(np.float64) if index_name else None
     rgba = np.stack([pixels[name].astype(np.float32) for name in combined]) if all(combined) else None
@@ -79,6 +79,12 @@ def compare_pair(path_a, path_b):
     return result
 
 
+def index_word(frames):
+    if any(item.get("index") == "missing" for item in frames.values()):
+        return "no object index in the files"
+    return "index equal" if all(item.get("index_equal") for item in frames.values()) else "index DIFFERS"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", required=True)
@@ -99,10 +105,9 @@ def main():
                 frames[frame] = compare_pair(files_a[frame], files_b[frame])
             report["same_runner"]["%s/%s" % (name, engine)] = frames
             if frames:
-                equal = all(item.get("index_equal") for item in frames.values())
                 combined = all(item.get("combined_equal") for item in frames.values())
-                lines.append("- %s, %s, run a vs run b: index %s, combined %s (%d frames)" % (
-                    name, engine, "equal" if equal else "DIFFERS", "equal" if combined else "differs", len(frames)))
+                lines.append("- %s, %s, run a vs run b: %s, combined %s (%d frames)" % (
+                    name, engine, index_word(frames), "equal" if combined else "differs", len(frames)))
 
     for (name_a, runner_a), (name_b, runner_b) in itertools.combinations(runners.items(), 2):
         for engine in ("cycles", "eevee"):
@@ -113,10 +118,10 @@ def main():
                 frames[frame] = compare_pair(files_a[frame], files_b[frame])
             report["across_runners"]["%s vs %s/%s" % (name_a, name_b, engine)] = frames
             if frames:
-                equal = all(item.get("index_equal") for item in frames.values())
                 worst = max(item.get("index_pixels_differ", 0) for item in frames.values())
-                lines.append("- %s vs %s, %s: index %s (most pixels differing in a frame: %d)" % (
-                    name_a, name_b, engine, "equal" if equal else "DIFFERS", worst))
+                combined = all(item.get("combined_equal") for item in frames.values())
+                lines.append("- %s vs %s, %s: %s (most pixels differing in a frame: %d), combined %s" % (
+                    name_a, name_b, engine, index_word(frames), worst, "equal" if combined else "differs"))
 
     for name, runner in runners.items():
         folder = os.path.join(runner["folder"], "variants")

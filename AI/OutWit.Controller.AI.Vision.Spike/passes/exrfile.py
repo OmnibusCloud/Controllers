@@ -23,7 +23,8 @@ PIXEL_TYPES = {0: "uint", 1: "half", 2: "float"}
 
 # The channels a dataset needs, by the end of their names: "<view layer>.<pass>.<channel>".
 COMBINED = (".Combined.R", ".Combined.G", ".Combined.B", ".Combined.A")
-INDEX = ".IndexOB.X"
+# Blender 5 names the object index pass "Object Index" in the file; earlier versions wrote "IndexOB".
+INDEXES = (".Object Index.X", ".IndexOB.X")
 
 
 def _cstring(data, pos):
@@ -143,6 +144,14 @@ def find(channels, suffix):
     return None
 
 
+def find_index(channels):
+    for suffix in INDEXES:
+        name = find(channels, suffix)
+        if name is not None:
+            return name
+    return None
+
+
 def as_float32(array):
     return np.ascontiguousarray(array.astype("<f4", copy=False))
 
@@ -180,7 +189,7 @@ def analyse(path):
         info["pixels_error"] = type(error).__name__ + ": " + str(error)
         return info
 
-    index_name = find(channels, INDEX)
+    index_name = find_index(channels)
     info["index_channel"] = index_name
     if index_name is not None:
         index = channels[index_name]
@@ -216,7 +225,7 @@ def write_reference(path):
     channels = read_pixels(path)
     base = path[:-4]
     reference = {"file": os.path.basename(path), "channels": {}}
-    wanted = [find(channels, suffix) for suffix in COMBINED + (INDEX,)]
+    wanted = [find(channels, suffix) for suffix in COMBINED] + [find_index(channels)]
     for number, name in enumerate(name for name in wanted if name is not None):
         array = as_float32(channels[name])
         raw = "%s.%d.f32" % (base, number)

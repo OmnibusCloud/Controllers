@@ -17,7 +17,7 @@ internal static class Program
     #region Constants
 
     private static readonly string[] SUFFIXES =
-        [".Combined.R", ".Combined.G", ".Combined.B", ".Combined.A", ".IndexOB.X"];
+        [".Combined.R", ".Combined.G", ".Combined.B", ".Combined.A", ".Object Index.X", ".IndexOB.X"];
 
     private const string LARGE_PREFIX = "large_";
 

@@ -9,7 +9,7 @@ internal interface IExrChannelReader
     /// Reads a file and returns the channels whose names end with one of <paramref name="suffixes"/>.
     /// </summary>
     /// <param name="path">The EXR file.</param>
-    /// <param name="suffixes">The ends of the channel names wanted, e.g. ".IndexOB.X".</param>
+    /// <param name="suffixes">The ends of the channel names wanted, e.g. ".Object Index.X".</param>
     /// <returns>What was read.</returns>
     /// <exception cref="InvalidOperationException">The reader could not read the file.</exception>
     ExrChannelSet Read(string path, IReadOnlyList<string> suffixes);
