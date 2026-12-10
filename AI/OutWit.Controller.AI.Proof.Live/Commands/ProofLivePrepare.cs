@@ -1,5 +1,6 @@
 using System.Globalization;
 using OutWit.Controller.AI.Proof.Live.Leaks;
+using OutWit.Controller.AI.Proof.Live.Server;
 using OutWit.Controller.AI.Proof.Node;
 
 namespace OutWit.Controller.AI.Proof.Live.Commands;
@@ -57,8 +58,7 @@ internal sealed class ProofLivePrepare
         if (job == null)
             return exit;
 
-        var answers = await job.ResultAsync<List<ProofPreparationData?>>(RESULT, ct)
-                      ?? (await job.ResultAsync<ProofPreparationData?[]>(RESULT, ct))?.ToList();
+        var answers = await AnswersAsync(job, ct);
         if (answers == null || answers.Count == 0)
         {
             Output.WriteLine($"{ProofLiveGuard.LOUD}no answer came back: the server planned no machine that accepted Proof");
@@ -106,6 +106,26 @@ internal sealed class ProofLivePrepare
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// The job's collection of answers. The server hands a variable out as the type it holds: Grid fills a
+    /// collection as a list, and the tool asks for the other shape a collection can have when that one is not it.
+    /// When neither can be read, the second failure is the one said.
+    /// </summary>
+    private static async Task<List<ProofPreparationData?>?> AnswersAsync(IProofLiveJob job, CancellationToken ct)
+    {
+        try
+        {
+            if (await job.ResultAsync<List<ProofPreparationData?>>(RESULT, ct) is { } list)
+                return list;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // the other shape is asked for below; its failure, if any, is the one said
+        }
+
+        return (await job.ResultAsync<ProofPreparationData?[]>(RESULT, ct))?.ToList();
+    }
 
     private static string Seconds(double seconds)
     {

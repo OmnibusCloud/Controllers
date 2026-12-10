@@ -186,6 +186,31 @@ public sealed class ProofLiveCommandsTests
         });
     }
 
+    [Test]
+    public async Task APreparationHeldAsAnArrayIsReadAsWellTest()
+    {
+        m_server.With(ProofLivePrepare.SCRIPT, "result", new ProofPreparationData?[]
+        {
+            new() { ProfileId = "p", Prepared = ProofPreparationData.PROFILE, CheckDegree = 4, DegreeReason = "cores" },
+            null
+        });
+
+        var (code, output) = await RunAsync("prepare --profile p");
+
+        Assert.That(code, Is.EqualTo(ProofLiveExitCodes.FAILED), "a machine that gave no answer");
+        Assert.That(m_server.Jobs.Single().Parameters, Is.EqualTo(new object?[] { "p" }));
+        Assert.That(output, Does.Contain("answer   1 of 2: profile p").And.Contain(ProofLiveGuard.LOUD + "answer   2 of 2: none").And.Contain("answers  : 2: profile 1, no answer 1"));
+    }
+
+    [Test]
+    public async Task APreparationWithNoAnswerSaysSoTest()
+    {
+        var (code, output) = await RunAsync("prepare");
+
+        Assert.That(code, Is.EqualTo(ProofLiveExitCodes.FAILED));
+        Assert.That(output, Does.Contain("no answer came back"));
+    }
+
     #endregion
 
     #region Tools
