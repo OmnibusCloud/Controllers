@@ -62,6 +62,9 @@ internal static class BlenderBenchmarkScript
             "scene = bpy.context.scene"
         };
 
+        // The benchmark writes no file, but it is a render like any other: no metadata field stays on.
+        lines.AddRange(BlenderStampScript.BuildSuppressionPython());
+
         // Device selection + OUTWIT_RENDER_* markers (reused from the render path). Auto-probe (the
         // benchmark must measure the node's best backend, not a forced one).
         lines.AddRange(BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(engine, forcedDevice: null));

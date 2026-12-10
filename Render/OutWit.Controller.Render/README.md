@@ -391,6 +391,22 @@ A `.blend` scene often references external files — linked `.blend` libraries, 
 
 A worker only downloads the scene blob into an isolated cache directory, so without step 3 external dependencies are missing on remote nodes (they were previously resolved host‑side only). Self‑contained scenes skip the extra work entirely.
 
+## What a rendered file carries
+
+A rendered file says nothing about the node that rendered it. Blender writes metadata into the files it renders, and with its defaults that metadata names the node's local path of the work copy, its date and its render time; a scene can also ask for the node's machine name, or burn the text into the pixels. So before every render the controller starts (`Render.Frame` and its tiles, `Render.FrameBatch`, on every engine, and the node benchmark), it switches off every boolean `use_stamp*` setting of the render settings on every scene of the file, enumerated from the running Blender rather than from a list (with the pinned Blender 5.1: date, time, render time, frame, frame range, memory, host name, camera, lens, scene, marker, file name, sequencer strip, note, labels, and `use_stamp`, the burnt-in text), and takes the metadata from the scene, never from sequencer strips. This overrides the scene: a stamp the scene asks for is neither written nor burnt in, and the controller has no option that asks for one. If Blender cannot switch a field off (a scene linked from a library is read-only), the render fails with a message naming the fields instead of writing a file.
+
+What a rendered file still carries:
+
+- **PNG**: the pixels; from Eevee and Grease Pencil nothing else, from Cycles the text chunks below.
+- **EXR**: the attributes OpenEXR needs (channels, compression, windows, density, colour space), `Software` (the Blender version, e.g. `Blender 5.1.0`), and from Cycles the attributes below.
+- **From Cycles, in both**: `cycles.<view layer>.samples` and the timings `cycles.<view layer>.render_time`, `synchronization_time` and `total_time`.
+
+No file carries a path of the node, its machine name, its user's name or a date, and no text is burnt into the pixels.
+
+**Limit:** Cycles writes its timings into every file it renders, whatever the scene's settings, and Blender gives no setting to keep them out. They tell how long the node took for the frame, so a reader who compares files of one job can tell nodes of different speed apart, though not which machines they are. Eevee and Grease Pencil files carry no timing.
+
+The `render-metadata` workflow holds this on every change: with the pinned Blender it renders a scene whose every metadata field is on through the controller's own command lines (Cycles, Eevee and Grease Pencil; PNG, EXR and a multilayer EXR; single frames, a tile and persistent batches) and reads every file byte for byte.
+
 ## Dependencies
 
 - `Variables` — Blob type, Int, IntCollection

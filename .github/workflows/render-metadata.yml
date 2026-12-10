@@ -1,0 +1,228 @@
+name: Render metadata
+run-name: "Render metadata: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# What a rendered file says about the node that rendered it: nothing. Blender writes metadata into
+# every PNG and EXR it renders (the work copy's path, the date, the render time, on request the
+# machine's name, or all of it burnt into the pixels); the Render controller switches every such
+# field off before any render it starts.
+#
+# - tests: the Render controller's test suite, without Blender (the unit tests of the generated
+#   Python among them).
+# - metadata: the Blender the controller pins (its data asset, held to the project file's SHA-256)
+#   renders a tiny scene whose every metadata field is ON, through the controller's own command
+#   lines and Python (BlenderRunnerOutputMetadataTests): Cycles and Eevee, PNG and EXR (single and
+#   multilayer), single frames, a tile and persistent batches. check_render_metadata.py then reads
+#   every file byte for byte and fails on a path of the runner, its host name, its user's name, a
+#   date, a stamp field, or burnt-in text.
+#
+# Linux and Windows run on every pull request; macOS only by hand (input "macos"), its runners are
+# scarce. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run on macOS
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'Render/**'
+      - 'Build/**'
+      - 'global.json'
+      - 'nuget.config'
+      - '.github/workflows/render-metadata.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Render/**'
+      - 'Build/**'
+      - 'global.json'
+      - 'nuget.config'
+      - '.github/workflows/render-metadata.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-metadata-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  RENDER_PROJECT: Render/OutWit.Controller.Render/OutWit.Controller.Render.csproj
+  TESTS_PROJECT: Render/OutWit.Controller.Render.Tests/OutWit.Controller.Render.Tests.csproj
+  METADATA: Render/OutWit.Controller.Render.Tests/Metadata
+  # Mesa's software OpenGL for Windows (llvmpipe): Eevee needs OpenGL 4.3, the runner has none.
+  MESA_URL: https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z
+  MESA_SHA256: 64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The SDK global.json pins, exactly: a module's content digest depends on it.
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      # Debug on purpose: the engine fixtures look for the staged modules of a Debug build.
+      - name: Build
+        run: dotnet build "$TESTS_PROJECT" -c Debug
+
+      # No Blender here: the tests that need one are ignored, the metadata cases among them. Left
+      # out: the tests that need what a bare runner lacks and fail instead of being ignored: ffmpeg
+      # in the module (EncodeVideo, CollectTiles), the Render.Dcc module (its scripts' DccScene) and
+      # the video benchmark scene.
+      - name: Test
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build --logger "console;verbosity=normal" \
+            --filter "FullyQualifiedName!~RenderEncodeVideoTests&FullyQualifiedName!~RenderTiledTests.CollectTiles&FullyQualifiedName!~RenderDccScene&Name!=RenderPreflightVideoBenchmarkReturnsUnavailableResultWhenVideoBenchmarkAssetsAreMissingTest"
+
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos }}
+        run: |
+          linux='{"os":"ubuntu-24.04","runner":"linux","asset":"blender-linux-x64","folder":"linux-x64"}'
+          windows='{"os":"windows-2022","runner":"windows","asset":"blender-win-x64","folder":"windows-x64"}'
+          macos='{"os":"macos-15","runner":"macos","asset":"blender-osx-arm64","folder":"macos-arm64"}'
+          if [ "$MACOS" = "true" ]; then
+            echo "matrix={\"include\":[$linux,$windows,$macos]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[$linux,$windows]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  metadata:
+    name: metadata (${{ matrix.runner }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      BLENDER_DIR: '@Prerequisites/blender/${{ matrix.folder }}'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The Blender the Render controller pins
+        id: pin
+        run: |
+          read -r sha size url < <(python "$METADATA/fetch_blender.py" pin "$RENDER_PROJECT" "${{ matrix.asset }}")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pinned: $sha $size $url"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: render-metadata-${{ matrix.asset }}-${{ steps.pin.outputs.sha }}
+
+      # Where the controller's tests look for it: @Prerequisites/blender/<platform>/.
+      - name: Fetch and unpack Blender
+        run: |
+          python "$METADATA/fetch_blender.py" fetch "$RENDER_PROJECT" "${{ matrix.asset }}" "$RUNNER_TEMP/blender-asset/blender.zip"
+          mkdir -p "$BLENDER_DIR"
+          case "${{ matrix.runner }}" in
+            windows)
+              7z x -y -bso0 -bsp0 "-o$BLENDER_DIR" "$RUNNER_TEMP/blender-asset/blender.zip" ;;
+            macos)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+              chmod -R u+x "$BLENDER_DIR/Blender.app/Contents/MacOS" ;;
+            *)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+              chmod u+x "$BLENDER_DIR/blender" ;;
+          esac
+          ls "$BLENDER_DIR" | head -20
+
+      - name: Linux libraries for Blender (Eevee renders headless through EGL)
+        if: matrix.runner == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 \
+            libvulkan1 mesa-vulkan-drivers libgomp1
+
+      - name: Mesa software OpenGL beside blender.exe (Windows)
+        if: matrix.runner == 'windows'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/mesa.7z" "$MESA_URL"
+          seen=$(python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$RUNNER_TEMP/mesa.7z")
+          if [ "$seen" != "$MESA_SHA256" ]; then echo "UNPINNED mesa: $seen"; exit 3; fi
+          7z x -y -bso0 -bsp0 "-o$RUNNER_TEMP/mesa" "$RUNNER_TEMP/mesa.7z"
+          python -c "import glob,shutil,sys; dlls=glob.glob(sys.argv[1]+'/mesa/x64/*.dll'); [shutil.copy2(p, sys.argv[2]) for p in dlls]; print(len(dlls), 'Mesa DLLs beside blender.exe')" "$RUNNER_TEMP" "$BLENDER_DIR"
+
+      # macOS kills the AspectInjector helper a restore unpacks until it is signed.
+      - name: Sign the AspectInjector helper (macOS)
+        if: matrix.runner == 'macos'
+        run: |
+          dotnet restore "$TESTS_PROJECT"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: dotnet build "$TESTS_PROJECT" -c Debug
+
+      # On macOS the controller's GPU probe finds the runner's paravirtual Metal device, and the first
+      # macOS run sat in its first Cycles render for an hour: there Cycles renders through the
+      # controller's CPU command line, the rung its device fallback ends on.
+      - name: Render through the controller, every metadata field on
+        env:
+          OUTWIT_RENDER_METADATA_OUT: ${{ runner.temp }}/render-metadata
+          OUTWIT_RENDER_METADATA_ENGINES: Cycles,Eevee,GreasePencil
+          OUTWIT_RENDER_METADATA_CYCLES_CPU: ${{ matrix.runner == 'macos' && '1' || '0' }}
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build \
+            --filter "FullyQualifiedName~BlenderRunnerOutputMetadataTests" \
+            --logger "console;verbosity=normal"
+
+      - name: Read every file byte for byte
+        if: ${{ !cancelled() }}
+        run: |
+          python "$METADATA/check_render_metadata.py" \
+            --files "$RUNNER_TEMP/render-metadata" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --report "$RUNNER_TEMP/render-metadata/report.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: render-metadata-${{ matrix.runner }}
+          path: ${{ runner.temp }}/render-metadata
+          retention-days: 7
+          if-no-files-found: warn
