@@ -48,8 +48,8 @@ public sealed class ProofCertificateWriterTests
             Assert.That(written.GetProperty("stages").GetProperty("full").GetProperty("declarations").GetInt64(), Is.EqualTo(62_656));
             Assert.That(written.GetProperty("claim").GetProperty("allow_native").GetBoolean(), Is.False);
             Assert.That(written.GetProperty("messages").EnumerateArray().Select(message => message.GetString()), Is.EqualTo(new[] { ProofSentences.DECLARED }));
-            Assert.That(written.GetProperty("recheck").GetProperty("commands")[0].GetString(),
-                Is.EqualTo("lake comparator --config comparator.json --challenge-from-export challenge.ndjson --solution-from-export solution.ndjson"));
+            Assert.That(written.GetProperty("recheck").GetProperty("commands").EnumerateArray().Select(line => line.GetString()), Does.Contain(
+                "case \"$(uname -s)-$(uname -m)\" in Linux-x86_64) lean-4.36.0/bin/lake comparator --config comparator.json --challenge-from-export challenge.ndjson --solution-from-export solution.ndjson ;; esac"));
             Assert.That(written.GetProperty("recheck").GetProperty("measured_seconds").GetDouble(), Is.EqualTo(115.2));
         });
     }

@@ -19,6 +19,10 @@ run-name: "AI Proof certify: ${{ github.event.pull_request.title || github.ref_n
 #   - doctored, on Linux: a statement replaced by True, another wording, a definition changed, an axiom outside the
 #     policy, sorry, a theorem removed, an export cut short, and a proof only the kernel rejects; and the pre-check's
 #     axioms beside the statement check's on the projects and their doctored copies.
+#   - reader, on Linux: a reader's re-check of the run's certificates, alone. Certify/Real/reader.py takes a certificate,
+#     the challenge and the project's blob, holds the certificate to itself, and runs its recipe step by step from an
+#     empty folder with nothing of the controller: PFR in the export form and in the compiled form, the proof only the
+#     kernel rejects, and Carleson on another revision's Lean. Its comparator and nanoda end as the certificate says.
 #
 # On Linux the programs run in our bubblewrap inside a scope of the user's systemd, as in the replay workflow, the
 # challenge's lean and exporter among them. Every job's records go out as artifacts.
@@ -427,3 +431,88 @@ jobs:
           name: certify-doctored
           path: ${{ runner.temp }}/out
           retention-days: 14
+
+  # A reader's re-check of the run's certificates: each recipe run from an empty folder by reader.py, with the certificate,
+  # the challenge and the project's blob alone, no .NET and nothing else of the controller, and the network only for
+  # the official sources the recipe names. The comparator runs in Lake's own sandbox, which needs bubblewrap.
+  reader:
+    name: reader (${{ matrix.run }})
+    needs: [exports, projects, challenges, certify, doctored, revision]
+    if: ${{ !cancelled() && needs.exports.result == 'success' && needs.projects.result == 'success' && needs.challenges.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { run: pfr-export-full, certificates: certify-linux-x64, challenge: pfr, kit: '', project: pfr-solution.ndjson.zst }
+          - { run: pfr-compiled-full, certificates: certify-linux-x64, challenge: pfr, kit: pfr, project: pfr/honest/compiled.zip }
+          - { run: doctored-kernel, certificates: certify-doctored, challenge: probe, kit: probe, project: probe/rejected-root/compiled.zip }
+          - { run: carleson-export-full, certificates: certify-revision, challenge: carleson, kit: '', project: carleson-solution.ndjson.zst }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ matrix.certificates }}
+          path: ${{ runner.temp }}/certificates
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: certify-challenges
+          path: ${{ runner.temp }}/challenges
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: matrix.kit == ''
+        with:
+          name: certify-exports
+          path: ${{ runner.temp }}/kits
+
+      - name: The compiled project
+        if: matrix.kit != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.DATA }}/${{ matrix.kit }}
+          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', matrix.kit == 'probe' && 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py' || 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/dotnet || true
+          df -h / || true
+
+      # What a reader needs: git, curl, tar, zstd, unzip, sha256sum and a shell; on Linux bubblewrap for Lake's sandbox.
+      - name: The reader's tools
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q bubblewrap zstd unzip > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          for tool in git curl tar zstd unzip sha256sum bwrap; do command -v "$tool"; done
+
+      # The project's blob is the one the run was given: an export of the kits, or a compiled project's archive.
+      - name: Re-check
+        env:
+          RUN: ${{ matrix.run }}
+          CHALLENGE: ${{ matrix.challenge }}
+          KIT: ${{ matrix.kit }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          if [ -n "$KIT" ]; then project="$GITHUB_WORKSPACE/$DATA/$PROJECT"; else project="$RUNNER_TEMP/kits/$PROJECT"; fi
+          certificate="$RUNNER_TEMP/certificates/$RUN-linux-x64-certificate.json"
+          python3 -I "$TESTS/Certify/Real/reader.py" "$certificate" "$RUNNER_TEMP/challenges/$CHALLENGE.json" "$project" "$RUNNER_TEMP/reader" --log "$RUNNER_TEMP/reader.log"
+
+      - name: The re-check's record
+        if: ${{ !cancelled() }}
+        env:
+          RUN: ${{ matrix.run }}
+        run: |
+          {
+            echo "### reader ($RUN)"
+            echo '```'
+            grep -v '^== [0-9:]* step ' "$RUNNER_TEMP/reader.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h / || true

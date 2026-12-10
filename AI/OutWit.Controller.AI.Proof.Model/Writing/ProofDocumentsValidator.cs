@@ -10,8 +10,8 @@ namespace OutWit.Controller.AI.Proof.Model.Writing;
 /// alarms and the binding agree with the rows, the disputes the integrity document lists are the rows'
 /// own, the samples are those the report's seed chooses, and the provenance read the rows the results carry. A
 /// <c>replay</c>'s report states its certificate, no certificate claims two kernels unless nanoda
-/// settled acceptance, the alarms agree with the stages and the kernels, and the binding and the
-/// profile are the certificate's. In both modes no message names a path of a machine. The documents
+/// settled acceptance, the alarms agree with the stages and the kernels, the binding and the
+/// profile are the certificate's, and the commands a reader runs are the lines derived from the recipe. In both modes no message names a path of a machine. The documents
 /// are read as they are: a member that is missing or of another kind is the violation
 /// <see cref="UNREADABLE"/>, never an exception. Each violation names its rule by a fixed word.
 /// </summary>
@@ -64,13 +64,17 @@ public static class ProofDocumentsValidator
     /// <summary>The report lacks a sentence its rows ask for, or has one they do not.</summary>
     public const string SENTENCES = "sentences";
 
+    /// <summary>A certificate's commands are not the lines derived from its recipe.</summary>
+    public const string RECIPE_COMMANDS = "recipe_commands";
+
     /// <summary>The most violations that are listed: documents that hold together nowhere have one a row.</summary>
     public const int MAX_VIOLATIONS = 1_000;
 
     /// <summary>Every rule's word.</summary>
     public static readonly IReadOnlyList<string> RULES =
     [
-        UNREADABLE, ROWS, REPORT_COUNTS, VERIFIED_UNCONFIRMED, COUNTED, FULLY_CONFIRMED, ALARMS_ROWS, TWO_KERNELS, ALARMS_STAGES, BINDING, PROVENANCE, MESSAGE_PATH, SAMPLE, INTEGRITY_ROWS, SENTENCES
+        UNREADABLE, ROWS, REPORT_COUNTS, VERIFIED_UNCONFIRMED, COUNTED, FULLY_CONFIRMED, ALARMS_ROWS, TWO_KERNELS, ALARMS_STAGES, BINDING, PROVENANCE, MESSAGE_PATH, SAMPLE, INTEGRITY_ROWS, SENTENCES,
+        RECIPE_COMMANDS
     ];
 
     #endregion
@@ -112,6 +116,7 @@ public static class ProofDocumentsValidator
         ProofReplayRunRules.Kernels(found, certificate);
         ProofReplayRunRules.Stages(found, certificate, integrity);
         ProofReplayRunRules.Provenance(found, certificate, provenance);
+        ProofReplayRunRules.Recipe(found, certificate);
         Binding(found, Text(report, "run", "binding"), Text(integrity, "summary", "binding"), Text(certificate, "dimensions", "execution_integrity", "binding"),
             Texts(integrity, "alarms"));
 

@@ -156,7 +156,7 @@ internal static class ProofCertificateExpectations
             "cap_over_ceiling" => "caps",
             "profile_unavailable" => "profile",
             "challenge_error" or "challenge_mismatch" => "challenge",
-            "load_error" => "files",
+            "compiled_invalid" or "load_error" => "files",
             _ => "precheck"
         };
     }
@@ -223,7 +223,11 @@ internal static class ProofCertificateExpectations
         if (!view.FullRequired)
             return Class(view.Fast) switch { "rej" => "rejected", "ok" => "one_kernel", _ => "not_checked" };
 
+        // Lean's kernel rejecting what nanoda accepted: the kernels disagree, which is no rejection.
         var compareRejects = Class(view.Compare) == "rej" && view.Compare!.Outcome == "kernel_rejected";
+        if (compareRejects && Class(view.Kernel) == "ok")
+            return "disagree";
+
         return (compareRejects || Class(view.Kernel) == "rej", Class(view.Compare), Class(view.Kernel)) switch
         {
             (true, _, _) => "rejected",

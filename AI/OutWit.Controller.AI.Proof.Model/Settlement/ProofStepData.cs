@@ -41,7 +41,9 @@ public sealed partial class ProofStepData : ModelBase
                && CopiesAsked.Is(other.CopiesAsked)
                && CopiesCompleted.Is(other.CopiesCompleted)
                && MachinesAgreed.Is(other.MachinesAgreed)
-               && Axioms.Is(other.Axioms);
+               && Axioms.Is(other.Axioms)
+               && UnheldCap.Is(other.UnheldCap)
+               && UnheldNeed.Is(other.UnheldNeed);
     }
 
     /// <summary>Deep copy.</summary>
@@ -59,7 +61,9 @@ public sealed partial class ProofStepData : ModelBase
             CopiesAsked = CopiesAsked,
             CopiesCompleted = CopiesCompleted,
             MachinesAgreed = MachinesAgreed,
-            Axioms = [.. Axioms]
+            Axioms = [.. Axioms],
+            UnheldCap = UnheldCap,
+            UnheldNeed = UnheldNeed
         };
     }
 
@@ -128,6 +132,23 @@ public sealed partial class ProofStepData : ModelBase
     /// </summary>
     [MemoryPackOrder(9)]
     public List<string> Axioms { get; set; } = [];
+
+    /// <summary>
+    /// The memory cap, in bytes, its packages ran under that no machine of the group could hold: every copy of the step,
+    /// in every round, ended with the node's fault <c>memory_insufficient</c> and none ran; 0 otherwise, and 0 for a step
+    /// whose packages carried no cap (<see cref="UnheldNeed"/>).
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(10)]
+    public long UnheldCap { get; set; }
+
+    /// <summary>
+    /// For a step whose packages carried no cap, the memory, in bytes, its work needs of a machine and no machine of the
+    /// group had: every copy ended with <c>memory_insufficient</c> and none ran; 0 otherwise.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(11)]
+    public long UnheldNeed { get; set; }
 
     #endregion
 }

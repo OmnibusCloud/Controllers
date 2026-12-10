@@ -50,6 +50,10 @@
       "6: ExportSha256: String? = null",
       "7: ExportBytes: Int64? = null"
     ],
+    "ProofCertificateCheckData": [
+      "0: Path: String = \"\"",
+      "1: Sha256: String = \"\""
+    ],
     "ProofCertificateClaimData": [
       "0: Theorems: List<ProofTheoremData> = []",
       "1: Challenge: ProofCertificateChallengeData = new ProofCertificateChallengeData",
@@ -171,7 +175,13 @@
       "3: Inputs: List<String> = []",
       "4: Threads: Int32 = 0",
       "5: MemoryBytes: Int64 = 0",
-      "6: WallSeconds: Int64 = 0"
+      "6: WallSeconds: Int64 = 0",
+      "7: Platforms: List<String>? = null",
+      "8: Folder: String? = null",
+      "9: Environment: List<ProofCertificateVariableData>? = null",
+      "10: Output: String? = null",
+      "11: Checks: List<ProofCertificateCheckData>? = null",
+      "12: Verification: String? = null"
     ],
     "ProofCertificateRefusalData": [
       "0: Code: String = \"\"",
@@ -227,6 +237,10 @@
     "ProofCertificateToolchainData": [
       "0: Lean: String = \"\"",
       "1: Archives: List<ProofProfileArchiveData> = []"
+    ],
+    "ProofCertificateVariableData": [
+      "0: Name: String = \"\"",
+      "1: Value: String = \"\""
     ],
     "ProofCertificateVerificationData": [
       "0: Verification: String = \"\"",
@@ -575,7 +589,9 @@
       "6: CopiesAsked: Int32 = 0",
       "7: CopiesCompleted: Int32 = 0",
       "8: MachinesAgreed: Int32 = 0",
-      "9: Axioms: List<String> = []"
+      "9: Axioms: List<String> = []",
+      "10: UnheldCap: Int64 = 0",
+      "11: UnheldNeed: Int64 = 0"
     ],
     "ProofTheoremData": [
       "0: Name: String = \"\"",

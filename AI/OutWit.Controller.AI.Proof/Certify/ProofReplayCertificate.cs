@@ -160,7 +160,7 @@ internal static class ProofReplayCertificate
             ProofRunRefusals.PROFILE_UNAVAILABLE => "Mathlib's cache lacks the revision, or two machines did not agree on its manifest.",
             ProofRunRefusals.CHALLENGE_MISMATCH => "The machines that exported the challenge made exports of different bytes, and three more did not settle it.",
             ProofRunRefusals.CHALLENGE_ERROR => ProofReplaySettled.Settled(ledger, ProofReplayStep.CHALLENGE, ProofResultWords.CHALLENGE_EXPORT)?.Copy.Challenge?.Message ?? "",
-            ProofRunRefusals.LOAD_ERROR => ProofReplaySettled.Settled(ledger, ProofReplayStep.EXPORT, ProofResultWords.EXPORT_COMPILED)?.Copy.Export?.Message
+            ProofRunRefusals.LOAD_ERROR or ProofRunRefusals.COMPILED_INVALID => ProofReplaySettled.Settled(ledger, ProofReplayStep.EXPORT, ProofResultWords.EXPORT_COMPILED)?.Copy.Export?.Message
                                            ?? ProofReplayRulings.Of(ledger, ProofReplayStep.MODULES, ProofResultWords.FAST).Select(entry => entry.Ruling.Settled?.Copy.Modules?.Message)
                                                .FirstOrDefault(text => !string.IsNullOrEmpty(text)) ?? "",
             _ => Entry(ledger, ProofResultWords.COMPARE)?.Ruling.Settled?.Copy.Verification?.Ending?.Message

@@ -318,7 +318,12 @@ public static class ProofCertificateSettlement
             return Rejected(fast) ? ProofRunWords.REJECTED : Accepted(fast) ? ProofRunWords.ONE_KERNEL : ProofRunWords.NOT_CHECKED;
         }
 
+        // Lean's kernel rejecting what nanoda accepted is no rejection: the kernels disagree. nanoda's rejection of what
+        // compare accepted stays a rejection.
         var compare = state.Compare;
+        if (LeanAloneRejects(compare, state.Kernel))
+            return ProofRunWords.DISAGREE;
+
         if ((Answered(compare) && compare!.Outcome == ProofResultWords.KERNEL_REJECTED) || Rejected(state.Kernel))
             return ProofRunWords.REJECTED;
 

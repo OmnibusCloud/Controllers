@@ -27,7 +27,7 @@ public sealed class ProofWordsTests
         yield return List("checked_by", ProofRunWords.CHECKED_BY, "compare", "statement_check");
         yield return List("statement_check_outcome", ProofRunWords.STATEMENT_CHECK_OUTCOMES, "passed", "statement_mismatch", "axioms_refused");
         yield return List("axiom_integrity", ProofRunWords.AXIOM_INTEGRITIES, "standard", "extended", "refused", "not_checked");
-        yield return List("kernel_verification", ProofRunWords.KERNEL_VERIFICATIONS, "two_kernels", "one_kernel", "rejected", "not_checked");
+        yield return List("kernel_verification", ProofRunWords.KERNEL_VERIFICATIONS, "two_kernels", "one_kernel", "rejected", "disagree", "not_checked");
         yield return List("kernel_scope", ProofRunWords.KERNEL_SCOPES, "closure", "project");
         yield return List("execution_integrity", ProofRunWords.EXECUTION_INTEGRITIES, "two_machines", "one_machine", "disputed", "none");
         yield return List("source_provenance", ProofRunWords.SOURCE_PROVENANCES, "declared");
@@ -52,7 +52,7 @@ public sealed class ProofWordsTests
             "field_not_allowed", "text_too_long", "character_not_allowed", "syntax_error", "command_not_allowed", "attribute_not_allowed", "option_not_allowed", "declaration_count",
             "name_mismatch", "challenge_invalid", "too_many_items", "set_too_large");
         yield return List("certificate_refusals", ProofRunRefusals.CERTIFICATE_CODES, "export_size_mismatch", "export_digest_mismatch", "cap_over_ceiling", "profile_unavailable",
-            "challenge_error", "challenge_mismatch", "load_error");
+            "challenge_error", "challenge_mismatch", "compiled_invalid", "load_error");
         yield return List("refusal_where", ProofRunRefusals.PLACES, "precheck", "caps", "profile", "challenge", "files");
         yield return List("binding", ProofRunWords.BINDINGS, "bound", "unbound", "mixed", "none");
         yield return List("dispute_causes", ProofRunWords.DISPUTE_CAUSES, "outcomes_differ", "precheck_differs", "digests_differ", "audit_differs", "surplus", "copies_short", "lie_in_package");
@@ -134,7 +134,7 @@ public sealed class ProofWordsTests
                 Assert.That(ProofRunRefusals.PlaceOf(code), Is.EqualTo("precheck"), code);
 
             Assert.That(ProofRunRefusals.CERTIFICATE_CODES.Select(ProofRunRefusals.PlaceOf),
-                Is.EqualTo(new[] { "precheck", "precheck", "caps", "profile", "challenge", "challenge", "files" }));
+                Is.EqualTo(new[] { "precheck", "precheck", "caps", "profile", "challenge", "challenge", "files", "files" }));
             Assert.That(ProofRunRefusals.PlaceOf("syntax_error"), Is.Empty, "a code a certificate does not state has no place");
             Assert.That(ProofRunRefusals.PlaceOf(""), Is.Empty);
         });

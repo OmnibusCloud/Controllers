@@ -9,7 +9,10 @@ namespace OutWit.Controller.AI.Proof.Model.Certificate;
 /// <summary>
 /// One step of a reader's recipe: the program and its version, its arguments as a list (never one shell
 /// line), the digests of the inputs it reads, and its resource settings apart from its mathematical
-/// parameters.
+/// parameters. What a step needs beside its arguments has members of its own, never a shell's syntax
+/// inside an argument: the platforms it is for, the folder it runs in, the variables it sets, the file
+/// its standard output is written to, the files it holds to their digests, and the verification of the
+/// certificate whose ending it repeats.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order. A published layout
@@ -36,7 +39,13 @@ public sealed partial class ProofCertificateRecipeStepData : ModelBase
                && Inputs.Is(other.Inputs)
                && Threads.Is(other.Threads)
                && MemoryBytes.Is(other.MemoryBytes)
-               && WallSeconds.Is(other.WallSeconds);
+               && WallSeconds.Is(other.WallSeconds)
+               && Platforms.Is(other.Platforms)
+               && Folder.Is(other.Folder)
+               && Environment.Is(other.Environment)
+               && Output.Is(other.Output)
+               && Checks.Is(other.Checks)
+               && Verification.Is(other.Verification);
     }
 
     /// <summary>Deep copy.</summary>
@@ -51,7 +60,13 @@ public sealed partial class ProofCertificateRecipeStepData : ModelBase
             Inputs = [.. Inputs],
             Threads = Threads,
             MemoryBytes = MemoryBytes,
-            WallSeconds = WallSeconds
+            WallSeconds = WallSeconds,
+            Platforms = Platforms is null ? null : [.. Platforms],
+            Folder = Folder,
+            Environment = Environment?.Select(variable => variable.Clone()).ToList(),
+            Output = Output,
+            Checks = Checks?.Select(check => check.Clone()).ToList(),
+            Verification = Verification
         };
     }
 
@@ -91,6 +106,39 @@ public sealed partial class ProofCertificateRecipeStepData : ModelBase
     [ToString]
     [MemoryPackOrder(6)]
     public long WallSeconds { get; set; }
+
+    /// <summary>
+    /// <c>platforms</c>: the platforms the step is for (<c>linux-x64</c>, <c>osx-arm64</c>, <c>win-x64</c>), where one
+    /// needs another archive or another flag; null or empty: every platform.
+    /// </summary>
+    [MemoryPackOrder(7)]
+    public List<string>? Platforms { get; set; }
+
+    /// <summary><c>folder</c>: the folder the step runs in, relative to the reader's folder; null: the reader's folder.</summary>
+    [ToString]
+    [MemoryPackOrder(8)]
+    public string? Folder { get; set; }
+
+    /// <summary><c>environment</c>: the variables the step sets for its program alone; null: none.</summary>
+    [MemoryPackOrder(9)]
+    public List<ProofCertificateVariableData>? Environment { get; set; }
+
+    /// <summary><c>output</c>: the file the program's standard output is written to, relative to the step's folder; null: none.</summary>
+    [ToString]
+    [MemoryPackOrder(10)]
+    public string? Output { get; set; }
+
+    /// <summary><c>checks</c>: the files the step holds to their SHA-256, given to its program on its standard input; null: none.</summary>
+    [MemoryPackOrder(11)]
+    public List<ProofCertificateCheckData>? Checks { get; set; }
+
+    /// <summary>
+    /// <c>verification</c>: <c>compare</c> or <c>kernel</c> when the step repeats that verification of the certificate,
+    /// whose ending its own is held to; null otherwise.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(12)]
+    public string? Verification { get; set; }
 
     #endregion
 }

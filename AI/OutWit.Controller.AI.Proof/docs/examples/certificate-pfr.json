@@ -9,11 +9,7 @@
     "theorems": [
       {
         "name": "Marton.pfr_conjecture",
-        "axioms": [
-          "Classical.choice",
-          "Quot.sound",
-          "propext"
-        ]
+        "axioms": null
       }
     ],
     "challenge": {
@@ -221,8 +217,8 @@
   },
   "recheck": {
     "comparator_config": {
-      "challenge_module": "PFRPalomar.Challenge",
-      "solution_module": "PFRPalomar.Solution",
+      "challenge_module": "Challenge",
+      "solution_module": "Solution",
       "theorem_names": [
         "Marton.pfr_conjecture"
       ],
@@ -249,12 +245,6 @@
     "toolchains": [
       {
         "lean": "4.36.0",
-        "platform": "win-x64",
-        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst",
-        "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
-      },
-      {
-        "lean": "4.36.0",
         "platform": "linux-x64",
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst",
         "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb"
@@ -264,12 +254,798 @@
         "platform": "osx-arm64",
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst",
         "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+      },
+      {
+        "lean": "4.36.0",
+        "platform": "win-x64",
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst",
+        "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
       }
     ],
     "recipe": [
       {
-        "program": "lake",
+        "program": "mkdir",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "lean-4.36.0"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "curl",
+        "version": "",
+        "platforms": [
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-fsSL",
+          "--retry",
+          "3",
+          "-o",
+          "lean-4.36.0-linux.tar.zst",
+          "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "sha256sum",
+        "version": "",
+        "platforms": [
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "lean-4.36.0-linux.tar.zst",
+            "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "tar",
+        "version": "",
+        "platforms": [
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-x",
+          "-f",
+          "lean-4.36.0-linux.tar.zst",
+          "-C",
+          "lean-4.36.0",
+          "--strip-components=1"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [
+          "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb"
+        ],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "curl",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-fsSL",
+          "--retry",
+          "3",
+          "-o",
+          "lean-4.36.0-darwin_aarch64.tar.zst",
+          "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "shasum",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-a",
+          "256",
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "lean-4.36.0-darwin_aarch64.tar.zst",
+            "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "tar",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-x",
+          "-f",
+          "lean-4.36.0-darwin_aarch64.tar.zst",
+          "-C",
+          "lean-4.36.0",
+          "--strip-components=1"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [
+          "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+        ],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "curl",
+        "version": "",
+        "platforms": [
+          "win-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-fsSL",
+          "--retry",
+          "3",
+          "-o",
+          "lean-4.36.0-windows.tar.zst",
+          "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "sha256sum",
+        "version": "",
+        "platforms": [
+          "win-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "lean-4.36.0-windows.tar.zst",
+            "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "tar",
+        "version": "",
+        "platforms": [
+          "win-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-x",
+          "-f",
+          "lean-4.36.0-windows.tar.zst",
+          "-C",
+          "lean-4.36.0",
+          "--strip-components=1"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [
+          "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
+        ],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "sha256sum",
+        "version": "",
+        "platforms": [
+          "win-x64",
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "solution.ndjson.zst",
+            "sha256": "e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "shasum",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-a",
+          "256",
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "solution.ndjson.zst",
+            "sha256": "e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "zstd",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-d",
+          "-q",
+          "-o",
+          "solution.ndjson",
+          "solution.ndjson.zst"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [
+          "e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4"
+        ],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "sha256sum",
+        "version": "",
+        "platforms": [
+          "win-x64",
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "solution.ndjson",
+            "sha256": "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "shasum",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-a",
+          "256",
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "solution.ndjson",
+            "sha256": "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "git",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "init",
+          "-q",
+          "mathlib4"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "git",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-C",
+          "mathlib4",
+          "fetch",
+          "-q",
+          "--depth",
+          "1",
+          "https://github.com/leanprover-community/mathlib4",
+          "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "git",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-C",
+          "mathlib4",
+          "checkout",
+          "-q",
+          "FETCH_HEAD"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "../lean-4.36.0/bin/lake",
         "version": "4.36.0",
+        "platforms": [],
+        "folder": "mathlib4",
+        "environment": [],
+        "arguments": [
+          "exe",
+          "cache",
+          "get"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "mkdir",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-p",
+          "challenge",
+          "challenge/PFRPalomar"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "printf",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "%s",
+          "import Mathlib\n\nnamespace Marton\n\ntheorem pfr_conjecture : PFRStatement := sorry\n\nend Marton\n"
+        ],
+        "output": "challenge/PFRPalomar/Challenge.lean",
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "sha256sum",
+        "version": "",
+        "platforms": [
+          "win-x64",
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "challenge/PFRPalomar/Challenge.lean",
+            "sha256": "7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "shasum",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-a",
+          "256",
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "challenge/PFRPalomar/Challenge.lean",
+            "sha256": "7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "../lean-4.36.0/bin/lake",
+        "version": "4.36.0",
+        "platforms": [],
+        "folder": "challenge",
+        "environment": [
+          {
+            "name": "LEAN_PATH",
+            "value": "."
+          }
+        ],
+        "arguments": [
+          "-d",
+          "../mathlib4",
+          "env",
+          "lean",
+          "-o",
+          "PFRPalomar/Challenge.olean",
+          "PFRPalomar/Challenge.lean"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [
+          "7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04"
+        ],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "../lean-4.36.0/bin/lake",
+        "version": "4.36.0",
+        "platforms": [],
+        "folder": "challenge",
+        "environment": [
+          {
+            "name": "LEAN_PATH",
+            "value": "."
+          }
+        ],
+        "arguments": [
+          "-d",
+          "../mathlib4",
+          "env",
+          "leanexport",
+          "PFRPalomar.Challenge",
+          "--",
+          "Quot",
+          "Quot.mk",
+          "Quot.lift",
+          "Quot.ind",
+          "Marton.pfr_conjecture",
+          "propext",
+          "Quot.sound",
+          "Classical.choice",
+          "Nat.add",
+          "Nat.sub",
+          "Nat.mul",
+          "Nat.pow",
+          "Nat.gcd",
+          "Nat.div",
+          "Nat.mod",
+          "Nat.beq",
+          "Nat.ble",
+          "Nat.land",
+          "Nat.lor",
+          "Nat.xor",
+          "Nat.shiftLeft",
+          "Nat.shiftRight",
+          "String.ofList",
+          "Char.ofNat",
+          "List",
+          "eagerReduce",
+          "Nat",
+          "String",
+          "String.mk",
+          "Char",
+          "optParam",
+          "autoParam",
+          "semiOutParam",
+          "outParam"
+        ],
+        "output": "../challenge.ndjson",
+        "checks": [],
+        "inputs": [
+          "7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04"
+        ],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "sha256sum",
+        "version": "",
+        "platforms": [
+          "win-x64",
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "challenge.ndjson",
+            "sha256": "7ea8b33d4c2aa384cb7c73d754b5247815fe3fe04338600292c3ea459fb66671"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "shasum",
+        "version": "",
+        "platforms": [
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "-a",
+          "256",
+          "-c"
+        ],
+        "output": null,
+        "checks": [
+          {
+            "path": "challenge.ndjson",
+            "sha256": "7ea8b33d4c2aa384cb7c73d754b5247815fe3fe04338600292c3ea459fb66671"
+          }
+        ],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "printf",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "%s",
+          "{\u0022challenge_module\u0022:\u0022Challenge\u0022,\u0022solution_module\u0022:\u0022Solution\u0022,\u0022theorem_names\u0022:[\u0022Marton.pfr_conjecture\u0022],\u0022permitted_axioms\u0022:[\u0022propext\u0022,\u0022Quot.sound\u0022,\u0022Classical.choice\u0022],\u0022enable_nanoda\u0022:false}"
+        ],
+        "output": "comparator.json",
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "printf",
+        "version": "",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "%s",
+          "{\u0022use_stdin\u0022:false,\u0022export_file_path\u0022:\u0022solution.ndjson\u0022,\u0022permitted_axioms\u0022:[\u0022propext\u0022,\u0022Quot.sound\u0022,\u0022Classical.choice\u0022],\u0022unpermitted_axiom_hard_error\u0022:false,\u0022num_threads\u0022:4,\u0022nat_extension\u0022:true,\u0022string_extension\u0022:true}"
+        ],
+        "output": "nanoda_config.json",
+        "checks": [],
+        "inputs": [],
+        "resources": {
+          "threads": 0,
+          "memory_bytes": 0,
+          "wall_seconds": 0
+        },
+        "verification": null
+      },
+      {
+        "program": "lean-4.36.0/bin/lake",
+        "version": "4.36.0",
+        "platforms": [
+          "linux-x64"
+        ],
+        "folder": null,
+        "environment": [],
         "arguments": [
           "comparator",
           "--config",
@@ -279,6 +1055,8 @@
           "--solution-from-export",
           "solution.ndjson"
         ],
+        "output": null,
+        "checks": [],
         "inputs": [
           "7ea8b33d4c2aa384cb7c73d754b5247815fe3fe04338600292c3ea459fb66671",
           "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
@@ -287,14 +1065,52 @@
           "threads": 1,
           "memory_bytes": 3221225472,
           "wall_seconds": 725
-        }
+        },
+        "verification": "compare"
       },
       {
-        "program": "nanoda_bin",
+        "program": "lean-4.36.0/bin/lake",
+        "version": "4.36.0",
+        "platforms": [
+          "win-x64",
+          "osx-arm64"
+        ],
+        "folder": null,
+        "environment": [],
+        "arguments": [
+          "comparator",
+          "--config",
+          "comparator.json",
+          "--challenge-from-export",
+          "challenge.ndjson",
+          "--solution-from-export",
+          "solution.ndjson",
+          "--inadvisably-no-sandbox"
+        ],
+        "output": null,
+        "checks": [],
+        "inputs": [
+          "7ea8b33d4c2aa384cb7c73d754b5247815fe3fe04338600292c3ea459fb66671",
+          "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
+        ],
+        "resources": {
+          "threads": 1,
+          "memory_bytes": 3221225472,
+          "wall_seconds": 725
+        },
+        "verification": "compare"
+      },
+      {
+        "program": "lean-4.36.0/bin/nanoda_bin",
         "version": "0.4.17",
+        "platforms": [],
+        "folder": null,
+        "environment": [],
         "arguments": [
           "nanoda_config.json"
         ],
+        "output": null,
+        "checks": [],
         "inputs": [
           "35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02"
         ],
@@ -302,12 +1118,43 @@
           "threads": 4,
           "memory_bytes": 1610612736,
           "wall_seconds": 725
-        }
+        },
+        "verification": "kernel"
       }
     ],
     "commands": [
-      "lake comparator --config comparator.json --challenge-from-export challenge.ndjson --solution-from-export solution.ndjson",
-      "nanoda_bin nanoda_config.json"
+      "mkdir lean-4.36.0",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Linux-x86_64) curl -fsSL --retry 3 -o lean-4.36.0-linux.tar.zst https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Linux-x86_64) printf \u0027%s  %s\\n\u0027 2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb lean-4.36.0-linux.tar.zst | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Linux-x86_64) tar -x -f lean-4.36.0-linux.tar.zst -C lean-4.36.0 --strip-components=1 ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) curl -fsSL --retry 3 -o lean-4.36.0-darwin_aarch64.tar.zst https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d lean-4.36.0-darwin_aarch64.tar.zst | shasum -a 256 -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) tar -x -f lean-4.36.0-darwin_aarch64.tar.zst -C lean-4.36.0 --strip-components=1 ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) curl -fsSL --retry 3 -o lean-4.36.0-windows.tar.zst https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) printf \u0027%s  %s\\n\u0027 c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484 lean-4.36.0-windows.tar.zst | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) tar -x -f lean-4.36.0-windows.tar.zst -C lean-4.36.0 --strip-components=1 ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64|Linux-x86_64) printf \u0027%s  %s\\n\u0027 e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4 solution.ndjson.zst | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4 solution.ndjson.zst | shasum -a 256 -c ;; esac",
+      "zstd -d -q -o solution.ndjson solution.ndjson.zst",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64|Linux-x86_64) printf \u0027%s  %s\\n\u0027 35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02 solution.ndjson | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 35cbfb2fd2ca1a743d46287099cb26fb238ced8e656a912808b039484f150c02 solution.ndjson | shasum -a 256 -c ;; esac",
+      "git init -q mathlib4",
+      "git -C mathlib4 fetch -q --depth 1 https://github.com/leanprover-community/mathlib4 fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "git -C mathlib4 checkout -q FETCH_HEAD",
+      "( cd mathlib4 \u0026\u0026 ../lean-4.36.0/bin/lake exe cache get )",
+      "mkdir -p challenge challenge/PFRPalomar",
+      "printf \u0027%s\u0027 \u0027import Mathlib\n\nnamespace Marton\n\ntheorem pfr_conjecture : PFRStatement := sorry\n\nend Marton\n\u0027 \u003E challenge/PFRPalomar/Challenge.lean",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64|Linux-x86_64) printf \u0027%s  %s\\n\u0027 7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04 challenge/PFRPalomar/Challenge.lean | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 7ea8f5b7aff85c201d686b056b782e8ec21b42410c571ebc73d1f5f84ab3bb04 challenge/PFRPalomar/Challenge.lean | shasum -a 256 -c ;; esac",
+      "( cd challenge \u0026\u0026 LEAN_PATH=. ../lean-4.36.0/bin/lake -d ../mathlib4 env lean -o PFRPalomar/Challenge.olean PFRPalomar/Challenge.lean )",
+      "( cd challenge \u0026\u0026 LEAN_PATH=. ../lean-4.36.0/bin/lake -d ../mathlib4 env leanexport PFRPalomar.Challenge -- Quot Quot.mk Quot.lift Quot.ind Marton.pfr_conjecture propext Quot.sound Classical.choice Nat.add Nat.sub Nat.mul Nat.pow Nat.gcd Nat.div Nat.mod Nat.beq Nat.ble Nat.land Nat.lor Nat.xor Nat.shiftLeft Nat.shiftRight String.ofList Char.ofNat List eagerReduce Nat String String.mk Char optParam autoParam semiOutParam outParam \u003E ../challenge.ndjson )",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64|Linux-x86_64) printf \u0027%s  %s\\n\u0027 7ea8b33d4c2aa384cb7c73d754b5247815fe3fe04338600292c3ea459fb66671 challenge.ndjson | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 7ea8b33d4c2aa384cb7c73d754b5247815fe3fe04338600292c3ea459fb66671 challenge.ndjson | shasum -a 256 -c ;; esac",
+      "printf \u0027%s\u0027 \u0027{\u0022challenge_module\u0022:\u0022Challenge\u0022,\u0022solution_module\u0022:\u0022Solution\u0022,\u0022theorem_names\u0022:[\u0022Marton.pfr_conjecture\u0022],\u0022permitted_axioms\u0022:[\u0022propext\u0022,\u0022Quot.sound\u0022,\u0022Classical.choice\u0022],\u0022enable_nanoda\u0022:false}\u0027 \u003E comparator.json",
+      "printf \u0027%s\u0027 \u0027{\u0022use_stdin\u0022:false,\u0022export_file_path\u0022:\u0022solution.ndjson\u0022,\u0022permitted_axioms\u0022:[\u0022propext\u0022,\u0022Quot.sound\u0022,\u0022Classical.choice\u0022],\u0022unpermitted_axiom_hard_error\u0022:false,\u0022num_threads\u0022:4,\u0022nat_extension\u0022:true,\u0022string_extension\u0022:true}\u0027 \u003E nanoda_config.json",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Linux-x86_64) lean-4.36.0/bin/lake comparator --config comparator.json --challenge-from-export challenge.ndjson --solution-from-export solution.ndjson ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64|Darwin-arm64) lean-4.36.0/bin/lake comparator --config comparator.json --challenge-from-export challenge.ndjson --solution-from-export solution.ndjson --inadvisably-no-sandbox ;; esac",
+      "lean-4.36.0/bin/nanoda_bin nanoda_config.json"
     ],
     "artifacts": "The digests identify the export and the challenge export; they do not promise that either can still be fetched. Get them from their publisher and check them against these digests.",
     "warning": "These commands run Lean on files you did not make: they elaborate the challenge\u0027s text and parse a stranger\u0027s export. On Windows and macOS they run with no sandbox (\u0060--inadvisably-no-sandbox\u0060); on Linux Lake\u0027s own sandbox wraps only the kernels, parses outside it, and leaves the host\u0027s sockets under \u0060/run\u0060 reachable. Run them in a virtual machine or a container you can lose.",

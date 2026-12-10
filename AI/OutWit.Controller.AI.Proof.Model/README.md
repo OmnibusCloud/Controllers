@@ -844,6 +844,14 @@ decimals and a count by word naming every word of its list:
 | `proof-profile/1` | `ProofProfileWriter` | a `ProofProfileData` |
 | `proof-capabilities/1` | `ProofCapabilitiesWriter` | what the controller states (`ProofCapabilitiesData`), and the model's own defaults, ceilings, limits and every closed list of words |
 
+A reader's recipe is data: each step (`ProofCertificateRecipeStepData`) names its program and
+version, its arguments one an entry, the digests it reads and its resources, and in members of its
+own the platforms it is for, its folder, its variables (`ProofCertificateVariableData`), the file
+its standard output goes to, the files it holds to their digests (`ProofCertificateCheckData`) and
+the verification it repeats. `ProofCertificateCommand` derives a step's line of a POSIX shell from
+those members alone, every value that is not a plain word between single quotes; the certificate's
+`commands` are those lines.
+
 A writer refuses what is not the contract's before it writes a byte (`ProofDocumentException`: a
 row out of the set's order or without the answer its settlement names, a certificate that is not
 what its state makes of it). A message is never refused, since it can carry what a stranger wrote:
@@ -855,12 +863,13 @@ keeps it: the known roots become tokens, other absolute paths their last part).
 report counts the rows the results carry, no acceptance is counted verified without its
 confirmation, `counted` follows from the verdict and the confirmation, `fully_confirmed` and the
 alarms follow from the rows, the disputes are the rows' own, the samples are those the report's seed
-chooses, a certificate claims two kernels only when nanoda settled acceptance,
-the alarms, the outcome and the sentences agree with the stages and the kernels, one binding
-throughout, the provenance names the certificate's profile and versions, and no message names a
-path. It reads documents of any shape without an exception; each violation names its rule by a
-fixed word. The rows of a `check` run are read once and not kept, so a run of any size can be held to
-its report from the file.
+chooses, a certificate claims two kernels only when nanoda settled acceptance, the alarms, the
+outcome and the sentences agree with the stages and the kernels, one binding throughout, the
+provenance names the certificate's profile and versions, a certificate's commands are the lines
+`ProofCertificateCommand` derives from its recipe, and no message names a path. It reads documents
+of any shape without an exception; each violation names its rule by a fixed word. The rows of a
+`check` run are read once and not kept, so a run of any size can be held to its report from the
+file.
 
 The schemas of what a lab writes are under `docs/`: a line of a `check` item set
 (`proof-items.schema.json`), a `replay`'s manifest (`proof-replay-manifest.schema.json`) and its

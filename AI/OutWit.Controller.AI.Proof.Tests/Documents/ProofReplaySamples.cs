@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Certificate;
 using OutWit.Controller.AI.Proof.Model.Challenge;
@@ -27,6 +28,9 @@ internal static class ProofReplaySamples
     public const long EXPORT_BYTES = 472_539_390;
     public const string PROJECT_COMMIT = "54dc86a9c2eb28daf5b9f7593205cdc12345f27c";
 
+    /// <summary>The challenge's one module, in short.</summary>
+    public const string CHALLENGE = "import Mathlib\n\nnamespace Marton\n\ntheorem pfr_conjecture : PFRStatement := sorry\n\nend Marton\n";
+
     private static readonly string[] STANDARD = ["Classical.choice", "Quot.sound", "propext"];
 
     #endregion
@@ -53,12 +57,12 @@ internal static class ProofReplaySamples
     /// <summary>The run's data of the PFR kit's certificate, before its state settles it.</summary>
     public static ProofCertificateData Data()
     {
-        var challenge = "import Mathlib\n\nnamespace Marton\n\ntheorem pfr_conjecture : PFRStatement := sorry\n\nend Marton\n";
+        var challenge = CHALLENGE;
         return new ProofCertificateData
         {
             Claim = new ProofCertificateClaimData
             {
-                Theorems = [new ProofTheoremData { Name = THEOREM, Axioms = [.. STANDARD] }],
+                Theorems = [new ProofTheoremData { Name = THEOREM, Axioms = null }],
                 Challenge = new ProofCertificateChallengeData
                 {
                     Source = ProofRunWords.SUBMITTER,
@@ -240,29 +244,48 @@ internal static class ProofReplaySamples
         };
     }
 
+    /// <summary>The reader's re-check of the PFR kit: the recipe the controller derives from the run's inputs, with the kit's toolchains.</summary>
     private static ProofCertificateRecheckData Recheck()
     {
-        var challenge = Digest("PFR challenge export");
+        var toolchains = CheckProfile().Lean.Archives.Select(archive => new ProofCertificateArchiveData { Lean = LEAN, Platform = archive.Platform, Url = archive.Url, Sha256 = archive.Sha256 })
+            .OrderBy(archive => archive.Platform, StringComparer.Ordinal).ToList();
         return new ProofCertificateRecheckData
         {
-            ComparatorConfig = new ProofCertificateComparatorData { ChallengeModule = "PFRPalomar.Challenge", SolutionModule = "PFRPalomar.Solution" },
+            ComparatorConfig = new ProofCertificateComparatorData { ChallengeModule = "Challenge", SolutionModule = "Solution" },
             NanodaConfig = new ProofCertificateNanodaData { Threads = 4, Extensions = ["Nat", "String"] },
-            Toolchains =
-            [
-                .. CheckProfile().Lean.Archives.Select(archive => new ProofCertificateArchiveData { Lean = LEAN, Platform = archive.Platform, Url = archive.Url, Sha256 = archive.Sha256 })
-            ],
-            Recipe =
-            [
-                RecipeStep("lake", LEAN, ["comparator", "--config", "comparator.json", "--challenge-from-export", "challenge.ndjson", "--solution-from-export", "solution.ndjson"],
-                    [challenge, EXPORT_SHA256], 1, 3L << 30, 725),
-                RecipeStep("nanoda_bin", "0.4.17", ["nanoda_config.json"], [EXPORT_SHA256], 4, 3L << 29, 725)
-            ]
+            Toolchains = toolchains,
+            Recipe = ProofReplayRecipe.Steps(Inputs(), toolchains, Digest("PFR challenge export"), EXPORT_SHA256, new ProofCapsData { MemoryBytes = 3L << 30, WallSeconds = 725 },
+                new ProofCapsData { MemoryBytes = 3L << 29, WallSeconds = 725 })
         };
     }
 
-    private static ProofCertificateRecipeStepData RecipeStep(string program, string version, List<string> arguments, List<string> inputs, int threads, long memory, long wall)
+    /// <summary>The PFR kit's inputs as the run read them: its manifest in the export form, its challenge, the default options.</summary>
+    internal static ProofReplayInputsData Inputs()
     {
-        return new ProofCertificateRecipeStepData { Program = program, Version = version, Arguments = arguments, Inputs = inputs, Threads = threads, MemoryBytes = memory, WallSeconds = wall };
+        return new ProofReplayInputsData
+        {
+            Manifest = new ProofReplayManifestData
+            {
+                Form = ProofRunWords.EXPORT,
+                Lean = LEAN,
+                LeanGithash = LEAN_GITHASH,
+                Mathlib = MATHLIB,
+                Project = new ProofReplayManifestProjectData { Name = "PFR", Url = "https://github.com/teorth/pfr", Commit = PROJECT_COMMIT },
+                Theorems = [THEOREM],
+                Export = new ProofReplayManifestExportData
+                {
+                    BlobSha256 = Digest("PFR export blob"), BlobBytes = 80_948_380, Compression = ProofRunWords.ZSTD, Sha256 = EXPORT_SHA256, Bytes = EXPORT_BYTES,
+                    Command = "lake env leanexport PFRPalomar.Solution -- " + THEOREM
+                }
+            },
+            Challenge = new ProofChallengeData
+            {
+                Source = ProofRunWords.SUBMITTER,
+                Modules = [new ProofChallengeModuleData { Name = "PFRPalomar.Challenge", Text = CHALLENGE, Sha256 = Digest(CHALLENGE) }],
+                Theorems = [THEOREM],
+                Sha256 = Digest("PFR challenge document")
+            }
+        };
     }
 
     #endregion
