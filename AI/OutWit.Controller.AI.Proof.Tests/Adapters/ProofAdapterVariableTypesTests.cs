@@ -138,8 +138,10 @@ public sealed class ProofAdapterVariableTypesTests
                 return Closings(parameter) is { Count: > 0 } closings ? closings.Select(Unkept).FirstOrDefault(why => why != null) : "a type parameter no adapter closes";
             case ArrayType array:
                 return array.IsVector ? Unkept(array.ElementType) : "an array of more than one rank";
+            case GenericInstanceType generic when KEPT_GENERICS.Contains(generic.ElementType.FullName):
+                return Unkept(generic.GenericArguments[0]);
             case GenericInstanceType generic:
-                return KEPT_GENERICS.Contains(generic.ElementType.FullName) ? Unkept(generic.GenericArguments[0]) : "a generic type other than a list";
+                return generic.Resolve() is { IsInterface: true } ? "an interface: the value's own type is another one" : "a generic type other than a list";
         }
 
         if (type.IsPrimitive || type.FullName == typeof(string).FullName || (type.IsValueType && type.Namespace == nameof(System)))

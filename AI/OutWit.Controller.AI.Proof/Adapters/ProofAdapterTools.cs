@@ -130,8 +130,7 @@ internal static class ProofAdapterTools
     /// Sets a collection variable to a list of the values: the one way an adapter sets a collection. A server keeps
     /// a job's variables by the type each value has at run time, and MemoryPack knows a <see cref="List{T}"/> of the
     /// model's types; it does not know the type the compiler makes of a collection expression typed as an interface,
-    /// nor a read-only wrapper, an iterator or a query. So whatever the values are, the variable gets a list of its
-    /// own, copied here.
+    /// nor an iterator or a query. So whatever the values are, the variable gets a list of its own, copied here.
     /// </summary>
     /// <typeparam name="T">What an item is.</typeparam>
     /// <param name="pool">The job's variables.</param>
