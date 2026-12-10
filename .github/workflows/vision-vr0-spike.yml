@@ -230,6 +230,8 @@ jobs:
           python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/rle/rle256_s1/exr" --frames 1-4 --out "$OUT/samples1-check.json" || status=1
           python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/rle/rle256_s16/exr" --frames 1-4 --out "$OUT/samples16-check.json" || status=1
           python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/gpu/gpu_check/exr" --frames 1-4 --out "$OUT/gpu-check.json" || status=1
+          python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/rle/rle256_t1/exr" --frames 1-48 --out "$OUT/threads1-check.json" || status=1
+          python "$SPIKE/vr0/gpu_check.py" --reference "$OUT/rle/rle256/exr" --candidate "$OUT/rle/rle256_t3/exr" --frames 1-48 --out "$OUT/threads3-check.json" || status=1
           exit $status
 
       - name: TinyEXR.NET on hostile files
@@ -246,6 +248,7 @@ jobs:
           cd "$OUT"
           for f in results.json rig.json png.json net-png.json rle-expected.jsonl rle-expected.counts.json rle-net.jsonl \
                    rle-net-report.json rle-compare.json samples1-check.json samples16-check.json gpu-check.json hostile.json \
+                   threads1-check.json threads3-check.json \
                    hostile/cases.json gpu/template.json index.npz; do
             if [ -f "$f" ]; then cp "$f" "$report/$(echo "$f" | tr '/' '-')"; fi
           done

@@ -66,7 +66,7 @@ def files(folder, pattern):
     return [{"file": os.path.relpath(path, folder).replace(os.sep, "/"), "bytes": os.path.getsize(path)} for path in found]
 
 
-def render(blender, logs, root, name, blend, fmt, frames, opts, stamps=True, after=False, timeout=900):
+def render(blender, logs, root, name, blend, fmt, frames, opts, stamps=True, after=False, timeout=900, threads=None):
     folder = os.path.join(root, name)
     if os.path.isdir(folder):
         shutil.rmtree(folder)
@@ -76,6 +76,8 @@ def render(blender, logs, root, name, blend, fmt, frames, opts, stamps=True, aft
     os.makedirs(png)
     report = os.path.join(folder, "configure.json")
     args = ["-b", blend, "--python-exit-code", "1", "-E", "CYCLES", "-o", os.path.join(exr, "f_"), "-F", fmt]
+    if threads:
+        args += ["-t", str(threads)]
     if stamps:
         args += ["--python", os.path.join(SCRIPTS, "stamps_off.py")]
     args += ["--python", os.path.join(SCRIPTS, "configure_vr0.py"), "-s", str(frames[0]), "-e", str(frames[1]), "-a"]
@@ -229,6 +231,10 @@ def main():
     for samples in ("1", "16"):
         opts = dict(rle_opts, samples=samples)
         runs["rle256_s" + samples] = render(args.blender, logs, rle, "rle256_s" + samples, rig, exr_ml, (1, 4), opts)
+    # The same frames with one and with three render threads: does the thread count alone move a pixel?
+    for threads in (1, 3):
+        runs["rle256_t%d" % threads] = render(args.blender, logs, rle, "rle256_t%d" % threads, rig, exr_ml, (1, 48),
+                                              rle_opts, threads=threads)
     if results["v0_exit"] == 0:
         opts = dict(rle_opts, samples="16", size="0")
         runs["v0"] = render(args.blender, logs, rle, "v0", v0, exr_ml, (1, 8), opts)
