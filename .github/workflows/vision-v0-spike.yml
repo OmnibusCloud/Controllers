@@ -154,7 +154,7 @@ jobs:
           for f in scene.json variants.json; do if [ -f "$out/$f" ]; then cp "$out/$f" "$RUNNER_TEMP/out/report-passes-${{ matrix.runner }}/"; fi; done
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: passes-${{ matrix.runner }}
           path: ${{ runner.temp }}/out/passes-${{ matrix.runner }}
@@ -162,7 +162,7 @@ jobs:
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: report-passes-${{ matrix.runner }}
           path: ${{ runner.temp }}/out/report-passes-${{ matrix.runner }}
@@ -171,7 +171,7 @@ jobs:
 
   compare:
     needs: passes
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -204,7 +204,7 @@ jobs:
   readers:
     name: readers (${{ matrix.runner }})
     needs: [plan, passes]
-    if: always() && needs.plan.result == 'success'
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -250,7 +250,7 @@ jobs:
           dotnet "$RUNNER_TEMP/exrread/ExrRead.dll" --files "$GITHUB_WORKSPACE/runs" --out "$RUNNER_TEMP/readers-${{ matrix.runner }}/readers.json" --repeat 10 --runner "${{ matrix.runner }}"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: readers-${{ matrix.runner }}
           path: ${{ runner.temp }}/readers-${{ matrix.runner }}
@@ -259,7 +259,7 @@ jobs:
 
   summary:
     needs: [compare, readers]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
