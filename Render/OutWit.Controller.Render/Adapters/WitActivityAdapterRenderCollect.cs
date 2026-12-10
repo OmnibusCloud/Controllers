@@ -15,8 +15,8 @@ namespace OutWit.Controller.Render.Adapters;
 /// Collects render results and assembles the final output.
 /// For frame-based rendering: sorts results by index, returns ordered BlobCollection.
 /// For tile-based (Phase 5): will perform image stitching + optional denoise.
-/// Host-side only. No Blender required for frame collection. A multilayer EXR job's results are held to
-/// their first bytes (<see cref="RenderResultFormatGuard"/>): a node too old to know the format writes PNG.
+/// Host-side only. No Blender required for frame collection. A multilayer EXR job's first result is held to
+/// its first bytes (<see cref="RenderResultFormatGuard"/>): a node too old to know the format writes PNG.
 /// </summary>
 internal sealed class WitActivityAdapterRenderCollect :
     WitActivityAdapterFunction<WitActivityRenderCollect>

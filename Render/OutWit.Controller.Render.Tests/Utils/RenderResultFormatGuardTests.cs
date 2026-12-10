@@ -36,7 +36,7 @@ public sealed class RenderResultFormatGuardTests
     #region Guard Tests
 
     [Test]
-    public async Task MultipartExrResultsPassTest()
+    public async Task MultipartExrFirstResultPassesTest()
     {
         var results = new[] { Result(0, RenderOutputSignatureTests.EXR_MULTIPART_HEAD), Result(1, RenderOutputSignatureTests.EXR_MULTIPART_HEAD) };
 
@@ -44,19 +44,20 @@ public sealed class RenderResultFormatGuardTests
     }
 
     [Test]
-    public void PngResultOfAMultiLayerJobIsRefusedTest()
+    public void PngFirstResultOfAMultiLayerJobIsRefusedTest()
     {
-        var results = new[] { Result(0, RenderOutputSignatureTests.EXR_MULTIPART_HEAD), Result(7, RenderOutputSignatureTests.PNG_HEAD) };
+        // Out of order on purpose: the first result is the lowest task index, not the first in the list.
+        var results = new[] { Result(7, RenderOutputSignatureTests.EXR_MULTIPART_HEAD), Result(3, RenderOutputSignatureTests.PNG_HEAD) };
 
         var error = Assert.ThrowsAsync<InvalidOperationException>(
             () => RenderResultFormatGuard.EnsureAsync(m_blobService, results, MultiLayer(), "Render.Collect"));
 
-        Assert.That(error!.Message, Does.StartWith("Render.Collect: the result of task 7 is PNG"));
+        Assert.That(error!.Message, Does.StartWith("Render.Collect: the result of task 3 is PNG"));
         Assert.That(error.Message, Does.Contain("older than 1.24.0"));
     }
 
     [Test]
-    public void SinglePartExrResultOfAMultiLayerJobIsRefusedTest()
+    public void SinglePartExrFirstResultOfAMultiLayerJobIsRefusedTest()
     {
         var results = new[] { Result(2, RenderOutputSignatureTests.EXR_SINGLE_PART_HEAD) };
 
@@ -65,6 +66,26 @@ public sealed class RenderResultFormatGuardTests
 
         Assert.That(error!.Message, Does.Contain("task 2 is " + RenderOutputSignature.OPEN_EXR_SINGLE_PART));
         Assert.That(error.Message, Does.Contain("did not write a multipart"));
+    }
+
+    [Test]
+    public async Task OnlyTheFirstResultIsReadTest()
+    {
+        // The other results are blob ids the blob service does not know: reading one would throw.
+        var results = new[]
+        {
+            new RenderResultData { Index = 5, ImageBlobId = Guid.NewGuid() },
+            Result(0, RenderOutputSignatureTests.EXR_MULTIPART_HEAD),
+            new RenderResultData { Index = 1, ImageBlobId = Guid.NewGuid() }
+        };
+
+        await RenderResultFormatGuard.EnsureAsync(m_blobService, results, MultiLayer(), "Render.Collect");
+    }
+
+    [Test]
+    public async Task NoResultsAreNothingToReadTest()
+    {
+        await RenderResultFormatGuard.EnsureAsync(m_blobService, [], MultiLayer(), "Render.Collect");
     }
 
     [TestCase(RenderFormat.PNG)]

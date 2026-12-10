@@ -24,7 +24,7 @@ Those scripts are only for regenerating the canonical committed assets. Runtime 
 | `Render.Split` | Host | Generates `RenderTaskCollection` for a frame range. |
 | `Render.SplitTiles` | Host | Generates tile-oriented `RenderTaskCollection` for a still frame. |
 | `Render.Frame` | Node | Renders one `RenderTask`. Downloads `.blend` from blob storage, materializes any scene attachments next to a working copy, runs Blender CLI, uploads result. |
-| `Render.Collect` | Host | Sorts `RenderResultCollection` and returns ordered frame blobs. For `EXRMultiLayer` it first reads the first bytes of every result and refuses one that is not a multipart OpenEXR (see [Multilayer EXR and the object index pass](#multilayer-exr-and-the-object-index-pass)). |
+| `Render.Collect` | Host | Sorts `RenderResultCollection` and returns ordered frame blobs. For `EXRMultiLayer` it first reads the first bytes of the first result and refuses it when it is not a multipart OpenEXR (see [Multilayer EXR and the object index pass](#multilayer-exr-and-the-object-index-pass)). |
 | `Render.CollectStill` | Host | Validates a single still-frame result and returns one final image blob for the public still script surface. Holds an `EXRMultiLayer` result to its first bytes as `Render.Collect` does. |
 | `Render.CollectTiles` | Host | Validates complete rectangular tile coverage and tile dimensions, then stitches tile render results into one final still image using ffmpeg. |
 | `Render.BuildBlend` | Host | Bootstrap typed-scene activity that uploads an inline prepared `.blend` payload and returns its blob id. |
@@ -393,7 +393,7 @@ Limits:
 
 - **Cycles only.** Eevee and Grease Pencil write no object index pass: the render leaves it off for them, and preflight refuses the option.
 - **Frames and stills only.** Tiled stills and video keep PNG/JPEG (their preflights refuse `EXRMultiLayer`; `Render.CollectTiles` refuses it too).
-- **Nodes need Render ≥ 1.24.0.** An older node does not know the format value and renders a PNG without failing. `Render.Collect` and `Render.CollectStill` therefore read the first bytes of every result of an `EXRMultiLayer` job and fail the job, naming the task, when one is not a multipart OpenEXR. Other formats are not read. The check goes through the host's blob service, which on the server materialises each result in its temporary folder (pruned by the server's blob janitor): a long multilayer job costs one server-side copy of its frames.
+- **Nodes need Render ≥ 1.24.0.** An older node does not know the format value and renders a PNG without failing. The controller fence keeps a job on nodes that run the server's Render version; behind it, `Render.Collect` and `Render.CollectStill` read the first bytes of the **first result only** (the lowest task index) of an `EXRMultiLayer` job and fail the job, naming the task, when it is not a multipart OpenEXR. One result tells whether the job's nodes know the format, since an old node writes a PNG for every frame it renders; reading every result would cost a server-side copy of every frame (the host's blob service materialises a blob to read it). Other formats are not read.
 
 Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sentence: the issue reads `word: sentence`, and a host matches the word.
 
