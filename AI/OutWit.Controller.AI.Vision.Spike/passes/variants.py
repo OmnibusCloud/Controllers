@@ -44,6 +44,20 @@ def make_multilayer(settings):
     return ",".join(steps)
 
 
+def stamps_off(scene):
+    """Every metadata field Blender can write into a file, turned off; returns the ones that were on."""
+    was_on = []
+    for name in dir(scene.render):
+        if name.startswith("use_stamp") and isinstance(getattr(scene.render, name), bool):
+            if getattr(scene.render, name):
+                was_on.append(name)
+            try:
+                setattr(scene.render, name, False)
+            except (AttributeError, TypeError):
+                pass
+    return was_on
+
+
 def save(scene, path, codec=None, depth=None):
     settings = scene.render.image_settings
     entry = {"file": os.path.basename(path), "codec": codec, "depth": depth}
@@ -89,6 +103,7 @@ def main():
         "default_exr_codec": settings.exr_codec,
         "default_color_depth": settings.color_depth,
         "default_color_mode": settings.color_mode,
+        "default_use_denoising": bool(scene.cycles.use_denoising),
         "small": [],
         "large": [],
     }
@@ -108,6 +123,15 @@ def main():
     report["small"].append(save(scene, os.path.join(out, "small_zip_half.exr"), "ZIP", "16"))
     report["small"].append(save(scene, os.path.join(out, "small_piz_half.exr"), "PIZ", "16"))
 
+    # What the file says about the machine when the metadata fields are off, and without the
+    # denoiser's extra pass: the same frame rendered again.
+    use_denoising = scene.cycles.use_denoising
+    report["stamps_on_by_default"] = stamps_off(scene)
+    scene.cycles.use_denoising = False
+    bpy.ops.render.render()
+    report["small"].append(save(scene, os.path.join(out, "small_nostamp_nodenoise.exr"), default_codec, default_depth))
+    scene.cycles.use_denoising = use_denoising
+
     settings.exr_codec = default_codec
     settings.color_depth = default_depth
     scene.render.resolution_x = LARGE_SIZE
@@ -123,6 +147,15 @@ def main():
         if codec in report["exr_codec_items"]:
             report["large"].append(save(scene, os.path.join(out, "large_" + codec.lower() + ".exr"), codec, "32"))
     report["large"].append(save(scene, os.path.join(out, "large_zip_half.exr"), "ZIP", "16"))
+
+    # The same frame without the denoiser (no "Noisy Image" pass): what a file costs without it.
+    scene.cycles.use_denoising = False
+    started = time.perf_counter()
+    bpy.ops.render.render()
+    report["large_nodenoise_render_seconds"] = time.perf_counter() - started
+    report["large"].append(save(scene, os.path.join(out, "large_nodenoise_zip.exr"), "ZIP", "32"))
+    report["large"].append(save(scene, os.path.join(out, "large_nodenoise_zip_half.exr"), "ZIP", "16"))
+    report["large"].append(save(scene, os.path.join(out, "large_nodenoise_piz_half.exr"), "PIZ", "16"))
 
     with open(opts["report"], "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
