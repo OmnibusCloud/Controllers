@@ -35,9 +35,13 @@ internal static class ProofPlanPreparations
     /// </summary>
     /// <param name="profile">The profile's id as the job gives it; empty: the controller's own.</param>
     /// <param name="machines">How many machines can take the preparation; null when the host cannot say.</param>
-    /// <returns>The profile's id, once for each machine.</returns>
+    /// <returns>
+    /// The profile's id, once for each machine, as a <see cref="List{T}"/>: the entries become a variable of the job,
+    /// which a server keeps by the value's own type, and MemoryPack knows a list but not the type the compiler makes
+    /// of a collection expression typed as an interface.
+    /// </returns>
     /// <exception cref="InvalidOperationException">It is another profile, the host cannot say, or there is no machine.</exception>
-    public static IReadOnlyList<string> Of(string? profile, int? machines)
+    public static List<string> Of(string? profile, int? machines)
     {
         if (!string.IsNullOrEmpty(profile) && !string.Equals(profile, ProofProfilePins.ID, StringComparison.Ordinal))
             throw new InvalidOperationException(OTHER_PROFILE);
@@ -46,7 +50,7 @@ internal static class ProofPlanPreparations
         {
             null => throw new InvalidOperationException(UNKNOWN),
             < 1 => throw new InvalidOperationException(NO_MACHINE),
-            _ => [.. Enumerable.Repeat(ProofProfilePins.ID, Math.Min(machines.Value, MAX_MACHINES))]
+            _ => Enumerable.Repeat(ProofProfilePins.ID, Math.Min(machines.Value, MAX_MACHINES)).ToList()
         };
     }
 

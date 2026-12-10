@@ -51,7 +51,7 @@ internal sealed class WitActivityAdapterProofSplit : WitActivityAdapterFunction<
         Logger.LogInformation("Proof.Split: {Rows} row(s), {Accepted} taken, {Refused} refused; {Packages} package(s), {Bytes} bytes",
             split.Summary.Rows, split.Summary.Accepted, split.Summary.Refused, split.Packages.Count, split.Packages.Sum(package => package.EntriesBytes));
 
-        if (!pool.TrySetCollection(activity.ReturnReference, split.Packages))
+        if (!ProofAdapterTools.TrySetList(pool, activity.ReturnReference, split.Packages))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
     }
 

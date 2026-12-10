@@ -35,7 +35,7 @@ internal sealed class WitActivityAdapterProofPlan : WitActivityAdapterProofHost<
         Logger.LogInformation("Proof.Plan: {FanOut}: {Packages} package(s) with {Entries} entries, {Bytes} bytes", word, packages.Count, packages.Sum(package => package.EntryCount),
             packages.Sum(package => package.EntriesBytes));
 
-        if (!pool.TrySetCollection(activity.ReturnReference, packages))
+        if (!ProofAdapterTools.TrySetList(pool, activity.ReturnReference, packages))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
     }
 
