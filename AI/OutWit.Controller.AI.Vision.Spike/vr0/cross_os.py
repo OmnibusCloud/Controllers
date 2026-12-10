@@ -17,7 +17,8 @@ import sys
 
 import numpy as np
 
-CONFIGURE = {"q1": "configure-exr.json", "rle256": "configure-rle-rle256.json", "x512": "configure-rle-x512.json"}
+CONFIGURE = {"q1": "configure-exr.json", "rle256": "configure-rle-rle256.json", "x512": "configure-rle-x512.json",
+             "x1024": "configure-rle-x1024.json"}
 
 
 def boundary(index, ys, xs):

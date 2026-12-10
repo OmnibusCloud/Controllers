@@ -33,11 +33,12 @@ Q1_SIZE = 1024
 Q1_SAMPLES = 16
 RLE_FRAMES = (1, 96)
 X512_FRAMES = (1, 24)
+X1024_FRAMES = (1, 24)
 RLE_SIZE = 256
 RLE_SAMPLES = 4
 GPU_JOB_FRAMES = (1, 128)
 GPU_JOB_SIZE = 512
-GPU_JOB_SAMPLES = 16
+GPU_JOB_SAMPLES = 4
 
 
 def tail(text, lines=40):
@@ -200,6 +201,10 @@ def main():
     runs["rle256"] = render(args.blender, logs, rle, "rle256", rig, exr_ml, RLE_FRAMES, dict(rle_opts, transforms="1"))
     write(out, results)
     runs["x512"] = render(args.blender, logs, rle, "x512", rig, exr_ml, X512_FRAMES, dict(rle_opts, size="512", transforms="1"))
+    write(out, results)
+    # The index does not depend on the samples (rle256_s1/s16): one sample is enough at the largest size.
+    runs["x1024"] = render(args.blender, logs, rle, "x1024", rig, exr_ml, X1024_FRAMES,
+                           dict(rle_opts, size="1024", samples="1", transforms="1"))
     write(out, results)
     for samples in ("1", "16"):
         opts = dict(rle_opts, samples=samples)

@@ -141,8 +141,7 @@ jobs:
         env:
           BLENDER: ${{ steps.blender.outputs.exe }}
         run: |
-          args=(--blender "$BLENDER" --out "$OUT" --runner "${{ matrix.runner }}")
-          if [ "${{ matrix.runner }}" = "linux" ]; then args+=(--reference); fi
+          args=(--blender "$BLENDER" --out "$OUT" --runner "${{ matrix.runner }}" --reference)
           python "$SPIKE/vr0/run_vr0.py" "${args[@]}"
           python -c "import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({k: (v['exit'], v['ok'], v['png_ok']) for k, v in r['runs'].items()}, indent=1)); print(r.get('q1_method'))" "$OUT/results.json"
 
@@ -150,7 +149,8 @@ jobs:
         if: ${{ !cancelled() && steps.render.outcome == 'success' }}
         run: |
           python "$SPIKE/vr0/index_export.py" --exr "rle256=$OUT/rle/rle256/exr" --exr "x512=$OUT/rle/x512/exr" \
-            --exr "v0=$OUT/rle/v0/exr" --exr "q1=$OUT/q1/exr/exr" --out "$OUT/index.npz"
+            --exr "x1024=$OUT/rle/x1024/exr" --exr "v0=$OUT/rle/v0/exr" --exr "q1=$OUT/q1/exr/exr" \
+            --exr "gpuref=$OUT/gpu/gpu_reference/exr" --out "$OUT/index.npz"
 
       - name: The .NET fallback on the Standard frames
         if: ${{ !cancelled() && steps.render.outcome == 'success' }}
@@ -219,19 +219,20 @@ jobs:
           if-no-files-found: warn
 
       - name: Collect the GPU job's template and CPU reference
-        if: ${{ !cancelled() && matrix.runner == 'linux' }}
+        if: ${{ !cancelled() }}
         run: |
-          mkdir -p "$RUNNER_TEMP/vr0-gpu-reference/frames"
-          cp "$OUT/gpu/vision-vr0-gpu-template.blend" "$OUT/gpu/template.json" "$RUNNER_TEMP/vr0-gpu-reference/" 2>/dev/null || true
-          cp "$OUT"/gpu/gpu_reference/exr/f_*.exr "$RUNNER_TEMP/vr0-gpu-reference/frames/" 2>/dev/null || true
-          cp "$SPIKE/vr0/gpu_check.py" "$SPIKE/passes/exrfile.py" "$RUNNER_TEMP/vr0-gpu-reference/"
-          ls "$RUNNER_TEMP/vr0-gpu-reference/frames" | wc -l
+          ref="$RUNNER_TEMP/vr0-gpu-reference-${{ matrix.runner }}"
+          mkdir -p "$ref/frames"
+          cp "$OUT/gpu/vision-vr0-gpu-template.blend" "$OUT/gpu/template.json" "$ref/" 2>/dev/null || true
+          cp "$OUT"/gpu/gpu_reference/exr/f_*.exr "$ref/frames/" 2>/dev/null || true
+          cp "$SPIKE/vr0/gpu_check.py" "$SPIKE/passes/exrfile.py" "$ref/"
+          ls "$ref/frames" | wc -l
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() && matrix.runner == 'linux' }}
+        if: ${{ !cancelled() }}
         with:
-          name: vr0-gpu-reference
-          path: ${{ runner.temp }}/vr0-gpu-reference
+          name: vr0-gpu-reference-${{ matrix.runner }}
+          path: ${{ runner.temp }}/vr0-gpu-reference-${{ matrix.runner }}
           retention-days: 30
           if-no-files-found: warn
 
@@ -256,6 +257,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check -q numpy==2.5.5
           python3 "$SPIKE/vr0/vr0_summary.py" results "$RUNNER_TEMP/summary/summary.md"
           python3 "$SPIKE/vr0/cross_os.py" results "$RUNNER_TEMP/summary/cross-os.json" "$RUNNER_TEMP/summary/summary.md" || true
+          python3 "$SPIKE/vr0/drills.py" results "$RUNNER_TEMP/summary/drills.json" "$RUNNER_TEMP/summary/summary.md" || true
           cat "$RUNNER_TEMP/summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

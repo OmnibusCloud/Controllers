@@ -3,7 +3,8 @@
     python index_export.py --exr <name>=<folder> [--exr ...] --out <index.npz>
 
 Keys are "<name>/<frame, 4 digits>", values the index as uint16 (H, W), read by the reference OpenEXR
-library. cross_os.py compares these files between runners pixel by pixel.
+library: the object index channel of a multilayer file, or R of the GPU job's single-layer frames.
+cross_os.py compares these files between runners pixel by pixel.
 """
 
 import argparse
@@ -29,6 +30,9 @@ def main():
         for path in sorted(glob.glob(os.path.join(folder, "f_*.exr"))):
             channels = exrfile.read_pixels(path)
             channel = exrfile.find_index(channels)
+            if channel is None:
+                # The GPU job's template: the index is the frame itself, in R.
+                channel = next((name for name in channels if name == "R" or name.endswith(".R")), None)
             if channel is None:
                 continue
             values = channels[channel]
