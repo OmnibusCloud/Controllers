@@ -174,12 +174,12 @@ public sealed class BlenderRunnerObjectIndexTests
     [Test]
     public async Task DrivenValuesAreReadAsOnANodeTest()
     {
-        // As the controller runs Blender on a node: the user's preferences, no -y, so no script of the
-        // scene runs.
+        // As the controller runs Blender on a node: the user's preferences, and --disable-autoexec, so no
+        // script of the scene runs.
         var startInfo = CreateBlenderStartInfo();
         foreach (var argument in new[]
                  {
-                     "-b", m_blendPath, "--python-exit-code", "1", "--python", Script(DRIVEN_SCRIPT_SUBPATH), "--",
+                     "-b", BlenderRenderArgsBuilder.DISABLE_AUTOEXEC, m_blendPath, "--python-exit-code", "1", "--python", Script(DRIVEN_SCRIPT_SUBPATH), "--",
                      Path.Combine(m_outDir!, "driven.json"), FIRST_FRAME.ToString(), LAST_FRAME.ToString()
                  })
             startInfo.ArgumentList.Add(argument);

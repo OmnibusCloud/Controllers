@@ -74,7 +74,7 @@ internal static class BlenderSceneAttachmentRemapHelper
                 StartInfo = new ProcessStartInfo
                 {
                     FileName = blenderRunner.BlenderExecutablePath,
-                    Arguments = $"-b \"{blendFilePath}\" --python-exit-code 1 --python \"{scriptPath}\"",
+                    Arguments = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs(blendFilePath)} --python-exit-code 1 --python \"{scriptPath}\"",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,

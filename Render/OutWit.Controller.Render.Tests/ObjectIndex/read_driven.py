@@ -1,9 +1,9 @@
 """Reads the rig's driven values frame by frame, the way a render node evaluates them.
 
-Run inside Blender, on the rig, without --factory-startup and without -y, as the Render controller runs
-Blender on a node (no script of the scene may run, so a driver that needs Python fails):
+Run inside Blender, on the rig, without --factory-startup and with --disable-autoexec, as the Render
+controller runs Blender on a node (no script of the scene may run, so a driver that needs Python fails):
 
-    blender -b <rig.blend> --python-exit-code 1 --python read_driven.py -- <out.json> <first> <last>
+    blender -b --disable-autoexec <rig.blend> --python-exit-code 1 --python read_driven.py -- <out.json> <first> <last>
 
 For every frame: the cube's X location (the simple-expression driver), the sphere's Z location and the
 cube material's roughness (the two drivers that need Python), as the depsgraph evaluates them, each as

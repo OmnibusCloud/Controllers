@@ -14,6 +14,10 @@ run-name: "Render metadata: ${{ github.event.pull_request.title || github.ref_na
 #   multilayer), single frames, a tile and persistent batches. check_render_metadata.py then reads
 #   every file byte for byte and fails on a path of the runner, its host name, its user's name, a
 #   date, a stamp field, or burnt-in text.
+# - autoexec: with a user configuration whose preferences allow scripts to run, the controller's
+#   command lines (a frame, a batch, the validation, the resolution probe, the bake) run no Python of
+#   the scene (a registered text script, a Python driver), while a control run of plain Blender does
+#   (BlenderRunnerAutoexecTests).
 #
 # Linux and Windows run on every pull request; macOS only by hand (input "macos"), its runners are
 # scarce. Nothing is published.
@@ -211,6 +215,19 @@ jobs:
             --filter "FullyQualifiedName~BlenderRunnerOutputMetadataTests" \
             --logger "console;verbosity=normal"
 
+      # A node user's own preferences may allow scripts to run ("Auto Run Python Scripts"): with such
+      # preferences (its own BLENDER_USER_CONFIG), no Blender the controller starts may run the Python a
+      # scene carries, a registered text script or a Python driver (BlenderRunnerAutoexecTests).
+      - name: Render with the user's preferences allowing scripts
+        if: ${{ !cancelled() }}
+        env:
+          OUTWIT_RENDER_AUTOEXEC_OUT: ${{ runner.temp }}/render-autoexec
+          OUTWIT_RENDER_AUTOEXEC_CYCLES_CPU: ${{ matrix.runner == 'macos' && '1' || '0' }}
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build \
+            --filter "FullyQualifiedName~BlenderRunnerAutoexecTests" \
+            --logger "console;verbosity=normal"
+
       - name: Read every file byte for byte
         if: ${{ !cancelled() }}
         run: |
@@ -223,6 +240,8 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: render-metadata-${{ matrix.runner }}
-          path: ${{ runner.temp }}/render-metadata
+          path: |
+            ${{ runner.temp }}/render-metadata
+            ${{ runner.temp }}/render-autoexec
           retention-days: 7
           if-no-files-found: warn
