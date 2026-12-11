@@ -131,6 +131,7 @@ public abstract class VisionRunTestBase
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.ToString());
 
         var run = VisionRigRun.Read(job, Blobs, scenario);
+        TestContext.Out.WriteLine($"rig {TestContext.CurrentContext.Test.MethodName}: {run.Describe()}");
         AssertDocuments(run);
         WriteForPython(run);
         return run;

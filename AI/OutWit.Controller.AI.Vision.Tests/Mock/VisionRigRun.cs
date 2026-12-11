@@ -114,6 +114,25 @@ internal sealed class VisionRigRun
             yield return (names[index], Shards[index].Coco);
     }
 
+    /// <summary>The run's key numbers in one line, as its documents give them, for the log.</summary>
+    /// <returns>The line.</returns>
+    public string Describe()
+    {
+        var integrity = Json(Integrity).GetProperty("summary");
+        var dataset = Json(Dataset);
+        string Counts(JsonElement counts) => string.Join(",", counts.EnumerateObject().Where(count => count.Value.GetInt64() > 0).Select(count => $"{count.Name}={count.Value.GetInt64()}"));
+        string Number(string name) => integrity.GetProperty(name).GetInt64().ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        return $"chunks {Number("chunks")}, copies {Number("copies_made")}, compared {Number("compared")}, agreements {Number("agreements")} "
+               + $"({Number("agreements_within_tolerance")} within the tolerance), disagreements {Number("disagreements")}, one_copy {Number("one_copy")}; "
+               + $"disputes {Number("disputes")} [{Counts(integrity.GetProperty("dispute_causes"))}] -> [{Counts(integrity.GetProperty("dispute_outcomes"))}]; "
+               + $"lies {Number("lies")} in {Number("chunks_with_lies")} chunk(s); repairs {Number("repairs")} [{Counts(integrity.GetProperty("repairs_by_reason"))}]; "
+               + $"refused {Number("rejected_results")} [{Counts(integrity.GetProperty("rejected"))}]; faults {Number("node_faults")} [{Counts(integrity.GetProperty("node_faults_by_code"))}]; "
+               + $"binding {integrity.GetProperty("binding").GetString()} (bound {Number("results_bound")}, unbound {Number("results_unbound")}); "
+               + $"sampling {integrity.GetProperty("sampling").GetString()}; images {dataset.GetProperty("images").GetInt64()} in {Shards.Count} shard(s) "
+               + $"[{Counts(dataset.GetProperty("assurance"))}], excluded [{Counts(dataset.GetProperty("excluded"))}]; alarms [{string.Join(",", Alarms())}]";
+    }
+
     private static Guid BlobOf(IWitJob job, string name)
     {
         return job.Variables[name].Value is Guid id ? id : throw new InvalidOperationException($"the run left no blob in '{name}'");
