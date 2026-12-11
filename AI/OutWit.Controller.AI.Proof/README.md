@@ -483,15 +483,16 @@ wrong on purpose, the same bytes on Linux and Windows (`Confirm/Fixtures` of the
 | exit 1, nothing printed, "Const does not match between challenge and target '...'", "Challenge and solution theorem statement do not match: '...'", "Const not found in solution: '...'" (the theorem), "Const not found in solution '...'" (a constant its statement uses) | `completed` | `statement_mismatch` |
 | exit 1, nothing printed, "Illegal axiom detected: '...'" | `completed` | `axioms_refused` |
 | exit 1, "Lean default kernel rejected the solution", "Lean default exited with 1" | `completed` | `kernel_rejected` |
+| exit 1, nothing printed, "Constant not found in solution '...'": the export lacks a constant only its proof uses, which the toolchain's exporter never leaves out | `completed` | `kernel_rejected` |
 | exit 2 (it could not start: no answer for `git` or `env`, a configuration it cannot read), or exit 1, nothing printed, "Const not found in challenge: '...'" (a permitted axiom) or "Const not found in challenge '...'" (a primitive of the kernel): the challenge's export lacks a constant | `unsupported` | `undetermined` |
 | a program that could not be started | `unsupported` | `undetermined` |
 | anything else, one line more or less among them | `crashed` | `undetermined` |
 
-Four endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
-JSON: ..."), a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
-constant kind don't match: '...'", "Solution constant is not a theorem: '...'"), and an export that
-lacks a constant only its proof uses ("Constant not found in solution '...'"). The first three never
-reach the comparator in a confirmation: the pre-check refuses them.
+Three endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
+JSON: ..."), and a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
+constant kind don't match: '...'", "Solution constant is not a theorem: '...'"). None of them reaches
+the comparator in a confirmation: the pre-check refuses such an export first, a candidate's, which is then
+the confirmation's answer (above), or a challenge's, which then leaves nothing to confirm against.
 
 The comparator runs Lean's kernel silent: a rejection has no words of the kernel's, only the
 comparator's two lines.

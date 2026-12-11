@@ -51,6 +51,7 @@ public sealed class ProofConfirmRunTests
     [TestCase("axiom", ProofResultWords.AXIOMS_REFUSED)]
     [TestCase("native", ProofResultWords.AXIOMS_REFUSED)]
     [TestCase("kernel", ProofResultWords.KERNEL_REJECTED)]
+    [TestCase("dependency", ProofResultWords.KERNEL_REJECTED)]
     public void TheComparatorsRefusalIsARefusedConfirmationWithItsReasonTest(string fixture, string code)
     {
         using var fake = new ProofConfirmFake();
@@ -69,7 +70,6 @@ public sealed class ProofConfirmRunTests
     [TestCase("truncated", ProofResultWords.CRASHED)]
     [TestCase("kind", ProofResultWords.CRASHED)]
     [TestCase("no-theorem", ProofResultWords.CRASHED)]
-    [TestCase("dependency", ProofResultWords.CRASHED)]
     [TestCase("policy", ProofResultWords.UNSUPPORTED)]
     [TestCase("native-named", ProofResultWords.UNSUPPORTED)]
     [TestCase("primitive", ProofResultWords.UNSUPPORTED)]

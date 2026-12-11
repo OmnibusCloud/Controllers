@@ -11,8 +11,9 @@ namespace OutWit.Controller.AI.Proof.Confirm;
 /// Our own record of a cap or a cancel decides first, whatever the program said; a signal is a
 /// crash. Then the exit code and what it printed, line for line: exit 0 with the kernel's
 /// acceptance and "Your solution is okay!" is an acceptance; exit 1 with one error line of the
-/// statement check or the axiom check, and nothing on standard output (no kernel ran), is that
-/// refusal; exit 1 with the kernel's rejection on standard output and "Lean default exited with 1"
+/// statement check or the axiom check, or of a constant only the proof uses that the solution's
+/// export lacks, and nothing on standard output (no kernel ran), is that refusal; exit 1 with the
+/// kernel's rejection on standard output and "Lean default exited with 1"
 /// as the one error line is the kernel's rejection; exit 2 (it could not start: no <c>which</c>,
 /// <c>git</c> or <c>env</c>, a configuration it cannot read) and a constant the challenge's export
 /// lacks are a matter of the node's setup or of the package, not of the proof. Anything else,
@@ -54,7 +55,9 @@ internal static class ProofConfirmEndings
     /// The error lines of a refusal before any kernel ran, by their opening (a name in quotes follows), and the
     /// outcome of each. A constant the solution's export lacks is named with a colon when it is a theorem or
     /// an axiom that is compared, and without one when a compared statement uses it: the statements are not
-    /// the same either way.
+    /// the same either way. One that only its proof uses is named as a <c>Constant</c>: the proof cannot be
+    /// checked, and the toolchain's exporter, which writes everything a constant rests on, never makes such an
+    /// export, so it is the proof's rejection and no matter of the machine.
     /// </summary>
     public static readonly IReadOnlyList<(string Opening, string Outcome)> REFUSALS =
     [
@@ -62,6 +65,7 @@ internal static class ProofConfirmEndings
         ("error: Challenge and solution theorem statement do not match: '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Const not found in solution: '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Const not found in solution '", ProofResultWords.STATEMENT_MISMATCH),
+        ("error: Constant not found in solution '", ProofResultWords.KERNEL_REJECTED),
         ("error: Illegal axiom detected: '", ProofResultWords.AXIOMS_REFUSED)
     ];
 
