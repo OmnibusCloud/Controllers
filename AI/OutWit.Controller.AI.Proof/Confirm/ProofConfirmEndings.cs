@@ -46,6 +46,14 @@ internal static class ProofConfirmEndings
     /// <summary>Its error line when Lean's kernel ended with 1: the kernel's rejection (its checker runs silent and says nothing itself).</summary>
     public const string KERNEL_EXITED = "error: Lean default exited with 1";
 
+    /// <summary>
+    /// The error line, before any kernel ran, of a solution's export that lacks a constant only its proof uses (a
+    /// name in quotes follows): the proof cannot be checked, and the toolchain's exporter, which writes everything a
+    /// constant rests on, never makes such an export, so it is the proof's rejection and no matter of the machine.
+    /// It is not one of <see cref="REFUSALS"/>, which the statement check reads too: that judges statements alone.
+    /// </summary>
+    public const string PROOF_LACKS = "error: Constant not found in solution '";
+
     private const int EXIT_ACCEPTED = 0;
     private const int EXIT_JUDGED = 1;
     private const int EXIT_NOT_STARTED = 2;
@@ -55,9 +63,7 @@ internal static class ProofConfirmEndings
     /// The error lines of a refusal before any kernel ran, by their opening (a name in quotes follows), and the
     /// outcome of each. A constant the solution's export lacks is named with a colon when it is a theorem or
     /// an axiom that is compared, and without one when a compared statement uses it: the statements are not
-    /// the same either way. One that only its proof uses is named as a <c>Constant</c>: the proof cannot be
-    /// checked, and the toolchain's exporter, which writes everything a constant rests on, never makes such an
-    /// export, so it is the proof's rejection and no matter of the machine.
+    /// the same either way.
     /// </summary>
     public static readonly IReadOnlyList<(string Opening, string Outcome)> REFUSALS =
     [
@@ -65,7 +71,6 @@ internal static class ProofConfirmEndings
         ("error: Challenge and solution theorem statement do not match: '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Const not found in solution: '", ProofResultWords.STATEMENT_MISMATCH),
         ("error: Const not found in solution '", ProofResultWords.STATEMENT_MISMATCH),
-        ("error: Constant not found in solution '", ProofResultWords.KERNEL_REJECTED),
         ("error: Illegal axiom detected: '", ProofResultWords.AXIOMS_REFUSED)
     ];
 
@@ -126,7 +131,7 @@ internal static class ProofConfirmEndings
 
     #region Tools
 
-    /// <summary>Exit 1 with one error line: a refusal it knows, the kernel's rejection, a challenge's export that lacks a constant, or a crash.</summary>
+    /// <summary>Exit 1 with one error line: a refusal it knows, the kernel's rejection, a proof or a challenge's export that lacks a constant, or a crash.</summary>
     private static (string Execution, string Outcome, string Message) Judged(string line, List<string> printed)
     {
         if (line == KERNEL_EXITED)
@@ -145,6 +150,9 @@ internal static class ProofConfirmEndings
             if (Names(line, opening))
                 return (ProofResultWords.COMPLETED, outcome, line);
         }
+
+        if (Names(line, PROOF_LACKS))
+            return (ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED, line);
 
         return CHALLENGE_LACKS.Any(opening => Names(line, opening))
             ? (ProofResultWords.UNSUPPORTED, ProofResultWords.UNDETERMINED, line)

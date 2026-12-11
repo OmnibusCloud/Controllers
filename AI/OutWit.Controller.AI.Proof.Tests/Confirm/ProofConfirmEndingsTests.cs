@@ -70,7 +70,7 @@ public sealed class ProofConfirmEndingsTests
             foreach (var line in lines)
                 Assert.That(said, Does.Contain(line));
 
-            foreach (var opening in ProofConfirmEndings.REFUSALS.Select(row => row.Opening).Concat(ProofConfirmEndings.CHALLENGE_LACKS))
+            foreach (var opening in ProofConfirmEndings.REFUSALS.Select(row => row.Opening).Concat(ProofConfirmEndings.CHALLENGE_LACKS).Append(ProofConfirmEndings.PROOF_LACKS))
                 Assert.That(said, Has.Some.StartsWith(opening));
 
             Assert.That(ProofConfirmFixture.Read("tools").ExitCode, Is.EqualTo(2), "a program that could not start its work");
