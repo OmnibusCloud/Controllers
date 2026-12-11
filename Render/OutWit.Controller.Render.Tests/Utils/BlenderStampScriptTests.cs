@@ -151,12 +151,8 @@ public sealed class BlenderStampScriptTests
     [Test]
     public void InvocationResultReadsTheRefusedMarkerTest()
     {
-        var runner = new BlenderRunner(m_testDir, NullLogger.Instance);
-        var method = typeof(BlenderRunner).GetMethod("ParseInvocationResult", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.That(method, Is.Not.Null);
-
         var stdout = $"Read blend\n{BlenderStampScript.REFUSED_MARKER}Scene:use_stamp_hostname,Scene:metadata_input\n";
-        var result = (RenderBlenderInvocationResult)method!.Invoke(runner, [BlenderStampScript.REFUSED_EXIT_CODE, stdout, string.Empty])!;
+        var result = BlenderInvocationParser.Parse(BlenderStampScript.REFUSED_EXIT_CODE, stdout, string.Empty);
 
         Assert.That(result.StampsRefused, Is.EqualTo("Scene:use_stamp_hostname,Scene:metadata_input"));
     }
@@ -164,9 +160,6 @@ public sealed class BlenderStampScriptTests
     [Test]
     public void FailureMessageNamesTheRefusedFieldsTest()
     {
-        var method = typeof(BlenderRunner).GetMethod("BuildFailureMessage", BindingFlags.Static | BindingFlags.NonPublic);
-        Assert.That(method, Is.Not.Null);
-
         var result = new RenderBlenderInvocationResult
         {
             ExitCode = BlenderStampScript.REFUSED_EXIT_CODE,
@@ -174,7 +167,7 @@ public sealed class BlenderStampScriptTests
             StampsRefused = "Scene:use_stamp"
         };
 
-        var message = (string)method!.Invoke(null, [result])!;
+        var message = BlenderInvocationParser.BuildFailureMessage(result);
 
         Assert.That(message, Is.EqualTo(BlenderStampScript.BuildRefusedMessage("Scene:use_stamp")));
     }
@@ -182,10 +175,6 @@ public sealed class BlenderStampScriptTests
     [Test]
     public async Task RefusedRenderIsNotRetriedOnAnotherDeviceTest()
     {
-        var runner = new BlenderRunner(m_testDir, NullLogger.Instance);
-        var method = typeof(BlenderRunner).GetMethod("RenderWithDeviceFallbackAsync", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.That(method, Is.Not.Null);
-
         var attempts = new List<RenderDevice?>();
         Func<RenderDevice?, Task<RenderBlenderInvocationResult>> runAttempt = device =>
         {
@@ -198,9 +187,8 @@ public sealed class BlenderStampScriptTests
             });
         };
 
-        var task = (Task<RenderBlenderInvocationResult>)method!.Invoke(
-            runner, [RenderEngine.Cycles, runAttempt, (Action)(() => { }), "render frame 1"])!;
-        var result = await task;
+        var result = await BlenderDeviceLadder.RenderAsync(
+            RenderEngine.Cycles, runAttempt, () => { }, "render frame 1", NullLogger.Instance);
 
         Assert.Multiple(() =>
         {

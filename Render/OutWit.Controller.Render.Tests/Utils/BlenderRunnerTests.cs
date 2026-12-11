@@ -256,22 +256,15 @@ public class BlenderRunnerTests
     [Test]
     public void BlenderRunnerBuildFailureMessagePrefersStdoutSceneErrorOverPythonWarningTest()
     {
-        var method = typeof(BlenderRunner).GetMethod(
-            "BuildFailureMessage",
-            BindingFlags.Static | BindingFlags.NonPublic);
+        // The failure-message helper moved from BlenderRunner into BlenderInvocationParser: called directly.
+        var result = new RenderBlenderInvocationResult
+        {
+            ExitCode = 1,
+            Stdout = "00:00.438  reports          | ERROR Cannot render, no camera",
+            Stderr = "Unable to find the Python binary, the multiprocessing module may not be functional!"
+        };
 
-        Assert.That(method, Is.Not.Null, "Blender failure-message helper was not found.");
-
-        var resultType = typeof(BlenderRunner).Assembly.GetType("OutWit.Controller.Render.Utils.RenderBlenderInvocationResult");
-        Assert.That(resultType, Is.Not.Null, "Blender invocation result type was not found.");
-
-        var result = Activator.CreateInstance(resultType!);
-        Assert.That(result, Is.Not.Null, "Blender invocation result instance could not be created.");
-        resultType!.GetProperty("ExitCode")!.SetValue(result, 1);
-        resultType.GetProperty("Stdout")!.SetValue(result, "00:00.438  reports          | ERROR Cannot render, no camera");
-        resultType.GetProperty("Stderr")!.SetValue(result, "Unable to find the Python binary, the multiprocessing module may not be functional!");
-
-        var failureMessage = method!.Invoke(null, [result]) as string;
+        var failureMessage = BlenderInvocationParser.BuildFailureMessage(result);
 
         Assert.That(failureMessage, Is.EqualTo("Cannot render, no camera"));
     }
@@ -279,22 +272,14 @@ public class BlenderRunnerTests
     [Test]
     public void BlenderRunnerBuildFailureMessageIncludesDistinctStdoutAndStderrDetailsTest()
     {
-        var method = typeof(BlenderRunner).GetMethod(
-            "BuildFailureMessage",
-            BindingFlags.Static | BindingFlags.NonPublic);
+        var result = new RenderBlenderInvocationResult
+        {
+            ExitCode = 1,
+            Stdout = "00:00.438  reports          | ERROR Cannot render, no camera",
+            Stderr = "Traceback: something else failed"
+        };
 
-        Assert.That(method, Is.Not.Null, "Blender failure-message helper was not found.");
-
-        var resultType = typeof(BlenderRunner).Assembly.GetType("OutWit.Controller.Render.Utils.RenderBlenderInvocationResult");
-        Assert.That(resultType, Is.Not.Null, "Blender invocation result type was not found.");
-
-        var result = Activator.CreateInstance(resultType!);
-        Assert.That(result, Is.Not.Null, "Blender invocation result instance could not be created.");
-        resultType!.GetProperty("ExitCode")!.SetValue(result, 1);
-        resultType.GetProperty("Stdout")!.SetValue(result, "00:00.438  reports          | ERROR Cannot render, no camera");
-        resultType.GetProperty("Stderr")!.SetValue(result, "Traceback: something else failed");
-
-        var failureMessage = method!.Invoke(null, [result]) as string;
+        var failureMessage = BlenderInvocationParser.BuildFailureMessage(result);
 
         Assert.That(failureMessage, Is.EqualTo("Cannot render, no camera | stderr: Traceback: something else failed"));
     }
