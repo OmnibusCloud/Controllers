@@ -194,7 +194,7 @@ public sealed class ProofSettleTests
         var run = await PlayAsync("a0", "a1");
         Assert.That(run.Integrity.GetProperty("fan_outs").EnumerateArray().Select(fanOut =>
                 $"{fanOut.GetProperty("round").GetString()} {fanOut.GetProperty("packages").GetInt32()} {fanOut.GetProperty("copies").GetInt32()} {fanOut.GetProperty("complete").GetInt32()}"),
-            Is.EqualTo(new[] { "main 1 1 1", "repair 0 2 0", "main 1 2 1", "dispute 0 3 0", "main 1 3 1", "main 1 2 1", "dispute 0 3 0" }));
+            Is.EqualTo(new[] { "main 1 1 1", "repair 0 2 0", "main 1 2 1", "dispute 0 3 0", "main 1 3 1", "main 1 2 1", "dispute 0 3 0", "dispute 0 3 0" }));
     }
 
     [Test]
