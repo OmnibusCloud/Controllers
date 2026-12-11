@@ -29,6 +29,7 @@ COMPONENT = "render"
 """The component whose vocabulary this module binds."""
 
 TYPE_IDS = (
+    "render.annotatedBatch@1",
     "render.bakeOptions@1",
     "render.objectPassIndex@1",
     "render.options@1",
@@ -177,6 +178,82 @@ class VideoFormat(str, _enum.Enum):
     MovProres422Hq = "MovProres422Hq"
     #: QuickTime ProRes 4444 — carries an ALPHA channel (transparent video for overlays) when the rendered frames have one (RGBA + transparent film). CRF is ignored.
     MovProres4444 = "MovProres4444"
+
+
+@_dataclass(kw_only=True)
+class RenderAnnotatedBatch:
+    """The result of one Render.FrameBatch.Annotated: a chunk of frames rendered in Cycles, labelled on the node from the object index of its own multilayer EXR, and returned as two blobs, the archive of the beauty PNGs and the render-annotations/1 rows, each named by its id and its SHA-256. The EXR never leaves the node. A node fault (Fault, one of RenderAnnotatedFault's words) comes with no blobs and no rows."""
+
+    TYPE_ID: _ClassVar[str] = "render.annotatedBatch@1"
+    """The published type id this class binds."""
+
+    #: The task's scene, echoed.
+    scene_blob_id: _Optional[_uuid.UUID] = None
+    #: The chunk's first frame.
+    first_frame: _Optional[int] = None
+    #: The chunk's last frame.
+    last_frame: _Optional[int] = None
+    #: The task index of the chunk's first task, as RenderResultData.Index carries a task's.
+    task_index: _Optional[int] = None
+    #: The archive of the beauty PNGs: a stored zip, entries images/frame_<9 digits>.png in frame order; the empty id with a fault.
+    images_blob_id: _Optional[_uuid.UUID] = None
+    #: The SHA-256 of the archive's bytes, lowercase hex; empty with a fault.
+    images_sha256: _Optional[str] = None
+    #: The render-annotations/1 blob: JSON lines, one a frame, in frame order; the empty id with a fault.
+    annotations_blob_id: _Optional[_uuid.UUID] = None
+    #: The SHA-256 of the annotations blob's bytes, lowercase hex; empty with a fault.
+    annotations_sha256: _Optional[str] = None
+    #: The package's label digest, lowercase hex: the SHA-256 of the rows' label digests, one a line, in frame order. A reader recomputes it from the rows; empty with a fault.
+    label_digest: _Optional[str] = None
+    #: The rows written: one a frame of the chunk; 0 with a fault.
+    frames: _Optional[int] = None
+    #: A node fault, one of RenderAnnotatedFault's words; empty when none.
+    fault: _Optional[str] = None
+    #: The version of the Blender that rendered the chunk (Blender 5.1.0); empty when none ran.
+    blender_version: _Optional[str] = None
+    #: The EXR reader that read the frames (TinyEXR.NET 1.3.0).
+    reader_version: _Optional[str] = None
+
+    def to_json(self) -> dict[str, _Any]:
+        """The wire object of this value (camelCase, enum names, None omitted)."""
+        return _omit_none({
+            "sceneBlobId": (None if self.scene_blob_id is None else _uuid_to_json(self.scene_blob_id)),
+            "firstFrame": self.first_frame,
+            "lastFrame": self.last_frame,
+            "taskIndex": self.task_index,
+            "imagesBlobId": (None if self.images_blob_id is None else _uuid_to_json(self.images_blob_id)),
+            "imagesSha256": self.images_sha256,
+            "annotationsBlobId": (None if self.annotations_blob_id is None else _uuid_to_json(self.annotations_blob_id)),
+            "annotationsSha256": self.annotations_sha256,
+            "labelDigest": self.label_digest,
+            "frames": self.frames,
+            "fault": self.fault,
+            "blenderVersion": self.blender_version,
+            "readerVersion": self.reader_version,
+        })
+
+    @classmethod
+    def from_json(cls, data: dict[str, _Any]) -> "RenderAnnotatedBatch":
+        """Reads the wire object of a value document."""
+        return cls(
+            scene_blob_id=(None if data.get("sceneBlobId") is None else _uuid_from_json(data.get("sceneBlobId"))),
+            first_frame=data.get("firstFrame"),
+            last_frame=data.get("lastFrame"),
+            task_index=data.get("taskIndex"),
+            images_blob_id=(None if data.get("imagesBlobId") is None else _uuid_from_json(data.get("imagesBlobId"))),
+            images_sha256=data.get("imagesSha256"),
+            annotations_blob_id=(None if data.get("annotationsBlobId") is None else _uuid_from_json(data.get("annotationsBlobId"))),
+            annotations_sha256=data.get("annotationsSha256"),
+            label_digest=data.get("labelDigest"),
+            frames=data.get("frames"),
+            fault=data.get("fault"),
+            blender_version=data.get("blenderVersion"),
+            reader_version=data.get("readerVersion"),
+        )
+
+    def to_parameter(self) -> dict[str, _Any]:
+        """This value as a job request parameter of kind "document"."""
+        return {"kind": "document", "type": self.TYPE_ID, "value": self.to_json()}
 
 
 @_dataclass(kw_only=True)
@@ -772,6 +849,7 @@ class RenderVideoOptions:
 
 
 DOCUMENT_TYPES = {
+    "render.annotatedBatch@1": RenderAnnotatedBatch,
     "render.bakeOptions@1": RenderBakeOptions,
     "render.objectPassIndex@1": RenderObjectPassIndex,
     "render.options@1": RenderOptions,
@@ -815,6 +893,7 @@ __all__ = [
     "RenderFormat",
     "TileBlendMode",
     "VideoFormat",
+    "RenderAnnotatedBatch",
     "RenderBakeOptions",
     "RenderObjectPassIndex",
     "RenderOptions",

@@ -186,7 +186,7 @@ internal abstract class WitActivityAdapterRenderFrameBatchBase<TActivity> : WitA
         return AttributeUtils.GetOperatorType<ActivityAttribute>(typeof(TActivity));
     }
 
-    private BlenderRunner GetBlenderRunner()
+    protected BlenderRunner GetBlenderRunner()
     {
         if (m_blenderRunner != null)
             return m_blenderRunner;
@@ -230,9 +230,9 @@ internal abstract class WitActivityAdapterRenderFrameBatchBase<TActivity> : WitA
 
     #region Properties
 
-    private IWitBlobService BlobService { get; }
+    protected IWitBlobService BlobService { get; }
 
-    private IWitTempStorage TempStorage { get; }
+    protected IWitTempStorage TempStorage { get; }
 
     #endregion
 }

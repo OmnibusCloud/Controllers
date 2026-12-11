@@ -20,7 +20,8 @@ public sealed class RenderModelWireLayoutTests
     // Field counts frozen 2026-07-12 (Render.Model 1.7.0). Bump a count ONLY when appending a member
     // at the end of that type, and only alongside a server-first rollout. Render.Model 1.9.0 appended
     // RenderOptionsData.PassObjectIndex (10 -> 11) and the inventory of RenderValidateBlendData (3 -> 7,
-    // with its new element type RenderObjectPassIndexData).
+    // with its new element type RenderObjectPassIndexData), and added RenderAnnotatedBatchData (13), the
+    // result of Render.FrameBatch.Annotated.
     private static readonly IReadOnlyDictionary<Type, int> ExpectedFieldCounts = new Dictionary<Type, int>
     {
         [typeof(RenderTaskData)] = 13,
@@ -30,6 +31,7 @@ public sealed class RenderModelWireLayoutTests
         [typeof(RenderOptionsData)] = 11,
         [typeof(RenderValidateBlendData)] = 7,
         [typeof(RenderObjectPassIndexData)] = 4,
+        [typeof(RenderAnnotatedBatchData)] = 13,
         [typeof(RenderRuntimeDiagnosticsData)] = 13,
         [typeof(RenderPreflightData)] = 6,
         [typeof(RenderPreflightFramesData)] = 4,

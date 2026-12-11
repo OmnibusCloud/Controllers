@@ -1,0 +1,5 @@
+# The third-party notices of the Render module: the same bytes on every checkout, since the module's
+# content digest covers them
+OutWit.Controller.Render/THIRD-PARTY-NOTICES.txt -text
+# The fixtures of Render.FrameBatch.Annotated's tests: bytes, held to golden rows and hashes
+OutWit.Controller.Render.Tests/Annotations/Fixtures/** -text
