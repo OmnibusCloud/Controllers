@@ -81,6 +81,12 @@ An answer is refused, never compared, with Smt's words:
 A refused answer fails that answer, not the run: its chunk goes out once more as a chunk without an
 answer. A node's fault (one of Render's words, with no blob) is no answer either, never a lie.
 
+`Vision.Repairs`, `Vision.Disputes` and `Vision.Settle` each read the fan-outs they are given (an
+activity keeps no state): every annotations blob whole, and every archive in one pass, the checker
+reading it while the file's SHA-256 is computed from the same bytes. Each logs what it read: the
+archives, their bytes and the bytes read from them, and the reads of annotations blobs and their
+bytes.
+
 ## The settlement
 
 Copies are compared per chunk, since copies are per chunk.

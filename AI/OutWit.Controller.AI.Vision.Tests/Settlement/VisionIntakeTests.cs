@@ -193,6 +193,39 @@ public sealed class VisionIntakeTests
 
     #endregion
 
+    #region Read Tests
+
+    [Test]
+    public async Task EveryArchiveIsReadOnceTakenOrRefusedTest()
+    {
+        var honest = await AnswerAsync(0);
+        var wrong = await AnswerAsync(0, platform: 1);
+        wrong.ImagesSha256 = VisionSettleCases.Sha256("another archive");
+        var broken = await AnswerAsync(1, VisionRigBehaviours.BROKEN_ARCHIVE);
+        var foreign = await AnswerAsync(1, VisionRigBehaviours.FOREIGN_ROWS);
+        var answers = new[] { honest, wrong, broken, foreign };
+        var bytes = answers.Sum(answer => m_blobs.Read(answer.ImagesBlobId).LongLength);
+        var context = new VisionIntakeContext(m_blobs);
+
+        var round = await VisionSettlement.ReadMainAsync(m_plan, answers, context, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(round.Rejected, Is.EquivalentTo(new[] { VisionRunWords.UNREADABLE, VisionRunWords.CONTENT, VisionRunWords.CONTENT }));
+            Assert.That(round.Of(0), Has.Count.EqualTo(1));
+            Assert.That(context.Reads.Archives, Is.EqualTo(4), "every archive whose annotations are their digest");
+            Assert.That(context.Reads.ArchiveBytes, Is.EqualTo(bytes));
+            Assert.That(context.Reads.ArchiveBytesRead, Is.EqualTo(bytes),
+                "each once: the one taken, the one that is not its digest, the one the checker refuses part way, the one whose rows do not hold");
+            Assert.That(context.Reads.AnnotationsRead, Is.EqualTo(4));
+        });
+
+        _ = round.Of(0).Single().Rows;
+        Assert.That(context.Reads.AnnotationsRead, Is.EqualTo(5), "a taken answer's rows are read again when they are asked for");
+    }
+
+    #endregion
+
     #region Surplus Tests
 
     [Test]

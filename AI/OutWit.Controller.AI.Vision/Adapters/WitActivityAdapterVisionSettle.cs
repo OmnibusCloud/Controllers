@@ -69,6 +69,7 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
             chunks.Count, chunks.Count(chunk => chunk.Assurance.Length > 0), chunks.Count(chunk => chunk.DisputeCause.Length > 0),
             chunks.Count(chunk => chunk.DisputeOutcome == VisionRunWords.RESOLVED), chunks.Sum(chunk => chunk.Answers.Count(answer => answer.Lie)),
             chunks.Count(chunk => chunk.RepairReason.Length > 0), ledger.Rejected.Sum(count => count.Count), ledger.NodeFaults.Sum(count => count.Count), ledger.Sampling, ledger.Binding);
+        VisionAdapterTools.LogReads(Logger, "Vision.Settle", context.Reads);
 
         VisionAdapterTools.Set(pool, activity.ReturnReference, await VisionAdapterTools.UploadLedgerAsync(BlobService, ledger));
     }

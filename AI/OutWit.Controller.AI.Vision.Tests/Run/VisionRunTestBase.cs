@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Vision.Model;
 using OutWit.Controller.AI.Vision.Model.Annotations;
 using OutWit.Controller.AI.Vision.Model.Writing;
@@ -54,10 +55,12 @@ public abstract class VisionRunTestBase
 
         // The host first: the nodes' stand-in serves the activity type of the host's Render.
         Engine = WitEngineSdk.Instance;
-        Engine.Reload(useIsolatedContext: false, logger: null, moduleFolder: host, configureServices: services =>
+        // The host's log is the rig's: the activities' own numbers are read from it.
+        Engine.Reload(useIsolatedContext: false, logger: Log, moduleFolder: host, configureServices: services =>
         {
             services.AddSingleton<IWitBlobService>(Blobs);
             services.AddSingleton<IWitNodesManager>(Nodes);
+            services.AddSingleton<ILogger>(Log);
         });
 
         WitEngineNodeSdk.Instance.Reload(useIsolatedContext: false, moduleFolder: node, configureServices: services => services.AddSingleton<IWitBlobService>(Blobs));
@@ -122,6 +125,7 @@ public abstract class VisionRunTestBase
     private protected async Task<VisionRigRun> RunAsync(string script, VisionRigScenario scenario, VisionOptionsData options)
     {
         VisionRigScenario.Current = scenario;
+        Log.Clear();
         var manifest = await Blobs.UploadBytesAsync(VisionManifestWriter.Write(VisionRigFrames.Manifest()), "manifest.json");
         var template = await Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(TEMPLATE), "template.blend");
 
@@ -130,8 +134,9 @@ public abstract class VisionRunTestBase
         VisionJobSnapshot.AssertKept(job.Variables);
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.ToString());
 
-        var run = VisionRigRun.Read(job, Blobs, scenario);
+        var run = VisionRigRun.Read(job, Blobs, scenario, Log.Reads());
         TestContext.Out.WriteLine($"rig {TestContext.CurrentContext.Test.MethodName}: {run.Describe()}");
+        AssertReads(run);
         AssertDocuments(run);
         WriteForPython(run);
         return run;
@@ -184,6 +189,22 @@ public abstract class VisionRunTestBase
                 Assert.That(shards[i].GetProperty("images_sha256").GetString(), Is.EqualTo(Sha256(run.Shards[i].Archive)));
                 Assert.That(shards[i].GetProperty("images_bytes").GetInt64(), Is.EqualTo(run.Shards[i].Archive.LongLength));
             }
+        });
+    }
+
+    /// <summary>
+    /// Holds what the activities that read the fan-outs read of the answers' blobs, as they logged it: each of them read
+    /// every archive it read once, its SHA-256 and its checker from the same bytes.
+    /// </summary>
+    private static void AssertReads(VisionRigRun run)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Reads.Select(read => read.Activity), Is.EqualTo(new[] { "Vision.Repairs", "Vision.Disputes", "Vision.Settle" }),
+                "every activity that reads the fan-outs logged what it read");
+            Assert.That(run.Reads.Where(read => read.Activity == "Vision.Settle").Sum(read => read.Archives), Is.GreaterThan(0), "Vision.Settle read the archives");
+            foreach (var read in run.Reads)
+                Assert.That(read.ArchiveBytesRead, Is.EqualTo(read.ArchiveBytes), $"{read.Activity} reads every archive once");
         });
     }
 
@@ -242,6 +263,9 @@ public abstract class VisionRunTestBase
 
     /// <summary>The rig's nodes.</summary>
     private protected VisionRigNodes Nodes { get; private set; } = null!;
+
+    /// <summary>The host's log, cleared when a run starts: the activities' own numbers are read from it.</summary>
+    private protected VisionRigLog Log { get; } = new();
 
     #endregion
 }
