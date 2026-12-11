@@ -177,7 +177,7 @@ public sealed class ProofSettleTests
             Assert.That(run.Summary("disagreements"), Is.EqualTo(3 + 1 + 1), "rows 2, 3 and 9, the challenge of row 8, the confirmation of row 7");
             Assert.That(run.Summary("agreements"), Is.EqualTo(5 + 3 + 3), "rows 0, 1, 4, 7 and 8; row 6 is a flip, which is neither");
             Assert.That(run.Summary("lies"), Is.EqualTo(1 + 1 + 1 + 1), "an incomplete in row 2, the first answer of row 3, a challenge's export, a refusal");
-            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(2));
+            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(3), "rows 2 and 3, and row 7, a machine of whose confirmation lied; a challenge's export is no row's");
             Assert.That(run.Counts("repairs_by_reason"), Is.EqualTo(new[] { "toolchain_unavailable 1", "no_answer 1" }));
             Assert.That(run.Counts("no_result_by_reason"), Is.EqualTo(new[] { "toolchain_unavailable 1" }));
             Assert.That(run.Counts("execution_failures"), Is.EqualTo(new[] { "timeout 2", "unavailable 3" }));

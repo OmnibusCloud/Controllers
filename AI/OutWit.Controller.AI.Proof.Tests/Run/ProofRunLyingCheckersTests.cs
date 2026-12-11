@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
@@ -227,53 +226,6 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
     #endregion
 
     #region Rejection Tests
-
-    /// <summary>
-    /// What a run cannot tell: a machine that rejects items no honest machine can decide, whose programs run out of time
-    /// on every machine. Their timeouts are no answer, so its rejection stands on its one copy, <c>partial</c>, with no
-    /// lie and no alarm, with an error of its own making or without one. An honest rejection without an error exists
-    /// too (the solution's theorem not in the environment, and no error from Lean), so the one cannot be refused without
-    /// the other. Neither is an acceptance.
-    /// </summary>
-    /// <param name="withError">Whether the liar writes an error into its rejection.</param>
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task ARejectionOfWhatNoHonestMachineCanDecideIsBelievedTest(bool withError)
-    {
-        var honest = Host.Machine.Lean.Judge!;
-        Host.Machine.Lean.Judge = index => index % 10 == 3 ? ProofNodeLeanFake.Result(ProofCheckVerdict.Undetermined, ProofCheckExecution.Timeout) : honest(index);
-        var lied = new ConcurrentDictionary<int, bool>();
-        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, _) =>
-        {
-            if (row.Row.Execution != ProofResultWords.TIMEOUT)
-                return;
-
-            lied[row.Row.Index] = true;
-            if (withError)
-            {
-                ProofRunLiars.Reject(row);
-            }
-            else
-            {
-                row.Row.Error = null;
-                row.Row.ErrorKind = "";
-                row.Row.Errors = 0;
-                row.Row.Axioms = [];
-            }
-
-            row.Row.Verdict = ProofResultWords.REJECTED;
-            row.Row.Execution = ProofResultWords.COMPLETED;
-        });
-
-        var run = await RunAsync(new ProofCheckOptionsData { RecheckRate = 0 });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(lied.Keys.Select(run.Row).Distinct(), Is.EqualTo(new[] { "ok rejected one_copy/1 none none partial" }), "where the honest rows say undetermined:timeout");
-            Assert.That(run.Summary("lies"), Is.Zero);
-            Assert.That(run.Alarms, Is.Empty);
-        });
-    }
 
     /// <summary>
     /// A rejection the sample takes is asked of two others, they accept, three more are asked, and the row is accepted

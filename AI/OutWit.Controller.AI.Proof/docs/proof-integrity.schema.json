@@ -34,7 +34,7 @@
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
         "lies": { "$ref": "#/$defs/count", "description": "Completed copies against the settled answer: counted as such, not as a proof of malice." },
-        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows an answer to which was a lie; a lie about a challenge's export or in a confirmation is counted in lies alone." },
+        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows a copy of which lied: an answer to the item in any round (the reviews among them), or an answer to the confirmation of its export, which the rows that returned that export share; a lie about a challenge's export is counted in lies alone." },
         "verifications_with_lies": { "$ref": "#/$defs/count", "description": "replay: the verifications a lie was found in." },
         "execution_failures": {
           "type": "object",

@@ -39,7 +39,8 @@ internal sealed class ProofSettleCounts
     /// <summary>Counts an item.</summary>
     /// <param name="ruling">What the machines said of it.</param>
     /// <param name="settled">What its row settled to.</param>
-    public void Add(ProofRowRuling ruling, ProofRowSettlementData settled)
+    /// <param name="confirmationLied">Whether a machine lied in the confirmation of its export; its lies are counted with the confirmation's.</param>
+    public void Add(ProofRowRuling ruling, ProofRowSettlementData settled, bool confirmationLied = false)
     {
         // Either side of the budget is neither an agreement nor a disagreement: the report has the flips.
         var keys = ruling.Answers.Select(answer => answer.Key).Distinct().ToList();
@@ -48,7 +49,7 @@ internal sealed class ProofSettleCounts
 
         var lies = ruling.Lies(settled);
         m_lies += lies;
-        m_items += lies > 0 ? 1 : 0;
+        m_items += lies > 0 || confirmationLied ? 1 : 0;
 
         if (ruling.NeedsRepair)
             Count(m_repairs, ruling.RepairReason);

@@ -66,7 +66,7 @@ internal sealed class ProofSettleRows
         state.Expected = row.Expected;
 
         var settled = ProofRowSettlement.Settle(state);
-        m_counts.Add(ruling, settled);
+        m_counts.Add(ruling, settled, ConfirmationLied(row, ruling));
         if (settled.Verdict == ProofResultWords.ACCEPTED)
             Confirm(state, row, ruling.Exports(settled));
 
@@ -115,6 +115,17 @@ internal sealed class ProofSettleRows
         (state.Confirmation, var bound) = m_confirmations.Of(exports.Count == 0 ? null : m_policy.ConfirmationKey(row.Key!, exports[0].Sha256));
         if (!bound)
             state.Binding = ProofRunWords.UNBOUND;
+    }
+
+    /// <summary>
+    /// Whether a machine lied in the confirmation the row was asked about: that of the export its answer had once the
+    /// third opinions were in, before any review.
+    /// </summary>
+    private bool ConfirmationLied(ProofItemSetRow row, ProofRowRuling ruling)
+    {
+        var before = ruling.WithoutReview();
+        var exports = before.Exports(ProofRowSettlement.Settle(before.State()));
+        return exports.Count > 0 && m_asked.IsAsked(row.Index) && m_confirmations.HasLies(m_policy.ConfirmationKey(row.Key!, exports[0].Sha256));
     }
 
     private static ProofResultData? Answer(ProofCheckRowData? row)

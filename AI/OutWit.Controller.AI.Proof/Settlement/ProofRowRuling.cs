@@ -92,6 +92,16 @@ internal sealed class ProofRowRuling
         };
     }
 
+    /// <summary>
+    /// The ruling as it stood before the reviews, which came after the confirmations: the same rounds without the
+    /// review. It is read for what the confirmations were asked of, and its cause is none of a lie in its package.
+    /// </summary>
+    /// <returns>The ruling; this one when there is no review.</returns>
+    public ProofRowRuling WithoutReview()
+    {
+        return Review == null ? this : new ProofRowRuling(Index, Items, Repair, Recheck, Dispute, false, null);
+    }
+
     /// <summary>The node's row a settled row is written from.</summary>
     /// <param name="settled">What the state came to.</param>
     /// <returns>The row; null for a row without a settled answer.</returns>
