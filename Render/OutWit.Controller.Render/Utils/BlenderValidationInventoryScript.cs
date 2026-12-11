@@ -11,10 +11,12 @@ namespace OutWit.Controller.Render.Utils;
 ///   <item>the objects of the scene, by name, with their Blender type, <c>pass_index</c> and <c>hide_render</c>;</item>
 ///   <item>the drivers whose expression needs Python (not a simple expression), which render nodes do not run;</item>
 ///   <item>the view layers that render;</item>
-///   <item>the scene's render engine.</item>
+///   <item>the scene's render engine;</item>
+///   <item>the scene's frame range and step, its resolution and resolution percentage, and its Cycles samples
+///   when its engine is Cycles (null for any other engine).</item>
 /// </list>
-/// The inventory never fails the validation: if it cannot be read, its fields stay empty and a warning
-/// says so.
+/// The inventory never fails the validation: if it cannot be read, its fields stay empty (null for the
+/// scene's settings) and a warning says so.
 /// </summary>
 internal static class BlenderValidationInventoryScript
 {
@@ -87,7 +89,14 @@ internal static class BlenderValidationInventoryScript
             "                tree = None",
             "            if tree is not None and bool(getattr(tree, 'is_embedded_data', False)):",
             "                _outwit_scripted_drivers(drivers, collection_name, owner, tree, '.node_tree')",
-            "    return {'objects': objects, 'scriptedDrivers': sorted(drivers), 'renderedViewLayers': layers, 'sceneEngine': str(inventory_scene.render.engine)}",
+            "    settings = inventory_scene.render",
+            "    engine = str(settings.engine)",
+            "    cycles = getattr(inventory_scene, 'cycles', None) if engine == 'CYCLES' else None",
+            "    samples = getattr(cycles, 'samples', None) if cycles is not None else None",
+            "    return {'objects': objects, 'scriptedDrivers': sorted(drivers), 'renderedViewLayers': layers, 'sceneEngine': engine,",
+            "            'frameStart': int(inventory_scene.frame_start), 'frameEnd': int(inventory_scene.frame_end), 'frameStep': int(inventory_scene.frame_step),",
+            "            'resolutionX': int(settings.resolution_x), 'resolutionY': int(settings.resolution_y), 'resolutionPercentage': int(settings.resolution_percentage),",
+            "            'cyclesSamples': int(samples) if samples is not None else None}",
             "try:",
             $"    {PAYLOAD_VARIABLE} = _outwit_inventory()",
             "except Exception as _outwit_inventory_error:",
@@ -98,7 +107,7 @@ internal static class BlenderValidationInventoryScript
 
     /// <summary>
     /// Reads the inventory fields of the payload into <paramref name="data"/>. Missing fields leave the
-    /// defaults (empty lists, no engine).
+    /// defaults (empty lists, no engine, null scene settings).
     /// </summary>
     /// <param name="root">The payload's root object.</param>
     /// <param name="data">The validation result to fill.</param>
@@ -117,6 +126,13 @@ internal static class BlenderValidationInventoryScript
         data.SceneEngine = root.TryGetProperty("sceneEngine", out var engine) && engine.ValueKind == JsonValueKind.String
             ? engine.GetString()
             : null;
+        data.FrameStart = ReadInt(root, "frameStart");
+        data.FrameEnd = ReadInt(root, "frameEnd");
+        data.FrameStep = ReadInt(root, "frameStep");
+        data.ResolutionX = ReadInt(root, "resolutionX");
+        data.ResolutionY = ReadInt(root, "resolutionY");
+        data.ResolutionPercentage = ReadInt(root, "resolutionPercentage");
+        data.CyclesSamples = ReadInt(root, "cyclesSamples");
     }
 
     #endregion
@@ -132,6 +148,13 @@ internal static class BlenderValidationInventoryScript
             PassIndex = element.TryGetProperty("passIndex", out var passIndex) && passIndex.TryGetInt32(out var value) ? value : 0,
             HideRender = element.TryGetProperty("hideRender", out var hideRender) && hideRender.ValueKind == JsonValueKind.True
         };
+    }
+
+    private static int? ReadInt(JsonElement root, string name)
+    {
+        return root.TryGetProperty(name, out var number) && number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out var value)
+            ? value
+            : null;
     }
 
     private static List<string> ReadStrings(JsonElement root, string name)

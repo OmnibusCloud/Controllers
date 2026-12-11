@@ -704,6 +704,83 @@
             "string",
             "null"
           ]
+        },
+        "frameStart": {
+          "description": "The scene's first frame (frame_start); null when the scene could not be read, or from a Render before 1.24.0. Appended for wire back-compat.",
+          "x-oc-clr-name": "FrameStart",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "frameEnd": {
+          "description": "The scene's last frame (frame_end); null as FrameStart. Appended for wire back-compat.",
+          "x-oc-clr-name": "FrameEnd",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "frameStep": {
+          "description": "The scene's frame step (frame_step), which only a render of the scene's own animation goes by; null as FrameStart. Appended for wire back-compat.",
+          "x-oc-clr-name": "FrameStep",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "resolutionX": {
+          "description": "The scene's resolution x in pixels, before its percentage (resolution_x); null as FrameStart. Appended for wire back-compat.",
+          "x-oc-clr-name": "ResolutionX",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "resolutionY": {
+          "description": "The scene's resolution y in pixels, before its percentage (resolution_y); null as FrameStart. Appended for wire back-compat.",
+          "x-oc-clr-name": "ResolutionY",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "resolutionPercentage": {
+          "description": "The scene's resolution percentage (resolution_percentage): a render at the scene's own resolution is ResolutionX * ResolutionPercentage / 100 pixels wide and ResolutionY * ResolutionPercentage / 100 high, each rounded down; null as FrameStart. Appended for wire back-compat.",
+          "x-oc-clr-name": "ResolutionPercentage",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "cyclesSamples": {
+          "description": "The scene's Cycles samples (cycles.samples) when its engine is Cycles; null for any other engine, and as FrameStart. Appended for wire back-compat.",
+          "x-oc-clr-name": "CyclesSamples",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
         }
       }
     },

@@ -7,6 +7,13 @@ namespace OutWit.Controller.AI.Vision.Model;
 /// <c>Render.ValidateBlend</c> reports), the manifest and the options: the rules of the template, the
 /// manifest held to the template, the options held to their ranges, and the counts. Nothing renders and
 /// nothing is named: objects are counted by <c>pass_index</c>.
+/// <para>
+/// The scene's settings, which a Render from 1.24.0 on reports, resolve what the options leave to the
+/// scene: its resolution (with its percentage, as Blender renders it) and its Cycles samples, each held to
+/// the options' ranges; and a frame range that leaves the scene's is a warning. An inventory without them
+/// (a Render before) leaves the resolution and the samples at 0, the scene's, unknown: the bound of the
+/// bytes then takes a frame at the most it may have.
+/// </para>
 /// </summary>
 public static class VisionPreflightRules
 {
@@ -38,6 +45,22 @@ public static class VisionPreflightRules
         var refusals = new List<VisionRefusalData>();
         var warnings = new List<VisionRefusalData>();
 
+        if (given is { ResolutionX: 0, ResolutionY: 0 } && SceneResolution(inventory) is { } scene)
+        {
+            resolved.ResolutionX = scene.Width;
+            resolved.ResolutionY = scene.Height;
+            if (scene.Width < 1 || scene.Height < 1 || (long)scene.Width * scene.Height > VisionOptionsRules.MAX_PIXELS)
+                refusals.Add(VisionRefusalData.Of(VisionPreflightWords.RESOLUTION,
+                    $"the scene renders {scene.Width}x{scene.Height} pixels, not 1 to {VisionOptionsRules.MAX_PIXELS}: set 'resolutionX' and 'resolutionY'"));
+        }
+
+        if (given.Samples == 0 && inventory.CyclesSamples is { } samples)
+        {
+            resolved.Samples = samples;
+            if (samples is < 1 or > VisionOptionsRules.MAX_SAMPLES)
+                refusals.Add(VisionRefusalData.Of(VisionPreflightWords.SAMPLES, $"the scene's {samples} samples are not between 1 and {VisionOptionsRules.MAX_SAMPLES}: set 'samples'"));
+        }
+
         if (!string.Equals(inventory.SceneEngine, CYCLES, StringComparison.Ordinal))
             refusals.Add(VisionRefusalData.Of(VisionPreflightWords.ENGINE_NOT_CYCLES, "the scene's engine is not Cycles: Vision renders labels with Cycles only"));
 
@@ -53,6 +76,10 @@ public static class VisionPreflightRules
             .ToList();
         foreach (var entry in entries.Where(entry => entry.Objects - entry.Hidden > 1))
             warnings.Add(VisionRefusalData.Of(VisionPreflightWords.INDEX_SHARED, $"{entry.Objects - entry.Hidden} rendered objects carry pass_index {entry.PassIndex}: they are labelled as one instance"));
+
+        if (inventory is { FrameStart: { } start, FrameEnd: { } end } && VisionOptionsRules.Frames(resolved) > 0 && (resolved.FirstFrame < start || resolved.LastFrame > end))
+            warnings.Add(VisionRefusalData.Of(VisionPreflightWords.FRAMES_OUTSIDE_SCENE,
+                $"frames {resolved.FirstFrame} to {resolved.LastFrame} leave the scene's range {start} to {end}: a rig may not hold past the range it was built for"));
 
         var preflight = new VisionPreflightData
         {
@@ -97,6 +124,23 @@ public static class VisionPreflightRules
         preflight.CopiesExpected = VisionOptionsRules.Copied(preflight.Chunks, resolved.SamplingRate);
         preflight.BytesUpperBound = VisionOptionsRules.BytesUpperBound(resolved);
         return preflight;
+    }
+
+    /// <summary>
+    /// The size a render at the scene's own resolution has, as Blender renders it: the resolution times its
+    /// percentage, divided by 100 and rounded down, on each side.
+    /// </summary>
+    /// <param name="inventory">The template's inventory, as <c>Render.ValidateBlend</c> reports it.</param>
+    /// <returns>The width and the height; null when the inventory does not say the resolution and its percentage (a Render before 1.24.0, or a scene that could not be read).</returns>
+    /// <exception cref="ArgumentNullException">There is no inventory.</exception>
+    public static (int Width, int Height)? SceneResolution(RenderValidateBlendData inventory)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+
+        if (inventory is not { ResolutionX: { } x, ResolutionY: { } y, ResolutionPercentage: { } percentage })
+            return null;
+
+        return ((int)Math.Clamp((long)x * percentage / 100, int.MinValue, int.MaxValue), (int)Math.Clamp((long)y * percentage / 100, int.MinValue, int.MaxValue));
     }
 
     #endregion

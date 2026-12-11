@@ -23,7 +23,7 @@ public static class VisionPreflightWords
     /// <summary>A driver that is not a simple expression: without autoexec it would silently fail on the node.</summary>
     public const string SCRIPTED_DRIVER = "scripted_driver";
 
-    /// <summary>The resolution is set for one side only, or is over 1,048,576 pixels.</summary>
+    /// <summary>The resolution is set for one side only, or is over 1,048,576 pixels; or the options leave it to the scene and the scene's, as the inventory says it, is.</summary>
     public const string RESOLUTION = "resolution";
 
     /// <summary>The frame range is not set, starts before frame 1, ends before it starts, or is over 200,000 frames.</summary>
@@ -32,7 +32,7 @@ public static class VisionPreflightWords
     /// <summary>The batch size is not 32..64.</summary>
     public const string BATCH_SIZE = "batch_size";
 
-    /// <summary>The samples are not 1..4,096.</summary>
+    /// <summary>The samples are not 1..4,096; or the options leave them to the scene and the scene's, as the inventory says them, are not.</summary>
     public const string SAMPLES = "samples";
 
     /// <summary>The sampling rate is not 0.02..1.</summary>
@@ -44,6 +44,13 @@ public static class VisionPreflightWords
     /// <summary>A warning: two or more objects that are not hidden from renders carry one <c>pass_index</c>, so the dataset labels them as one instance.</summary>
     public const string INDEX_SHARED = "index_shared";
 
+    /// <summary>
+    /// A warning: the frames the run renders leave the scene's frame range, as the inventory says it (a rig often
+    /// breaks past the range it was built for). Not given when the inventory does not say the range (a Render
+    /// before 1.24.0).
+    /// </summary>
+    public const string FRAMES_OUTSIDE_SCENE = "frames_outside_scene";
+
     /// <summary>Every refusal, in the order a preflight checks them.</summary>
     public static readonly IReadOnlyList<string> REFUSALS =
     [
@@ -52,7 +59,7 @@ public static class VisionPreflightWords
     ];
 
     /// <summary>Every warning.</summary>
-    public static readonly IReadOnlyList<string> WARNINGS = [INDEX_SHARED];
+    public static readonly IReadOnlyList<string> WARNINGS = [INDEX_SHARED, FRAMES_OUTSIDE_SCENE];
 
     #endregion
 }

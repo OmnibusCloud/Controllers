@@ -424,13 +424,14 @@
         },
         "preflight_warnings": {
           "type": "array",
-          "minItems": 1,
-          "maxItems": 1,
+          "minItems": 2,
+          "maxItems": 2,
           "uniqueItems": true,
           "items": {
             "type": "string",
             "enum": [
-              "index_shared"
+              "index_shared",
+              "frames_outside_scene"
             ]
           }
         },

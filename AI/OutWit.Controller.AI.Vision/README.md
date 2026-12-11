@@ -29,7 +29,7 @@ The module declares Variables and Render as plugin dependencies; Grid, host-only
 
 | Activity | In | Out | What |
 |---|---|---|---|
-| `Vision.Preflight` | the inventory (`String`, as `Render.ValidateBlend` returns it), the manifest (`Blob`), the options | `VisionPreflight` (`vision.preflight@1`) | the template rules, the manifest's and the options' ranges, each refusal with its word; the frames, chunks, copies and the bound of the images' bytes |
+| `Vision.Preflight` | the inventory (`String`, as `Render.ValidateBlend` returns it), the manifest (`Blob`), the options | `VisionPreflight` (`vision.preflight@1`) | the template rules, the manifest's and the options' ranges, each refusal with its word; the scene's resolution and samples where the options leave them to it, and a warning when the frames leave the scene's range (from Render 1.24.0's inventory); the frames, chunks, copies and the bound of the images' bytes |
 | `Vision.Preview` | the options | `VisionOptions` | a preview's options: the first 32 frames in chunks of 8, with a sampling rate of 0 |
 | `Vision.RenderOptions` | the manifest, the options | `RenderOptions` | Cycles, a multilayer EXR of half floats with the object index pass, the resolution, samples, denoiser and chunk size; a refused manifest or option fails the run here, before anything is sent |
 | `Vision.FirstFrame`, `Vision.LastFrame` | the options | `Int` | the frames `Render.SplitBatched` takes |

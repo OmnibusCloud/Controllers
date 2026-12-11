@@ -42,7 +42,7 @@ public static class VisionOptionsRules
     /// <summary>The frames a chunk of a preview.</summary>
     public const int PREVIEW_BATCH_SIZE = 8;
 
-    /// <summary>The resolution the bound of a preflight's bytes takes when the options leave it to the scene: the most a frame may have.</summary>
+    /// <summary>The resolution the bound of a preflight's bytes takes when the options leave it to the scene and the inventory does not say the scene's (a Render before 1.24.0): the most a frame may have.</summary>
     public const int UNKNOWN_SIDE = 1024;
 
     // The platform's own allowance for a share that is a whole number of chunks but for rounding.
@@ -88,7 +88,8 @@ public static class VisionOptionsRules
     /// The options as a run uses them: the batch size filled in (64 for a run of 6,400 frames or more,
     /// else 32); for a preview, the first <see cref="PREVIEW_FRAMES"/> frames of the range in chunks of
     /// <see cref="PREVIEW_BATCH_SIZE"/> and a sampling rate of 0 (no copies). A resolution and samples
-    /// left at 0 stay there: the scene's, which Render reads on the node. Nothing is checked here
+    /// left at 0 stay there: the scene's, which Render reads on the node (the preflight resolves them from
+    /// the template's inventory, <see cref="VisionPreflightRules"/>). Nothing is checked here
     /// (<see cref="Check"/> does that).
     /// </summary>
     /// <param name="options">The options as given.</param>
@@ -159,7 +160,8 @@ public static class VisionOptionsRules
     /// (a deflate stream of stored blocks, as a deflater writes at its worst), in 8 KiB image data
     /// chunks, with the header, the end and the four colour chunks Render keeps, each in an archive entry
     /// with a ten-digit name, and an end record a chunk. A bound, never an estimate: Blender compresses.
-    /// A resolution left to the scene is taken at the most a frame may have.
+    /// A resolution still left to the scene (0: the inventory did not say the scene's) is taken at the
+    /// most a frame may have.
     /// </summary>
     /// <param name="options">The options as resolved.</param>
     /// <returns>The bound; 0 when the range is empty.</returns>

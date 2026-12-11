@@ -86,6 +86,31 @@ public class RenderValidateBlendDataTests
         Assert.That(d1, Was.Not.EqualTo(d2));
     }
 
+    [Test]
+    public void IsNotEqualDifferentSceneSettingsTest()
+    {
+        var changes = new Action<RenderValidateBlendData>[]
+        {
+            me => me.FrameStart = 2,
+            me => me.FrameEnd = null,
+            me => me.FrameStep = 3,
+            me => me.ResolutionX = 641,
+            me => me.ResolutionY = 481,
+            me => me.ResolutionPercentage = 50,
+            me => me.CyclesSamples = null
+        };
+
+        Assert.Multiple(() =>
+        {
+            foreach (var change in changes)
+            {
+                var changed = WithInventory();
+                change(changed);
+                Assert.That(changed, Was.Not.EqualTo(WithInventory()));
+            }
+        });
+    }
+
     #endregion
 
     #region Clone Tests
@@ -165,6 +190,22 @@ public class RenderValidateBlendDataTests
         Assert.That(clone, Was.EqualTo(data));
         Assert.That(clone.Objects, Has.Count.EqualTo(3));
         Assert.That(clone.SceneEngine, Is.EqualTo("CYCLES"));
+        Assert.That((clone.FrameStart, clone.FrameEnd, clone.FrameStep), Is.EqualTo(((int?)1, (int?)120, (int?)1)));
+        Assert.That((clone.ResolutionX, clone.ResolutionY, clone.ResolutionPercentage, clone.CyclesSamples), Is.EqualTo(((int?)640, (int?)480, (int?)100, (int?)64)));
+    }
+
+    [Test]
+    public void MemoryPackRoundtripKeepsUnknownSettingsNullTest()
+    {
+        var data = WithInventory();
+        data.CyclesSamples = null;
+        data.FrameStep = null;
+
+        var clone = data.MemoryPackClone();
+
+        Assert.That(clone, Was.EqualTo(data));
+        Assert.That(clone.CyclesSamples, Is.Null);
+        Assert.That(clone.FrameStep, Is.Null);
     }
 
     #endregion
@@ -192,6 +233,34 @@ public class RenderValidateBlendDataTests
         Assert.That(root.GetProperty("ScriptedDrivers")[0].GetString(), Is.EqualTo("objects[\"Sphere\"].location[2]"));
         Assert.That(root.GetProperty("RenderedViewLayers").EnumerateArray().Select(me => me.GetString()), Is.EqualTo(new[] { "ViewLayer", "Second" }));
         Assert.That(root.GetProperty("SceneEngine").GetString(), Is.EqualTo("CYCLES"));
+        Assert.That(root.GetProperty("FrameStart").GetInt32(), Is.EqualTo(1));
+        Assert.That(root.GetProperty("FrameEnd").GetInt32(), Is.EqualTo(120));
+        Assert.That(root.GetProperty("FrameStep").GetInt32(), Is.EqualTo(1));
+        Assert.That(root.GetProperty("ResolutionX").GetInt32(), Is.EqualTo(640));
+        Assert.That(root.GetProperty("ResolutionY").GetInt32(), Is.EqualTo(480));
+        Assert.That(root.GetProperty("ResolutionPercentage").GetInt32(), Is.EqualTo(100));
+        Assert.That(root.GetProperty("CyclesSamples").GetInt32(), Is.EqualTo(64));
+    }
+
+    [Test]
+    public void AdapterJsonWritesAnUnknownSettingAsNullTest()
+    {
+        var data = WithInventory();
+        data.CyclesSamples = null;
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(data));
+
+        Assert.That(document.RootElement.GetProperty("CyclesSamples").ValueKind, Is.EqualTo(JsonValueKind.Null));
+    }
+
+    [Test]
+    public void AdapterJsonReadsBackTest()
+    {
+        var data = WithInventory();
+
+        var read = JsonSerializer.Deserialize<RenderValidateBlendData>(JsonSerializer.Serialize(data));
+
+        Assert.That(read, Was.EqualTo(data));
     }
 
     [Test]
@@ -205,6 +274,8 @@ public class RenderValidateBlendDataTests
         Assert.That(data.ScriptedDrivers, Is.Empty);
         Assert.That(data.RenderedViewLayers, Is.Empty);
         Assert.That(data.SceneEngine, Is.Null);
+        Assert.That(new[] { data.FrameStart, data.FrameEnd, data.FrameStep, data.ResolutionX, data.ResolutionY, data.ResolutionPercentage, data.CyclesSamples },
+            Has.All.Null, "the JSON of a Render before 1.24.0 says nothing of the scene's settings");
     }
 
     #endregion
@@ -224,7 +295,14 @@ public class RenderValidateBlendDataTests
             ],
             ScriptedDrivers = ["objects[\"Sphere\"].location[2]"],
             RenderedViewLayers = ["ViewLayer", "Second"],
-            SceneEngine = "CYCLES"
+            SceneEngine = "CYCLES",
+            FrameStart = 1,
+            FrameEnd = 120,
+            FrameStep = 1,
+            ResolutionX = 640,
+            ResolutionY = 480,
+            ResolutionPercentage = 100,
+            CyclesSamples = 64
         };
     }
 

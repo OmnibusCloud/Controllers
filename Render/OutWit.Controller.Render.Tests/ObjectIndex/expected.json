@@ -5,6 +5,7 @@
   "not_rendered_layers": ["Disabled"],
   "index_values": [0, 1, 2],
   "scene_engine": "CYCLES",
+  "scene": {"FrameStart": 1, "FrameEnd": 4, "FrameStep": 1, "ResolutionX": 64, "ResolutionY": 64, "ResolutionPercentage": 100, "CyclesSamples": 16},
   "objects": [
     ["Camera", "CAMERA", 0, false],
     ["Cube", "MESH", 1, false],

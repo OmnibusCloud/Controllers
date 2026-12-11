@@ -1091,6 +1091,20 @@ struct render_validate_blend {
     std::vector<std::string> rendered_view_layers;
     /// The render engine the scene is set to, as Blender names it (CYCLES, BLENDER_EEVEE, BLENDER_WORKBENCH, ...); null when the scene could not be read. Appended for wire back-compat.
     std::optional<std::string> scene_engine;
+    /// The scene's first frame (frame_start); null when the scene could not be read, or from a Render before 1.24.0. Appended for wire back-compat.
+    std::optional<int32_t> frame_start;
+    /// The scene's last frame (frame_end); null as FrameStart. Appended for wire back-compat.
+    std::optional<int32_t> frame_end;
+    /// The scene's frame step (frame_step), which only a render of the scene's own animation goes by; null as FrameStart. Appended for wire back-compat.
+    std::optional<int32_t> frame_step;
+    /// The scene's resolution x in pixels, before its percentage (resolution_x); null as FrameStart. Appended for wire back-compat.
+    std::optional<int32_t> resolution_x;
+    /// The scene's resolution y in pixels, before its percentage (resolution_y); null as FrameStart. Appended for wire back-compat.
+    std::optional<int32_t> resolution_y;
+    /// The scene's resolution percentage (resolution_percentage): a render at the scene's own resolution is ResolutionX * ResolutionPercentage / 100 pixels wide and ResolutionY * ResolutionPercentage / 100 high, each rounded down; null as FrameStart. Appended for wire back-compat.
+    std::optional<int32_t> resolution_percentage;
+    /// The scene's Cycles samples (cycles.samples) when its engine is Cycles; null for any other engine, and as FrameStart. Appended for wire back-compat.
+    std::optional<int32_t> cycles_samples;
 
     /// Writes the wire object of this value into a writer.
     void write_json(detail::json_writer& w) const {
@@ -1132,6 +1146,34 @@ struct render_validate_blend {
         if (scene_engine) {
             w.key("sceneEngine");
             w.value((*scene_engine));
+        }
+        if (frame_start) {
+            w.key("frameStart");
+            w.value((*frame_start));
+        }
+        if (frame_end) {
+            w.key("frameEnd");
+            w.value((*frame_end));
+        }
+        if (frame_step) {
+            w.key("frameStep");
+            w.value((*frame_step));
+        }
+        if (resolution_x) {
+            w.key("resolutionX");
+            w.value((*resolution_x));
+        }
+        if (resolution_y) {
+            w.key("resolutionY");
+            w.value((*resolution_y));
+        }
+        if (resolution_percentage) {
+            w.key("resolutionPercentage");
+            w.value((*resolution_percentage));
+        }
+        if (cycles_samples) {
+            w.key("cyclesSamples");
+            w.value((*cycles_samples));
         }
         w.end_object();
     }

@@ -66,6 +66,55 @@ public partial class RenderValidateBlendData : ModelBase
     [MemoryPackOrder(6)]
     public string? SceneEngine { get; set; }
 
+    /// <summary>
+    /// The scene's first frame (frame_start); null when the scene could not be read, or from a Render
+    /// before 1.24.0. Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(7)]
+    public int? FrameStart { get; set; }
+
+    /// <summary>
+    /// The scene's last frame (frame_end); null as FrameStart. Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(8)]
+    public int? FrameEnd { get; set; }
+
+    /// <summary>
+    /// The scene's frame step (frame_step), which only a render of the scene's own animation goes by;
+    /// null as FrameStart. Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(9)]
+    public int? FrameStep { get; set; }
+
+    /// <summary>
+    /// The scene's resolution x in pixels, before its percentage (resolution_x); null as FrameStart.
+    /// Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(10)]
+    public int? ResolutionX { get; set; }
+
+    /// <summary>
+    /// The scene's resolution y in pixels, before its percentage (resolution_y); null as FrameStart.
+    /// Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(11)]
+    public int? ResolutionY { get; set; }
+
+    /// <summary>
+    /// The scene's resolution percentage (resolution_percentage): a render at the scene's own resolution
+    /// is ResolutionX * ResolutionPercentage / 100 pixels wide and ResolutionY * ResolutionPercentage / 100
+    /// high, each rounded down; null as FrameStart. Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(12)]
+    public int? ResolutionPercentage { get; set; }
+
+    /// <summary>
+    /// The scene's Cycles samples (cycles.samples) when its engine is Cycles; null for any other engine,
+    /// and as FrameStart. Appended for wire back-compat.
+    /// </summary>
+    [MemoryPackOrder(13)]
+    public int? CyclesSamples { get; set; }
+
     #endregion
 
     #region ModelBase
@@ -81,7 +130,14 @@ public partial class RenderValidateBlendData : ModelBase
                && Objects.Is(other.Objects)
                && ScriptedDrivers.Is(other.ScriptedDrivers)
                && RenderedViewLayers.Is(other.RenderedViewLayers)
-               && SceneEngine.Is(other.SceneEngine);
+               && SceneEngine.Is(other.SceneEngine)
+               && FrameStart.Is(other.FrameStart)
+               && FrameEnd.Is(other.FrameEnd)
+               && FrameStep.Is(other.FrameStep)
+               && ResolutionX.Is(other.ResolutionX)
+               && ResolutionY.Is(other.ResolutionY)
+               && ResolutionPercentage.Is(other.ResolutionPercentage)
+               && CyclesSamples.Is(other.CyclesSamples);
     }
 
     public override ModelBase Clone()
@@ -94,7 +150,14 @@ public partial class RenderValidateBlendData : ModelBase
             Objects = Objects.Select(me => me.Clone()).ToList(),
             ScriptedDrivers = [.. ScriptedDrivers],
             RenderedViewLayers = [.. RenderedViewLayers],
-            SceneEngine = SceneEngine
+            SceneEngine = SceneEngine,
+            FrameStart = FrameStart,
+            FrameEnd = FrameEnd,
+            FrameStep = FrameStep,
+            ResolutionX = ResolutionX,
+            ResolutionY = ResolutionY,
+            ResolutionPercentage = ResolutionPercentage,
+            CyclesSamples = CyclesSamples
         };
     }
 
