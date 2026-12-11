@@ -72,8 +72,7 @@ internal static class ProofReplayIntegrity
             Agreements = agreements,
             Disagreements = compared - agreements,
             DisputeCauses = Counts(causes),
-            // A copy whose export lied lied once, though the statement check it rode with differs too.
-            Lies = entries.SelectMany(entry => entry.Ruling.Liars).Select(view => view.Copy).Distinct(ReferenceEqualityComparer.Instance).Count(),
+            Lies = Lies(entries),
             WithLies = entries.Count(entry => entry.Ruling.Lies > 0 && !Repeats(entry, entries)),
             ExecutionFailures = Counts(failures),
             RepairsByReason = Counts(repairs),
@@ -85,6 +84,18 @@ internal static class ProofReplayIntegrity
             FanOuts = FanOuts(ledger),
             Disputes = disputes
         };
+    }
+
+    /// <summary>
+    /// The lies of a run: its completed copies against the settled answer, each copy once. The integrity document and
+    /// the certificate say this one number.
+    /// </summary>
+    /// <param name="ledger">The run's ledger, every round in.</param>
+    /// <returns>The count.</returns>
+    public static int Lies(ProofReplayLedger ledger)
+    {
+        ArgumentNullException.ThrowIfNull(ledger);
+        return Lies(Entries(ledger));
     }
 
     /// <summary>What a run ran with: the controller, the kernels, the sandbox words its copies used, and the digests of what it was given.</summary>
@@ -121,6 +132,12 @@ internal static class ProofReplayIntegrity
             .. ProofReplayRulings.Of(ledger, ProofReplayStep.EXPORT, ProofRunWords.STATEMENT_CHECK)
                 .Where(entry => entry.Ruling.FirstCopies.Concat(entry.Ruling.AgainCopies ?? []).Any(view => view.IsAnswer || view.RanAndFailed))
         ];
+    }
+
+    /// <summary>The copies that lied, each once: a copy whose export lied lied once, though the statement check it rode with differs too.</summary>
+    private static int Lies(List<ProofReplayEntry> entries)
+    {
+        return entries.SelectMany(entry => entry.Ruling.Liars).Select(view => view.Copy).Distinct(ReferenceEqualityComparer.Instance).Count();
     }
 
     /// <summary>Whether a statement check's lies are all copies its export's entry already counts.</summary>

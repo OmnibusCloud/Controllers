@@ -7,7 +7,9 @@ the item's export taken as that machine's answer, the export refused, where 1.0.
 acceptance's confirmation `unavailable`; with such an acceptance checked again by three more machines after the
 confirmations, in an eighth fan-out, the reviews, whose answer settles the item; and with the comparator's ending of an
 export that lacks a constant its proof uses read as the kernel's rejection, where 1.0.1 read it as a crash (below, the
-confirmations and what settles an item). The scripts are 1.0.1 for the eighth fan-out. 1.0.1 is the first release,
+confirmations and what settles an item); with an item counted among those with lies for a lie in its confirmation
+too; and with a replay's certificate stating the lies its integrity document counts, where 1.0.1 left
+`execution_integrity.lies` at 0. The scripts are 1.0.1 for the eighth fan-out. 1.0.1 is the first release,
 1.0.0, with every value an
 activity gives a job's variables of a type a server can keep: in 1.0.0 the entries of `Proof.PlanPreparations` were of
 a type the compiler makes, which MemoryPack does not know, and a server could not save a finished

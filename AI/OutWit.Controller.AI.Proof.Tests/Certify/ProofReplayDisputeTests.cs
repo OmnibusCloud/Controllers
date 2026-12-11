@@ -46,6 +46,13 @@ public sealed class ProofReplayDisputeTests
             Assert.That(summary.GetProperty("disputes_resolved").GetInt32(), Is.EqualTo(1), "the dispute settled it");
             Assert.That(summary.GetProperty("dispute_outcomes").GetProperty(ProofRunWords.RESOLVED).GetInt32(), Is.EqualTo(1));
             Assert.That(string.Join(' ', Alarms(integrity)), Is.EqualTo(alarms), "what a person must look at");
+
+            // The certificate repeats what the integrity document counts: the lies and the binding of every copy; the
+            // disputes of the steps it rests on, which a statement check the full stage stood over is none of.
+            var execution = certificate.GetProperty("dimensions").GetProperty("execution_integrity");
+            Assert.That(execution.GetProperty("lies").GetInt32(), Is.EqualTo(summary.GetProperty("lies").GetInt32()), "the certificate's lies are the integrity document's");
+            Assert.That(execution.GetProperty("binding").GetString(), Is.EqualTo(summary.GetProperty("binding").GetString()));
+            Assert.That(execution.GetProperty("disputes").GetInt32(), Is.EqualTo(verification == ProofRunWords.STATEMENT_CHECK ? 0 : summary.GetProperty("disputes").GetInt32()));
         });
     }
 
