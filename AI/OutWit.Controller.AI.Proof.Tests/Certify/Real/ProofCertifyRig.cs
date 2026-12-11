@@ -209,6 +209,8 @@ internal sealed class ProofCertifyRig : IDisposable
         foreach (var line in Engine.Log.Lines.Select(line => line.Text).Where(line => line.StartsWith("Proof", StringComparison.Ordinal)))
             TestContext.Out.WriteLine("    " + line);
 
+        Engine.AssertKept(job.Variables);
+
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
         var documents = ProofReplayCertify.ALL.ToDictionary(word => word, word => Read(job.Variables, word));
         var certificate = ProofReplayHeld.Hold(documents);

@@ -45,7 +45,7 @@ internal sealed class WitActivityAdapterProofPlanPreparations : WitActivityAdapt
         var entries = ProofPlanPreparations.Of(profile, await ProofPool.PreparationsAsync(Services, Logger));
         Logger.LogInformation("Proof.PlanPreparations: {Entries} preparation(s) planned, one for each machine that can take one; a plan and no promise", entries.Count);
 
-        if (!pool.TrySetCollection(activity.ReturnReference, entries))
+        if (!ProofAdapterTools.TrySetList(pool, activity.ReturnReference, entries))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
     }
 

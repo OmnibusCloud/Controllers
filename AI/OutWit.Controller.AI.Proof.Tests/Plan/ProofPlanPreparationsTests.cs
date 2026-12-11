@@ -1,11 +1,12 @@
 using OutWit.Controller.AI.Proof.Plan;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Plan;
 
 /// <summary>
-/// The entries a profile is made ready by: one a machine, bounded; and where there is nothing to send, words
-/// that say why and no empty plan.
+/// The entries a profile is made ready by: one a machine, bounded, of a type a server keeps a job's variable of; and
+/// where there is nothing to send, words that say why and no empty plan.
 /// </summary>
 [TestFixture]
 public sealed class ProofPlanPreparationsTests
@@ -21,6 +22,16 @@ public sealed class ProofPlanPreparationsTests
     {
         foreach (var profile in new[] { ProofProfilePins.ID, "", null })
             Assert.That(ProofPlanPreparations.Of(profile, machines), Is.EqualTo(Enumerable.Repeat(ProofProfilePins.ID, entries)));
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(9)]
+    public void TheEntriesAreAListAServerKeepsTest(int machines)
+    {
+        var entries = ProofPlanPreparations.Of("", machines);
+
+        Assert.That(ProofJobSnapshot.Unkept(entries), Is.Null, $"the entries are a variable of the job, here a {entries.GetType()}");
     }
 
     [Test]

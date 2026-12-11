@@ -2,7 +2,10 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.0, the first release, not on nuget.org yet, off by default.** The controller's manifest says
+**Status: 1.0.1, not on nuget.org yet, off by default.** 1.0.1 is the first release, 1.0.0, with every value an
+activity gives a job's variables of a type a server can keep: in 1.0.0 the entries of `Proof.PlanPreparations` were of
+a type the compiler makes, which MemoryPack does not know, and a server could not save a finished
+`ProofPrepareProfile`. The controller's manifest says
 `"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
 version holds what a node does for a `check`, as five activities (below): a package of proofs
 checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
@@ -981,6 +984,12 @@ the scripts, as a server does, is built against it: its output holds the six scr
 the one the build staged, which the same host loads and lists the activities of. The scripts run from their files through the same loader
 with Grid's fan-out, a preparation reaching each of one and of five machines once; and a set goes through the
 host's packages to the machines and back.
+
+Whenever a job the engine runs in these tests ends, every variable of it is held to what a server does with it once
+the job is done: its value written with MemoryPack by the type it has, the engine's formatters registered, and read back
+the same by the type its key names. And every call of the controller that sets a variable is read from the compiled
+assembly: a collection is set only through the one place that copies it to a list, and every other value, and every
+item of such a list, is of a sealed type of the model or a value of the system, never an interface or an object.
 
 A run is held in three ways. Its rules are tables of short words, an item's answers round by round beside what its
 row says, each with the case beside it that goes the other way; and forty random runs, in which no item is in two

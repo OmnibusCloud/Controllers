@@ -41,10 +41,10 @@ internal sealed class WitActivityAdapterProofPlanReplay : WitActivityAdapterProo
         Logger.LogInformation("Proof.PlanReplay: {Round}: {Packages} package(s){Refusal}", word, packages.Count, refusal.Length > 0 ? $"; nothing sent: {refusal}" : "");
         var set = step switch
         {
-            _ when step == ProofReplayStep.PROFILE => pool.TrySetCollection(activity.ReturnReference, packages.Cast<ProofProfileRequestData?>().ToList()),
-            _ when step == ProofReplayStep.CHALLENGE => pool.TrySetCollection(activity.ReturnReference, packages.Cast<ProofChallengePackageData?>().ToList()),
-            _ when step == ProofReplayStep.FULL => pool.TrySetCollection(activity.ReturnReference, packages.Cast<ProofVerificationPackageData?>().ToList()),
-            _ => pool.TrySetCollection(activity.ReturnReference, packages.Cast<ProofCompiledPackageData?>().ToList())
+            _ when step == ProofReplayStep.PROFILE => ProofAdapterTools.TrySetList(pool, activity.ReturnReference, packages.Cast<ProofProfileRequestData?>()),
+            _ when step == ProofReplayStep.CHALLENGE => ProofAdapterTools.TrySetList(pool, activity.ReturnReference, packages.Cast<ProofChallengePackageData?>()),
+            _ when step == ProofReplayStep.FULL => ProofAdapterTools.TrySetList(pool, activity.ReturnReference, packages.Cast<ProofVerificationPackageData?>()),
+            _ => ProofAdapterTools.TrySetList(pool, activity.ReturnReference, packages.Cast<ProofCompiledPackageData?>())
         };
 
         if (!set)

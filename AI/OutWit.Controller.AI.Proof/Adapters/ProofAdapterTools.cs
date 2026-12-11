@@ -5,7 +5,7 @@ using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Adapters;
 
-/// <summary>What the adapters share: the fixed words of a node's own failure, the labels of their folders, the reading of a call and of the job's variables.</summary>
+/// <summary>What the adapters share: the fixed words of a node's own failure, the labels of their folders, the reading of a call and of the job's variables, and the setting of a collection.</summary>
 internal static class ProofAdapterTools
 {
     #region Constants
@@ -124,6 +124,22 @@ internal static class ProofAdapterTools
     public static ProofReplayOptionsData ReplayOptions(IWitVariablesCollection pool, IWitReference? reference)
     {
         return pool.TryGetValue(reference, out ProofReplayOptionsData? options) && options != null ? options : new ProofReplayOptionsData();
+    }
+
+    /// <summary>
+    /// Sets a collection variable to a list of the values: the one way an adapter sets a collection. A server keeps
+    /// a job's variables by the type each value has at run time, and MemoryPack knows a <see cref="List{T}"/> of the
+    /// model's types; it does not know the type the compiler makes of a collection expression typed as an interface,
+    /// nor an iterator or a query. So whatever the values are, the variable gets a list of its own, copied here.
+    /// </summary>
+    /// <typeparam name="T">What an item is.</typeparam>
+    /// <param name="pool">The job's variables.</param>
+    /// <param name="reference">The variable's name.</param>
+    /// <param name="values">The items, in their order.</param>
+    /// <returns>True when the variable took them; false when there is no collection of that name, or it did not take them.</returns>
+    public static bool TrySetList<T>(IWitVariablesCollection pool, string? reference, IEnumerable<T> values)
+    {
+        return pool.TrySetCollection(reference, new List<T>(values));
     }
 
     #endregion
