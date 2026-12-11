@@ -1,0 +1,144 @@
+THIRD-PARTY NOTICES
+The module of the OmnibusCloud Render controller
+
+What the module carries of others: TinyEXR.NET.dll, the reader Render.FrameBatch.Annotated reads its
+own multilayer EXR frames with. The other assemblies are the controller's own. The Blender and ffmpeg
+runtimes reach a node's module folder as data assets of their own and are not covered here.
+
+No text here is written from memory: each is a file of the package named with it, held to the SHA-256
+given with it. A text is unchanged but for its line ends. A test of the controller
+(https://github.com/OmnibusCloud/Controllers) holds this file to the package the build restored.
+
+The controller itself is its authors' work under the MIT licence. This file is about what it carries of
+others.
+
+Parts
+-----
+  1. TinyEXR.NET 1.3.0: MIT, with the BSD-3-Clause notice of tinyexr
+
+================================================================================
+1. TinyEXR.NET 1.3.0
+================================================================================
+A managed OpenEXR reader. Its codecs are ported from tinyexr (BSD-3-Clause), with corrections from
+OpenEXR (BSD-3-Clause) and an HTJ2K codec from OpenJPH (BSD-2-Clause); the package's own notices,
+given whole below, carry all three.
+
+Package:   TinyEXR.NET 1.3.0, by ksgfk
+File:      TinyEXR.NET.dll (lib/net8.0), as the package ships it (SHA-256 9fc1a80f5a1ec20e6ea5f5b85b13cd39ec10d1efc9b36b0b5f157d26b990b3fb)
+Source:    https://github.com/ksgfk/TinyEXR.NET at 51f8eeecb5e954eb53656a7e35186c8b694ef69b
+Licence:   MIT; the text below is the file LICENSE of the package
+Notices:   the file THIRD-PARTY-NOTICES of the package, below the licence
+
+LICENSE (SHA-256 of the text: 30ec59c966331b7f029a579410fbd69577456eaeb078c752e0b274e9fbdc0345)
+
+MIT License
+
+Copyright (c) 2023 - 2026 ksgfk(1537100607@qq.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+THIRD-PARTY-NOTICES (SHA-256 of the text: 6786a1fb6103b02b7fbdc37c7296e9019bffc9e07157b59837614f9f2779e03c)
+
+Third-party notices for TinyEXR.NET
+
+Original managed code is covered by LICENSE (MIT). The notices below apply to
+ported codec implementations included in the managed library.
+
+The managed V3 codec ports are derived from TinyEXR's modular C sources at
+commits 1b106618644dbf8a0935c2348ba51a2d863dd7c2 and
+eb0ba07f44a33e1ce5bc0fb74142a3a6558f0661. Sources carry:
+Copyright (c) 2014-2026 Syoyo Fujita and TinyEXR authors.
+SPDX-License-Identifier: BSD-3-Clause
+
+See docs/codec-port.md for the source-to-port mapping. The upstream license is
+reproduced below; original managed code remains covered by LICENSE (MIT).
+
+BSD 3-Clause License
+
+Copyright (C) 2014 - Present, Syoyo Fujita and many contributors.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+Official OpenEXR-derived format/codec corrections (notably B44 tables) follow
+OpenEXR 3.5.3, commit 3950290530c4fd4776667d0dc4d65a9d003eb936.
+
+Copyright (c) Contributors to the OpenEXR Project. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The managed HTJ2K implementation and lookup tables also derive from OpenJPH:
+
+BSD 2-Clause License
+
+Copyright (c) 2019, Aous Naman
+Copyright (c) 2019, Kakadu Software Pty Ltd, Australia
+Copyright (c) 2019, The University of New South Wales, Sydney, Australia
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

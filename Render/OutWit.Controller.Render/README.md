@@ -24,6 +24,7 @@ Those scripts are only for regenerating the canonical committed assets. Runtime 
 | `Render.Split` | Host | Generates `RenderTaskCollection` for a frame range. |
 | `Render.SplitTiles` | Host | Generates tile-oriented `RenderTaskCollection` for a still frame. |
 | `Render.Frame` | Node | Renders one `RenderTask`. Downloads `.blend` from blob storage, materializes any scene attachments next to a working copy, runs Blender CLI, uploads result. |
+| `Render.FrameBatch.Annotated` | Node | Renders a chunk of frames in Cycles on the CPU in one Blender process and labels it from the object index of its own multilayer EXR: returns the archive of the beauty PNGs and the `render-annotations/1` rows (each object's box, pixel count and COCO RLE mask) as two blobs, with the chunk's label digest. The EXR never leaves the node (see [Render.FrameBatch.Annotated](#renderframebatchannotated-labels-from-the-object-index)). ≥ 1.24.0 |
 | `Render.Collect` | Host | Sorts `RenderResultCollection` and returns ordered frame blobs. For `EXRMultiLayer` it first reads the first bytes of the first result and refuses it when it is not a multipart OpenEXR (see [Multilayer EXR and the object index pass](#multilayer-exr-and-the-object-index-pass)). |
 | `Render.CollectStill` | Host | Validates a single still-frame result and returns one final image blob for the public still script surface. Holds an `EXRMultiLayer` result to its first bytes as `Render.Collect` does. |
 | `Render.CollectTiles` | Host | Validates complete rectangular tile coverage and tile dimensions, then stitches tile render results into one final still image using ffmpeg. |
@@ -49,6 +50,8 @@ Those scripts are only for regenerating the canonical committed assets. Runtime 
 | `RenderTaskCollection` | Collection of render tasks |
 | `RenderResult` | Result of one rendered frame: index + blob ID of the rendered image |
 | `RenderResultCollection` | Collection of render results |
+| `RenderAnnotatedBatch` | Result of one `Render.FrameBatch.Annotated` (≥ 1.24.0): the two blobs by id and SHA-256, the label digest, or a fault word |
+| `RenderAnnotatedBatchCollection` | Collection of `RenderAnnotatedBatch`: the return of a `Grid.ForEach`; tells which chunk each result answers (`OnGridAnswer`, Grid ≥ 1.4.0) |
 | `RenderPreflightFrames` | Preflight result for still/frame-range requests: runtime target, renderability flag, and blocking issues |
 | `RenderPreflightStillTiled` | Preflight result for tiled still requests: runtime target, requested blend mode, renderability flag, and blocking issues |
 | `RenderPreflightVideo` | Preflight result for video requests: runtime target, renderability flag, and blocking issues |
@@ -431,6 +434,133 @@ Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sent
 
 The `render-blender` workflow holds all of this on a fixed rig (`Render.Tests/ObjectIndex/`): it renders four frames, a single frame and a 32-bit frame through the controller's own command lines and Python, reads every file by hand (multipart, the `Object Index` part and its float32 channel per rendered layer, ZIP, half float), holds each frame's index digest against the one held for the runner's operating system (Linux on every pull request; Windows and macOS when started by hand; never compared across operating systems), the driven values as a node evaluates them, and `Render.ValidateBlend`'s inventory and messages; and runs the render-metadata checker on the same files.
 
+## Render.FrameBatch.Annotated: labels from the object index
+
+Render ≥ 1.24.0 (Render.Model ≥ 1.9.0). A node activity that renders a chunk of frames and labels it on the node: each object's box, pixel count and mask (COCO's compressed RLE), read from the object index of the multilayer EXR it just rendered. It returns two blobs, the archive of the beauty PNGs and the `render-annotations/1` rows, each named by its id and its SHA-256. **The EXR never leaves the node.** It is generic: any job that wants labelled frames can use it; the Vision controller builds its datasets on it.
+
+```
+Job:LabelledFrames(Blob:scene, Int:first, Int:last, RenderOptions:opts)
+{
+    RenderTaskBatchCollection:tasks = Render.SplitBatched(scene, first, last, opts);
+    RenderAnnotatedBatchCollection:rendered = Grid.ForEach(task in tasks) => Render.FrameBatch.Annotated(task);
+}
+```
+
+- **Input:** a `RenderTaskBatch` of `Render.SplitBatched`, as `Render.FrameBatch` takes it (full frames of one scene; a tile is refused). The task's options give the resolution (or the scene's), the samples, `Denoise` and `BatchSize`; the rest is pinned below.
+- **Output:** a `RenderAnnotatedBatch` (`RenderAnnotatedBatchData`, `render.annotatedBatch@1`): the scene, the first and last frame, the first task's index, the two blobs by id and SHA-256, the chunk's label digest, the rows written, a fault word (empty when none), the Blender version (`Blender 5.1.0`) and the reader's (`TinyEXR.NET 1.3.0`).
+- **Allocation:** by the Cycles frame benchmark, as `Render.FrameBatch.Cycles`: labelling adds tens of milliseconds a frame to seconds of render.
+
+### On the node
+
+1. The scene and its attachments are downloaded, as for `Render.FrameBatch`.
+2. The chunk renders in **one** Blender process, with the persistent-batch command line of `Render.FrameBatch` (`--disable-autoexec`, every stamp off first, `-s/-e/-a`), and a configuration script that pins:
+   - **Cycles, on the CPU device.** Whether a GPU writes the same object index as the CPU has not been measured yet; until it is, the activity renders on the CPU whatever the node has, so that copies of a chunk rendered on two machines are comparable;
+   - a multilayer EXR, half float, ZIP, with the object index pass on;
+   - Cycles' denoiser set **explicitly** to the task's `Denoise`, either way (the object index is not denoised: the labels do not depend on it);
+   - the dither 0, so the PNG holds the render's own values;
+   - **exactly one rendered view layer**: a scene that renders more (or none) ends before anything renders, with the fault `index_missing`;
+   - the beauty pass written as an **8-bit RGB PNG** by the compositor's File Output node, in the same process, from the same render, with the scene's view transform (Blender 5.1: the node's item is created first; no Group Output, which would add a part to the EXR). The scene's own compositing is not used.
+
+   The script checks what it set and ends Blender before the render when something did not hold.
+3. Each frame, in frame order:
+   - the EXR is checked before any reader sees it: the file at most W·H·64 B + 1 MiB; version 2, scanline, at most 8 parts of at most 16 channels; every part's data and display window the task's resolution; the ZIP codec; the chunk count, every offset and every chunk header where they must be. Then TinyEXR.NET reads it with its own limits set from the task (never its defaults). A file refused there is the fault `exr_unreadable`; windows of another size are the row's `size_mismatch`;
+   - the one channel `<layer>.Object Index.X` (float) is taken: none, more than one, or another type is the fault `index_missing`;
+   - per non-zero value: the pixel count, the box and the compressed COCO RLE (column-major, byte for byte what pycocotools writes);
+   - the PNG keeps the chunks IHDR, IDAT, IEND, sRGB, gAMA, cHRM and pHYs, copied byte for byte, and loses every other (text, times, named colour profiles, eXIf, oFFs). It must be a non-interlaced 8-bit RGB PNG of the task's size;
+   - the row is written, the PNG of an `ok` row goes into the archive, and the EXR is deleted.
+4. Both blobs are uploaded (`images.zip`, `annotations.jsonl`) and the result names them.
+
+Nothing the activity logs carries a path, a message of Blender or of an exception, or a time: the chunk's frames, counts, fault words and exit codes only.
+
+### The images archive
+
+A zip of **stored** entries (PNG is already compressed) named `images/frame_<frame, 9 digits>.png`, one for each `ok` row, in frame order. Every entry's time is 1980-01-01 00:00; there are no extra fields, no comments, no data descriptors and no 64-bit extensions; at most 256 MiB. The same images give the same bytes. The PNGs are what the platform's Blender writes: their pixels and bytes differ between operating systems, so a reader compares labels, never images.
+
+### render-annotations/1
+
+JSON lines, one a frame of the chunk, in frame order, each ended by a line feed; at most 64 MiB a blob and 1 MiB a row. A row's keys come in this order, with no whitespace:
+
+```json
+{"schema":"render-annotations/1","frame":17,"width":4,"height":3,"status":"ok","layer":"ViewLayer","image":"images/frame_000000017.png","image_sha256":"…","index":{"integral":true,"values":[0,1,7],"background_pixels":7},"objects":[{"pass_index":1,"pixels":3,"box":[0,0,1,3],"rle":"039"},{"pass_index":7,"pixels":2,"box":[3,1,1,2],"rle":":2"}],"label_digest":"ebc5f94243a4444f636aa37d754c9dcade7aa6006e85cac6c3048f48ed561f90"}
+```
+
+| Field | Meaning |
+|---|---|
+| `schema` | `render-annotations/1` |
+| `frame`, `width`, `height` | the frame and the task's resolution |
+| `status` | `ok`, or the first structural check the frame fails (below) |
+| `layer` | the view layer of the object index; null when the index was not read |
+| `image`, `image_sha256` | the frame's entry in the archive and the SHA-256 of its bytes; null unless `ok` |
+| `index.integral` | every value of the channel is a finite integer (false when it was not read) |
+| `index.values` | the channel's distinct values, ascending, 0 included, when every one is an integer in 0..32,767; else empty |
+| `index.background_pixels` | the pixels whose value is 0 |
+| `objects` | one per non-zero value, by ascending `pass_index`: its `pixels` (COCO's area), its `box` `[x, y, w, h]` of the visible pixels (integers), its `rle`, COCO's compressed RLE of the mask (`{"size": [height, width], "counts": rle}` for pycocotools); empty unless `ok` |
+| `label_digest` | the frame's label digest |
+
+The status words, in the order the checks run; a frame that fails one keeps its row, with no objects and no image. They are deterministic: honest copies fail them the same way.
+
+| Status | When |
+|---|---|
+| `ok` | — |
+| `size_mismatch` | the PNG, or the EXR's windows, are not the task's resolution; the index is then not read |
+| `index_not_integral` | a value of the channel is not finite or not an integer |
+| `index_out_of_range` | an integer of the channel is outside 0..32,767 |
+| `image_invalid` | the PNG is not a well-formed non-interlaced 8-bit RGB PNG (another depth or colour type, a chunk's CRC, an unknown critical chunk) |
+| `labels_too_large` | more than 4,096 objects, or a row over 1 MiB |
+
+**The label digests.** A frame's digest is the SHA-256, lowercase hex, of the canonical UTF-8 text of its labels:
+
+```
+{"frame":17,"width":4,"height":3,"index":{"integral":true,"values":[0,1,7],"background_pixels":7},"objects":[{"pass_index":1,"pixels":3,"box":[0,0,1,3],"rle":"039"},{"pass_index":7,"pixels":2,"box":[3,1,1,2],"rle":":2"}]}
+```
+
+the keys in that order, the objects by ascending `pass_index`, no whitespace, integers in decimal, the RLE a JSON string (its alphabet, ASCII 48..111, needs one escape: a backslash is written as two). It is what Python's `json.dumps(labels, separators=(",", ":"))` writes. The chunk's digest (`LabelDigest`) is the SHA-256 of its frames' digests, each followed by a line feed, in frame order. Images, their digests, the status, the layer, times and versions are never in either.
+
+### Faults
+
+A fault ends the chunk with its word, no blobs and no rows: the chunk has no answer, and a caller sends it again.
+
+| Fault | When |
+|---|---|
+| `download_failed` | the scene or an attachment did not download |
+| `blender_failed` | Blender exited with an error, its configuration did not hold, or a frame has no EXR or no PNG |
+| `index_missing` | the scene renders more than one view layer, or none; or a frame has no `Object Index` channel, more than one, or one that is not float |
+| `exr_unreadable` | a frame's EXR failed the checks before the reader, or the reader refused it within its limits |
+| `archive_too_large` | the archive would be over 256 MiB |
+| `annotations_too_large` | the annotations blob would be over 64 MiB |
+| `upload_failed` | a blob did not upload |
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Engine and device | Cycles, CPU |
+| Rendered view layers | 1 |
+| EXR read | at most W·H·64 B + 1 MiB, 8 parts, 16 channels a part, the ZIP codec, the task's windows |
+| Objects a frame | 4,096 |
+| A row | 1 MiB |
+| The annotations blob | 64 MiB |
+| The images archive | 256 MiB |
+| Values of the object index | 0..32,767 (Blender's `pass_index`); 0 is the background |
+
+### What a caller must check
+
+The rows are the node's word. A host that takes them (Vision does) checks each result before it trusts it:
+
+- each blob's bytes against the SHA-256 the result names;
+- the rows are exactly the chunk's frames, once each, in order;
+- every row's `box` and `pixels` against its own `rle` (decode it), and the background and the objects covering the frame;
+- **each frame's label digest and the chunk's, recomputed from the rows**: a result whose claimed digest is not the one its rows give is refused;
+- the archive as described above: its entries, their order, each PNG's bytes against the row's `image_sha256`, its chunks.
+
+Two copies of a chunk rendered on one machine give the same digests bit for bit. **Rendered on different platforms, they may not:** Cycles' intersection differs between the platforms' Blender builds by a pixel or two on object boundaries. Equal digests are agreement; otherwise copies agree when every frame has the same objects, at most max(4, boundary pixels / 1000) differing pixels, each on a boundary in both copies, pixel counts within 2 and boxes within 1.
+
+**Which chunk a result answers.** `RenderAnnotatedBatchCollection` asks Grid (1.4.0 and later) which item each value it keeps was returned for (`OnGridAnswer`), and `RenderAnnotatedBatchBindings.ChunkOf(result)` gives it back on the host: the very `RenderTaskBatchData` the task was made of, or null for a result an older Grid told nothing of (such a result counts as unbound), or one told for two chunks. Nothing of it travels: a node cannot say it of itself.
+
+The `render-blender` workflow runs the activity through the engine on a rig of 22 labelled objects and holds all of the above without the controller (`Render.Tests/Annotations/check_annotated.py`, pycocotools for the masks): the rows, the digests, the archives and PNGs, a chunk rendered twice (the same digests and the same archive bytes), the denoiser on and off (the same labels), Grid's bindings, and that nothing names the runner; when started by hand on Windows and macOS too, it compares every frame across the operating systems (`compare_annotated.py`).
+
+The module carries TinyEXR.NET 1.3.0 (MIT, with the BSD-3-Clause notice of tinyexr), its terms in `THIRD-PARTY-NOTICES.txt` beside it.
+
 ## Scene Dependencies (Attachments)
 
 A `.blend` scene often references external files — linked `.blend` libraries, Alembic/USD caches, OpenVDB volumes, fonts, image sequences, sounds, movie clips, and (for baked physics) cache directories. These are carried as `RenderSceneRef.AttachedFiles` (`RenderSceneAttachmentRefData`: `Kind`, `BlobId`, `OriginalPath`, `RelativePath`, `PackagingStrategy`) and delivered end-to-end so non‑self‑contained scenes render across distributed nodes:
@@ -461,6 +591,7 @@ The `render-metadata` workflow holds this on every change: with the pinned Blend
 
 - `Variables` — Blob type, Int, IntCollection
 - `Grid` — Grid.ForEach for distributed execution
+- `TinyEXR.NET` 1.3.0 — the EXR reader of `Render.FrameBatch.Annotated`, carried in the module (MIT, with the BSD-3-Clause notice of tinyexr; `THIRD-PARTY-NOTICES.txt`)
 
 ## Blender Integration
 

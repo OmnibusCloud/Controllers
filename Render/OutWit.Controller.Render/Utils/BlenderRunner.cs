@@ -435,6 +435,8 @@ public sealed class BlenderRunner
 
     internal IWitTempStorage TempStorage => m_tempStorage;
 
+    internal BlenderProcess Process => m_process;
+
     #endregion
 
     #region Tools

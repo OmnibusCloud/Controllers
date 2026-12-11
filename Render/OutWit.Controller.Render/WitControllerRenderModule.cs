@@ -55,6 +55,7 @@ public class WitControllerRenderModule : WitPluginBase, IWitControllerNode, IWit
         services.AddActivityAdapter<WitActivityRenderFrameBatchCycles, WitActivityAdapterRenderFrameBatchCycles>();
         services.AddActivityAdapter<WitActivityRenderFrameBatchEevee, WitActivityAdapterRenderFrameBatchEevee>();
         services.AddActivityAdapter<WitActivityRenderFrameBatchGreasePencil, WitActivityAdapterRenderFrameBatchGreasePencil>();
+        services.AddActivityAdapter<WitActivityRenderFrameBatchAnnotated, WitActivityAdapterRenderFrameBatchAnnotated>();
         services.AddActivityAdapter<WitActivityRenderCollect, WitActivityAdapterRenderCollect>();
         services.AddActivityAdapter<WitActivityRenderCollectStill, WitActivityAdapterRenderCollectStill>();
         services.AddActivityAdapter<WitActivityRenderCollectTiles, WitActivityAdapterRenderCollectTiles>();
@@ -81,6 +82,7 @@ public class WitControllerRenderModule : WitPluginBase, IWitControllerNode, IWit
         services.AddVariable<WitVariableRenderResult>();
         services.AddVariable<WitVariableRenderTaskBatch>();
         services.AddVariable<WitVariableRenderResultBatch>();
+        services.AddVariable<WitVariableRenderAnnotatedBatch>();
         services.AddVariable<WitVariableRenderPreflight>();
         services.AddVariable<WitVariableRenderPreflightFrames>();
         services.AddVariable<WitVariableRenderPreflightStillTiled>();
@@ -90,6 +92,7 @@ public class WitControllerRenderModule : WitPluginBase, IWitControllerNode, IWit
         services.AddCollection<WitVariableRenderResultCollection>();
         services.AddCollection<WitVariableRenderTaskBatchCollection>();
         services.AddCollection<WitVariableRenderResultBatchCollection>();
+        services.AddCollection<WitVariableRenderAnnotatedBatchCollection>();
     }
 
     #endregion
