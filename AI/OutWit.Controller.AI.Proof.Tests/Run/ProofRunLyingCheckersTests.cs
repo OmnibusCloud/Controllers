@@ -22,6 +22,9 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
 
     private const string UNCONFIRMED = "false item: ok accepted one_copy/1 refused:statement_mismatch unverified partial";
 
+    /// <summary>What a liar's export of another challenge, kept from another run, is of.</summary>
+    private const string FOREIGN = "a challenge of another run";
+
     #endregion
 
     #region Acceptance Tests
@@ -66,18 +69,13 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
     /// An export of another challenge's theorem, which the liar kept from another run, so that no other item of this
     /// one has it, and nothing checked again. The two honest machines asked to confirm it never run a comparator: their
     /// pre-check refuses the export for the theorem it lacks, as the checker's own pre-check would have before it
-    /// returned the export. That is their answer: the export is refused, as a comparator refuses an export of another
-    /// statement, and the row is neither verified nor left without a word on its confirmation.
+    /// returned the export. No honest checker returns such an export, so three more machines check the item again once
+    /// the confirmations are in: they reject it, the row says so, and the liar's acceptance is counted as a lie.
     /// </summary>
     [Test]
-    public async Task AFalseProofAcceptedWithAnExportOfAnotherChallengeIsRefusedAtThePrecheckTest()
+    public async Task AFalseProofAcceptedWithAnExportOfAnotherChallengeIsCheckedAgainAndRejectedTest()
     {
-        const string FOREIGN = "a challenge of another run";
-        var honest = Host.Machine.Lean.Confirmation!;
-        Host.Machine.Lean.Confirmation = request => File.ReadLines(request.Solution.Path).First().Contains("of " + FOREIGN, StringComparison.Ordinal)
-            ? ProofNodeLeanFake.Confirmed(request, ProofResultWords.UNDETERMINED, ProofResultWords.NONE, ProofExportCodes.THEOREM_MISSING)
-            : honest(request);
-
+        RefuseAtThePrecheck();
         var lied = new ConcurrentDictionary<int, bool>();
         Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, _) =>
         {
@@ -92,11 +90,47 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
 
         Assert.Multiple(() =>
         {
-            Assert.That(Say(run, [.. lied.Keys]), Is.EqualTo(new[] { UNCONFIRMED }), "refused by two machines, not unavailable");
-            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }), "the alarm of an acceptance whose export was refused");
-            Assert.That(run.Report.GetProperty("check").GetProperty("confirmations").GetProperty("refused").GetInt32(), Is.EqualTo(lied.Count));
+            Assert.That(Say(run, [.. lied.Keys]), Is.Empty, "every row the liar lied about says the truth: rejected, by three machines");
+            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES }));
+            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(lied.Count).And.Positive, "the liar's acceptance of each");
+            Assert.That(run.Disputes, Is.EqualTo(lied.Keys.Order().Select(index => $"{index} {ProofRunWords.PRECHECK_DIFFERS} {ProofRunWords.RESOLVED} 4")), "each item once, settled by the three");
+            Assert.That(Reviewed(run), Is.Positive, "the eighth fan-out sent them");
             Assert.That(run.Report.GetProperty("check").GetProperty("shared_exports").GetArrayLength(), Is.Zero, "no other item has its export");
-            Assert.That(run.Summary("disputes"), Is.Zero);
+        });
+    }
+
+    /// <summary>
+    /// The same of a true proof: the liar accepts it as an honest machine does, and returns an export of another
+    /// challenge with it. Checked again, the item is accepted by the three, with the export they make, and the row says
+    /// so; the liar's acceptance came with an export no honest machine returns, which is its lie. That export of the
+    /// three is not confirmed: the confirmations were before them, and there is no second round of them. So the row is
+    /// accepted and unverified, and the alarm of an acceptance two machines did not confirm is raised.
+    /// </summary>
+    [Test]
+    public async Task ATrueProofAcceptedWithAnExportOfAnotherChallengeIsAcceptedAgainUnverifiedTest()
+    {
+        RefuseAtThePrecheck();
+        var lied = new ConcurrentDictionary<int, bool>();
+        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, _) =>
+        {
+            if (row.Export == null || row.Row.Index % 5 != 0)
+                return;
+
+            lied[row.Row.Index] = true;
+            ProofRunLiars.Accept(row, Liars.Export(FOREIGN, $"kept for item {row.Row.Index}"));
+        });
+
+        var run = await RunAsync(new ProofCheckOptionsData { RecheckRate = 0 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Say(run, [.. lied.Keys]), Is.EqualTo(new[] { "true item: ok accepted dispute/3 unavailable unverified partial" }));
+            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES, ProofRunWords.MACHINES_BELOW_TWO }));
+            Assert.That(run.Summary("items_with_lies"), Is.EqualTo(lied.Count).And.Positive);
+            Assert.That(run.Disputes, Is.EqualTo(lied.Keys.Order().Select(index => $"{index} {ProofRunWords.PRECHECK_DIFFERS} {ProofRunWords.RESOLVED} 4")));
+            Assert.That(Reviewed(run), Is.Positive);
+            Assert.That(run.Rows.Where((_, index) => !lied.ContainsKey(index) && !ProofRunHost.IsFalse(index)).Select(row => row.GetProperty("counted").GetString()).Distinct(),
+                Is.EqualTo(new[] { ProofRunWords.VERIFIED }), "every other acceptance is verified");
         });
     }
 
@@ -261,6 +295,29 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
             Assert.That(run.Summary("lies"), Is.Zero);
             Assert.That(run.Alarms, Is.Empty);
         });
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>
+    /// Has every machine's pre-check refuse an export of <see cref="FOREIGN"/> for the theorem it lacks, before any
+    /// comparator runs, as a node does: execution none, outcome undetermined, the pre-check's code.
+    /// </summary>
+    private void RefuseAtThePrecheck()
+    {
+        var honest = Host.Machine.Lean.Confirmation!;
+        Host.Machine.Lean.Confirmation = request => File.ReadLines(request.Solution.Path).First().Contains("of " + FOREIGN, StringComparison.Ordinal)
+            ? ProofNodeLeanFake.Confirmed(request, ProofResultWords.UNDETERMINED, ProofResultWords.NONE, ProofExportCodes.THEOREM_MISSING)
+            : honest(request);
+    }
+
+    /// <summary>The packages of the run's eighth fan-out, a round of three after the confirmations; -1 when the run has none.</summary>
+    private static int Reviewed(ProofSettledRun run)
+    {
+        var fanOuts = run.Integrity.GetProperty("fan_outs").EnumerateArray().ToList();
+        return fanOuts.Count > 7 && fanOuts[7].GetProperty("round").GetString() == ProofRunWords.DISPUTE ? fanOuts[7].GetProperty("packages").GetInt32() : -1;
     }
 
     #endregion
