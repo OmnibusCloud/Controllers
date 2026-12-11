@@ -176,8 +176,8 @@ def main():
 
     log_path = os.path.join(args.files, manifest.get("log", "annotated-log.txt"))
     lines = open(log_path, encoding="utf-8").read().splitlines() if os.path.exists(log_path) else []
-    if not lines:
-        failures.append(("anonymity", "log", "the activity logged nothing"))
+    if len(lines) < 6:
+        failures.append(("anonymity", "log", "%d lines: a line for every chunk and for the fault are expected" % len(lines)))
     for line in lines:
         if not line.startswith(PREFIX):
             failures.append(("anonymity", "log", "a line without the prefix: %r" % line[:80]))

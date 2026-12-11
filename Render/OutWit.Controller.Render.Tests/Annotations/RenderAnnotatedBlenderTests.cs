@@ -134,10 +134,12 @@ public sealed class RenderAnnotatedBlenderTests
             moduleFolder: controllersPath,
             configureServices: services => services.AddSingleton<IWitBlobService>(m_blobService));
 
+        // The host runs a direct call of the activity itself, and sends Grid's tasks to the node: both
+        // log to the capture, of which annotated-log.txt keeps the activity's own lines.
         m_engine = WitEngineSdk.Instance;
         m_engine.Reload(
             useIsolatedContext: false,
-            logger: null,
+            logger: m_nodeLogger,
             moduleFolder: controllersPath,
             configureServices: services =>
             {
