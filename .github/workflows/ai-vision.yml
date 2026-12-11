@@ -12,6 +12,16 @@ run-name: "AI Vision: ${{ github.event.pull_request.title || github.ref_name }}"
 # The job document vocabulary under the Model's Documents/ is held to its types by the build itself
 # (the generator's check mode on the build server).
 #
+# The controller's host side runs through the engine with in-process nodes (the engine rig): the real
+# Vision, Render, Grid and Variables modules on the host, three nodes whose Render.FrameBatch.Annotated is
+# a stand-in that writes its blobs from fixture rows and PNGs (no Blender), and VisionDataset and
+# VisionPreview run end to end: honest nodes, three platforms whose copies agree within the tolerance and
+# settle a dispute among them, a liar, answers the host refuses, a surplus, a Grid that binds nothing, a
+# node's fault and a lost answer, a frame the manifest does not map. Every job's variables are held to
+# what a server keeps, every document to its schema and to naming nothing of a machine, and the rig's
+# COCO files and archives go to the Python step beside the tests' own. The settlement's rules are held
+# on answers alone as well.
+#
 # Then Python: the tests write their COCO files and their archives into a folder, and check_vision.py
 # loads every COCO file (and every golden shard) in pycocotools and round-trips every mask, holds every
 # archive to Render's own checker of the format (annotations.read_archive, png_chunks), and holds the
@@ -24,8 +34,10 @@ on:
   pull_request:
     paths:
       - 'AI/OutWit.Controller.AI.Vision*/**'
+      - 'Render/OutWit.Controller.Render/**'
       - 'Render/OutWit.Controller.Render.Model/**'
       - 'Render/OutWit.Controller.Render.Tests/Annotations/**'
+      - 'Grid/**'
       - 'Variables/**'
       - 'Build/**'
       - 'nuget.config'
@@ -35,8 +47,10 @@ on:
     branches: [main]
     paths:
       - 'AI/OutWit.Controller.AI.Vision*/**'
+      - 'Render/OutWit.Controller.Render/**'
       - 'Render/OutWit.Controller.Render.Model/**'
       - 'Render/OutWit.Controller.Render.Tests/Annotations/**'
+      - 'Grid/**'
       - 'Variables/**'
       - 'Build/**'
       - 'nuget.config'
@@ -112,6 +126,15 @@ jobs:
       - name: Python
         shell: bash
         run: python -I AI/OutWit.Controller.AI.Vision.Tests/check_vision.py --out "$RUNNER_TEMP/vision-python" --summary "$GITHUB_STEP_SUMMARY"
+
+      # The scripts package: the three bundled scripts and the consumer's targets, nothing else.
+      - name: The scripts package
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/vision-scripts"
+          dotnet pack AI/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$out"
+          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/VisionDataset.wit', 'content/scripts/VisionPreview.wit', 'content/scripts/VisionPreflight.wit', 'build/OutWit.Controller.AI.Vision.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$out"/OutWit.Controller.AI.Vision.Scripts.1.0.0.nupkg
 
       # The Model package: its assembly, the schemas under docs/, the job document vocabulary under
       # documents/, its README; a dependency on Render.Model and no copy of it.

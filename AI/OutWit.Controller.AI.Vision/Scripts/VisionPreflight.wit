@@ -1,0 +1,6 @@
+Job:VisionPreflight(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
+{
+    Blob:blend = Render.BuildBlendFromRefs(scene);
+    String:inventory = Render.ValidateBlend(blend);
+    VisionPreflight:result = Vision.Preflight(inventory, manifest, opts);
+}

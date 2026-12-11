@@ -20,6 +20,23 @@ public sealed class WitControllerVisionModuleTests
     }
 
     [Test]
+    public void ModuleIsHostOnlyAndDependsOnRenderTest()
+    {
+        var dependencies = typeof(WitControllerVisionModule)
+            .GetCustomAttributes(inherit: false)
+            .Where(attribute => attribute.GetType().Name == "WitPluginDependencyAttribute")
+            .Select(attribute => (string?)attribute.GetType().GetProperty("PluginName")?.GetValue(attribute) ?? attribute.ToString())
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(typeof(WitControllerVisionModule).GetInterfaces().Select(type => type.Name), Does.Contain("IWitControllerHost").And.Not.Contain("IWitControllerNode"),
+                "Vision runs on the host only");
+            Assert.That(dependencies, Has.Count.EqualTo(2), "Variables and Render");
+        });
+    }
+
+    [Test]
     public void ModuleInitializeRegistersWithoutErrorTest()
     {
         var services = new ServiceCollection();
@@ -43,8 +60,10 @@ public sealed class WitControllerVisionModuleTests
         using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
 
         Assert.That(manifest.RootElement.GetProperty("name").GetString(), Is.EqualTo("Vision"));
-        Assert.That(manifest.RootElement.GetProperty("version").GetString(), Is.EqualTo("0.1.0"));
+        Assert.That(manifest.RootElement.GetProperty("version").GetString(), Is.EqualTo("1.0.0"));
         Assert.That(manifest.RootElement.GetProperty("assemblyName").GetString(), Is.EqualTo("OutWit.Controller.AI.Vision"));
+        Assert.That(manifest.RootElement.GetProperty("dependencies").GetProperty("Render").GetString(), Is.EqualTo("1.24.0"));
+        Assert.That(manifest.RootElement.GetProperty("dependencies").GetProperty("Grid").GetString(), Is.EqualTo("1.4.0"));
     }
 
     #endregion

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Build\OutWit.Controller.Scripts.props" />
+
+  <PropertyGroup>
+    <ControllerName>Vision</ControllerName>
+    <Version>1.0.0</Version>
+    <Description>Bundled .wit scripts for the OutWit Vision controller: VisionDataset (a labelled synthetic image dataset rendered and labelled by Render.FrameBatch.Annotated on the nodes, a sampled share of chunks rendered twice on different machines, a repair round, a dispute round, the settlement of the copies bit for bit or within the tolerance, the dataset in shards with a COCO file each, and the samples, report, integrity and provenance documents), VisionPreview (the first 32 frames, without copies) and VisionPreflight (what a template, its manifest and a run's options come to before anything is rendered).</Description>
+    <PackageTags>vision;synthetic-data;coco;dataset;render;scripts;witengine;witcloud;controller</PackageTags>
+  </PropertyGroup>
+
+  <!-- Compatibility marker (see docs/adr-001-script-controller-version-compatibility.md).
+       ENABLE AT THE CONTROLLER'S FIRST PUBLICATION TO NUGET.ORG. No version of the Vision controller is
+       there yet, and a reference to a package no feed has breaks every restore of this project and of
+       the solution. At the first publication, in this order: publish Render.Model and Render (the
+       controller's model references Render.Model 1.9.0, its scripts call Render 1.24.0), then the model
+       and the controller; uncomment the reference below; then publish this package.
+       The scripts need the activities of the controller's first release, 1.0.0 (Vision.Preflight,
+       Vision.Preview, Vision.RenderOptions, Vision.FirstFrame, Vision.LastFrame, Vision.SamplingRate,
+       Vision.Repairs, Vision.Disputes, Vision.Settle, Vision.Assemble, Vision.Samples, Vision.Report,
+       Vision.Integrity, Vision.Provenance, Vision.Forget) and its VisionAnswerCollection. The lower bound
+       is 1.0.0, the first version a feed will have; the upper bound is the next major, exclusive.
+       The reference keeps NuGet's default private assets, as every scripts package of the repository
+       does: it states which controllers the scripts work with, and a consumer takes the controller's
+       package itself, whose targets stage the module.
+  <ItemGroup>
+    <PackageReference Include="OutWit.Controller.AI.Vision" Version="[1.0.0, 2.0.0)" />
+  </ItemGroup>
+  -->
+
+  <ItemGroup>
+    <None Include="..\OutWit.Controller.AI.Vision\Scripts\*.wit"
+          Pack="true"
+          PackagePath="content/scripts/" />
+
+    <None Include="build\OutWit.Controller.AI.Vision.Scripts.targets"
+          Pack="true"
+          PackagePath="build\" />
+  </ItemGroup>
+
+  <Import Project="..\..\Build\OutWit.Controller.Scripts.targets" />
+
+</Project>

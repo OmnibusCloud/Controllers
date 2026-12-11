@@ -8,12 +8,18 @@
     <ProjectReference Include="..\OutWit.Controller.AI.Vision.Model\OutWit.Controller.AI.Vision.Model.csproj" />
   </ItemGroup>
 
-  <!-- Build-only reference: Variables must be built (so its PostBuild populates
-       @Controllers/<Cfg>/variables.module/) because the Vision module declares a
-       [WitPluginDependency("Variables")]; its DLL is not pulled into the test
-       compile output. -->
+  <!-- Build-only references: each must be built so that its PostBuild stages its module into
+       @Controllers/<Cfg>/, where the engine rig takes the modules a run needs: Variables (a
+       [WitPluginDependency] of the Vision module), Grid (the fan-outs of the scripts) and Render (a
+       [WitPluginDependency] of the Vision module, whose host activities the scripts call). Their
+       assemblies are not pulled into the test compile output: the rig's host loads the real Render
+       from its module, and its in-process nodes run a stand-in for Render's node activity. -->
   <ItemGroup>
     <ProjectReference Include="..\..\Variables\OutWit.Controller.Variables\OutWit.Controller.Variables.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\Grid\OutWit.Controller.Grid\OutWit.Controller.Grid.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\Render\OutWit.Controller.Render\OutWit.Controller.Render.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
