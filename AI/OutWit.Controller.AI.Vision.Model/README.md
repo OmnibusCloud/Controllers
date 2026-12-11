@@ -82,7 +82,8 @@ not have is refused.
   "samples": 0,
   "denoise": false,
   "samplingRate": 0.05,
-  "batchSize": 0
+  "batchSize": 0,
+  "preview": false
 }
 ```
 
@@ -94,10 +95,15 @@ not have is refused.
 | `denoise` | `false` | Render sets the denoiser explicitly either way |
 | `samplingRate` | 0.05 | 0.02..1: the share of chunks rendered twice, on two machines |
 | `batchSize` | 64 from 6,400 frames, else 32 | 32..64; a chunk is a shard |
+| `preview` | `false` | set by `Vision.Preview` only: the options are a preview's |
 
 `VisionOptionsRules.Check` names each option out of range with its word (`frames`, `resolution`,
 `samples`, `sampling_rate`, `batch_size`); `Resolve` gives the options as a run uses them. A **preview**
-resolves to the first 32 frames of the range in chunks of 8 with a sampling rate of 0 (no copies).
+is told by its flag, `preview`, never by its shape: `VisionOptionsRules.Preview` (what `Vision.Preview`
+does) makes the options of a preview of a run, the first 32 frames of the range in chunks of 8 with a
+sampling rate of 0 (no copies), and sets the flag. `Check` holds a preview's options to that shape (1 to
+32 frames, `batchSize` 8, `samplingRate` 0) and a dataset's to a dataset's, which never take the
+preview's chunks of 8.
 Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles on the CPU, a
 multilayer EXR of half floats with ZIP, the object index, every stamp off, 8-bit RGB PNG.
 
@@ -109,9 +115,17 @@ published as the job document `vision.preflight@1`: the engine, the rendered vie
 counted by `pass_index` (never named), the drivers that are not simple expressions, the manifest against
 the template, the options as resolved, the frames, the chunks (a chunk is a shard), the copies the
 sampling asks for (chunks × rate, rounded up, one at least) and the upper bound of the images' bytes (a
-bound, never an estimate: no render time is predicted; a resolution left to the scene is taken at the
-ceiling). Two rendered objects that share a `pass_index` are a warning (`index_shared`): the dataset
-labels them as one instance.
+bound, never an estimate: no render time is predicted). Two rendered objects that share a `pass_index`
+are a warning (`index_shared`): the dataset labels them as one instance.
+
+The scene's settings, which `Render.ValidateBlend` reports from Render 1.24.0 on, resolve what the options
+leave to the scene: the resolution the scene renders (its resolution times its percentage, divided by 100
+and rounded down, as Blender renders it) and its Cycles samples, each held to the options' ranges
+(`resolution`, `samples`), and the bound of the bytes is taken at that resolution. Frames that leave the
+scene's frame range are a warning (`frames_outside_scene`): a rig often breaks past the range it was
+built for. An inventory without the scene's settings (a Render before 1.24.0) leaves the resolution and
+the samples at 0, the scene's, unknown; the bound then takes every frame at the 1,048,576-pixel ceiling,
+and no range is warned about.
 
 <!-- example: preflight -->
 ```json
@@ -146,7 +160,8 @@ labels them as one instance.
     "samples": 0,
     "denoise": false,
     "samplingRate": 0.05,
-    "batchSize": 32
+    "batchSize": 32,
+    "preview": false
   },
   "frames": 64,
   "chunks": 2,
@@ -163,7 +178,12 @@ labels them as one instance.
 | `manifest_invalid` | the manifest is refused (its word in `manifestWord`) |
 | `index_unmapped` | an object carries a non-zero `pass_index` the manifest does not list |
 | `category_unused` | an instance no object carries, or a category no instance names |
-| `frames`, `resolution`, `samples`, `sampling_rate`, `batch_size` | an option out of range |
+| `frames`, `resolution`, `samples`, `sampling_rate`, `batch_size` | an option out of range; `resolution` and `samples` also when the options leave them to the scene and the scene's are |
+
+| Warning | When |
+|---|---|
+| `index_shared` | two or more rendered objects carry one `pass_index` |
+| `frames_outside_scene` | the frames the run renders leave the scene's frame range |
 
 ## Reading what Render returns
 
@@ -504,7 +524,8 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
     "samples": 16,
     "denoise": false,
     "samplingRate": 0.05,
-    "batchSize": 32
+    "batchSize": 32,
+    "preview": false
   },
   "sampling": {"rate": 0.05, "state": "as_asked"},
   "alarms": []
@@ -624,7 +645,8 @@ counted as lies.
     "samples": 16,
     "denoise": false,
     "samplingRate": 0.05,
-    "batchSize": 32
+    "batchSize": 32,
+    "preview": false
   },
   "render_options": {
     "engine": "Cycles",
@@ -684,7 +706,7 @@ counted as lies.
     "rounds": ["main", "repair", "dispute"],
     "alarms": ["lies", "disputed", "not_bound", "sampling_short", "structural_over_limit", "category_absent", "category_rare", "blender_versions", "count_mismatch"],
     "preflight_refusals": ["engine_not_cycles", "view_layers", "scripted_driver", "manifest_invalid", "index_unmapped", "category_unused", "frames", "resolution", "samples", "sampling_rate", "batch_size"],
-    "preflight_warnings": ["index_shared"],
+    "preflight_warnings": ["index_shared", "frames_outside_scene"],
     "manifest": ["too_large", "not_json", "keys", "schema", "name", "categories", "category_id", "category_name", "instances", "pass_index", "category_unknown", "parameters", "licence", "description"],
     "annotations_blob": ["blob_too_large", "line_feed", "frames", "package_digest"],
     "annotations_row": ["row_too_large", "not_json", "keys", "schema", "number", "status", "index", "objects", "image", "status_fields", "rle", "pixels", "box", "coverage", "digest"],

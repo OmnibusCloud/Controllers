@@ -12,6 +12,10 @@ With --check it writes nothing and exits 1 when the committed file is not what t
 The pairs:
 
 - the three platforms' renders of frame 1 of Render's rig (Render's Fixtures/golden.json), each pair;
+- the real pairs: Render's rows of frames 5 and 33 of its Blender workflow's 22-object rig at 256x256, as
+  Linux, Windows and macOS wrote them (Render's Fixtures/cross-platform-rows.jsonl), each pair: Linux and
+  Windows equal, macOS one pixel apart on a boundary, within the tolerance. Each row is taken as Render
+  wrote it: the line Python writes back is that line, and its digest is the one Python computes;
 - crafted from the Linux render's object index, each changed so that one clause of the rule breaks and
   no other (a search over changes of pixels on object boundaries, in a fixed order), and the changes
   within the rule (one pixel; exactly as many pixels as the limit allows);
@@ -181,6 +185,21 @@ def stripes(height, width):
     return labels
 
 
+def cross_platform_rows():
+    """Render's real rows of two frames from three platforms, by (frame, platform), each held to its line."""
+    rows = {}
+    with open(os.path.join(RENDER, "Fixtures", "cross-platform-rows.jsonl"), encoding="utf-8") as handle:
+        for text in handle.read().splitlines():
+            if not text:
+                continue
+            item = json.loads(text)
+            row = json.loads(item["row"])
+            if line(row) != item["row"] or annotations.frame_digest(row) != row["label_digest"]:
+                raise SystemExit("the %s row of frame %d is not written back as Render wrote it" % (item["platform"], item["frame"]))
+            rows[(item["frame"], item["platform"])] = row
+    return rows
+
+
 def pairs():
     golden = {item["file"]: item for item in json.load(open(os.path.join(RENDER, "Fixtures", "golden.json"), encoding="utf-8"))}
     platforms = {name: golden["rig-64-%s.exr" % name]["row"] for name in ("linux", "windows", "macos")}
@@ -193,6 +212,11 @@ def pairs():
     result = []
     for a, b in itertools.combinations(("linux", "windows", "macos"), 2):
         result.append(("platforms-%s-%s" % (a, b), rows[a], rows[b]))
+
+    real = cross_platform_rows()
+    for frame in sorted({frame for frame, _ in real}):
+        for a, b in itertools.combinations(("linux", "windows", "macos"), 2):
+            result.append(("real-frame-%d-%s-%s" % (frame, a, b), real[(frame, a)], real[(frame, b)]))
 
     base = labels["linux"]
     frame = rows["linux"]["frame"]

@@ -18,7 +18,10 @@ namespace OutWit.Controller.Render.Tests.Mock;
 /// <item><c>rle-pycocotools.zip</c>: binary masks and index images with pycocotools' compressed RLE, area and
 /// box for each object;</item>
 /// <item><c>hostile-exr.tar.gz</c>: 153 EXR files cut, fuzzed or written to lie, each with the task size it
-/// is read for and what a correct reader does with it.</item>
+/// is read for and what a correct reader does with it;</item>
+/// <item><c>cross-platform-rows.jsonl</c>: real rows of <c>Render.FrameBatch.Annotated</c>, frames 5 and 33 of the
+/// Blender workflow's 22-object rig at 256x256 as Linux, Windows and macOS wrote them, each line the frame, the
+/// platform and the row's line byte for byte: the frames whose labels macOS rendered one pixel apart.</item>
 /// </list>
 /// </summary>
 internal static class RenderAnnotationFixtures

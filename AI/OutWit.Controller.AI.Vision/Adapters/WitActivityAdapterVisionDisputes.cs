@@ -42,6 +42,7 @@ internal sealed class WitActivityAdapterVisionDisputes : WitActivityAdapterFunct
             VisionAdapterTools.Answers(pool, activity.Repaired, "Repaired"), context, cancellation);
         var disputes = VisionSettlement.Disputes(main, repair);
         Logger.LogInformation("Vision.Disputes: {Disputes} of {Chunks} chunk(s) go to three more machines", disputes.Count, plan.Chunks.Count);
+        VisionAdapterTools.LogReads(Logger, "Vision.Disputes", context.Reads);
 
         if (!VisionAdapterTools.TrySetList<RenderTaskBatchData?>(pool, activity.ReturnReference, disputes.Select(chunk => plan.Chunks[chunk])))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");

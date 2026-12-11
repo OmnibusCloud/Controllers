@@ -1,9 +1,11 @@
 using System.Collections;
 using System.Security.Cryptography;
 using MemoryPack;
+using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Vision.Model;
 using OutWit.Controller.AI.Vision.Model.Annotations;
 using OutWit.Controller.AI.Vision.Model.Ledger;
+using OutWit.Controller.AI.Vision.Settlement;
 using OutWit.Controller.Render.Model;
 using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Interfaces;
@@ -26,6 +28,19 @@ internal static class VisionAdapterTools
     #endregion
 
     #region Functions
+
+    /// <summary>
+    /// Logs what an activity's reading of the fan-outs read of the answers' blobs: the archives, their bytes and the
+    /// bytes read from them, and the annotations blobs' reads and bytes.
+    /// </summary>
+    /// <param name="logger">The activity's logger.</param>
+    /// <param name="activity">The activity, as a script names it.</param>
+    /// <param name="reads">What was read.</param>
+    public static void LogReads(ILogger logger, string activity, VisionBlobReads reads)
+    {
+        logger.LogInformation("{Activity} read {Archives} archive(s) of {ArchiveBytes} bytes in {ArchiveBytesRead} bytes, and {AnnotationsRead} annotations blob read(s) of {AnnotationBytesRead} bytes",
+            activity, reads.Archives, reads.ArchiveBytes, reads.ArchiveBytesRead, reads.AnnotationsRead, reads.AnnotationBytesRead);
+    }
 
     /// <summary>Holds a call to its number of arguments.</summary>
     /// <param name="parameters">The call's arguments.</param>

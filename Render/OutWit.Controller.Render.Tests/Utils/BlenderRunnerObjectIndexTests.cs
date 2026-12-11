@@ -201,6 +201,11 @@ public sealed class BlenderRunnerObjectIndexTests
 
         Assert.That(validation.SceneEngine, Is.EqualTo("CYCLES"));
         Assert.That(validation.Objects, Is.Not.Empty);
+
+        // The rig's own settings (make_index_rig.py): frames 1..4 at the default step, 64x64 at 100 %, 16 Cycles samples.
+        Assert.That((validation.FrameStart, validation.FrameEnd, validation.FrameStep), Is.EqualTo(((int?)FIRST_FRAME, (int?)LAST_FRAME, (int?)1)));
+        Assert.That((validation.ResolutionX, validation.ResolutionY, validation.ResolutionPercentage), Is.EqualTo(((int?)SIZE, (int?)SIZE, (int?)100)));
+        Assert.That(validation.CyclesSamples, Is.EqualTo(SAMPLES));
         foreach (var message in validation.Issues.Concat(validation.Warnings))
         {
             Assert.That(message, Does.Not.Contain(m_rootDir!), "A message names the work folder.");

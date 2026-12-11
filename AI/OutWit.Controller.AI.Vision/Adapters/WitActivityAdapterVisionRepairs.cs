@@ -37,10 +37,12 @@ internal sealed class WitActivityAdapterVisionRepairs : WitActivityAdapterFuncti
         var rate = VisionAdapterTools.Rate(pool, activity.Rate);
         var cancellation = ProcessingManager.CancellationToken(status.JobId);
 
-        var main = await VisionSettlement.ReadMainAsync(plan, VisionAdapterTools.Answers(pool, activity.Answers, "Answers"), new VisionIntakeContext(BlobService), cancellation);
+        var context = new VisionIntakeContext(BlobService);
+        var main = await VisionSettlement.ReadMainAsync(plan, VisionAdapterTools.Answers(pool, activity.Answers, "Answers"), context, cancellation);
         var repairs = VisionSettlement.Repairs(main, rate);
         Logger.LogInformation("Vision.Repairs: {Repairs} of {Chunks} chunk(s) go out once more, to two machines; {Refused} result(s) refused, {Faults} node fault(s)",
             repairs.Count, plan.Chunks.Count, main.Rejected.Count, main.Faults.Count);
+        VisionAdapterTools.LogReads(Logger, "Vision.Repairs", context.Reads);
 
         if (!VisionAdapterTools.TrySetList<RenderTaskBatchData?>(pool, activity.ReturnReference, repairs.Select(chunk => plan.Chunks[chunk])))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");

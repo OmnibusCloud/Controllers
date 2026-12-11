@@ -39,7 +39,11 @@ published; a wire-shape change is a new major (`@2`).
   on the node; see the controller's README.
 - `RenderValidateBlendData` gains the scene inventory, appended last: `Objects` (each a
   `RenderObjectPassIndexData`, `render.objectPassIndex@1`: name, Blender type, `pass_index`,
-  hidden from renders), `ScriptedDrivers`, `RenderedViewLayers`, `SceneEngine`.
+  hidden from renders), `ScriptedDrivers`, `RenderedViewLayers`, `SceneEngine`, and the scene's
+  settings, each `null` when unknown: `FrameStart`, `FrameEnd`, `FrameStep`, `ResolutionX`, `ResolutionY`,
+  `ResolutionPercentage`, `CyclesSamples` (the last only when the scene's engine is Cycles).
+- The job document vocabulary is packed as `documents/<file>`. Packed on Linux, 1.8.0 named its
+  entries `documents//<file>` and also carried a `__pycache__` of the Python binding.
 
 ## License
 

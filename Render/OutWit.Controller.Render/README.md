@@ -420,7 +420,10 @@ Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sent
              {"Name": "Hidden", "Type": "MESH", "PassIndex": 3, "HideRender": true}],
  "ScriptedDrivers": ["objects[\"Sphere\"].location[2]"],
  "RenderedViewLayers": ["ViewLayer", "Second"],
- "SceneEngine": "CYCLES"}
+ "SceneEngine": "CYCLES",
+ "FrameStart": 1, "FrameEnd": 4, "FrameStep": 1,
+ "ResolutionX": 64, "ResolutionY": 64, "ResolutionPercentage": 100,
+ "CyclesSamples": 16}
 ```
 
 - `Issues` block the remote render; `Warnings` do not.
@@ -429,8 +432,9 @@ Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sent
   - `Objects`: every object of the scene that renders, sorted by name, with its Blender type, `pass_index` (its value in the object index pass) and whether it is hidden from renders;
   - `ScriptedDrivers`: every driver whose expression is not a simple expression and so needs Python, by data path. A render node runs no Python from a scene: such a driver fails there, silently, and its property keeps the value the failed driver leaves. Simple expressions (arithmetic, `sin`, `floor`, `frame`, a scene property as a variable) are evaluated without Python and are not listed;
   - `RenderedViewLayers`: the view layers with `use` on, or all of them when none is (the render then switches them all on);
-  - `SceneEngine`: the scene's engine as Blender names it (`CYCLES`, `BLENDER_EEVEE`, `BLENDER_WORKBENCH`, ...).
-  If Blender cannot read the inventory, its fields stay empty and a warning says so.
+  - `SceneEngine`: the scene's engine as Blender names it (`CYCLES`, `BLENDER_EEVEE`, `BLENDER_WORKBENCH`, ...);
+  - the scene's settings: `FrameStart`, `FrameEnd` and `FrameStep` (the range and step of the scene's own animation), `ResolutionX`, `ResolutionY` and `ResolutionPercentage` (a render at the scene's resolution is `ResolutionX × ResolutionPercentage / 100` by `ResolutionY × ResolutionPercentage / 100` pixels, each rounded down), and `CyclesSamples`, the scene's Cycles samples when its engine is Cycles and `null` for any other engine.
+  If Blender cannot read the inventory, its fields stay empty (the scene's settings `null`) and a warning says so. A Render before 1.24.0 writes none of them: a reader takes a missing field as unknown.
 
 The `render-blender` workflow holds all of this on a fixed rig (`Render.Tests/ObjectIndex/`): it renders four frames, a single frame and a 32-bit frame through the controller's own command lines and Python, reads every file by hand (multipart, the `Object Index` part and its float32 channel per rendered layer, ZIP, half float), holds each frame's index digest against the one held for the runner's operating system (Linux on every pull request; Windows and macOS when started by hand; never compared across operating systems), the driven values as a node evaluates them, and `Render.ValidateBlend`'s inventory and messages; and runs the render-metadata checker on the same files.
 

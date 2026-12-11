@@ -110,7 +110,124 @@ public sealed class VisionPreflightRulesTests
 
     #endregion
 
+    #region Scene Tests
+
+    [Test]
+    public void AnInventoryWithoutTheScenesSettingsKeepsTheCeilingTest()
+    {
+        // A Render before the scene's settings: the resolution and the samples stay the scene's, unknown.
+        var preflight = Evaluate(Inventory(), Options(options => { options.ResolutionX = 0; options.ResolutionY = 0; }));
+        var ceiling = VisionOptionsRules.BytesUpperBound(Options(options => { options.ResolutionX = 1024; options.ResolutionY = 1024; options.BatchSize = 32; }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preflight.Runnable, Is.True);
+            Assert.That((preflight.Options.ResolutionX, preflight.Options.ResolutionY, preflight.Options.Samples), Is.EqualTo((0, 0, 0)));
+            Assert.That(preflight.BytesUpperBound, Is.EqualTo(ceiling), "the 1,048,576-pixel ceiling");
+            Assert.That(preflight.Warnings, Is.Empty, "no range to leave");
+        });
+    }
+
+    [Test]
+    public void TheScenesResolutionAndSamplesResolveWhatTheOptionsLeaveTest()
+    {
+        var preflight = Evaluate(SceneInventory(), Options(options => { options.ResolutionX = 0; options.ResolutionY = 0; }));
+        var bound = VisionOptionsRules.BytesUpperBound(Options(options => { options.ResolutionX = 960; options.ResolutionY = 540; options.Samples = 128; options.BatchSize = 32; }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preflight.Runnable, Is.True, string.Join("; ", preflight.Refusals.Select(refusal => refusal.Detail)));
+            Assert.That((preflight.Options.ResolutionX, preflight.Options.ResolutionY), Is.EqualTo((960, 540)), "1920x1080 at 50 %");
+            Assert.That(preflight.Options.Samples, Is.EqualTo(128));
+            Assert.That(preflight.BytesUpperBound, Is.EqualTo(bound), "the bound of the resolution the scene renders");
+            Assert.That(preflight.BytesUpperBound, Is.LessThan(VisionOptionsRules.BytesUpperBound(Options(options => { options.ResolutionX = 1024; options.ResolutionY = 1024; options.BatchSize = 32; }))));
+        });
+    }
+
+    [Test]
+    public void TheScenesResolutionIsBlendersFloorTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(VisionPreflightRules.SceneResolution(SceneInventory(scene => { scene.ResolutionX = 1001; scene.ResolutionY = 333; scene.ResolutionPercentage = 33; })), Is.EqualTo((330, 109)));
+            Assert.That(VisionPreflightRules.SceneResolution(SceneInventory(scene => scene.ResolutionPercentage = null)), Is.Null);
+            Assert.That(VisionPreflightRules.SceneResolution(Inventory()), Is.Null);
+        });
+    }
+
+    [Test]
+    public void OptionsThatSetTheResolutionAndSamplesKeepThemTest()
+    {
+        var preflight = Evaluate(SceneInventory(), Options(options => options.Samples = 8));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((preflight.Options.ResolutionX, preflight.Options.ResolutionY, preflight.Options.Samples), Is.EqualTo((16, 12, 8)));
+            Assert.That(preflight.BytesUpperBound, Is.EqualTo(Evaluate(Inventory(), Options(options => options.Samples = 8)).BytesUpperBound));
+        });
+    }
+
+    [Test]
+    public void TheScenesSettingsOutOfRangeAreRefusedTest()
+    {
+        var unset = Options(options => { options.ResolutionX = 0; options.ResolutionY = 0; });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(SceneInventory(scene => { scene.ResolutionX = 2048; scene.ResolutionY = 1024; scene.ResolutionPercentage = 100; }), unset),
+                Is.EqualTo(new[] { VisionPreflightWords.RESOLUTION }), "over 1,048,576 pixels");
+            Assert.That(Words(SceneInventory(scene => { scene.ResolutionX = 2048; scene.ResolutionY = 1024; scene.ResolutionPercentage = 50; }), unset), Is.Empty);
+            Assert.That(Words(SceneInventory(scene => { scene.ResolutionX = 4; scene.ResolutionY = 4; scene.ResolutionPercentage = 1; }), unset),
+                Is.EqualTo(new[] { VisionPreflightWords.RESOLUTION }), "no pixel");
+            Assert.That(Words(SceneInventory(scene => scene.CyclesSamples = 8192), unset), Is.EqualTo(new[] { VisionPreflightWords.SAMPLES }));
+            Assert.That(Words(SceneInventory(scene => scene.CyclesSamples = 8192), Options(options => options.Samples = 64)), Is.Empty, "the options' own samples");
+            Assert.That(Words(SceneInventory(scene => { scene.ResolutionX = 8000; scene.ResolutionY = 8000; }), Options()), Is.Empty, "the options' own resolution");
+        });
+    }
+
+    [Test]
+    public void AFrameRangeThatLeavesTheScenesIsAWarningTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(Warnings(SceneInventory(scene => scene.FrameEnd = 48), Options()), Is.EqualTo(new[] { VisionPreflightWords.FRAMES_OUTSIDE_SCENE }), "frames 49 to 64 are past it");
+            Assert.That(Warnings(SceneInventory(scene => scene.FrameStart = 10), Options()), Is.EqualTo(new[] { VisionPreflightWords.FRAMES_OUTSIDE_SCENE }), "frames 1 to 9 are before it");
+            Assert.That(Warnings(SceneInventory(scene => { scene.FrameStart = 1; scene.FrameEnd = 64; }), Options()), Is.Empty, "within it, its ends included");
+            Assert.That(Warnings(SceneInventory(scene => scene.FrameEnd = null), Options()), Is.Empty, "an inventory that does not say the range");
+            Assert.That(Evaluate(SceneInventory(scene => scene.FrameEnd = 48), Options()).Runnable, Is.True, "a warning, not a refusal");
+        });
+    }
+
+    [Test]
+    public void TheFrameRangeWarningNamesTheRangesByNumbersTest()
+    {
+        var preflight = Evaluate(SceneInventory(scene => { scene.FrameStart = 5; scene.FrameEnd = 48; }), Options());
+
+        Assert.That(preflight.Warnings.Single().Detail, Is.EqualTo("frames 1 to 64 leave the scene's range 5 to 48: a rig may not hold past the range it was built for"));
+    }
+
+    #endregion
+
     #region Tools
+
+    /// <summary>
+    /// A template's inventory as a Render from 1.24.0 on reports it: <see cref="Inventory"/> with the scene's settings, frames
+    /// 1 to 250 at step 1, 1920x1080 at 50 %, 128 Cycles samples.
+    /// </summary>
+    public static RenderValidateBlendData SceneInventory(Action<RenderValidateBlendData>? change = null)
+    {
+        return Inventory(inventory =>
+        {
+            inventory.FrameStart = 1;
+            inventory.FrameEnd = 250;
+            inventory.FrameStep = 1;
+            inventory.ResolutionX = 1920;
+            inventory.ResolutionY = 1080;
+            inventory.ResolutionPercentage = 50;
+            inventory.CyclesSamples = 128;
+            change?.Invoke(inventory);
+        });
+    }
 
     /// <summary>A template's inventory as Render.ValidateBlend reports it: three labelled objects and a plane.</summary>
     public static RenderValidateBlendData Inventory(Action<RenderValidateBlendData>? change = null)
@@ -147,6 +264,11 @@ public sealed class VisionPreflightRulesTests
     private static List<string> Words(RenderValidateBlendData inventory, VisionOptionsData? options = null)
     {
         return [.. Evaluate(inventory, options ?? Options()).Refusals.Select(refusal => refusal.Code)];
+    }
+
+    private static List<string> Warnings(RenderValidateBlendData inventory, VisionOptionsData options)
+    {
+        return [.. Evaluate(inventory, options).Warnings.Select(warning => warning.Code)];
     }
 
     #endregion

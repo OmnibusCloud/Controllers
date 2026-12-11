@@ -30,11 +30,13 @@ internal sealed class VisionRigRun
     /// <param name="job">The job.</param>
     /// <param name="blobs">The rig's blob store.</param>
     /// <param name="scenario">What the nodes did.</param>
+    /// <param name="reads">What each activity that read the fan-outs logged that it read of the answers' blobs.</param>
     /// <returns>The run.</returns>
-    public static VisionRigRun Read(IWitJob job, VisionTestBlobService blobs, VisionRigScenario scenario)
+    public static VisionRigRun Read(IWitJob job, VisionTestBlobService blobs, VisionRigScenario scenario, IReadOnlyList<VisionRigReads> reads)
     {
         var run = new VisionRigRun(job, scenario)
         {
+            Reads = reads,
             Ledger = MemoryPackSerializer.Deserialize<VisionLedgerData>(blobs.Read(BlobOf(job, "ledger")))!,
             Samples = blobs.Read(BlobOf(job, "samples")),
             Report = blobs.Read(BlobOf(job, "report")),
@@ -130,7 +132,8 @@ internal sealed class VisionRigRun
                + $"refused {Number("rejected_results")} [{Counts(integrity.GetProperty("rejected"))}]; faults {Number("node_faults")} [{Counts(integrity.GetProperty("node_faults_by_code"))}]; "
                + $"binding {integrity.GetProperty("binding").GetString()} (bound {Number("results_bound")}, unbound {Number("results_unbound")}); "
                + $"sampling {integrity.GetProperty("sampling").GetString()}; images {dataset.GetProperty("images").GetInt64()} in {Shards.Count} shard(s) "
-               + $"[{Counts(dataset.GetProperty("assurance"))}], excluded [{Counts(dataset.GetProperty("excluded"))}]; alarms [{string.Join(",", Alarms())}]";
+               + $"[{Counts(dataset.GetProperty("assurance"))}], excluded [{Counts(dataset.GetProperty("excluded"))}]; alarms [{string.Join(",", Alarms())}]; "
+               + $"reads [{string.Join("; ", Reads)}]";
     }
 
     private static Guid BlobOf(IWitJob job, string name)
@@ -153,6 +156,9 @@ internal sealed class VisionRigRun
 
     /// <summary>What the nodes did.</summary>
     public VisionRigScenario Scenario { get; }
+
+    /// <summary>What each activity that read the fan-outs (<c>Vision.Repairs</c>, <c>Vision.Disputes</c>, <c>Vision.Settle</c>) read of the answers' blobs.</summary>
+    public IReadOnlyList<VisionRigReads> Reads { get; private init; } = [];
 
     /// <summary>The ledger <c>Vision.Settle</c> wrote.</summary>
     public VisionLedgerData Ledger { get; private init; } = null!;

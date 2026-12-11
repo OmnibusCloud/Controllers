@@ -89,10 +89,65 @@ public sealed class BlenderValidationScriptTests
         Assert.That(text, Does.Contain("str(getattr(driver, 'type', '')) != 'SCRIPTED'"));
         Assert.That(text, Does.Contain("bool(getattr(driver, 'is_simple_expression', False))"));
         Assert.That(text, Does.Contain("if bool(getattr(layer, 'use', True))"));
-        Assert.That(text, Does.Contain("'sceneEngine': str(inventory_scene.render.engine)"));
+        Assert.That(text, Does.Contain("    settings = inventory_scene.render\n    engine = str(settings.engine)\n"));
+        Assert.That(text, Does.Contain("'sceneEngine': engine"));
         Assert.That(text, Does.Contain("'objects', 'meshes'"));
         Assert.That(text, Does.Contain("'node_groups'"));
         Assert.That(text, Does.Contain("'shape_keys'"));
+    }
+
+    [Test]
+    public void InventoryReadsTheScenesSettingsTest()
+    {
+        var text = string.Join("\n", BlenderValidationInventoryScript.BuildScript());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(text, Does.Contain("'frameStart': int(inventory_scene.frame_start)"));
+            Assert.That(text, Does.Contain("'frameEnd': int(inventory_scene.frame_end)"));
+            Assert.That(text, Does.Contain("'frameStep': int(inventory_scene.frame_step)"));
+            Assert.That(text, Does.Contain("'resolutionX': int(settings.resolution_x)"));
+            Assert.That(text, Does.Contain("'resolutionY': int(settings.resolution_y)"));
+            Assert.That(text, Does.Contain("'resolutionPercentage': int(settings.resolution_percentage)"));
+            Assert.That(text, Does.Contain("'cyclesSamples': int(samples) if samples is not None else None"));
+        });
+    }
+
+    [Test]
+    public void InventoryReadsCyclesSamplesOnlyForCyclesTest()
+    {
+        var lines = BlenderValidationInventoryScript.BuildScript().ToList();
+
+        var engine = lines.IndexOf("    engine = str(settings.engine)");
+        var cycles = lines.IndexOf("    cycles = getattr(inventory_scene, 'cycles', None) if engine == 'CYCLES' else None");
+        var samples = lines.IndexOf("    samples = getattr(cycles, 'samples', None) if cycles is not None else None");
+        var result = lines.FindIndex(me => me.StartsWith("    return {'objects': objects", StringComparison.Ordinal));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(engine, Is.GreaterThan(0));
+            Assert.That(cycles, Is.EqualTo(engine + 1), "the samples are read from the scene's Cycles settings only when the engine is Cycles");
+            Assert.That(samples, Is.EqualTo(cycles + 1));
+            Assert.That(result, Is.EqualTo(samples + 1));
+        });
+    }
+
+    [Test]
+    public void InventoryLinesAreOneFunctionThatNeverFailsTheValidationTest()
+    {
+        var lines = BlenderValidationInventoryScript.BuildScript().ToList();
+
+        var function = lines.IndexOf("def _outwit_inventory():");
+        var call = lines.IndexOf("try:", function);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(function, Is.GreaterThanOrEqualTo(0));
+            Assert.That(call, Is.GreaterThan(function));
+            Assert.That(lines.Skip(function + 1).Take(call - function - 1), Has.All.StartsWith("    "), "every line between the function and its call is the function's");
+            Assert.That(lines[call + 1], Is.EqualTo($"    {BlenderValidationInventoryScript.PAYLOAD_VARIABLE} = _outwit_inventory()"));
+            Assert.That(lines[call + 2], Does.StartWith("except Exception"));
+        });
     }
 
     #endregion
@@ -115,12 +170,22 @@ public sealed class BlenderValidationScriptTests
             },
             scriptedDrivers = new[] { "objects[\"Sphere\"].location[2]" },
             renderedViewLayers = new[] { "ViewLayer", "Second" },
-            sceneEngine = "CYCLES"
+            sceneEngine = "CYCLES",
+            frameStart = 5,
+            frameEnd = 250,
+            frameStep = 2,
+            resolutionX = 1920,
+            resolutionY = 1080,
+            resolutionPercentage = 50,
+            cyclesSamples = 128
         };
 
         var result = Parse(JsonSerializer.Serialize(payload), "/work/scene.blend");
 
         Assert.That(result.IsValid, Is.True);
+        Assert.That((result.FrameStart, result.FrameEnd, result.FrameStep), Is.EqualTo(((int?)5, (int?)250, (int?)2)));
+        Assert.That((result.ResolutionX, result.ResolutionY, result.ResolutionPercentage), Is.EqualTo(((int?)1920, (int?)1080, (int?)50)));
+        Assert.That(result.CyclesSamples, Is.EqualTo(128));
         Assert.That(result.Objects.Select(me => (me.Name, me.Type, me.PassIndex, me.HideRender)), Is.EqualTo(new[]
         {
             ("Cube", "MESH", 1, false),
@@ -143,6 +208,35 @@ public sealed class BlenderValidationScriptTests
         Assert.That(result.ScriptedDrivers, Is.Empty);
         Assert.That(result.RenderedViewLayers, Is.Empty);
         Assert.That(result.SceneEngine, Is.Null);
+        Assert.That(new[] { result.FrameStart, result.FrameEnd, result.FrameStep, result.ResolutionX, result.ResolutionY, result.ResolutionPercentage, result.CyclesSamples },
+            Has.All.Null, "a payload without the scene's settings leaves them unknown");
+    }
+
+    [Test]
+    public void ParseOfAnotherEngineLeavesTheSamplesUnknownTest()
+    {
+        var result = Parse("{\"isValid\": true, \"issues\": [], \"warnings\": [], \"sceneEngine\": \"BLENDER_EEVEE_NEXT\", \"frameStart\": 1, \"frameEnd\": 48,"
+                           + " \"frameStep\": 1, \"resolutionX\": 640, \"resolutionY\": 480, \"resolutionPercentage\": 100, \"cyclesSamples\": null}", "/work/scene.blend");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.SceneEngine, Is.EqualTo("BLENDER_EEVEE_NEXT"));
+            Assert.That((result.FrameStart, result.FrameEnd, result.FrameStep), Is.EqualTo(((int?)1, (int?)48, (int?)1)));
+            Assert.That((result.ResolutionX, result.ResolutionY, result.ResolutionPercentage), Is.EqualTo(((int?)640, (int?)480, (int?)100)));
+            Assert.That(result.CyclesSamples, Is.Null);
+        });
+    }
+
+    [Test]
+    public void ParseLeavesASettingThatIsNoInt32UnknownTest()
+    {
+        var result = Parse("{\"isValid\": true, \"issues\": [], \"warnings\": [], \"frameStart\": \"1\", \"frameEnd\": 1.5, \"frameStep\": 4294967296, \"resolutionX\": 640}", "/work/scene.blend");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(new[] { result.FrameStart, result.FrameEnd, result.FrameStep }, Has.All.Null);
+            Assert.That(result.ResolutionX, Is.EqualTo(640));
+        });
     }
 
     [Test]

@@ -781,6 +781,20 @@ class RenderValidateBlend:
     rendered_view_layers: list[str] = _field(default_factory=list)
     #: The render engine the scene is set to, as Blender names it (CYCLES, BLENDER_EEVEE, BLENDER_WORKBENCH, ...); null when the scene could not be read. Appended for wire back-compat.
     scene_engine: _Optional[str] = None
+    #: The scene's first frame (frame_start); null when the scene could not be read, or from a Render before 1.24.0. Appended for wire back-compat.
+    frame_start: _Optional[int] = None
+    #: The scene's last frame (frame_end); null as FrameStart. Appended for wire back-compat.
+    frame_end: _Optional[int] = None
+    #: The scene's frame step (frame_step), which only a render of the scene's own animation goes by; null as FrameStart. Appended for wire back-compat.
+    frame_step: _Optional[int] = None
+    #: The scene's resolution x in pixels, before its percentage (resolution_x); null as FrameStart. Appended for wire back-compat.
+    resolution_x: _Optional[int] = None
+    #: The scene's resolution y in pixels, before its percentage (resolution_y); null as FrameStart. Appended for wire back-compat.
+    resolution_y: _Optional[int] = None
+    #: The scene's resolution percentage (resolution_percentage): a render at the scene's own resolution is ResolutionX * ResolutionPercentage / 100 pixels wide and ResolutionY * ResolutionPercentage / 100 high, each rounded down; null as FrameStart. Appended for wire back-compat.
+    resolution_percentage: _Optional[int] = None
+    #: The scene's Cycles samples (cycles.samples) when its engine is Cycles; null for any other engine, and as FrameStart. Appended for wire back-compat.
+    cycles_samples: _Optional[int] = None
 
     def to_json(self) -> dict[str, _Any]:
         """The wire object of this value (camelCase, enum names, None omitted)."""
@@ -792,6 +806,13 @@ class RenderValidateBlend:
             "scriptedDrivers": (None if self.scripted_drivers is None else list(self.scripted_drivers)),
             "renderedViewLayers": (None if self.rendered_view_layers is None else list(self.rendered_view_layers)),
             "sceneEngine": self.scene_engine,
+            "frameStart": self.frame_start,
+            "frameEnd": self.frame_end,
+            "frameStep": self.frame_step,
+            "resolutionX": self.resolution_x,
+            "resolutionY": self.resolution_y,
+            "resolutionPercentage": self.resolution_percentage,
+            "cyclesSamples": self.cycles_samples,
         })
 
     @classmethod
@@ -805,6 +826,13 @@ class RenderValidateBlend:
             scripted_drivers=([] if data.get("scriptedDrivers") is None else list(data.get("scriptedDrivers"))),
             rendered_view_layers=([] if data.get("renderedViewLayers") is None else list(data.get("renderedViewLayers"))),
             scene_engine=data.get("sceneEngine"),
+            frame_start=data.get("frameStart"),
+            frame_end=data.get("frameEnd"),
+            frame_step=data.get("frameStep"),
+            resolution_x=data.get("resolutionX"),
+            resolution_y=data.get("resolutionY"),
+            resolution_percentage=data.get("resolutionPercentage"),
+            cycles_samples=data.get("cyclesSamples"),
         )
 
     def to_parameter(self) -> dict[str, _Any]:

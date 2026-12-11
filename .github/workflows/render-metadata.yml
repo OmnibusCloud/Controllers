@@ -7,7 +7,8 @@ run-name: "Render metadata: ${{ github.event.pull_request.title || github.ref_na
 # field off before any render it starts.
 #
 # - tests: the Render controller's test suite, without Blender (the unit tests of the generated
-#   Python among them).
+#   Python among them); on Linux also the Model package as it is packed there: its job document
+#   vocabulary under documents/<file> (never documents//<file>), and nothing of Python's cache.
 # - metadata: the Blender the controller pins (its data asset, held to the project file's SHA-256)
 #   renders a tiny scene whose every metadata field is ON, through the controller's own command
 #   lines and Python (BlenderRunnerOutputMetadataTests): Cycles and Eevee, PNG and EXR (single and
@@ -105,6 +106,37 @@ jobs:
           path: Render/OutWit.Controller.Render.Model/Documents
           retention-days: 7
           if-no-files-found: warn
+
+      # The Model package as Linux packs it: its assembly, its README and licence, and the job document
+      # vocabulary under documents/ with nothing else there. No entry may hold "//" or a backslash (a
+      # PackagePath written with a backslash gives documents//<file> on Linux), nor anything of Python's
+      # cache: a Python first imports the binding beside the artifacts, so a __pycache__ lies there when the
+      # package is packed.
+      - name: The Model package
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          documents=Render/OutWit.Controller.Render.Model/Documents
+          python3 -c "import sys; sys.path.insert(0, sys.argv[1]); import render_documents" "$documents"
+          ls "$documents/__pycache__"
+          out="$RUNNER_TEMP/render-model"
+          dotnet build Render/OutWit.Controller.Render.Model/OutWit.Controller.Render.Model.csproj -c Release
+          dotnet pack Render/OutWit.Controller.Render.Model/OutWit.Controller.Render.Model.csproj -c Release --no-build -o "$out"
+          package="$(ls "$out"/OutWit.Controller.Render.Model.*.nupkg)"
+          python3 -I - "$package" <<'PY'
+          import sys, zipfile
+          names = sorted(zipfile.ZipFile(sys.argv[1]).namelist())
+          documents = {"documents/render.schema.json", "documents/render_documents.py", "documents/render_documents.hpp"}
+          want = documents | {"lib/net10.0/OutWit.Controller.Render.Model.dll", "README.md", "LICENSE", "WitEngine-logo.png"}
+          problems = ["missing %s" % name for name in sorted(want - set(names))]
+          problems += ["carries %s" % name for name in names if "//" in name or "\\" in name or "__pycache__" in name or name.endswith(".pyc")]
+          problems += ["carries %s under documents/" % name for name in names if name.startswith("documents") and name not in documents]
+          for name in names:
+              print(name)
+          for problem in problems:
+              print("::error::the Model package: %s" % problem)
+          sys.exit(1 if problems else 0)
+          PY
 
       # No Blender here: the tests that need one are ignored, the metadata cases among them. Left
       # out: the tests that need what a bare runner lacks and fail instead of being ignored: ffmpeg

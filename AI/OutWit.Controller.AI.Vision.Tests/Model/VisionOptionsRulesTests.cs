@@ -4,7 +4,8 @@ namespace OutWit.Controller.AI.Vision.Tests.Model;
 
 /// <summary>
 /// The options of a run: their ranges, each out-of-range option refused with its word; their
-/// resolution (the batch size by the frames, the preview's 32 frames in chunks of 8 with no copies);
+/// resolution (the batch size by the frames); a preview's, told by its flag and held to its shape (32
+/// frames at most, in chunks of 8, with no copies), and a dataset's, which never take the preview's batch;
 /// the chunks, the copies a rate asks for (Grid's rule) and the upper bound of the images' bytes.
 /// </summary>
 [TestFixture]
@@ -39,7 +40,8 @@ public sealed class VisionOptionsRulesTests
             Assert.That(Words(Options(options => options.SamplingRate = 0.01)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE }));
             Assert.That(Words(Options(options => options.SamplingRate = double.NaN)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE }));
             Assert.That(Words(Options(options => options.BatchSize = 16)), Is.EqualTo(new[] { VisionPreflightWords.BATCH_SIZE }));
-            Assert.That(VisionOptionsRules.Check(Options(options => { options.BatchSize = 16; options.SamplingRate = 0; }), preview: true), Is.Empty, "a preview's batch and rate are its own");
+            Assert.That(VisionOptionsRules.Check(VisionOptionsRules.Preview(Options(options => { options.BatchSize = 16; options.SamplingRate = 0.01; }))), Is.Empty,
+                "a preview's batch and rate are its own");
         });
     }
 
@@ -62,14 +64,63 @@ public sealed class VisionOptionsRulesTests
     [Test]
     public void APreviewIsThirtyTwoFramesInChunksOfEightWithoutCopiesTest()
     {
-        var preview = VisionOptionsRules.Resolve(Options(options => { options.FirstFrame = 101; options.LastFrame = 5_000; }), preview: true);
+        var run = Options(options => { options.FirstFrame = 101; options.LastFrame = 5_000; options.ResolutionX = 64; options.ResolutionY = 48; options.Samples = 16; });
+        var preview = VisionOptionsRules.Preview(run);
 
         Assert.Multiple(() =>
         {
+            Assert.That(preview.Preview, Is.True, "flagged as a preview's");
+            Assert.That(run.Preview, Is.False, "the run's own options are left as they are");
             Assert.That((preview.FirstFrame, preview.LastFrame), Is.EqualTo((101, 132)));
             Assert.That(preview.BatchSize, Is.EqualTo(8));
             Assert.That(preview.SamplingRate, Is.Zero);
+            Assert.That((preview.ResolutionX, preview.ResolutionY, preview.Samples), Is.EqualTo((64, 48, 16)), "the run's");
             Assert.That(VisionOptionsRules.Chunks(VisionOptionsRules.Frames(preview), preview.BatchSize), Is.EqualTo(4));
+            Assert.That(VisionOptionsRules.Check(preview), Is.Empty);
+            Assert.That(VisionOptionsRules.Resolve(preview).Is(preview), Is.True, "a preview's options resolve to themselves");
+            Assert.That(VisionOptionsRules.Preview(preview).Is(preview), Is.True, "the preview of a preview is the preview");
+        });
+    }
+
+    [Test]
+    public void APreviewIsToldByItsFlagNotByItsShapeTest()
+    {
+        var shaped = Options(options => { options.LastFrame = 32; options.BatchSize = 8; options.SamplingRate = 0; });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(shaped), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE, VisionPreflightWords.BATCH_SIZE }),
+                "options of a preview's shape without the flag are a dataset's, and a dataset never takes the preview's batch of 8");
+            Assert.That(Words(Options(options => options.BatchSize = 8)), Is.EqualTo(new[] { VisionPreflightWords.BATCH_SIZE }));
+            Assert.That(VisionOptionsRules.Resolve(shaped).Preview, Is.False);
+            Assert.That(Words(Options(options => { options.LastFrame = 32; options.BatchSize = 8; options.SamplingRate = 0; options.Preview = true; })), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void APreviewIsHeldToItsShapeTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(Preview(options => options.BatchSize = 16)), Is.EqualTo(new[] { VisionPreflightWords.BATCH_SIZE }));
+            Assert.That(Words(Preview(options => options.BatchSize = 0)), Is.EqualTo(new[] { VisionPreflightWords.BATCH_SIZE }), "no default batch for a preview");
+            Assert.That(Words(Preview(options => options.SamplingRate = 0.05)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE }), "a preview renders no copies");
+            Assert.That(Words(Preview(options => options.SamplingRate = double.NaN)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE }));
+            Assert.That(Words(Preview(options => options.LastFrame = 33)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "33 frames");
+            Assert.That(Words(Preview(options => options.FirstFrame = 0)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
+            Assert.That(Words(Preview(options => options.Samples = 4097)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLES }), "the run's ranges hold too");
+            Assert.That(VisionOptionsRules.Resolve(Preview(options => options.BatchSize = 0)).BatchSize, Is.Zero, "a preview's batch is never filled in");
+        });
+    }
+
+    [Test]
+    public void ThePreviewOfARangeThatNamesNoRunIsRefusedTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(VisionOptionsRules.Preview(Options(options => options.LastFrame = 200_001))), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "200,001 frames");
+            Assert.That(Words(VisionOptionsRules.Preview(Options(options => { options.FirstFrame = 10; options.LastFrame = 9; }))), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
+            Assert.That(Words(VisionOptionsRules.Preview(new VisionOptionsData())), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "no range");
         });
     }
 
@@ -98,6 +149,14 @@ public sealed class VisionOptionsRulesTests
     {
         var options = new VisionOptionsData { FirstFrame = 1, LastFrame = 100 };
         change?.Invoke(options);
+        return options;
+    }
+
+    /// <summary>A preview's options of frames 1 to 32, as Vision.Preview makes them, changed.</summary>
+    private static VisionOptionsData Preview(Action<VisionOptionsData> change)
+    {
+        var options = VisionOptionsRules.Preview(Options());
+        change(options);
         return options;
     }
 

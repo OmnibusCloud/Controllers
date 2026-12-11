@@ -7,7 +7,8 @@ namespace OutWit.Controller.AI.Vision.Tests.Annotations;
 
 /// <summary>
 /// The tolerance comparison reproduces Render's <c>annotations.compare_rows</c>, the tolerance rule, on
-/// the vectors Python wrote: the three platforms' renders of one frame (equal digests), the changes
+/// the vectors Python wrote: the three platforms' renders of one frame (equal digests), the real pairs (Render's
+/// rows of two frames from Linux, Windows and macOS, macOS one pixel apart on a boundary), the changes
 /// within the rule (one pixel; as many as the limit allows, at 64² and on a frame whose boundary raises
 /// the limit), and pairs crafted to break each clause alone (a pixel past the limit, a pixel off the
 /// boundary of one copy, a count off by three, a box off by two, an object missing or added), a status
@@ -58,6 +59,12 @@ public sealed class VisionRowComparisonTests
         {
             Assert.That(names.Where(pair => pair.Key.StartsWith("platforms-", StringComparison.Ordinal)).Select(pair => pair.Value),
                 Is.EqualTo(new[] { VisionRowComparison.DIGEST, VisionRowComparison.DIGEST, VisionRowComparison.DIGEST }), "Linux, Windows and macOS rendered frame 1 to one digest");
+            foreach (var frame in new[] { 5, 33 })
+            {
+                Assert.That(names[$"real-frame-{frame}-linux-windows"], Is.EqualTo(VisionRowComparison.DIGEST), $"frame {frame}: Linux and Windows");
+                Assert.That(names[$"real-frame-{frame}-linux-macos"], Is.EqualTo(VisionRowComparison.TOLERANCE), $"frame {frame}: Linux and macOS");
+                Assert.That(names[$"real-frame-{frame}-windows-macos"], Is.EqualTo(VisionRowComparison.TOLERANCE), $"frame {frame}: Windows and macOS");
+            }
             foreach (var name in new[] { "tolerance-one-pixel", "tolerance-at-the-limit", "stripes-at-the-limit" })
                 Assert.That(names[name], Is.EqualTo(VisionRowComparison.TOLERANCE), name);
             foreach (var name in new[]
@@ -66,6 +73,26 @@ public sealed class VisionRowComparisonTests
                          "clause-objects-missing", "clause-objects-added", "status-differs", "size-differs", "stripes-past-the-limit"
                      })
                 Assert.That(names[name], Is.EqualTo(VisionRowComparison.DIFFER), name);
+        });
+    }
+
+    [TestCase("real-frame-5-linux-macos", 3524)]
+    [TestCase("real-frame-5-windows-macos", 3524)]
+    [TestCase("real-frame-33-linux-macos", 3997)]
+    [TestCase("real-frame-33-windows-macos", 3997)]
+    public void TheRealPairIsOnePixelApartOnABoundaryTest(string name, long boundaryPixels)
+    {
+        var pair = VisionToleranceVectors.Read().Single(item => item.Name == name);
+
+        var result = VisionRowComparison.Compare(Read(pair.A), Read(pair.B));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Agree, Is.EqualTo(VisionRowComparison.TOLERANCE));
+            Assert.That((result.ObjectsDiffer, result.PixelsDiffer, result.Limit), Is.EqualTo((0, 1L, 4L)), "the same objects, one pixel, within the limit of 4");
+            Assert.That(result.BoundaryPixels, Is.EqualTo(boundaryPixels));
+            Assert.That((result.OffBoundaryInOne, result.OffBoundaryInBoth), Is.EqualTo((0L, 0L)), "on a boundary in both copies");
+            Assert.That((result.CountDelta, result.BoxDelta), Is.EqualTo((1L, 0L)), "a pixel count off by one, every box the same");
         });
     }
 

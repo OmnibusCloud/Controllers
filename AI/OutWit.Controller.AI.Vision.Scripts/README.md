@@ -42,7 +42,7 @@ later.
 The work is split once and sent once; the repair round and the dispute round are the only second
 sends, and send nothing in a run without faults or disagreements. **VisionPreview** is the same
 script on the options `Vision.Preview` makes of the run's: its first 32 frames in chunks of 8, with a
-sampling rate of 0. **VisionPreflight** asks `Render.ValidateBlend` (on one machine) for the
+sampling rate of 0, flagged as a preview's (`preview`), which every later activity goes by. **VisionPreflight** asks `Render.ValidateBlend` (on one machine) for the
 template's inventory and holds it, the manifest and the options to the rules of `Vision.Preflight`.
 What the documents say is the controller's README and its model's.
 

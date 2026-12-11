@@ -21,8 +21,9 @@ attributes, and the object index channel decoded from its ZIP chunks. Held, by n
                compared across them: Cycles' intersection differs on object boundaries between the
                platforms' builds
     driven     the driven values equal to the ones held (the same on every platform)
-    inventory  Render.ValidateBlend's objects, scripted drivers, rendered view layers and engine
-    paths      Render.ValidateBlend's messages name the rig's missing files relative to the scene or by
+    inventory  Render.ValidateBlend's objects, scripted drivers, rendered view layers and engine, and the
+               scene's frame range and step, resolution, resolution percentage and Cycles samples
+    paths     Render.ValidateBlend's messages name the rig's missing files relative to the scene or by
                their name, and its JSON holds no path, host name or user name of the runner
                (check_render_metadata.forbidden_values)
 
@@ -290,6 +291,9 @@ def check_validate(path, expect, forbidden, failures):
             driver.startswith(pattern["starts"]) and driver.endswith(pattern["ends"])
             for driver, pattern in zip(drivers, patterns)):
         failures.append(("inventory", "ScriptedDrivers", "%r, %r expected" % (drivers, patterns)))
+    for name, value in expect["scene"].items():
+        if name not in result or result[name] != value or isinstance(result[name], bool):
+            failures.append(("inventory", name, "%r, %r expected" % (result.get(name), value)))
 
     messages = (result.get("Issues") or []) + (result.get("Warnings") or [])
     for wanted in expect["named_files"]:

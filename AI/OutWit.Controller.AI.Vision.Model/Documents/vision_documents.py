@@ -152,6 +152,8 @@ class VisionOptions:
     sampling_rate: _Optional[float] = None
     #: batchSize: frames a chunk, and so a shard, 32..64; 0 = 64 for a run of 6,400 frames or more, 32 below. The preview's chunks are 8 frames.
     batch_size: _Optional[int] = None
+    #: preview: whether the options are a preview's, as Vision.Preview makes them: at most 32 frames in chunks of 8, with a sampling rate of 0 (no copies). Every activity takes a preview by this flag, and holds a preview's options to that shape; a dataset's options never carry the preview's chunks of 8.
+    preview: _Optional[bool] = None
 
     def to_json(self) -> dict[str, _Any]:
         """The wire object of this value (camelCase, enum names, None omitted)."""
@@ -164,6 +166,7 @@ class VisionOptions:
             "denoise": self.denoise,
             "samplingRate": self.sampling_rate,
             "batchSize": self.batch_size,
+            "preview": self.preview,
         })
 
     @classmethod
@@ -178,6 +181,7 @@ class VisionOptions:
             denoise=data.get("denoise"),
             sampling_rate=data.get("samplingRate"),
             batch_size=data.get("batchSize"),
+            preview=data.get("preview"),
         )
 
     def to_parameter(self) -> dict[str, _Any]:
@@ -250,7 +254,7 @@ class VisionPreflight:
     categories_unused: list[int] = _field(default_factory=list)
     #: Every non-zero pass_index of the inventory the manifest does not list, ascending.
     indices_unmapped: list[int] = _field(default_factory=list)
-    #: The options as the run would use them (Boolean)).
+    #: The options as the run would use them (VisionOptionsRules.Resolve), with the scene's resolution and samples where the options leave them to the scene and the inventory says the scene's.
     options: _Optional[VisionOptions] = None
     #: The frames, one sample each.
     frames: _Optional[int] = None
@@ -258,7 +262,7 @@ class VisionPreflight:
     chunks: _Optional[int] = None
     #: The chunks the sampling rate asks to be rendered twice: chunks × rate, rounded up.
     copies_expected: _Optional[int] = None
-    #: The upper bound of the images' bytes (VisionOptionsData)).
+    #: The upper bound of the images' bytes (VisionOptionsRules.BytesUpperBound).
     bytes_upper_bound: _Optional[int] = None
 
     def to_json(self) -> dict[str, _Any]:
