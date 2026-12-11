@@ -53,12 +53,13 @@ internal sealed class ProofSettleCounts
         if (ruling.NeedsRepair)
             Count(m_repairs, ruling.RepairReason);
 
-        if (ruling.Dispute == null)
+        // A row three machines were asked about twice, before the confirmations and in the reviews, is one dispute: the last.
+        if (ruling.Last is not { } last)
             return;
 
         var cause = ruling.Cause ?? throw new InvalidOperationException($"The run's ledger has a third opinion of row {ruling.Index}, which none was to be asked for.");
         Count(m_causes, cause);
-        m_disputes.Add(new ProofDisputeData { Index = ruling.Index, Cause = cause, Outcome = ruling.Dispute.Dispute().Dispute, Copies = ruling.Answers.Count, Before = ruling.Before });
+        m_disputes.Add(new ProofDisputeData { Index = ruling.Index, Cause = cause, Outcome = last.Dispute().Dispute, Copies = ruling.Answers.Count, Before = ruling.Before });
     }
 
     /// <summary>Counts a challenge's export.</summary>

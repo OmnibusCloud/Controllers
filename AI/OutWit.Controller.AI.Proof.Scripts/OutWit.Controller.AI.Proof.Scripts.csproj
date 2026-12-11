@@ -4,7 +4,7 @@
 
   <PropertyGroup>
     <ControllerName>Proof</ControllerName>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Description>Bundled .wit scripts for the OutWit Proof controller: ProofRun (a set of Lean 4 proofs checked on the machines of the pool, with its documents), ProofPreflight (what an item set and a check run's options come to before anything is sent), ProofPrepareProfile (the pinned Lean and Mathlib made ready on the machines of the pool ahead of a run), ProofRuntimeDiagnostics (what the server's controller carries and can do, and the capabilities document), ProofReplay (one submission's replay to its certificate and documents) and ProofReplayPreflight (what a replay's submission comes to before anything is sent).</Description>
     <PackageTags>lean;lean4;proof;mathlib;scripts;witengine;witcloud;controller</PackageTags>
   </PropertyGroup>
@@ -15,20 +15,22 @@
        the solution. At the first publication, in this order: publish the Model, then the controller;
        uncomment the reference below (and change the test of ProofScriptsPackageTests that holds it as a
        comment to hold it as a part of the project); then publish this package.
-       The scripts need the activities of the controller's first release, 1.0.0: those of a run
+       The scripts need the activities of the controller's 1.0.2: those of a run
        (Proof.Begin, Proof.Split, Proof.Plan, Proof.Take, Proof.Settle, Proof.Collect, Proof.Forget,
        Proof.CheckBatch, Proof.ChallengeExport, Proof.ConfirmBatch), those around one (Proof.Preflight,
        Proof.PlanPreparations, Proof.PrepareProfile, Proof.RuntimeDiagnostics, Proof.Capabilities), and
        those of a replay (Proof.PlanReplay, Proof.SettleReplay, Proof.Certify, Proof.MakeProfile,
-       Proof.ExportCompiled, Proof.ReplayModules, Proof.Verify). The lower bound is 1.0.0, the first
-       version a feed will have (the decision record: a lower bound no feed has is noise at every
-       restore); the upper bound is the next major, exclusive. When the first published version is a
-       later one, the lower bound moves to it first, and the test's constant with it.
+       Proof.ExportCompiled, Proof.ReplayModules, Proof.Verify), with ProofRun's eighth fan-out, the
+       reviews, which Proof.Plan and Proof.Take take from 1.0.2 on. The lower bound is 1.0.2, the first
+       version these scripts run on (the decision record: a lower bound no feed has is noise at every
+       restore, and no version of the controller is on a feed yet); the upper bound is the next major,
+       exclusive. When the first published version is a later one, the lower bound moves to it first,
+       and the test's constant with it.
        The reference keeps NuGet's default private assets, as every scripts package of the repository
        does: it states which controllers the scripts work with, and a consumer takes the controller's
        package itself, whose targets stage the module.
   <ItemGroup>
-    <PackageReference Include="OutWit.Controller.AI.Proof" Version="[1.0.0, 2.0.0)" />
+    <PackageReference Include="OutWit.Controller.AI.Proof" Version="[1.0.2, 2.0.0)" />
   </ItemGroup>
   -->
 

@@ -7,10 +7,11 @@ namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
 /// The items that go out again: those without an answer (the repairs), the samples of settled ones that rest on one
-/// machine's word and the accepted ones whose export another item shares (the re-checks), and those three more
-/// machines are asked about (the third opinions). Which they are is the rulings' matter (<see cref="ProofRowRuling"/>,
-/// <see cref="ProofRecheckSamples"/>, <see cref="ProofPlanSharedExports"/>); here they are read from the set once more
-/// and dealt into packages as the first ones were.
+/// machine's word and the accepted ones whose export another item shares (the re-checks), those three more machines
+/// are asked about (the third opinions), and the acceptances whose export the confirmations refused at the pre-check
+/// (the reviews). Which they are is the rulings' matter (<see cref="ProofRowRuling"/>, <see cref="ProofRecheckSamples"/>,
+/// <see cref="ProofPlanSharedExports"/>, <see cref="ProofPlanReviews"/>); here they are read from the set once more and
+/// dealt into packages as the first ones were.
 /// </summary>
 internal static class ProofPlanItems
 {
@@ -18,7 +19,7 @@ internal static class ProofPlanItems
 
     /// <summary>Makes the packages of a fan-out of items.</summary>
     /// <param name="ledger">The run's ledger.</param>
-    /// <param name="fanOut">The repairs, the re-checks or the third opinions.</param>
+    /// <param name="fanOut">The repairs, the re-checks, the third opinions or the reviews.</param>
     /// <param name="call">What the activity works with.</param>
     /// <returns>The packages; none when nothing goes out again.</returns>
     /// <exception cref="InvalidOperationException">The ledger is not of this set, or its records cannot be used.</exception>
@@ -26,7 +27,9 @@ internal static class ProofPlanItems
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
     public static async Task<IReadOnlyList<ProofBatchData>> RunAsync(ProofLedger ledger, ProofFanOut fanOut, ProofHostCall call)
     {
-        var chosen = fanOut == ProofFanOut.RECHECKS ? await RechecksAsync(ledger, call).ConfigureAwait(false) : await ChooseAsync(ledger, fanOut, call.Cancellation).ConfigureAwait(false);
+        var chosen = fanOut == ProofFanOut.RECHECKS ? await RechecksAsync(ledger, call).ConfigureAwait(false)
+            : fanOut == ProofFanOut.REVIEWS ? await ProofPlanReviews.ChooseAsync(ledger, call).ConfigureAwait(false)
+            : await ChooseAsync(ledger, fanOut, call.Cancellation).ConfigureAwait(false);
         if (chosen.Count == 0)
             return [];
 

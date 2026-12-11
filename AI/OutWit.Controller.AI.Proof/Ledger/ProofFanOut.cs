@@ -4,7 +4,7 @@ using OutWit.Controller.AI.Proof.Model;
 namespace OutWit.Controller.AI.Proof.Ledger;
 
 /// <summary>
-/// One of the seven sends of a <c>check</c> run: its word in the script, its round in the documents, how many
+/// One of the eight sends of a <c>check</c> run: its word in the script, its round in the documents, how many
 /// answers a package is asked for, what its packages and their answers hold, and its name for a person. The
 /// run goes through them in the order of <see cref="ALL"/>, each once; one that has nothing to send is taken
 /// in all the same, empty.
@@ -40,8 +40,16 @@ internal sealed class ProofFanOut
     public static readonly ProofFanOut RECONFIRMATIONS = new(6, "reconfirmations", ProofRunWords.DISPUTE, 3, ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows,
         ProofResultWords.CONFIRM, "asking three more machines about the confirmations that differ");
 
+    /// <summary>
+    /// The accepted items whose export two machines refused at the pre-check of its confirmation, to three machines: an
+    /// export no honest checker returns, so the item is checked anew and their answer settles it. In a run without such
+    /// a refusal it sends nothing.
+    /// </summary>
+    public static readonly ProofFanOut REVIEWS = new(7, "reviews", ProofRunWords.DISPUTE, 3, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.RECHECK,
+        "asking three more machines about the accepted items whose export the confirmations refused at the pre-check");
+
     /// <summary>The sends of a run, in their order.</summary>
-    public static readonly IReadOnlyList<ProofFanOut> ALL = [ITEMS, REPAIRS, RECHECKS, DISPUTES, CHALLENGES, CONFIRMATIONS, RECONFIRMATIONS];
+    public static readonly IReadOnlyList<ProofFanOut> ALL = [ITEMS, REPAIRS, RECHECKS, DISPUTES, CHALLENGES, CONFIRMATIONS, RECONFIRMATIONS, REVIEWS];
 
     #endregion
 
@@ -110,9 +118,10 @@ internal sealed class ProofFanOut
     /// <summary>
     /// Whether answers more than were asked for are kept. Which of them is the answer cannot be told. While
     /// three more machines can still be asked they are kept, and those machines are asked; in the last round of
-    /// the items and of the confirmations, and for the challenges, which have one round, none of them counts.
+    /// the items and of the confirmations, in the reviews, and for the challenges, which have one round, none of them
+    /// counts.
     /// </summary>
-    public bool KeepsSurplus => this != DISPUTES && this != CHALLENGES && this != RECONFIRMATIONS;
+    public bool KeepsSurplus => this != DISPUTES && this != CHALLENGES && this != RECONFIRMATIONS && this != REVIEWS;
 
     #endregion
 }

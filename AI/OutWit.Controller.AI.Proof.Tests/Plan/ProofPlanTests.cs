@@ -49,8 +49,8 @@ public sealed class ProofPlanTests
         // Ten accepted items are fewer than the least the sample of the accepted takes: every one is checked again.
         await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(10)));
 
-        Assert.That(ProofFanOut.ALL.Select(fanOut => m_run.Sections[fanOut].Entries), Is.EqualTo(new[] { 10, 0, 10, 0, 10, 10, 0 }));
-        Assert.That(ProofFanOut.ALL.Skip(1).Select(fanOut => m_run.Sent[fanOut].Count), Is.EqualTo(new[] { 0, 1, 0, 1, 1, 0 }), "nothing to send is no package");
+        Assert.That(ProofFanOut.ALL.Select(fanOut => m_run.Sections[fanOut].Entries), Is.EqualTo(new[] { 10, 0, 10, 0, 10, 10, 0, 0 }));
+        Assert.That(ProofFanOut.ALL.Skip(1).Select(fanOut => m_run.Sent[fanOut].Count), Is.EqualTo(new[] { 0, 1, 0, 1, 1, 0, 0 }), "nothing to send is no package");
     }
 
     [Test]
@@ -314,7 +314,7 @@ public sealed class ProofPlanTests
     {
         // Something to send in every fan-out.
         m_run.Item = (fanOut, index, copy) => index % 4 == 0 ? null : fanOut == ProofFanOut.ITEMS ? index % 4 == 1 ? "t" : "r" : fanOut == ProofFanOut.RECHECKS && copy == 1 ? "i" : "r";
-        m_run.Confirm = (fanOut, _, copy) => fanOut == ProofFanOut.CONFIRMATIONS && copy == 1 ? "s" : null;
+        m_run.Confirm = (fanOut, entry, copy) => fanOut != ProofFanOut.CONFIRMATIONS ? null : entry.Theorem == "t8" ? "j" : copy == 1 ? "s" : null;
         var items = await m_run.SetAsync(ProofRunDrive.Lines(200));
         foreach (var fanOut in ProofPlan.PLANNED)
         {

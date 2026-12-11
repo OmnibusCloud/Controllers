@@ -56,6 +56,26 @@ public sealed class ProofConfirmRulingTests
         Assert.That(ProofConfirmRuling.Of(ProofRunRecords.Confirm(first), []).Records, Is.EqualTo(others));
     }
 
+    // Two machines, then three: whether the item goes to the reviews.
+    [TestCase("j j", null, true)]
+    [TestCase("y j", "j j j", true)]
+    [TestCase("y j", "j j y", true, TestName = "{m}(two of the three are enough)")]
+    [TestCase("j w", "j j j", true)]
+    [TestCase("j d", "j j t", true)]
+    [TestCase("s s", null, false, TestName = "{m}(the comparator's refusal can be the item's own matter)")]
+    [TestCase("k k", null, false)]
+    [TestCase("j s", null, false, TestName = "{m}(one machine's pre-check is not two)")]
+    [TestCase("y j", "j s s", false, TestName = "{m}(nor are two rounds' one each)")]
+    [TestCase("j? j?", null, false, TestName = "{m}(two answers without a package may be one machine's)")]
+    [TestCase("j", null, false, TestName = "{m}(one machine's refusal settles nothing)")]
+    [TestCase("y j", "y y j", false, TestName = "{m}(a confirmation that settled otherwise)")]
+    [TestCase("y j", "y j", false, TestName = "{m}(or not at all)")]
+    public void AnExportTwoMachinesRefusedAtThePrecheckSendsItsItemToTheReviewsTest(string first, string? again, bool reviewed)
+    {
+        var ruling = ProofConfirmRuling.Of(ProofRunRecords.Confirm(first), again == null ? [] : [ProofRunRecords.Confirm(again)]);
+        Assert.That(ruling.IsRefusedAtPrecheck, Is.EqualTo(reviewed));
+    }
+
     #endregion
 
     #region Challenge Tests

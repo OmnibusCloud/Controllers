@@ -26,6 +26,8 @@ internal sealed class ProofSettleConfirmations
 
     private readonly Dictionary<(string Result, string Code, string SettledBy, int Copies, int Machines), ProofRowConfirmationData> m_kinds = [];
 
+    private readonly HashSet<ProofKeyBytes> m_precheck = [];
+
     #endregion
 
     #region Constructors
@@ -98,6 +100,14 @@ internal sealed class ProofSettleConfirmations
         return key != null && m_results.TryGetValue(ProofKeyBytes.Of(key), out var found) ? found : (UNAVAILABLE, true);
     }
 
+    /// <summary>Whether a confirmation settled as a refusal two machines gave at the pre-check (<see cref="ProofConfirmRuling.IsRefusedAtPrecheck"/>).</summary>
+    /// <param name="key">Its key.</param>
+    /// <returns>True when it did.</returns>
+    public bool IsRefusedAtPrecheck(string key)
+    {
+        return m_precheck.Contains(ProofKeyBytes.Of(key));
+    }
+
     #endregion
 
     #region Tools
@@ -111,6 +121,9 @@ internal sealed class ProofSettleConfirmations
 
         if (!m_results.TryAdd(key, (kept, ruling.Answers.TrueForAll(answer => answer.Copy.Bound))))
             throw new InvalidOperationException("The run's ledger holds one confirmation twice.");
+
+        if (ruling.IsRefusedAtPrecheck)
+            m_precheck.Add(key);
     }
 
     #endregion

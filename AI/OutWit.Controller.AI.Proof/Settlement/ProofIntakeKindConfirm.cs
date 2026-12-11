@@ -118,7 +118,15 @@ internal sealed class ProofIntakeKindConfirm : ProofIntakeKind
         if (row.Result.Length > 0)
             return (row.Result, row.Result == ProofRunWords.REFUSED ? row.Outcome : "");
 
-        return Has(CONTRADICTIONS, row.Refusal) ? (ProofRunWords.REFUSED, CONTRADICTED) : null;
+        return IsContradiction(row) ? (ProofRunWords.REFUSED, CONTRADICTED) : null;
+    }
+
+    /// <summary>Whether a taken row is a refusal of the export at the pre-check (<see cref="CONTRADICTIONS"/>).</summary>
+    /// <param name="row">The row, as the intake took it.</param>
+    /// <returns>True for such a refusal.</returns>
+    public static bool IsContradiction(ProofConfirmRowData row)
+    {
+        return row.Result.Length == 0 && Has(CONTRADICTIONS, row.Refusal);
     }
 
     /// <inheritdoc />

@@ -38,7 +38,7 @@ public sealed class ProofLedgerFileTests
     #region File Tests
 
     [Test]
-    public void ALedgerIsReadBackAsItWasWrittenTest([Range(0, 7)] int sections)
+    public void ALedgerIsReadBackAsItWasWrittenTest([Range(0, 8)] int sections)
     {
         var ledger = Ledger(sections);
         ProofLedgerFile.Write(m_path, ledger);

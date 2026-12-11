@@ -94,7 +94,7 @@
         "result": {
           "type": "string",
           "enum": ["confirmed", "refused", "disputed", "unavailable", "not_asked", "none"],
-          "description": "confirmed, refused: what two machines said. disputed: the machines contradict each other. unavailable: two machines did not say the same, or nobody could be asked (the row rests on a native evaluation, which no kernel checks; its export could not be made; or the machines did not agree on the challenge's export). not_asked: confirm sample left the row out. none: a row that is not accepted."
+          "description": "confirmed, refused: what two machines said. disputed: the machines contradict each other. unavailable: two machines did not say the same, or nobody could be asked (the row rests on a native evaluation, which no kernel checks; its export could not be made; the machines did not agree on the challenge's export; or the acceptance was settled by the three machines of the reviews, after the confirmations, with an export of theirs, which no round confirms). not_asked: confirm sample left the row out. none: a row that is not accepted."
         },
         "scope": {
           "type": "string",

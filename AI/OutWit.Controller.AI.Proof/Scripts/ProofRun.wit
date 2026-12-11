@@ -40,6 +40,11 @@ Job:ProofRun(Blob:items, ProofCheckOptions:opts)
     returned = Grid.ForEach(package in packages, three) => Proof.ConfirmBatch(package);
     run = Proof.Take(run, "reconfirmations", packages, returned);
 
+    ~ 8. An acceptance whose export two machines refused at the pre-check of its confirmation is no answer an honest checker gives: three more check the item again, and their answer settles it. Without such a refusal nothing is sent. ~
+    packages = Proof.Plan(run, "reviews");
+    returned = Grid.ForEach(package in packages, three) => Proof.CheckBatch(package);
+    run = Proof.Take(run, "reviews", packages, returned);
+
     run = Proof.Settle(run);
     Blob:results = Proof.Collect(run, "results");
     Blob:report = Proof.Collect(run, "report");

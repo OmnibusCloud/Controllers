@@ -103,11 +103,11 @@ public sealed class ProofRunActivitiesTests
 
     #region Refusal Tests
 
-    [TestCase("run = Proof.Take(run, \"itmes\", packages, returned); }", "Parameter 'FanOut' is none of its words: items, repairs, rechecks, disputes, challenges, confirmations, reconfirmations.")]
+    [TestCase("run = Proof.Take(run, \"itmes\", packages, returned); }", "Parameter 'FanOut' is none of its words: items, repairs, rechecks, disputes, challenges, confirmations, reconfirmations, reviews.")]
     [TestCase("run = Proof.Take(run, \"repairs\", packages, returned); }", "The run's next fan-out is 'items', not 'repairs'.")]
     [TestCase("run = Proof.Take(items, \"items\", packages, returned); }", "The run's ledger cannot be used: it is no ledger of a run.")]
     [TestCase("packages = Proof.Plan(run, \"repairs\"); }", "The run's next fan-out is 'items', not 'repairs'.")]
-    [TestCase("packages = Proof.Plan(run, \"items\"); }", "Parameter 'FanOut' is none of its words: repairs, rechecks, disputes, challenges, confirmations, reconfirmations.")]
+    [TestCase("packages = Proof.Plan(run, \"items\"); }", "Parameter 'FanOut' is none of its words: repairs, rechecks, disputes, challenges, confirmations, reconfirmations, reviews.")]
     [TestCase("run = Proof.Settle(run); }", "The run cannot be settled yet: its next fan-out is 'items'.")]
     [TestCase("run = Proof.Settle(items); }", "The run's ledger cannot be used: it is no ledger of a run.")]
     [TestCase("Blob:report = Proof.Collect(run, \"report\"); }", "The run is not settled yet")]

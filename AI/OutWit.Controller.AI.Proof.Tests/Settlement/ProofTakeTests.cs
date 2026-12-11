@@ -109,12 +109,12 @@ public sealed class ProofTakeTests
 
         Assert.That(m_run.Stages, Is.EqualTo(new[]
         {
-            "step 1 of 7, checking the items: reading what came back",
-            "step 1 of 7, checking the items: 2 of 3 items have an answer",
-            "step 2 of 7, checking again what came back without an answer: reading what came back",
-            "step 2 of 7, checking again what came back without an answer: 3 of 3 items have an answer",
-            "step 3 of 7, checking a sample of the items again: reading what came back",
-            "step 3 of 7, checking a sample of the items again: nothing to do"
+            "step 1 of 8, checking the items: reading what came back",
+            "step 1 of 8, checking the items: 2 of 3 items have an answer",
+            "step 2 of 8, checking again what came back without an answer: reading what came back",
+            "step 2 of 8, checking again what came back without an answer: 3 of 3 items have an answer",
+            "step 3 of 8, checking a sample of the items again: reading what came back",
+            "step 3 of 8, checking a sample of the items again: nothing to do"
         }));
     }
 

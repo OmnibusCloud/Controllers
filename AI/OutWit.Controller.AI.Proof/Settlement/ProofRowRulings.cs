@@ -3,10 +3,11 @@ using OutWit.Controller.AI.Proof.Ledger;
 namespace OutWit.Controller.AI.Proof.Settlement;
 
 /// <summary>
-/// The rulings of a run's items, in the set's order: the records of the four fan-outs of the items, read side by
+/// The rulings of a run's items, in the set's order: the records of the five fan-outs of the items, read side by
 /// side, so one item's answers are in memory at a time. The plans and the documents go through it alike. Once the
 /// re-checks are in, the packages of the first fan-out in which a re-check found a lie are found first, from the
-/// re-checked items alone: the other items of such a package are asked of three more machines.
+/// re-checked items alone: the other items of such a package are asked of three more machines. What the
+/// confirmations were asked of is read as the rows stood before the reviews, which came after them.
 /// </summary>
 internal sealed class ProofRowRulings : IDisposable
 {
@@ -26,6 +27,8 @@ internal sealed class ProofRowRulings : IDisposable
 
     private readonly ProofLedgerReader m_disputes;
 
+    private readonly ProofLedgerReader? m_reviews;
+
     private readonly HashSet<int> m_lied;
 
     #endregion
@@ -38,6 +41,7 @@ internal sealed class ProofRowRulings : IDisposable
         m_repairs = readers[1];
         m_rechecks = readers[2];
         m_disputes = readers[3];
+        m_reviews = readers.Count > 4 ? readers[4] : null;
         m_lied = lied;
     }
 
@@ -49,12 +53,16 @@ internal sealed class ProofRowRulings : IDisposable
     /// Opens the rulings of a run.
     /// </summary>
     /// <param name="ledger">The run's ledger; a fan-out that is not in yet has no records.</param>
+    /// <param name="reviews">Whether the reviews are read too; false: the rows as they stood when the confirmations were planned.</param>
     /// <returns>The rulings.</returns>
     /// <exception cref="InvalidOperationException">The ledger's records cannot be used.</exception>
-    public static async Task<ProofRowRulings> OpenAsync(ProofLedger ledger)
+    public static async Task<ProofRowRulings> OpenAsync(ProofLedger ledger, bool reviews = true)
     {
         var lied = await LiedAsync(ledger).ConfigureAwait(false);
-        return new ProofRowRulings(await ReadersAsync(ledger, ProofFanOut.ITEMS, ProofFanOut.REPAIRS, ProofFanOut.RECHECKS, ProofFanOut.DISPUTES).ConfigureAwait(false), lied);
+        ProofFanOut[] fanOuts = reviews
+            ? [ProofFanOut.ITEMS, ProofFanOut.REPAIRS, ProofFanOut.RECHECKS, ProofFanOut.DISPUTES, ProofFanOut.REVIEWS]
+            : [ProofFanOut.ITEMS, ProofFanOut.REPAIRS, ProofFanOut.RECHECKS, ProofFanOut.DISPUTES];
+        return new ProofRowRulings(await ReadersAsync(ledger, fanOuts).ConfigureAwait(false), lied);
     }
 
     /// <summary>The next item's ruling.</summary>
@@ -63,7 +71,7 @@ internal sealed class ProofRowRulings : IDisposable
     public ProofRowRuling? Next()
     {
         return m_items.Next() is { } items
-            ? ProofRowRuling.Of(items, m_repairs.At(items.Index), m_rechecks.At(items.Index), m_disputes.At(items.Index), m_lied.Contains(items.Package))
+            ? ProofRowRuling.Of(items, m_repairs.At(items.Index), m_rechecks.At(items.Index), m_disputes.At(items.Index), m_lied.Contains(items.Package), m_reviews?.At(items.Index))
             : null;
     }
 
@@ -143,6 +151,7 @@ internal sealed class ProofRowRulings : IDisposable
         m_repairs.Dispose();
         m_rechecks.Dispose();
         m_disputes.Dispose();
+        m_reviews?.Dispose();
     }
 
     #endregion
