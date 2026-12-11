@@ -13,7 +13,9 @@ schemas, the COCO writer, and the code that reads what Render returns) is the mo
 [`OutWit.Controller.AI.Vision.Model`](../OutWit.Controller.AI.Vision.Model/README.md). The scripts are
 the package [`OutWit.Controller.AI.Vision.Scripts`](../OutWit.Controller.AI.Vision.Scripts/README.md).
 
-**Status: 1.0.0, the first release, not published.**
+**Status: 1.0.0, the first release, not published, off by default.** The manifest says
+`"installByDefault": false`: Vision runs on the host, so no node needs it, and a node that declined Render could
+not load it.
 
 ## What a host needs
 

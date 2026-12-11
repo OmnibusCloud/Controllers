@@ -64,6 +64,8 @@ public sealed class WitControllerVisionModuleTests
         Assert.That(manifest.RootElement.GetProperty("assemblyName").GetString(), Is.EqualTo("OutWit.Controller.AI.Vision"));
         Assert.That(manifest.RootElement.GetProperty("dependencies").GetProperty("Render").GetString(), Is.EqualTo("1.24.0"));
         Assert.That(manifest.RootElement.GetProperty("dependencies").GetProperty("Grid").GetString(), Is.EqualTo("1.4.0"));
+        Assert.That(manifest.RootElement.TryGetProperty("installByDefault", out var installed) ? installed.ValueKind : JsonValueKind.Undefined,
+            Is.EqualTo(JsonValueKind.False), "no node needs a host-only controller: it is installed only where it is accepted");
     }
 
     #endregion
