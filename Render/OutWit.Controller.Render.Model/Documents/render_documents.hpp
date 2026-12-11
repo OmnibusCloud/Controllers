@@ -318,6 +318,109 @@ inline bool try_parse(std::string_view text, video_format& value) noexcept {
     return false;
 }
 
+/// The result of one Render.FrameBatch.Annotated: a chunk of frames rendered in Cycles, labelled on the node from the object index of its own multilayer EXR, and returned as two blobs, the archive of the beauty PNGs and the render-annotations/1 rows, each named by its id and its SHA-256. The EXR never leaves the node. A node fault (Fault, one of RenderAnnotatedFault's words) comes with no blobs and no rows.
+/// Document type render.annotatedBatch@1.
+struct render_annotated_batch {
+    static constexpr std::string_view type_id = "render.annotatedBatch@1";
+
+    /// The task's scene, echoed.
+    std::optional<std::string> scene_blob_id;
+    /// The chunk's first frame.
+    std::optional<int32_t> first_frame;
+    /// The chunk's last frame.
+    std::optional<int32_t> last_frame;
+    /// The task index of the chunk's first task, as RenderResultData.Index carries a task's.
+    std::optional<int32_t> task_index;
+    /// The archive of the beauty PNGs: a stored zip, entries images/frame_<9 digits>.png in frame order; the empty id with a fault.
+    std::optional<std::string> images_blob_id;
+    /// The SHA-256 of the archive's bytes, lowercase hex; empty with a fault.
+    std::optional<std::string> images_sha256;
+    /// The render-annotations/1 blob: JSON lines, one a frame, in frame order; the empty id with a fault.
+    std::optional<std::string> annotations_blob_id;
+    /// The SHA-256 of the annotations blob's bytes, lowercase hex; empty with a fault.
+    std::optional<std::string> annotations_sha256;
+    /// The package's label digest, lowercase hex: the SHA-256 of the rows' label digests, one a line, in frame order. A reader recomputes it from the rows; empty with a fault.
+    std::optional<std::string> label_digest;
+    /// The rows written: one a frame of the chunk; 0 with a fault.
+    std::optional<int32_t> frames;
+    /// A node fault, one of RenderAnnotatedFault's words; empty when none.
+    std::optional<std::string> fault;
+    /// The version of the Blender that rendered the chunk (Blender 5.1.0); empty when none ran.
+    std::optional<std::string> blender_version;
+    /// The EXR reader that read the frames (TinyEXR.NET 1.3.0).
+    std::optional<std::string> reader_version;
+
+    /// Writes the wire object of this value into a writer.
+    void write_json(detail::json_writer& w) const {
+        w.begin_object();
+        if (scene_blob_id) {
+            w.key("sceneBlobId");
+            w.value((*scene_blob_id));
+        }
+        if (first_frame) {
+            w.key("firstFrame");
+            w.value((*first_frame));
+        }
+        if (last_frame) {
+            w.key("lastFrame");
+            w.value((*last_frame));
+        }
+        if (task_index) {
+            w.key("taskIndex");
+            w.value((*task_index));
+        }
+        if (images_blob_id) {
+            w.key("imagesBlobId");
+            w.value((*images_blob_id));
+        }
+        if (images_sha256) {
+            w.key("imagesSha256");
+            w.value((*images_sha256));
+        }
+        if (annotations_blob_id) {
+            w.key("annotationsBlobId");
+            w.value((*annotations_blob_id));
+        }
+        if (annotations_sha256) {
+            w.key("annotationsSha256");
+            w.value((*annotations_sha256));
+        }
+        if (label_digest) {
+            w.key("labelDigest");
+            w.value((*label_digest));
+        }
+        if (frames) {
+            w.key("frames");
+            w.value((*frames));
+        }
+        if (fault) {
+            w.key("fault");
+            w.value((*fault));
+        }
+        if (blender_version) {
+            w.key("blenderVersion");
+            w.value((*blender_version));
+        }
+        if (reader_version) {
+            w.key("readerVersion");
+            w.value((*reader_version));
+        }
+        w.end_object();
+    }
+
+    /// The wire object of this value (camelCase, enum names, empty optionals omitted).
+    std::string to_json() const {
+        detail::json_writer w;
+        write_json(w);
+        return w.str();
+    }
+
+    /// This value as a job request parameter of kind "document".
+    std::string to_parameter_json() const {
+        return std::string("{\"kind\":\"document\",\"type\":\"render.annotatedBatch@1\",\"value\":") + to_json() + "}";
+    }
+};
+
 /// Options for a host-delegated simulation bake (Render.BakeSimulation). The bake runs once on a single node selected by Grid.Delegate (the fastest compatible node, by the same render-throughput benchmark used for distribution), converting an unbaked sequential simulation into a per-frame, frame-addressable OpenVDB cache that is then sliced and rendered distributed.
 /// Document type render.bakeOptions@1.
 struct render_bake_options {
@@ -1091,6 +1194,7 @@ struct render_video_options {
 
 /// Every published type id of the component.
 inline constexpr std::string_view type_ids[] = {
+    "render.annotatedBatch@1",
     "render.bakeOptions@1",
     "render.objectPassIndex@1",
     "render.options@1",

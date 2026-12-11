@@ -7,6 +7,7 @@
     "schemaVersion": 1,
     "component": "render",
     "types": [
+      "render.annotatedBatch@1",
       "render.bakeOptions@1",
       "render.objectPassIndex@1",
       "render.options@1",
@@ -28,6 +29,96 @@
     "generator": "OutWit.Cloud.Documents.Generator 1.0.0"
   },
   "$defs": {
+    "render.annotatedBatch@1": {
+      "type": "object",
+      "title": "RenderAnnotatedBatch",
+      "description": "The result of one Render.FrameBatch.Annotated: a chunk of frames rendered in Cycles, labelled on the node from the object index of its own multilayer EXR, and returned as two blobs, the archive of the beauty PNGs and the render-annotations/1 rows, each named by its id and its SHA-256. The EXR never leaves the node. A node fault (Fault, one of RenderAnnotatedFault's words) comes with no blobs and no rows.",
+      "x-oc-type-id": "render.annotatedBatch@1",
+      "x-oc-binding-name": "RenderAnnotatedBatch",
+      "x-oc-clr": "OutWit.Controller.Render.Model.RenderAnnotatedBatchData, OutWit.Controller.Render.Model",
+      "properties": {
+        "sceneBlobId": {
+          "description": "The task's scene, echoed.",
+          "x-oc-clr-name": "SceneBlobId",
+          "type": "string",
+          "format": "uuid"
+        },
+        "firstFrame": {
+          "description": "The chunk's first frame.",
+          "x-oc-clr-name": "FirstFrame",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "lastFrame": {
+          "description": "The chunk's last frame.",
+          "x-oc-clr-name": "LastFrame",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "taskIndex": {
+          "description": "The task index of the chunk's first task, as RenderResultData.Index carries a task's.",
+          "x-oc-clr-name": "TaskIndex",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "imagesBlobId": {
+          "description": "The archive of the beauty PNGs: a stored zip, entries images/frame_<9 digits>.png in frame order; the empty id with a fault.",
+          "x-oc-clr-name": "ImagesBlobId",
+          "type": "string",
+          "format": "uuid"
+        },
+        "imagesSha256": {
+          "description": "The SHA-256 of the archive's bytes, lowercase hex; empty with a fault.",
+          "x-oc-clr-name": "ImagesSha256",
+          "type": "string"
+        },
+        "annotationsBlobId": {
+          "description": "The render-annotations/1 blob: JSON lines, one a frame, in frame order; the empty id with a fault.",
+          "x-oc-clr-name": "AnnotationsBlobId",
+          "type": "string",
+          "format": "uuid"
+        },
+        "annotationsSha256": {
+          "description": "The SHA-256 of the annotations blob's bytes, lowercase hex; empty with a fault.",
+          "x-oc-clr-name": "AnnotationsSha256",
+          "type": "string"
+        },
+        "labelDigest": {
+          "description": "The package's label digest, lowercase hex: the SHA-256 of the rows' label digests, one a line, in frame order. A reader recomputes it from the rows; empty with a fault.",
+          "x-oc-clr-name": "LabelDigest",
+          "type": "string"
+        },
+        "frames": {
+          "description": "The rows written: one a frame of the chunk; 0 with a fault.",
+          "x-oc-clr-name": "Frames",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "fault": {
+          "description": "A node fault, one of RenderAnnotatedFault's words; empty when none.",
+          "x-oc-clr-name": "Fault",
+          "type": "string"
+        },
+        "blenderVersion": {
+          "description": "The version of the Blender that rendered the chunk (Blender 5.1.0); empty when none ran.",
+          "x-oc-clr-name": "BlenderVersion",
+          "type": "string"
+        },
+        "readerVersion": {
+          "description": "The EXR reader that read the frames (TinyEXR.NET 1.3.0).",
+          "x-oc-clr-name": "ReaderVersion",
+          "type": "string"
+        }
+      }
+    },
     "render.bakeOptions@1": {
       "type": "object",
       "title": "RenderBakeOptions",

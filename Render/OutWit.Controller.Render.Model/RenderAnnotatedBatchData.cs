@@ -94,7 +94,7 @@ public partial class RenderAnnotatedBatchData : ModelBase
 
     /// <summary>
     /// The archive of the beauty PNGs: a stored zip, entries <c>images/frame_&lt;9 digits&gt;.png</c> in
-    /// frame order; <see cref="Guid.Empty"/> with a fault.
+    /// frame order; the empty id with a fault.
     /// </summary>
     [ToString]
     [MemoryPackOrder(4)]
@@ -108,7 +108,7 @@ public partial class RenderAnnotatedBatchData : ModelBase
     public string ImagesSha256 { get; set; } = string.Empty;
 
     /// <summary>
-    /// The <c>render-annotations/1</c> blob: JSON lines, one a frame, in frame order; <see cref="Guid.Empty"/>
+    /// The <c>render-annotations/1</c> blob: JSON lines, one a frame, in frame order; the empty id
     /// with a fault.
     /// </summary>
     [ToString]
