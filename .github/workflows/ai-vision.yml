@@ -129,7 +129,7 @@ jobs:
                   "documents/vision_documents.hpp"}
           want |= {"docs/vision-%s.schema.json" % name for name in ("manifest", "dataset", "samples", "report", "integrity", "provenance", "capabilities", "coco")}
           problems = ["missing %s" % name for name in sorted(want - names)]
-          problems += ["carries %s" % name for name in sorted(names) if "Render" in name]
+          problems += ["carries %s" % name for name in sorted(names) if "Render" in name or "//" in name or "__pycache__" in name]
           nuspec = package.read(next(name for name in names if name.endswith(".nuspec"))).decode("utf-8")
           if not re.search(r'<dependency id="OutWit\.Controller\.Render\.Model" version="1\.9\.0"', nuspec):
               problems.append("no dependency on OutWit.Controller.Render.Model 1.9.0")

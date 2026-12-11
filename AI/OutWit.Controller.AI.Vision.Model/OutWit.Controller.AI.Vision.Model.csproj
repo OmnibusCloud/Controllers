@@ -37,15 +37,17 @@
     <PackageReference Include="OutWit.Cloud.Documents.Generator" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- Forward slashes in the package paths: a package packed on Linux reads a trailing backslash as no
+       folder, and its entries would come out as documents//<file>. -->
   <ItemGroup>
-    <None Include="Documents\**" Exclude="Documents\**\__pycache__\**" Pack="true" PackagePath="documents\" />
+    <None Include="Documents/*" Pack="true" PackagePath="documents/" />
   </ItemGroup>
 
   <!-- The schemas of the documents: what a lab writes (the manifest) and what it reads (the run's
        documents, a shard's COCO file, the capabilities), packed under docs/ beside the README that
        names them. -->
   <ItemGroup>
-    <None Include="docs\*.schema.json" Pack="true" PackagePath="docs\" />
+    <None Include="docs/*.schema.json" Pack="true" PackagePath="docs/" />
   </ItemGroup>
 
   <Import Project="..\..\Build\OutWit.Controller.Model.targets" />
