@@ -148,7 +148,10 @@ public sealed partial class VisionPreflightData : ModelBase
     [MemoryPackOrder(12)]
     public List<int> IndicesUnmapped { get; set; } = [];
 
-    /// <summary>The options as the run would use them (<see cref="VisionOptionsRules.Resolve"/>).</summary>
+    /// <summary>
+    /// The options as the run would use them (<c>VisionOptionsRules.Resolve</c>), with the scene's resolution and samples
+    /// where the options leave them to the scene and the inventory says the scene's.
+    /// </summary>
     [MemoryPackOrder(13)]
     public VisionOptionsData Options { get; set; } = new();
 
@@ -167,7 +170,7 @@ public sealed partial class VisionPreflightData : ModelBase
     [MemoryPackOrder(16)]
     public int CopiesExpected { get; set; }
 
-    /// <summary>The upper bound of the images' bytes (<see cref="VisionOptionsRules.BytesUpperBound"/>).</summary>
+    /// <summary>The upper bound of the images' bytes (<c>VisionOptionsRules.BytesUpperBound</c>).</summary>
     [ToString]
     [MemoryPackOrder(17)]
     public long BytesUpperBound { get; set; }

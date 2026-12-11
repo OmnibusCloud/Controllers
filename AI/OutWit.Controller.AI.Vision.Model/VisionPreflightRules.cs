@@ -31,17 +31,16 @@ public static class VisionPreflightRules
     /// </summary>
     /// <param name="inventory">The template's inventory, as <c>Render.ValidateBlend</c> reports it.</param>
     /// <param name="manifest">The manifest as <see cref="VisionManifestReader"/> read it.</param>
-    /// <param name="options">The options as given; null for none (every option at its default).</param>
-    /// <param name="preview">Whether the run is a preview.</param>
+    /// <param name="options">The options as given, a preview's when their <see cref="VisionOptionsData.Preview"/> says so; null for none (every option at its default).</param>
     /// <returns>The preflight.</returns>
     /// <exception cref="ArgumentNullException">There is no inventory or no manifest reading.</exception>
-    public static VisionPreflightData Evaluate(RenderValidateBlendData inventory, VisionManifestReading manifest, VisionOptionsData? options, bool preview = false)
+    public static VisionPreflightData Evaluate(RenderValidateBlendData inventory, VisionManifestReading manifest, VisionOptionsData? options)
     {
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(manifest);
 
         var given = options ?? new VisionOptionsData();
-        var resolved = VisionOptionsRules.Resolve(given, preview);
+        var resolved = VisionOptionsRules.Resolve(given);
         var refusals = new List<VisionRefusalData>();
         var warnings = new List<VisionRefusalData>();
 
@@ -113,7 +112,7 @@ public static class VisionPreflightRules
                 refusals.Add(VisionRefusalData.Of(VisionPreflightWords.CATEGORY_UNUSED, $"no instance of the manifest is of category {id}"));
         }
 
-        refusals.AddRange(VisionOptionsRules.Check(given, preview));
+        refusals.AddRange(VisionOptionsRules.Check(given));
 
         var order = VisionPreflightWords.REFUSALS;
         preflight.Refusals = [.. refusals.Select((refusal, index) => (refusal, index)).OrderBy(item => IndexOf(order, item.refusal.Code)).ThenBy(item => item.index).Select(item => item.refusal)];

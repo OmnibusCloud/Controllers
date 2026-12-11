@@ -80,8 +80,11 @@ public sealed class VisionRunHonestTests : VisionRunTestBase
             Assert.That(run.Alarms(), Is.Empty, "a preview asks for no copies: neither not_bound nor sampling_short");
             Assert.That(run.Ledger.Options.SamplingRate, Is.Zero);
             Assert.That(run.Ledger.Options.BatchSize, Is.EqualTo(VisionOptionsRules.PREVIEW_BATCH_SIZE));
+            Assert.That(run.Ledger.Options.Preview, Is.True, "Vision.Preview flagged the options every later activity took");
             Assert.That(run.Ledger.RenderOptions.BatchSize, Is.EqualTo(VisionOptionsRules.PREVIEW_BATCH_SIZE));
             Assert.That(run.Shards, Has.Count.EqualTo(4));
+            using var report = JsonDocument.Parse(run.Report);
+            Assert.That(report.RootElement.GetProperty("options").GetProperty("preview").GetBoolean(), Is.True, "the report says the run was a preview");
         });
     }
 

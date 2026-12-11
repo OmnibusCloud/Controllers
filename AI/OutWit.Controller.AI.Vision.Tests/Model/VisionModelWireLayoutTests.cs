@@ -46,7 +46,7 @@ public sealed class VisionModelWireLayoutTests
         [nameof(VisionLedgerObjectData)] = 2,
         [nameof(VisionLedgerVersionsData)] = 6,
         [nameof(VisionManifestData)] = 6,
-        [nameof(VisionOptionsData)] = 8,
+        [nameof(VisionOptionsData)] = 9,
         [nameof(VisionParameterData)] = 2,
         [nameof(VisionPreflightData)] = 18,
         [nameof(VisionRefusalData)] = 2
@@ -213,6 +213,7 @@ public sealed class VisionModelWireLayoutTests
             Assert.That(Changed(options, other => other.Denoise = true).Is(options), Is.False);
             Assert.That(Changed(options, other => other.SamplingRate = 0.5).Is(options), Is.False);
             Assert.That(Changed(options, other => other.BatchSize = 48).Is(options), Is.False);
+            Assert.That(Changed(options, other => other.Preview = true).Is(options), Is.False);
             Assert.That(options.Clone().Is(options), Is.True);
         });
     }

@@ -269,6 +269,7 @@ public static class VisionDocumentWriter
         json.WriteBoolean("denoise", options.Denoise);
         json.WriteNumber("samplingRate", options.SamplingRate);
         json.WriteNumber("batchSize", options.BatchSize);
+        json.WriteBoolean("preview", options.Preview);
         json.WriteEndObject();
     }
 

@@ -174,6 +174,8 @@ struct vision_options {
     std::optional<double> sampling_rate;
     /// batchSize: frames a chunk, and so a shard, 32..64; 0 = 64 for a run of 6,400 frames or more, 32 below. The preview's chunks are 8 frames.
     std::optional<int32_t> batch_size;
+    /// preview: whether the options are a preview's, as Vision.Preview makes them: at most 32 frames in chunks of 8, with a sampling rate of 0 (no copies). Every activity takes a preview by this flag, and holds a preview's options to that shape; a dataset's options never carry the preview's chunks of 8.
+    std::optional<bool> preview;
 
     /// Writes the wire object of this value into a writer.
     void write_json(detail::json_writer& w) const {
@@ -209,6 +211,10 @@ struct vision_options {
         if (batch_size) {
             w.key("batchSize");
             w.value((*batch_size));
+        }
+        if (preview) {
+            w.key("preview");
+            w.value((*preview));
         }
         w.end_object();
     }
@@ -294,7 +300,7 @@ struct vision_preflight {
     std::vector<int32_t> categories_unused;
     /// Every non-zero pass_index of the inventory the manifest does not list, ascending.
     std::vector<int32_t> indices_unmapped;
-    /// The options as the run would use them (Boolean)).
+    /// The options as the run would use them (VisionOptionsRules.Resolve), with the scene's resolution and samples where the options leave them to the scene and the inventory says the scene's.
     std::optional<vision_options> options;
     /// The frames, one sample each.
     std::optional<int32_t> frames;
@@ -302,7 +308,7 @@ struct vision_preflight {
     std::optional<int32_t> chunks;
     /// The chunks the sampling rate asks to be rendered twice: chunks × rate, rounded up.
     std::optional<int32_t> copies_expected;
-    /// The upper bound of the images' bytes (VisionOptionsData)).
+    /// The upper bound of the images' bytes (VisionOptionsRules.BytesUpperBound).
     std::optional<int64_t> bytes_upper_bound;
 
     /// Writes the wire object of this value into a writer.

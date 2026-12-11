@@ -119,6 +119,11 @@
           "format": "int32",
           "minimum": -2147483648,
           "maximum": 2147483647
+        },
+        "preview": {
+          "description": "preview: whether the options are a preview's, as Vision.Preview makes them: at most 32 frames in chunks of 8, with a sampling rate of 0 (no copies). Every activity takes a preview by this flag, and holds a preview's options to that shape; a dataset's options never carry the preview's chunks of 8.",
+          "x-oc-clr-name": "Preview",
+          "type": "boolean"
         }
       }
     },
@@ -235,7 +240,7 @@
           }
         },
         "options": {
-          "description": "The options as the run would use them (Boolean)).",
+          "description": "The options as the run would use them (VisionOptionsRules.Resolve), with the scene's resolution and samples where the options leave them to the scene and the inventory says the scene's.",
           "x-oc-clr-name": "Options",
           "$ref": "#/$defs/vision.options@1"
         },
@@ -264,7 +269,7 @@
           "maximum": 2147483647
         },
         "bytesUpperBound": {
-          "description": "The upper bound of the images' bytes (VisionOptionsData)).",
+          "description": "The upper bound of the images' bytes (VisionOptionsRules.BytesUpperBound).",
           "x-oc-clr-name": "BytesUpperBound",
           "type": "integer",
           "format": "int64",

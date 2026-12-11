@@ -49,7 +49,8 @@ public sealed partial class VisionOptionsData : ModelBase
                && Samples.Is(other.Samples)
                && Denoise.Is(other.Denoise)
                && SamplingRate.Is(other.SamplingRate, tolerance)
-               && BatchSize.Is(other.BatchSize);
+               && BatchSize.Is(other.BatchSize)
+               && Preview.Is(other.Preview);
     }
 
     /// <summary>Deep copy.</summary>
@@ -65,7 +66,8 @@ public sealed partial class VisionOptionsData : ModelBase
             Samples = Samples,
             Denoise = Denoise,
             SamplingRate = SamplingRate,
-            BatchSize = BatchSize
+            BatchSize = BatchSize,
+            Preview = Preview
         };
     }
 
@@ -115,6 +117,15 @@ public sealed partial class VisionOptionsData : ModelBase
     [ToString]
     [MemoryPackOrder(7)]
     public int BatchSize { get; set; }
+
+    /// <summary>
+    /// <c>preview</c>: whether the options are a preview's, as <c>Vision.Preview</c> makes them: at most 32 frames in
+    /// chunks of 8, with a sampling rate of 0 (no copies). Every activity takes a preview by this flag, and holds a
+    /// preview's options to that shape; a dataset's options never carry the preview's chunks of 8.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(8)]
+    public bool Preview { get; set; }
 
     #endregion
 }

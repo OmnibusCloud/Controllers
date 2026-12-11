@@ -82,7 +82,8 @@ not have is refused.
   "samples": 0,
   "denoise": false,
   "samplingRate": 0.05,
-  "batchSize": 0
+  "batchSize": 0,
+  "preview": false
 }
 ```
 
@@ -94,10 +95,15 @@ not have is refused.
 | `denoise` | `false` | Render sets the denoiser explicitly either way |
 | `samplingRate` | 0.05 | 0.02..1: the share of chunks rendered twice, on two machines |
 | `batchSize` | 64 from 6,400 frames, else 32 | 32..64; a chunk is a shard |
+| `preview` | `false` | set by `Vision.Preview` only: the options are a preview's |
 
 `VisionOptionsRules.Check` names each option out of range with its word (`frames`, `resolution`,
 `samples`, `sampling_rate`, `batch_size`); `Resolve` gives the options as a run uses them. A **preview**
-resolves to the first 32 frames of the range in chunks of 8 with a sampling rate of 0 (no copies).
+is told by its flag, `preview`, never by its shape: `VisionOptionsRules.Preview` (what `Vision.Preview`
+does) makes the options of a preview of a run, the first 32 frames of the range in chunks of 8 with a
+sampling rate of 0 (no copies), and sets the flag. `Check` holds a preview's options to that shape (1 to
+32 frames, `batchSize` 8, `samplingRate` 0) and a dataset's to a dataset's, which never take the
+preview's chunks of 8.
 Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles on the CPU, a
 multilayer EXR of half floats with ZIP, the object index, every stamp off, 8-bit RGB PNG.
 
@@ -154,7 +160,8 @@ and no range is warned about.
     "samples": 0,
     "denoise": false,
     "samplingRate": 0.05,
-    "batchSize": 32
+    "batchSize": 32,
+    "preview": false
   },
   "frames": 64,
   "chunks": 2,
@@ -517,7 +524,8 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
     "samples": 16,
     "denoise": false,
     "samplingRate": 0.05,
-    "batchSize": 32
+    "batchSize": 32,
+    "preview": false
   },
   "sampling": {"rate": 0.05, "state": "as_asked"},
   "alarms": []
@@ -637,7 +645,8 @@ counted as lies.
     "samples": 16,
     "denoise": false,
     "samplingRate": 0.05,
-    "batchSize": 32
+    "batchSize": 32,
+    "preview": false
   },
   "render_options": {
     "engine": "Cycles",
