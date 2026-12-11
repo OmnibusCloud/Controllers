@@ -4,17 +4,35 @@
 
   <PropertyGroup>
     <ControllerName>Vision</ControllerName>
-    <Version>0.1.0</Version>
-    <Description>Annotation extraction and COCO dataset assembly for synthetic computer-vision data rendered by the Render controller: object-index masks to bounding boxes and segmentation, dataset sharding and per-class statistics. Pure .NET — never bundles or invokes Blender.</Description>
-    <PackageTags>vision;synthetic-data;coco;annotations;dataset;domain-randomization;witengine;witcloud;controller</PackageTags>
-    <ControllerFeatures>vision-extract-annotations</ControllerFeatures>
+    <Version>1.0.0</Version>
+    <Description>Labelled synthetic image datasets (COCO: boxes, instance masks, classes) from a Blender template whose randomisation is driven by the frame number, rendered and labelled on the nodes by the Render controller (Render.FrameBatch.Annotated). Vision runs on the host only: the preflight of a template and its manifest (Vision.Preflight), the Render options a run sends (Vision.RenderOptions), the repair round and the dispute round of a sampled share of chunks rendered twice on different machines (Vision.Repairs, Vision.Disputes), the settlement of the copies, bit for bit or within the tolerance of the platforms' object index, with every annotations blob and every images archive held to what Render writes (Vision.Settle), the dataset assembled into shards, each a node-made images archive and a host-made COCO file (Vision.Assemble), and the run's documents (Vision.Samples, Vision.Report, Vision.Integrity, Vision.Provenance, Vision.Capabilities). No document names a machine.</Description>
+    <PackageTags>vision;synthetic-data;coco;annotations;dataset;domain-randomization;render;witengine;witcloud;controller</PackageTags>
+    <ControllerFeatures>vision-preflight;vision-dataset;vision-preview;vision-settle-copies;vision-tolerance;vision-coco-shards</ControllerFeatures>
     <ControllerUseCases>Labeled synthetic image datasets for detector and segmentation training</ControllerUseCases>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- The data side: the manifest, the options, the preflight, the ledger and the documents, and the
+       code that reads what Render returns. It references Render.Model, the vocabulary of what
+       Render.FrameBatch.Annotated returns; the module carries no copy of it: on a host Render's own
+       is loaded through the dependency below. -->
   <ItemGroup>
-    <ControllerDependency Include="Variables" MinimumVersion="1.0.0" />
+    <ProjectReference Include="..\OutWit.Controller.AI.Vision.Model\OutWit.Controller.AI.Vision.Model.csproj" />
   </ItemGroup>
 
+  <!-- The scripts take blobs and numbers of the Variables controller, send their chunks through
+       Grid, and call Render's activities. Render 1.24.0 is the first with Render.FrameBatch.Annotated;
+       Grid 1.4.0 is the first that tells a return collection which chunk each answer was returned
+       for, which is what lets the host count two answers as two machines. Grid is host-only, so it
+       is declared here for the manifest and not as a [WitPluginDependency] of the module. -->
+  <ItemGroup>
+    <ControllerDependency Include="Variables" MinimumVersion="1.0.0" />
+    <ControllerDependency Include="Render" MinimumVersion="1.24.0" />
+    <ControllerDependency Include="Grid" MinimumVersion="1.4.0" />
+  </ItemGroup>
+
+  <!-- The consumer side: the package's module copied to the consumer's @Controllers/vision.module/,
+       as every controller package does (a server takes the controller from it). -->
   <ItemGroup>
     <None Include="build\OutWit.Controller.AI.Vision.targets" Pack="true" PackagePath="build\" />
   </ItemGroup>

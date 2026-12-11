@@ -1,0 +1,39 @@
+Job:VisionPreview(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
+{
+    ~ The first 32 frames of the run in chunks of 8, without copies: the authoring loop. Its documents say sampling none. ~
+    VisionOptions:preview = Vision.Preview(opts);
+
+    Blob:blend = Render.BuildBlendFromRefs(scene);
+    RenderOptions:render = Vision.RenderOptions(manifest, preview);
+    Int:first = Vision.FirstFrame(preview);
+    Int:last = Vision.LastFrame(preview);
+    RenderTaskBatchCollection:tasks = Render.SplitBatched(blend, first, last, render);
+
+    Double:rate = Vision.SamplingRate(preview);
+    ProcessingOptions:checked = Grid.Replicas(2, rate);
+    VisionAnswerCollection:rendered = Grid.ForEach(task in tasks, checked)
+        => Render.FrameBatch.Annotated(task);
+
+    ~ A chunk without an answer the host takes still goes out once more, to two machines. ~
+    RenderTaskBatchCollection:repairs = Vision.Repairs(tasks, rendered, rate);
+    ProcessingOptions:twice = Grid.Replicas(2);
+    VisionAnswerCollection:repaired = Grid.ForEach(task in repairs, twice)
+        => Render.FrameBatch.Annotated(task);
+
+    RenderTaskBatchCollection:disputes = Vision.Disputes(tasks, rendered, repairs, repaired);
+    ProcessingOptions:thrice = Grid.Replicas(3);
+    VisionAnswerCollection:settled = Grid.ForEach(task in disputes, thrice)
+        => Render.FrameBatch.Annotated(task);
+
+    Blob:ledger = Vision.Settle(blend, manifest, preview, tasks, rendered, repairs, repaired, disputes, settled, rate);
+
+    BlobCollection:dataset = Vision.Assemble(ledger);
+    Blob:samples = Vision.Samples(ledger);
+    Blob:report = Vision.Report(ledger);
+    Blob:integrity = Vision.Integrity(ledger);
+    Blob:provenance = Vision.Provenance(ledger);
+
+    rendered = Vision.Forget(rendered);
+    repaired = Vision.Forget(repaired);
+    settled = Vision.Forget(settled);
+}

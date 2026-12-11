@@ -1,12 +1,158 @@
 # OutWit.Controller.AI.Vision
 
-Annotation extraction and dataset assembly for synthetic computer-vision
-training data rendered by the Render controller. Object-index masks from
-multilayer EXR frames become COCO annotations (bounding boxes, segmentation,
-classes); datasets are assembled into sharded archives with per-class
-coverage statistics.
+Labelled synthetic image datasets (COCO: boxes, instance masks, classes) from a Blender template
+whose randomisation is driven by the frame number: sample *i* is frame *i*. **Render** renders and
+labels: on a node, `Render.FrameBatch.Annotated` (Render 1.24.0 and later) renders a chunk of frames
+in Cycles, reads each frame's object index from its own multilayer EXR, and returns a PNG archive and
+an annotations blob; the EXR never leaves the node. **Vision runs on the host only**: the preflight,
+the Render options, the repair and dispute rounds, the settlement of copies, the assembly of the
+dataset into shards, and the run's documents. No document names a machine.
 
-Pure .NET: anything that needs Blender lives in the Render controller —
-Vision never bundles or invokes it.
+The data side (the manifest, the options, the preflight, the ledger, the documents and their closed
+schemas, the COCO writer, and the code that reads what Render returns) is the model package,
+[`OutWit.Controller.AI.Vision.Model`](../OutWit.Controller.AI.Vision.Model/README.md). The scripts are
+the package [`OutWit.Controller.AI.Vision.Scripts`](../OutWit.Controller.AI.Vision.Scripts/README.md).
 
-**Status: v0.1.0-dev — project skeleton. No activities are implemented yet.**
+**Status: 1.0.0, the first release, not published.**
+
+## What a host needs
+
+| Module | Version | Why |
+|---|---|---|
+| Variables | 1.0.0 | blobs, numbers, texts of the scripts |
+| Render | 1.24.0 | `Render.BuildBlendFromRefs`, `Render.SplitBatched`, `Render.ValidateBlend`, and on the nodes `Render.FrameBatch.Annotated`; its `Render.Model` is the one Vision's model reads |
+| Grid | 1.4.0 | `Grid.ForEach` and `Grid.Replicas`; 1.4.0 is the first that tells a return collection which chunk each answer was returned for |
+
+The module declares Variables and Render as plugin dependencies; Grid, host-only, is in its manifest.
+
+## The activities
+
+| Activity | In | Out | What |
+|---|---|---|---|
+| `Vision.Preflight` | the inventory (`String`, as `Render.ValidateBlend` returns it), the manifest (`Blob`), the options | `VisionPreflight` (`vision.preflight@1`) | the template rules, the manifest's and the options' ranges, each refusal with its word; the frames, chunks, copies and the bound of the images' bytes |
+| `Vision.Preview` | the options | `VisionOptions` | a preview's options: the first 32 frames in chunks of 8, with a sampling rate of 0 |
+| `Vision.RenderOptions` | the manifest, the options | `RenderOptions` | Cycles, a multilayer EXR of half floats with the object index pass, the resolution, samples, denoiser and chunk size; a refused manifest or option fails the run here, before anything is sent |
+| `Vision.FirstFrame`, `Vision.LastFrame` | the options | `Int` | the frames `Render.SplitBatched` takes |
+| `Vision.SamplingRate` | the options | `Double` | the share of chunks rendered twice, as `Grid.Replicas` takes it |
+| `Vision.Repairs` | the chunks, the main fan-out's answers, the rate | `RenderTaskBatchCollection` | the chunks that go out once more, to two machines |
+| `Vision.Disputes` | the chunks, the main fan-out's answers, the repair round's chunks and answers | `RenderTaskBatchCollection` | the chunks that go to three more machines |
+| `Vision.Settle` | the template, the manifest, the options, the three fan-outs' chunks and answers, the rate | `Blob` (the ledger) | every answer read and held, refused or taken, every chunk settled, its archive chosen |
+| `Vision.Assemble` | the ledger | `BlobCollection` | `dataset.json` first, then for every shard its images archive (by id: the node's, never repacked) and its COCO file |
+| `Vision.Samples`, `Vision.Report`, `Vision.Integrity`, `Vision.Provenance` | the ledger | `Blob` | `samples.jsonl`, `report.json`, `integrity.json`, `provenance.json` |
+| `Vision.Forget` | a `VisionAnswerCollection` | the same, emptied | the fan-outs' answers, once the documents are written |
+| `Vision.Capabilities` | nothing | `Blob` | `vision-capabilities/1` |
+
+The scripts name Vision's own return collection, `VisionAnswerCollection`, for every
+`Grid.ForEach`. Its items are Render's results (`RenderAnnotatedBatchData`); the collection is
+Vision's, so that Grid tells Vision which chunk each answer was returned for (its `OnGridAnswer`).
+The host remembers the pair for the result object, never in the collection, and nothing of it
+travels.
+
+Every documented word of a document, its schema and an example of it are in the model's README.
+
+## The scripts
+
+| Script | Job signature |
+|---|---|
+| `VisionDataset.wit` | `VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
+| `VisionPreview.wit` | `VisionPreview(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
+| `VisionPreflight.wit` | `VisionPreflight(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
+
+`VisionDataset` makes the plan once and sends it once: every chunk to one machine, a sampled share
+(`Grid.Replicas(2, rate)`) to two. The repair round (two machines) and the dispute round (three) are
+the only second sends, and send nothing in a run without faults or disagreements. `VisionPreview` is
+the same script on the options `Vision.Preview` makes: no copies, and its documents say
+`sampling: none`. `VisionPreflight` asks `Render.ValidateBlend`, on one machine, for the template's
+inventory.
+
+## What the host refuses
+
+An answer is refused, never compared, with Smt's words:
+
+| Word | When |
+|---|---|
+| `unknown_ticket` | it names no chunk the fan-out sent (its scene, its first task's index and its frames are what it names) |
+| `other_package` | the platform returned it for the task of another chunk, or told it for two |
+| `duplicate` | its blobs are another answer's (in any round) |
+| `unreadable` | a blob is not there, or its bytes are not the SHA-256 the answer names |
+| `content` | its rows are not exactly the chunk's frames, a row does not hold (masks disjoint, coverage, boxes and counts held to the masks, the digest), the package digest it claims is not its rows', a row is not of the resolution the task asked for, the archive breaks what Render writes, or its words are not Render's (a fault word, a Blender or reader version) |
+| `surplus` | the dispute round gave a chunk more than its three answers: every one of them |
+
+A refused answer fails that answer, not the run: its chunk goes out once more as a chunk without an
+answer. A node's fault (one of Render's words, with no blob) is no answer either, never a lie.
+
+## The settlement
+
+Copies are compared per chunk, since copies are per chunk.
+
+- **Agreement.** Two answers agree when their package label digests are equal, or when every frame
+  of one is within the tolerance of the other's: the same objects, at most max(4, boundary pixels /
+  1,000) differing pixels, each on an object boundary in both copies, every pixel count within ±2 and
+  every box coordinate within ±1. An answer within the tolerance is never a lie.
+- **First answers.** The main fan-out's, with the repair round's when that one answered. When every
+  two of them agree, the chunk settles: `one_copy` for a single answer; `agreed` when two of them came
+  back bound within one fan-out (Grid keeps the copies of an item on different machines within a call,
+  not across two calls); otherwise `unbound` when one of them came back unbound (the platform did not
+  tell, as a Grid before 1.4.0 does not), and `one_copy` when every one of them is bound but no two in
+  one fan-out (one from the main fan-out, one from the repair round: they may be one machine's).
+- **Repair.** A chunk without an answer, and a sampled chunk that came back with fewer than two,
+  goes out once more, to two machines. A chunk is known to be sampled when two results came back for
+  it, or when the rate asks for every chunk.
+- **Dispute.** When two first answers disagree (`digests_differ`), or a fan-out gave a chunk more
+  answers than it asked for (`surplus`), the chunk goes to three more machines, and their answers are
+  compared pairwise. If two or three of them agree with each other, those form the majority. If no
+  two agree, or the agreement is not transitive (A agrees with B and B with C, but A not with C), the
+  outcome is `no_majority`; fewer than two answers are `too_few_copies`; a majority that rests on
+  unbound answers which may be one machine's second answers is `surplus_copies`. A dispute that stands
+  leaves every frame of the chunk `disputed`, excluded, and nobody is counted as lying.
+- **The chosen answer** is, among the answers that agree with every member of the majority (with
+  every first answer when there was no dispute), the first by the ascending SHA-256 of its archive.
+  Its digest is the settled digest, and the dataset takes its archive and its rows: nothing of a
+  machine decides it.
+- **A lie** is a taken answer that does not agree with the chosen one. Lies are counted, not taken as
+  proof of malice.
+- **Frames.** A settled frame Render did not write as `ok` keeps its word; an `ok` frame with an
+  object whose `pass_index` the manifest does not map is `index_unmapped`. Both are excluded and
+  counted, never lies: honest copies fail them the same way. A shard's archive is never repacked, so
+  it still holds the image of a frame the host excluded; the shard's COCO file lists its own frames in
+  the dataset only.
+
+## When a run is alarming
+
+The report lists, as words, what a person must look at:
+
+| Alarm | When |
+|---|---|
+| `lies` | an answer was a lie |
+| `disputed` | a dispute stands |
+| `not_bound` | a run that asked for copies, whose binding is not `bound` (a Grid before 1.4.0 binds nothing) |
+| `sampling_short` | a run that asked for copies, with fewer sampled chunks known than asked for, or a sampled chunk left with one answer |
+| `structural_over_limit` | structural failures above 0.5 % of the frames |
+| `category_absent`, `category_rare` | a class of the manifest never in the dataset, or in fewer than 1 % of its frames |
+| `blender_versions` | more than one Blender version among the answers |
+| `count_mismatch` | the report does not count the frames of the range |
+
+## What is not claimed
+
+- That an unsampled chunk was rendered honestly: it carries the structural checks only (`one_copy`).
+- That the images are identical between machines: they differ by platform, and their bytes may show
+  which platform made them. No document links a shard to a machine, but the images cannot be made
+  platform-blind. A wrong image with correct labels is not caught.
+- That two machines belong to different owners: Grid keeps one chunk's copies apart, nothing more.
+- That a mask is a coverage mask: a pixel's label is the object the first Cycles sample hit, with no
+  antialiasing; edges are aliased.
+- That a lie of a pixel or two on an object boundary is caught: it is within the tolerance the
+  platforms' own builds need, and is no lie.
+- That the rig does what its author meant: the manifest and the template are the author's.
+- That labels rendered on a GPU equal those rendered on a CPU: Render forces the CPU device.
+
+## Tests
+
+The tests hold the settlement's rules on answers alone, and run the scripts through the engine with
+in-process nodes: the real Vision, Render, Grid and Variables modules on the host, and nodes whose
+`Render.FrameBatch.Annotated` is a stand-in that writes its blobs from fixture rows and PNGs, so that
+no Blender is needed. Honest nodes, three platforms whose copies agree within the tolerance and settle
+a dispute among them, a liar, refused answers, a surplus, a Grid that binds nothing, a node's fault
+and a lost answer, and a frame the manifest does not map each end green; every document is written by
+the real activities and held to its schema and to naming nothing of a machine, and every job's
+variables to what a server keeps.

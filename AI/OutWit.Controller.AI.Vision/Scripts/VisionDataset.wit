@@ -1,0 +1,39 @@
+Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
+{
+    Blob:blend = Render.BuildBlendFromRefs(scene);
+    RenderOptions:render = Vision.RenderOptions(manifest, opts);
+    Int:first = Vision.FirstFrame(opts);
+    Int:last = Vision.LastFrame(opts);
+    RenderTaskBatchCollection:tasks = Render.SplitBatched(blend, first, last, render);
+
+    ~ Every chunk is rendered and labelled once; a sampled share of them twice, on two machines. The plan is made once and sent once. ~
+    Double:rate = Vision.SamplingRate(opts);
+    ProcessingOptions:checked = Grid.Replicas(2, rate);
+    VisionAnswerCollection:rendered = Grid.ForEach(task in tasks, checked)
+        => Render.FrameBatch.Annotated(task);
+
+    ~ A chunk without an answer the host takes, and a sampled chunk that came back with fewer than two, goes out once more, to two machines. ~
+    RenderTaskBatchCollection:repairs = Vision.Repairs(tasks, rendered, rate);
+    ProcessingOptions:twice = Grid.Replicas(2);
+    VisionAnswerCollection:repaired = Grid.ForEach(task in repairs, twice)
+        => Render.FrameBatch.Annotated(task);
+
+    ~ A chunk whose copies disagree (neither equal digests nor within the tolerance) goes to three more machines. ~
+    RenderTaskBatchCollection:disputes = Vision.Disputes(tasks, rendered, repairs, repaired);
+    ProcessingOptions:thrice = Grid.Replicas(3);
+    VisionAnswerCollection:settled = Grid.ForEach(task in disputes, thrice)
+        => Render.FrameBatch.Annotated(task);
+
+    Blob:ledger = Vision.Settle(blend, manifest, opts, tasks, rendered, repairs, repaired, disputes, settled, rate);
+
+    BlobCollection:dataset = Vision.Assemble(ledger);
+    Blob:samples = Vision.Samples(ledger);
+    Blob:report = Vision.Report(ledger);
+    Blob:integrity = Vision.Integrity(ledger);
+    Blob:provenance = Vision.Provenance(ledger);
+
+    ~ The submitter of a finished job can read its variables, and the fan-outs hold their results there one machine's after another's: emptied once the documents are written. ~
+    rendered = Vision.Forget(rendered);
+    repaired = Vision.Forget(repaired);
+    settled = Vision.Forget(settled);
+}
