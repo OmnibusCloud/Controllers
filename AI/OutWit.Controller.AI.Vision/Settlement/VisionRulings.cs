@@ -10,9 +10,10 @@ namespace OutWit.Controller.AI.Vision.Settlement;
 /// <item>Two answers <b>agree</b> when <see cref="VisionRowComparison.CompareChunks"/> is not <c>differ</c>: equal
 /// label digests, or every frame within the tolerance. An answer within the tolerance is never a lie.</item>
 /// <item><b>First answers</b> are the main fan-out's, with the repair round's when that one answered. When every
-/// two of them agree, the chunk settles: <c>agreed</c> when two of them came back bound within one fan-out (two
-/// machines), <c>unbound</c> when they are copies the platform did not show to be two machines, <c>one_copy</c>
-/// for a single answer.</item>
+/// two of them agree, the chunk settles: <c>one_copy</c> for a single answer; <c>agreed</c> when two of them came
+/// back bound within one fan-out (two machines); otherwise <c>unbound</c> when one of them came back unbound (the
+/// platform did not tell), and <c>one_copy</c> when every one is bound but no two in one fan-out (Smt's rule: Grid keeps
+/// copies apart within a call, not across two).</item>
 /// <item>When two of them disagree (<c>digests_differ</c>), or a fan-out gave the chunk more answers than it asked
 /// for (<c>surplus</c>), the dispute round's answers are compared pairwise. If two or three of them agree with each
 /// other, those form the majority; if no two agree, or the agreement is not transitive (A agrees with B and B with
@@ -133,7 +134,7 @@ internal static class VisionRulings
         if (cause == null)
         {
             var copies = first.Copies;
-            chunk.Assurance = copies.Count == 1 ? VisionRunWords.ONE_COPY : first.TwoMachines ? VisionRunWords.AGREED : VisionRunWords.UNBOUND;
+            chunk.Assurance = Assurance(copies, first.TwoMachines);
             chunk.Agreement = copies.Count == 1 ? "" : Agreement(copies);
             var agreed = Choose(copies);
             Take(chunk, agreed, manifest);
@@ -189,6 +190,22 @@ internal static class VisionRulings
     private static bool TwoMachines(IReadOnlyList<VisionCopy> copies)
     {
         return copies.Count(copy => copy.Bound) >= SAMPLE_COPIES;
+    }
+
+    /// <summary>
+    /// The assurance of first answers that agree: a single answer is one copy; two bound answers of one fan-out are two
+    /// machines; otherwise copies the platform did not tell of are unbound, and bound copies of different fan-outs, which
+    /// may be one machine's, are one copy.
+    /// </summary>
+    private static string Assurance(IReadOnlyList<VisionCopy> copies, bool twoMachines)
+    {
+        if (copies.Count == 1)
+            return VisionRunWords.ONE_COPY;
+
+        if (twoMachines)
+            return VisionRunWords.AGREED;
+
+        return copies.Any(copy => !copy.Bound) ? VisionRunWords.UNBOUND : VisionRunWords.ONE_COPY;
     }
 
     /// <summary>How answers that agree agreed: <c>digest</c> when their digests are equal, <c>tolerance</c> otherwise.</summary>

@@ -77,14 +77,28 @@ public sealed class VisionRulingsTests
     public void CopiesTheBindingDoesNotShowAsTwoMachinesAreUnboundTest()
     {
         var (unbound, _) = Settle(Case([Copy(A, bound: false), Copy(A, bound: false)]));
-        var (acrossRounds, _) = Settle(Case([Copy(A), Copy(A, VisionRunWords.REPAIR)]));
+        var (oneUnbound, _) = Settle(Case([Copy(A), Copy(A, VisionRunWords.REPAIR, bound: false)]));
         var (repaired, _) = Settle(Case([Copy(A), Copy(A, VisionRunWords.REPAIR), Copy(A, VisionRunWords.REPAIR)]));
 
         Assert.Multiple(() =>
         {
-            Assert.That(unbound.Assurance, Is.EqualTo(VisionRunWords.UNBOUND), "compared, never counted as two machines");
-            Assert.That(acrossRounds.Assurance, Is.EqualTo(VisionRunWords.UNBOUND), "Grid keeps copies apart within one fan-out, not across two");
+            Assert.That(unbound.Assurance, Is.EqualTo(VisionRunWords.UNBOUND), "the platform did not tell: compared, never counted as two machines");
+            Assert.That(oneUnbound.Assurance, Is.EqualTo(VisionRunWords.UNBOUND), "an unbound copy among them");
             Assert.That(repaired.Assurance, Is.EqualTo(VisionRunWords.AGREED), "two bound answers of the repair round");
+        });
+    }
+
+    [Test]
+    public void BoundCopiesOfTwoFanOutsAreOneCopyTest()
+    {
+        var (acrossRounds, _) = Settle(Case([Copy(A), Copy(B, VisionRunWords.REPAIR)]));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(acrossRounds.Assurance, Is.EqualTo(VisionRunWords.ONE_COPY),
+                "Smt's rule: Grid keeps copies apart within one fan-out, not across two, so they may be one machine's");
+            Assert.That(acrossRounds.Agreement, Is.EqualTo(VisionRowComparison.TOLERANCE), "compared, and they agree");
+            Assert.That(acrossRounds.DisputeCause, Is.Empty);
         });
     }
 

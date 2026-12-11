@@ -90,9 +90,11 @@ Copies are compared per chunk, since copies are per chunk.
   1,000) differing pixels, each on an object boundary in both copies, every pixel count within ±2 and
   every box coordinate within ±1. An answer within the tolerance is never a lie.
 - **First answers.** The main fan-out's, with the repair round's when that one answered. When every
-  two of them agree, the chunk settles: `agreed` when two of them came back bound within one fan-out
-  (Grid keeps the copies of an item on different machines within a call), `unbound` when they are
-  copies the platform did not show to be two machines, `one_copy` for a single answer.
+  two of them agree, the chunk settles: `one_copy` for a single answer; `agreed` when two of them came
+  back bound within one fan-out (Grid keeps the copies of an item on different machines within a call,
+  not across two calls); otherwise `unbound` when one of them came back unbound (the platform did not
+  tell, as a Grid before 1.4.0 does not), and `one_copy` when every one of them is bound but no two in
+  one fan-out (one from the main fan-out, one from the repair round: they may be one machine's).
 - **Repair.** A chunk without an answer, and a sampled chunk that came back with fewer than two,
   goes out once more, to two machines. A chunk is known to be sampled when two results came back for
   it, or when the rate asks for every chunk.
