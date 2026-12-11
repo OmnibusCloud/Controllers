@@ -179,7 +179,7 @@ public sealed class ProofConfirmDrillTests
 
     #region No Answer Tests
 
-    [TestCase("Classical.em", "", ProofResultWords.UNDETERMINED, Description = "a constant only the proof uses")]
+    [TestCase("Classical.em", ProofRunWords.REFUSED, ProofResultWords.KERNEL_REJECTED, Description = "a constant only the proof uses, which no exporter leaves out")]
     [TestCase("Or", ProofRunWords.REFUSED, ProofResultWords.STATEMENT_MISMATCH, Description = "a constant the statement uses")]
     public void AnExportThatLacksAConstantItUsesIsNeverConfirmedTest(string constant, string expected, string outcome)
     {
