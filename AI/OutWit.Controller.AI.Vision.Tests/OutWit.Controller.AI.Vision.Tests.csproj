@@ -28,4 +28,11 @@
     <ExcludedControllerModule Include="renderdcc.module" />
   </ItemGroup>
 
+  <!-- The program of the consumer of the packages, which the build server builds against the packages it packed: not
+       a part of the tests. -->
+  <ItemGroup>
+    <Compile Remove="Consumer\**" />
+    <None Include="Consumer\**" />
+  </ItemGroup>
+
 </Project>

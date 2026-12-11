@@ -1,6 +1,7 @@
 using OutWit.Controller.AI.Vision.Model;
 using OutWit.Controller.AI.Vision.Model.Annotations;
 using OutWit.Controller.AI.Vision.Settlement;
+using OutWit.Controller.AI.Vision.Tests.Mock;
 using static OutWit.Controller.AI.Vision.Tests.Settlement.VisionSettleCases;
 
 namespace OutWit.Controller.AI.Vision.Tests.Settlement;

@@ -160,3 +160,104 @@ jobs:
               print("::error::the Model package: %s" % problem)
           sys.exit(1 if problems else 0)
           PY
+
+      # The packages as a consumer takes them. Render.Model (the model's dependency, unpublished as it is), the model
+      # and the controller are packed from the Release build above into one local feed, and the scripts package is
+      # packed into it. A project that references the controller and the scripts, as a server does, restores them from
+      # the feed (the rest from nuget.org) into an empty folder of packages. Its build output must hold the three
+      # scripts in @Scripts and exactly one module in @Controllers, vision.module, byte for byte the module the build
+      # staged, with no copy of Render in it. Then the project's program (Consumer/Program.cs of the tests) loads that
+      # module with the engine's own plugin loader, beside the Variables, Grid and Render modules the build staged, as a
+      # server does, compiles the three scripts and runs Vision.Capabilities: the controller is the one the consumer's
+      # module holds, and every assembly of Vision and Render is loaded once.
+      - name: The packages, and a consumer that loads them
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          feed="$RUNNER_TEMP/vision-feed"
+          consumer="$RUNNER_TEMP/vision-consumer"
+          modules="$RUNNER_TEMP/vision-consumer-modules"
+          mkdir -p "$feed" "$consumer"
+          dotnet pack Render/OutWit.Controller.Render.Model/OutWit.Controller.Render.Model.csproj -c Release --no-build -o "$feed"
+          dotnet pack AI/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj -c Release --no-build -o "$feed"
+          dotnet pack AI/OutWit.Controller.AI.Vision/OutWit.Controller.AI.Vision.csproj -c Release --no-build -o "$feed"
+          dotnet pack AI/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$feed"
+          cat > "$consumer/nuget.config" << EOF
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$feed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local">
+                <package pattern="OutWit.Controller.AI.Vision" />
+                <package pattern="OutWit.Controller.AI.Vision.*" />
+                <package pattern="OutWit.Controller.Render.Model" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          cat > "$consumer/VisionConsumer.csproj" << EOF
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net10.0</TargetFramework>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <Nullable>enable</Nullable>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="OutWit.Controller.AI.Vision" Version="[1.0.0]" />
+              <PackageReference Include="OutWit.Controller.AI.Vision.Scripts" Version="[1.0.0]" />
+              <PackageReference Include="OutWit.Engine.Sdk" Version="1.1.6" />
+              <PackageReference Include="OutWit.Engine.Data" Version="1.1.5" />
+              <PackageReference Include="OutWit.Engine.Interfaces" Version="1.1.6" />
+            </ItemGroup>
+          </Project>
+          EOF
+          cp AI/OutWit.Controller.AI.Vision.Tests/Consumer/Program.cs "$consumer/Program.cs"
+          export NUGET_PACKAGES="$RUNNER_TEMP/vision-consumer-packages"
+          dotnet restore "$consumer/VisionConsumer.csproj"
+          dotnet build "$consumer/VisionConsumer.csproj" -c Release --no-restore
+          out="$consumer/bin/Release/net10.0"
+          diff -r AI/OutWit.Controller.AI.Vision/Scripts "$out/@Scripts"
+          [ "$(ls "$out/@Controllers")" = "vision.module" ] || { echo "::error::the consumer's @Controllers holds $(ls "$out/@Controllers" | tr '\n' ' '), not vision.module alone"; exit 1; }
+          diff -r "@Controllers/Release/vision.module" "$out/@Controllers/vision.module"
+          if ls "$out/@Controllers/vision.module" | grep -q "Render"; then echo "::error::the module carries a copy of Render"; exit 1; fi
+          if ls "$out" | grep -q "^OutWit.Controller.AI.Vision.dll$"; then echo "::error::the controller lies beside the consumer's program"; exit 1; fi
+          ls -l "$out/@Controllers/vision.module"
+          mkdir -p "$modules"
+          cp -r "$out/@Controllers/vision.module" "$modules/"
+          for module in variables grid render; do cp -r "@Controllers/Release/$module.module" "$modules/"; done
+          dotnet "$out/VisionConsumer.dll" "$modules" "$out/@Scripts" "$RUNNER_TEMP/vision-consumer-blobs" | tee "$RUNNER_TEMP/vision-consumer.log"
+          python3 -I - "$RUNNER_TEMP/vision-consumer.log" "$modules" <<'PY'
+          import json, os, sys
+          lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+          modules = os.path.realpath(sys.argv[2])
+          problems = []
+          compiled = sorted(line.split(": ", 1)[1] for line in lines if line.startswith("compiled: "))
+          if compiled != ["VisionDataset.wit", "VisionPreflight.wit", "VisionPreview.wit"]:
+              problems.append("compiled %s" % compiled)
+          capabilities = [line for line in lines if line.startswith("capabilities: ")]
+          if len(capabilities) != 1 or not capabilities[0].startswith("capabilities: Completed {"):
+              problems.append("Vision.Capabilities: %s" % capabilities)
+          elif json.loads(capabilities[0][len("capabilities: Completed "):])["controller_version"] != "1.0.0":
+              problems.append("the capabilities are not the controller's 1.0.0")
+          assemblies = {line.split(" ")[1]: line.split(" ")[2:] for line in lines if line.startswith("assembly: ")}
+          for name, (count, *paths) in assemblies.items():
+              if count != "1":
+                  problems.append("%s is loaded %s times" % (name, count))
+          vision = assemblies.get("OutWit.Controller.AI.Vision", ["0"])
+          if vision[0] != "1" or not os.path.realpath(vision[1]).startswith(os.path.join(modules, "vision.module")):
+              problems.append("the controller is not the consumer's module's: %s" % vision)
+          render = assemblies.get("OutWit.Controller.Render", ["0"])
+          if render[0] != "1" or not os.path.realpath(render[1]).startswith(os.path.join(modules, "render.module")):
+              problems.append("Render is not Render's module's: %s" % render)
+          for problem in problems:
+              print("::error::the consumer: %s" % problem)
+          sys.exit(1 if problems else 0)
+          PY
