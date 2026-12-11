@@ -9,6 +9,9 @@
     <PackageTags>vision;synthetic-data;coco;annotations;dataset;domain-randomization;render;witengine;witcloud;controller</PackageTags>
     <ControllerFeatures>vision-preflight;vision-dataset;vision-preview;vision-settle-copies;vision-tolerance;vision-coco-shards</ControllerFeatures>
     <ControllerUseCases>Labeled synthetic image datasets for detector and segmentation training</ControllerUseCases>
+    <!-- Vision runs on the host only and needs Render 1.24.0 or later there: no node needs it, and a node
+         that declined Render cannot load it. A cloud installs it only on the machines it is accepted for. -->
+    <ControllerInstallByDefault>false</ControllerInstallByDefault>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
