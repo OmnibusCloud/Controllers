@@ -909,6 +909,13 @@ accepted, never verified, with the alarm `accepted_confirmation_refused`. What p
 an export of another valid proof of the same statement that no other item has, the liar's own. That is found only where
 a sample takes the row, so at rate 0 never.
 
+**What no machine can decide.** A machine that rejects an item the honest machines cannot decide, because their
+programs run out of time on it, is believed at any rate: their timeouts are no answer, so its rejection stands on its
+one copy (`settled_by: one_copy`, `partial`), with no lie and no alarm, where the row would say `undetermined` with
+`timeout`. It can write an error into the row or none. An honest rejection without an error exists too: the solution's
+theorem not in the environment, with no error from Lean (`ProofCheckClassifier`), so the controller cannot refuse the
+one row without the other. Neither is an acceptance.
+
 An accepted item is confirmed on the export its settled answer gave, against the export of its challenge that two
 of three machines made alike. Every acceptance is confirmed in the run's one fan-out of confirmations, also one that
 a re-check found and three more machines settled: the package of the dispute round checks the item, and carries no
