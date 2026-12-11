@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:omnibuscloud:documents:vision",
+  "title": "OmnibusCloud job document vocabulary: vision",
+  "description": "Published document types of one controller component. Each $defs entry keyed by a type id (<component>.<name>@<major>) is the value shape carried by a job request parameter of kind \"document\" and by the value document of a job variable; each entry keyed by a plain name is an enum referenced by those shapes. Wire convention: camelCase properties, enum member names as strings, null properties omitted.",
+  "x-oc-vocabulary": {
+    "schemaVersion": 1,
+    "component": "vision",
+    "types": [
+      "vision.inventoryEntry@1",
+      "vision.options@1",
+      "vision.preflight@1",
+      "vision.refusal@1"
+    ],
+    "source": {
+      "assembly": "OutWit.Controller.AI.Vision.Model",
+      "version": "1.0.0"
+    },
+    "generator": "OutWit.Cloud.Documents.Generator 1.0.0"
+  },
+  "$defs": {
+    "vision.inventoryEntry@1": {
+      "type": "object",
+      "title": "VisionInventoryEntry",
+      "description": "One pass_index of a template's inventory, as a preflight counts it: how many objects carry it, and how many of those are hidden from renders. Objects are counted, never named. Published into the platform's job document vocabulary as vision.inventoryEntry@1, as a part of the preflight's document.",
+      "x-oc-type-id": "vision.inventoryEntry@1",
+      "x-oc-binding-name": "VisionInventoryEntry",
+      "x-oc-clr": "OutWit.Controller.AI.Vision.Model.VisionInventoryEntryData, OutWit.Controller.AI.Vision.Model",
+      "properties": {
+        "passIndex": {
+          "description": "The pass_index, not 0.",
+          "x-oc-clr-name": "PassIndex",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "objects": {
+          "description": "The objects that carry it.",
+          "x-oc-clr-name": "Objects",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "hidden": {
+          "description": "Of those, the ones hidden from renders.",
+          "x-oc-clr-name": "Hidden",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "vision.options@1": {
+      "type": "object",
+      "title": "VisionOptions",
+      "description": "The options of a run. A number that is 0 means \"not set\": the scene's resolution and samples, the batch size by the number of frames (VisionOptionsRules holds the defaults and the ranges). The frame range has no default. The one exception is SamplingRate: a new instance holds the default rate there. Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles on the CPU, a multilayer EXR of half floats with ZIP, the object index, every stamp off, the PNG 8-bit RGB. Published into the platform's job document vocabulary as vision.options@1: an application that is not .NET sends the options of a run as a document of this type, each member by its name in camel case, a member left out at its default. A member the options do not have is refused there, never passed over: passed over, it would leave its option at the default without a word.",
+      "x-oc-type-id": "vision.options@1",
+      "x-oc-binding-name": "VisionOptions",
+      "x-oc-clr": "OutWit.Controller.AI.Vision.Model.VisionOptionsData, OutWit.Controller.AI.Vision.Model",
+      "properties": {
+        "firstFrame": {
+          "description": "firstFrame: the first sample, 1 or more. Sample i is frame i.",
+          "x-oc-clr-name": "FirstFrame",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "lastFrame": {
+          "description": "lastFrame: the last sample; at most 200,000 frames a run.",
+          "x-oc-clr-name": "LastFrame",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "resolutionX": {
+          "description": "resolutionX: the width; 0 = the scene's. Set with ResolutionY, their product at most 1,048,576.",
+          "x-oc-clr-name": "ResolutionX",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "resolutionY": {
+          "description": "resolutionY: the height; 0 = the scene's.",
+          "x-oc-clr-name": "ResolutionY",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "samples": {
+          "description": "samples: Cycles' samples, 1..4,096; 0 = the scene's.",
+          "x-oc-clr-name": "Samples",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "denoise": {
+          "description": "denoise: whether Cycles denoises; Render sets the denoiser explicitly either way. The labels do not depend on it.",
+          "x-oc-clr-name": "Denoise",
+          "type": "boolean"
+        },
+        "samplingRate": {
+          "description": "samplingRate: the share of chunks rendered twice, on two machines, 0.02..1. A new instance holds the default; the preview renders no copies whatever this says.",
+          "x-oc-clr-name": "SamplingRate",
+          "type": "number",
+          "format": "double"
+        },
+        "batchSize": {
+          "description": "batchSize: frames a chunk, and so a shard, 32..64; 0 = 64 for a run of 6,400 frames or more, 32 below. The preview's chunks are 8 frames.",
+          "x-oc-clr-name": "BatchSize",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "vision.preflight@1": {
+      "type": "object",
+      "title": "VisionPreflight",
+      "description": "What a template, its manifest and a run's options come to before anything renders (Vision.Preflight): the template as its inventory shows it (the engine, the rendered view layers, the objects counted by pass_index and never named, the drivers that are not simple expressions), the manifest against it (its counts, the entries no object uses, the indices it does not map), the options as resolved, the frames, chunks and shards, the copies the sampling asks for, and the upper bound of the images' bytes (a bound, never an estimate: no render time is predicted). Every refusal and warning is a word with a fixed sentence. Published into the platform's job document vocabulary as vision.preflight@1: an application that is not .NET reads a preflight as a document of this type.",
+      "x-oc-type-id": "vision.preflight@1",
+      "x-oc-binding-name": "VisionPreflight",
+      "x-oc-clr": "OutWit.Controller.AI.Vision.Model.VisionPreflightData, OutWit.Controller.AI.Vision.Model",
+      "properties": {
+        "runnable": {
+          "description": "Whether the run can start: no refusal.",
+          "x-oc-clr-name": "Runnable",
+          "type": "boolean"
+        },
+        "refusals": {
+          "description": "Why it cannot, each a word of REFUSALS, in that list's order.",
+          "x-oc-clr-name": "Refusals",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vision.refusal@1"
+          }
+        },
+        "warnings": {
+          "description": "What the author should know, each a word of WARNINGS.",
+          "x-oc-clr-name": "Warnings",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vision.refusal@1"
+          }
+        },
+        "engine": {
+          "description": "The scene's engine as Blender names it (CYCLES); empty when the inventory does not say.",
+          "x-oc-clr-name": "Engine",
+          "type": "string"
+        },
+        "viewLayers": {
+          "description": "The view layers the scene renders, by name.",
+          "x-oc-clr-name": "ViewLayers",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inventory": {
+          "description": "The objects with a non-zero pass_index, counted by it, ascending.",
+          "x-oc-clr-name": "Inventory",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vision.inventoryEntry@1"
+          }
+        },
+        "scriptedDrivers": {
+          "description": "The data paths of the drivers that are not simple expressions.",
+          "x-oc-clr-name": "ScriptedDrivers",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "manifestWord": {
+          "description": "The manifest reader's word when the manifest is refused (VisionManifestWords); empty when it is taken.",
+          "x-oc-clr-name": "ManifestWord",
+          "type": "string"
+        },
+        "categories": {
+          "description": "The manifest's categories.",
+          "x-oc-clr-name": "Categories",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "instances": {
+          "description": "The manifest's instances.",
+          "x-oc-clr-name": "Instances",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "instancesUnused": {
+          "description": "The pass_index of every instance of the manifest no object carries, ascending.",
+          "x-oc-clr-name": "InstancesUnused",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "categoriesUnused": {
+          "description": "The id of every category no instance names, ascending.",
+          "x-oc-clr-name": "CategoriesUnused",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "indicesUnmapped": {
+          "description": "Every non-zero pass_index of the inventory the manifest does not list, ascending.",
+          "x-oc-clr-name": "IndicesUnmapped",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        },
+        "options": {
+          "description": "The options as the run would use them (Boolean)).",
+          "x-oc-clr-name": "Options",
+          "$ref": "#/$defs/vision.options@1"
+        },
+        "frames": {
+          "description": "The frames, one sample each.",
+          "x-oc-clr-name": "Frames",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "chunks": {
+          "description": "The chunks the frames are cut into; a chunk is a shard.",
+          "x-oc-clr-name": "Chunks",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "copiesExpected": {
+          "description": "The chunks the sampling rate asks to be rendered twice: chunks × rate, rounded up.",
+          "x-oc-clr-name": "CopiesExpected",
+          "type": "integer",
+          "format": "int32",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "bytesUpperBound": {
+          "description": "The upper bound of the images' bytes (VisionOptionsData)).",
+          "x-oc-clr-name": "BytesUpperBound",
+          "type": "integer",
+          "format": "int64",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        }
+      }
+    },
+    "vision.refusal@1": {
+      "type": "object",
+      "title": "VisionRefusal",
+      "description": "One reason a preflight refuses a run, or warns about it: a word and a fixed sentence that says what, by numbers and the option's name, never by an object's name, a path or a machine. Published into the platform's job document vocabulary as vision.refusal@1, as a part of the preflight's document.",
+      "x-oc-type-id": "vision.refusal@1",
+      "x-oc-binding-name": "VisionRefusal",
+      "x-oc-clr": "OutWit.Controller.AI.Vision.Model.VisionRefusalData, OutWit.Controller.AI.Vision.Model",
+      "properties": {
+        "code": {
+          "description": "The word: one of REFUSALS or WARNINGS.",
+          "x-oc-clr-name": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "description": "What, in a fixed sentence.",
+          "x-oc-clr-name": "Detail",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

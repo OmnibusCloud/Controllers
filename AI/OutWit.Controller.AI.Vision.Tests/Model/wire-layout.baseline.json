@@ -1,0 +1,145 @@
+{
+  "comment": "The wire layout of OutWit.Controller.AI.Vision.Model: the Model package version and, for every MemoryPack type, its members in wire order with name, type and the value a new instance holds. Once a version of the package is published, its layouts change only behind a version fence (a new controller and Model version, whose payloads no reader of the old layout is ever handed): MemoryPack throws on a payload of more members than its reader knows, so appending a member is no compatible change on its own, and a member a sender may not have arrives as its type's default (null for a text or a list), never as its initializer. A member that is added, or changes its name, its type, its place or its default, is a wire change for a deployed fleet and for every application built against the package. Update this file in the same commit as the type (VisionModelWireLayoutTests prints the current layout when it differs).",
+  "modelVersion": "1.0.0",
+  "types": {
+    "VisionCategoryData": [
+      "0: Id: Int32 = 0",
+      "1: Name: String = \"\"",
+      "2: Supercategory: String = \"\""
+    ],
+    "VisionCountData": [
+      "0: Name: String = \"\"",
+      "1: Count: Int64 = 0"
+    ],
+    "VisionInstanceData": [
+      "0: PassIndex: Int32 = 0",
+      "1: CategoryId: Int32 = 0"
+    ],
+    "VisionInventoryEntryData": [
+      "0: PassIndex: Int32 = 0",
+      "1: Objects: Int32 = 0",
+      "2: Hidden: Int32 = 0"
+    ],
+    "VisionLedgerAnswerData": [
+      "0: Round: String = \"\"",
+      "1: Bound: Boolean = false",
+      "2: Refusal: String = \"\"",
+      "3: Fault: String = \"\"",
+      "4: LabelDigest: String = \"\"",
+      "5: ImagesSha256: String = \"\"",
+      "6: BlenderVersion: String = \"\"",
+      "7: ReaderVersion: String = \"\"",
+      "8: Lie: Boolean = false"
+    ],
+    "VisionLedgerChunkData": [
+      "0: Index: Int32 = 0",
+      "1: FirstFrame: Int32 = 0",
+      "2: LastFrame: Int32 = 0",
+      "3: Answers: List<VisionLedgerAnswerData> = []",
+      "4: Assurance: String = \"\"",
+      "5: Agreement: String = \"\"",
+      "6: DisputeCause: String = \"\"",
+      "7: DisputeOutcome: String = \"\"",
+      "8: FramesThatDiffer: List<Int32> = []",
+      "9: RepairReason: String = \"\"",
+      "10: LabelDigest: String = \"\"",
+      "11: ImagesBlobId: Guid = Guid.Empty",
+      "12: ImagesSha256: String = \"\"",
+      "13: ImagesBytes: Int64 = 0",
+      "14: AnnotationsBlobId: Guid = Guid.Empty",
+      "15: AnnotationsSha256: String = \"\"",
+      "16: Frames: List<VisionLedgerFrameData> = []"
+    ],
+    "VisionLedgerData": [
+      "0: Manifest: VisionManifestData = new VisionManifestData",
+      "1: Options: VisionOptionsData = new VisionOptionsData",
+      "2: RenderOptions: RenderOptionsData = new RenderOptionsData",
+      "3: Width: Int32 = 0",
+      "4: Height: Int32 = 0",
+      "5: Sampling: String = \"\"",
+      "6: Binding: String = \"\"",
+      "7: ResultsBound: Int32 = 0",
+      "8: ResultsUnbound: Int32 = 0",
+      "9: Rejected: List<VisionCountData> = []",
+      "10: NodeFaults: List<VisionCountData> = []",
+      "11: Chunks: List<VisionLedgerChunkData> = []",
+      "12: FanOuts: List<VisionLedgerFanOutData> = []",
+      "13: Versions: VisionLedgerVersionsData = new VisionLedgerVersionsData",
+      "14: TemplateSha256: String = \"\"",
+      "15: ManifestSha256: String = \"\""
+    ],
+    "VisionLedgerFanOutData": [
+      "0: Round: String = \"\"",
+      "1: Chunks: Int32 = 0",
+      "2: Copies: Int32 = 0",
+      "3: Selected: Int32 = 0",
+      "4: Complete: Int32 = 0",
+      "5: Unanswered: Int32 = 0"
+    ],
+    "VisionLedgerFrameData": [
+      "0: Frame: Int32 = 0",
+      "1: Status: String = \"\"",
+      "2: Structural: String = \"\"",
+      "3: LabelDigest: String = \"\"",
+      "4: Objects: List<VisionLedgerObjectData> = []"
+    ],
+    "VisionLedgerObjectData": [
+      "0: PassIndex: Int32 = 0",
+      "1: Pixels: Int64 = 0"
+    ],
+    "VisionLedgerVersionsData": [
+      "0: Vision: String = \"\"",
+      "1: VisionModel: String = \"\"",
+      "2: Render: String = \"\"",
+      "3: RenderModel: String = \"\"",
+      "4: Grid: String = \"\"",
+      "5: BlenderAssetRelease: String = \"\""
+    ],
+    "VisionManifestData": [
+      "0: Name: String = \"\"",
+      "1: Categories: List<VisionCategoryData> = []",
+      "2: Instances: List<VisionInstanceData> = []",
+      "3: Parameters: List<VisionParameterData> = []",
+      "4: Licence: String = \"\"",
+      "5: Description: String = \"\""
+    ],
+    "VisionOptionsData": [
+      "0: FirstFrame: Int32 = 0",
+      "1: LastFrame: Int32 = 0",
+      "2: ResolutionX: Int32 = 0",
+      "3: ResolutionY: Int32 = 0",
+      "4: Samples: Int32 = 0",
+      "5: Denoise: Boolean = false",
+      "6: SamplingRate: Double = 0.05",
+      "7: BatchSize: Int32 = 0"
+    ],
+    "VisionParameterData": [
+      "0: Name: String = \"\"",
+      "1: Range: String = \"\""
+    ],
+    "VisionPreflightData": [
+      "0: Runnable: Boolean = false",
+      "1: Refusals: List<VisionRefusalData> = []",
+      "2: Warnings: List<VisionRefusalData> = []",
+      "3: Engine: String = \"\"",
+      "4: ViewLayers: List<String> = []",
+      "5: Inventory: List<VisionInventoryEntryData> = []",
+      "6: ScriptedDrivers: List<String> = []",
+      "7: ManifestWord: String = \"\"",
+      "8: Categories: Int32 = 0",
+      "9: Instances: Int32 = 0",
+      "10: InstancesUnused: List<Int32> = []",
+      "11: CategoriesUnused: List<Int32> = []",
+      "12: IndicesUnmapped: List<Int32> = []",
+      "13: Options: VisionOptionsData = new VisionOptionsData",
+      "14: Frames: Int32 = 0",
+      "15: Chunks: Int32 = 0",
+      "16: CopiesExpected: Int32 = 0",
+      "17: BytesUpperBound: Int64 = 0"
+    ],
+    "VisionRefusalData": [
+      "0: Code: String = \"\"",
+      "1: Detail: String = \"\""
+    ]
+  }
+}

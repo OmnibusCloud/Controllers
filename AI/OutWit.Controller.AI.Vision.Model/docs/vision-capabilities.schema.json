@@ -1,0 +1,597 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-capabilities.schema.json",
+  "title": "Vision capabilities",
+  "description": "What the Vision controller can do, without a run (vision-capabilities/1): its version, the engines and the EXR reader, the ceilings and the defaults of a run, the tolerance rule, every closed list of words, the schemas of its documents.",
+  "type": "object",
+  "required": [
+    "schema",
+    "controller_version",
+    "engines",
+    "reader",
+    "ceilings",
+    "defaults",
+    "tolerance",
+    "words",
+    "schemas"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vision-capabilities/1"
+    },
+    "controller_version": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "engines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "cycles"
+        ]
+      }
+    },
+    "reader": {
+      "type": "string",
+      "const": "TinyEXR.NET 1.3.0"
+    },
+    "ceilings": {
+      "type": "object",
+      "required": [
+        "frames",
+        "pixels",
+        "samples",
+        "batch_size",
+        "sampling_rate",
+        "categories",
+        "pass_index",
+        "objects_per_frame",
+        "row_bytes",
+        "annotations_bytes",
+        "archive_bytes",
+        "manifest_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "frames": {
+          "type": "integer",
+          "const": 200000
+        },
+        "pixels": {
+          "type": "integer",
+          "const": 1048576
+        },
+        "samples": {
+          "type": "integer",
+          "const": 4096
+        },
+        "batch_size": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "type": "integer",
+              "const": 32
+            },
+            "max": {
+              "type": "integer",
+              "const": 64
+            }
+          }
+        },
+        "sampling_rate": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "type": "number",
+              "const": 0.02
+            },
+            "max": {
+              "type": "number",
+              "const": 1
+            }
+          }
+        },
+        "categories": {
+          "type": "integer",
+          "const": 1000
+        },
+        "pass_index": {
+          "type": "integer",
+          "const": 32767
+        },
+        "objects_per_frame": {
+          "type": "integer",
+          "const": 4096
+        },
+        "row_bytes": {
+          "type": "integer",
+          "const": 1048576
+        },
+        "annotations_bytes": {
+          "type": "integer",
+          "const": 67108864
+        },
+        "archive_bytes": {
+          "type": "integer",
+          "const": 268435456
+        },
+        "manifest_bytes": {
+          "type": "integer",
+          "const": 1048576
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "required": [
+        "samplingRate",
+        "batchSize",
+        "batchSizeLarge",
+        "largeFromFrames",
+        "previewFrames",
+        "previewBatchSize"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "samplingRate": {
+          "type": "number",
+          "const": 0.05
+        },
+        "batchSize": {
+          "type": "integer",
+          "const": 32
+        },
+        "batchSizeLarge": {
+          "type": "integer",
+          "const": 64
+        },
+        "largeFromFrames": {
+          "type": "integer",
+          "const": 6400
+        },
+        "previewFrames": {
+          "type": "integer",
+          "const": 32
+        },
+        "previewBatchSize": {
+          "type": "integer",
+          "const": 8
+        }
+      }
+    },
+    "tolerance": {
+      "type": "object",
+      "required": [
+        "min_pixels",
+        "boundary_pixels_per_pixel",
+        "max_count_delta",
+        "max_box_delta"
+      ],
+      "additionalProperties": false,
+      "description": "The rule for copies whose digests differ: at most max(min_pixels, boundary pixels / boundary_pixels_per_pixel) differing pixels, each on a boundary in both copies, the same objects, counts within max_count_delta and boxes within max_box_delta.",
+      "properties": {
+        "min_pixels": {
+          "type": "integer",
+          "const": 4
+        },
+        "boundary_pixels_per_pixel": {
+          "type": "integer",
+          "const": 1000
+        },
+        "max_count_delta": {
+          "type": "integer",
+          "const": 2
+        },
+        "max_box_delta": {
+          "type": "integer",
+          "const": 1
+        }
+      }
+    },
+    "words": {
+      "type": "object",
+      "required": [
+        "statuses",
+        "structural",
+        "assurances",
+        "samplings",
+        "bindings",
+        "dispute_causes",
+        "dispute_outcomes",
+        "rejected",
+        "repair_reasons",
+        "rounds",
+        "alarms",
+        "preflight_refusals",
+        "preflight_warnings",
+        "manifest",
+        "annotations_blob",
+        "annotations_row",
+        "archive",
+        "comparison",
+        "row_statuses",
+        "node_faults"
+      ],
+      "additionalProperties": false,
+      "description": "Every closed list of words of the documents and the checks, each word once.",
+      "properties": {
+        "statuses": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "structural",
+              "disputed",
+              "no_result"
+            ]
+          }
+        },
+        "structural": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "size_mismatch",
+              "index_not_integral",
+              "index_out_of_range",
+              "index_unmapped",
+              "image_invalid",
+              "labels_too_large"
+            ]
+          }
+        },
+        "assurances": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "agreed",
+              "resolved",
+              "one_copy",
+              "unbound"
+            ]
+          }
+        },
+        "samplings": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "none",
+              "as_asked",
+              "short"
+            ]
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "bound",
+              "unbound",
+              "mixed",
+              "none"
+            ]
+          }
+        },
+        "dispute_causes": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "digests_differ",
+              "surplus"
+            ]
+          }
+        },
+        "dispute_outcomes": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "no_majority",
+              "too_few_copies",
+              "surplus_copies"
+            ]
+          }
+        },
+        "rejected": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "unknown_ticket",
+              "duplicate",
+              "unreadable",
+              "content",
+              "surplus",
+              "other_package"
+            ]
+          }
+        },
+        "repair_reasons": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "no_answer",
+              "node_fault",
+              "refused",
+              "copies_short"
+            ]
+          }
+        },
+        "rounds": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "main",
+              "repair",
+              "dispute"
+            ]
+          }
+        },
+        "alarms": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "lies",
+              "disputed",
+              "not_bound",
+              "sampling_short",
+              "structural_over_limit",
+              "category_absent",
+              "category_rare",
+              "blender_versions",
+              "count_mismatch"
+            ]
+          }
+        },
+        "preflight_refusals": {
+          "type": "array",
+          "minItems": 11,
+          "maxItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "engine_not_cycles",
+              "view_layers",
+              "scripted_driver",
+              "manifest_invalid",
+              "index_unmapped",
+              "category_unused",
+              "frames",
+              "resolution",
+              "samples",
+              "sampling_rate",
+              "batch_size"
+            ]
+          }
+        },
+        "preflight_warnings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "index_shared"
+            ]
+          }
+        },
+        "manifest": {
+          "type": "array",
+          "minItems": 14,
+          "maxItems": 14,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "too_large",
+              "not_json",
+              "keys",
+              "schema",
+              "name",
+              "categories",
+              "category_id",
+              "category_name",
+              "instances",
+              "pass_index",
+              "category_unknown",
+              "parameters",
+              "licence",
+              "description"
+            ]
+          }
+        },
+        "annotations_blob": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "blob_too_large",
+              "line_feed",
+              "frames",
+              "package_digest"
+            ]
+          }
+        },
+        "annotations_row": {
+          "type": "array",
+          "minItems": 15,
+          "maxItems": 15,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "row_too_large",
+              "not_json",
+              "keys",
+              "schema",
+              "number",
+              "status",
+              "index",
+              "objects",
+              "image",
+              "status_fields",
+              "rle",
+              "pixels",
+              "box",
+              "coverage",
+              "digest"
+            ]
+          }
+        },
+        "archive": {
+          "type": "array",
+          "minItems": 14,
+          "maxItems": 14,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "archive_too_large",
+              "not_a_zip",
+              "central_entry",
+              "local_entry",
+              "layout",
+              "entry_name",
+              "entries",
+              "entry_crc",
+              "image_digest",
+              "png_signature",
+              "png_structure",
+              "png_chunk",
+              "png_format",
+              "png_size"
+            ]
+          }
+        },
+        "comparison": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "digest",
+              "tolerance",
+              "differ"
+            ]
+          }
+        },
+        "row_statuses": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "size_mismatch",
+              "index_not_integral",
+              "index_out_of_range",
+              "image_invalid",
+              "labels_too_large"
+            ]
+          }
+        },
+        "node_faults": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "download_failed",
+              "blender_failed",
+              "index_missing",
+              "exr_unreadable",
+              "archive_too_large",
+              "annotations_too_large",
+              "upload_failed"
+            ]
+          }
+        }
+      }
+    },
+    "schemas": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "vision-dataset/1",
+          "vision-samples/1",
+          "vision-report/1",
+          "vision-integrity/1",
+          "vision-provenance/1",
+          "vision-capabilities/1"
+        ]
+      }
+    }
+  }
+}

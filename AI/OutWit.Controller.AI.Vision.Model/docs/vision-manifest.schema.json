@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-manifest.schema.json",
+  "title": "Vision manifest",
+  "description": "The manifest a template ships with (vision-manifest/1): the dataset's name, its classes, the pass_index of every instance that may appear with its class, and text the dataset carries to COCO's info and licenses and to the report, never interpreted. The reader is VisionManifestReader; its words name the first rule a manifest breaks. Texts are bounded in characters here and in UTF-8 bytes by the reader (4 KB for the licence, the description and the parameters together).",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "categories",
+    "instances"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vision-manifest/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "The dataset's name."
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "description": "The classes; ids and names unique.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "supercategory": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "instances": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32767,
+      "description": "Every pass_index that may appear, unique, with one of the categories.",
+      "items": {
+        "type": "object",
+        "required": [
+          "pass_index",
+          "category_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "pass_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32767
+          },
+          "category_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        }
+      }
+    },
+    "parameters": {
+      "type": "array",
+      "description": "What the rig randomises, as the author says it.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "range"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "range": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    "licence": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4096
+    }
+  }
+}
