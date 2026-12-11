@@ -12,7 +12,8 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 /// <para>
 /// A machine that could not take the input gave no answer. When that had to do with the two blobs alone, the next
 /// three are given other blobs of the same two exports, where there are others, so that one machine's broken blob
-/// spoils no one else's confirmation.
+/// spoils no one else's confirmation. A machine whose pre-check refused the item's export did answer: no honest
+/// checker returns such an export, so it refused it (<see cref="ProofIntakeKindConfirm.AnswerOf"/>).
 /// </para>
 /// </summary>
 internal sealed class ProofConfirmRuling
@@ -26,6 +27,7 @@ internal sealed class ProofConfirmRuling
         var answers = Answered(first);
         var rounds = again.Select(Answered).ToList();
         Answers = [.. answers, .. rounds.SelectMany(round => round)];
+        Rounds = [answers, .. rounds];
 
         var equal = answers.Count >= ProofFanOut.CONFIRMATIONS.Copies && answers.TrueForAll(answer => answer.Answer == answers[0].Answer);
         if (equal && !first.Surplus)
@@ -69,7 +71,7 @@ internal sealed class ProofConfirmRuling
 
     private static List<((string Result, string Code) Answer, ProofLedgerCopyData Copy)> Answered(ProofLedgerRecordData record)
     {
-        return [.. record.Copies.Where(copy => copy.Confirm!.Result.Length > 0).Select(copy => ((copy.Confirm!.Result, copy.Confirm.Result == ProofRunWords.REFUSED ? copy.Confirm.Outcome : ""), copy))];
+        return [.. record.Copies.Select(copy => (Answer: ProofIntakeKindConfirm.AnswerOf(copy.Confirm!), Copy: copy)).Where(answer => answer.Answer != null).Select(answer => (Answer: answer.Answer!.Value, answer.Copy))];
     }
 
     private static ((string Result, string Code)? Answer, int Machines) Majority(List<((string Result, string Code) Answer, ProofLedgerCopyData Copy)> answers)
@@ -109,6 +111,18 @@ internal sealed class ProofConfirmRuling
 
     /// <summary>The answers that are others than the settled one.</summary>
     public int Lies => Result.SettledBy.Length == 0 ? 0 : Answers.Count(answer => answer.Answer.Result != Result.Result || answer.Answer.Code != Result.Code);
+
+    /// <summary>
+    /// Whether it settled as a refusal that two machines of one round gave at the pre-check, each bound to its package:
+    /// the export is none an honest checker returns (<see cref="ProofIntakeKindConfirm.CONTRADICTIONS"/>), so the items
+    /// that returned it are checked anew (<see cref="ProofFanOut.REVIEWS"/>). A refusal of the comparator's is not: it
+    /// can be the item's own matter, and leaves the acceptance as it is.
+    /// </summary>
+    public bool IsRefusedAtPrecheck => Result.Result == ProofRunWords.REFUSED && Result.SettledBy.Length > 0
+                                       && Rounds.Exists(round => round.Count(answer => answer.Copy.Bound && ProofIntakeKindConfirm.IsContradiction(answer.Copy.Confirm!)) >= ProofRowSettlement.MACHINES);
+
+    /// <summary>The answers of each round: the first, then one for each pair of blobs sent again.</summary>
+    private List<List<((string Result, string Code) Answer, ProofLedgerCopyData Copy)>> Rounds { get; }
 
     #endregion
 }

@@ -39,7 +39,8 @@ internal sealed class ProofSettleCounts
     /// <summary>Counts an item.</summary>
     /// <param name="ruling">What the machines said of it.</param>
     /// <param name="settled">What its row settled to.</param>
-    public void Add(ProofRowRuling ruling, ProofRowSettlementData settled)
+    /// <param name="confirmationLied">Whether a machine lied in the confirmation of its export; its lies are counted with the confirmation's.</param>
+    public void Add(ProofRowRuling ruling, ProofRowSettlementData settled, bool confirmationLied = false)
     {
         // Either side of the budget is neither an agreement nor a disagreement: the report has the flips.
         var keys = ruling.Answers.Select(answer => answer.Key).Distinct().ToList();
@@ -48,17 +49,18 @@ internal sealed class ProofSettleCounts
 
         var lies = ruling.Lies(settled);
         m_lies += lies;
-        m_items += lies > 0 ? 1 : 0;
+        m_items += lies > 0 || confirmationLied ? 1 : 0;
 
         if (ruling.NeedsRepair)
             Count(m_repairs, ruling.RepairReason);
 
-        if (ruling.Dispute == null)
+        // A row three machines were asked about twice, before the confirmations and in the reviews, is one dispute: the last.
+        if (ruling.Last is not { } last)
             return;
 
         var cause = ruling.Cause ?? throw new InvalidOperationException($"The run's ledger has a third opinion of row {ruling.Index}, which none was to be asked for.");
         Count(m_causes, cause);
-        m_disputes.Add(new ProofDisputeData { Index = ruling.Index, Cause = cause, Outcome = ruling.Dispute.Dispute().Dispute, Copies = ruling.Answers.Count, Before = ruling.Before });
+        m_disputes.Add(new ProofDisputeData { Index = ruling.Index, Cause = cause, Outcome = last.Dispute().Dispute, Copies = ruling.Answers.Count, Before = ruling.Before });
     }
 
     /// <summary>Counts a challenge's export.</summary>

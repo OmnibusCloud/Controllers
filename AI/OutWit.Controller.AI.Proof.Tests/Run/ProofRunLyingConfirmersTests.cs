@@ -65,6 +65,7 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
             Assert.That(Say(run), Is.EqualTo(new[] { REFUSED }));
             Assert.That(Settled(run), Does.Contain("refused dispute 3"), "where it lied, three more were asked");
             Assert.That(run.Summary("lies"), Is.GreaterThan(0));
+            Assert.That(run.Summary("items_with_lies"), Is.InRange(1, run.Summary("lies")), "the items whose confirmation it lied in");
             Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES, ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
         });
     }
@@ -82,6 +83,7 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
             Assert.That(Say(run), Is.Empty);
             Assert.That(Settled(run), Does.Contain("confirmed dispute 3"));
             Assert.That(run.Summary("lies"), Is.GreaterThan(0));
+            Assert.That(run.Summary("items_with_lies"), Is.InRange(1, run.Summary("lies")), "the items whose confirmation it lied in");
             Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES }));
         });
     }

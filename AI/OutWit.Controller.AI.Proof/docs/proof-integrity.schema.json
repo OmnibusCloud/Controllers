@@ -34,7 +34,7 @@
           "additionalProperties": { "$ref": "#/$defs/count" }
         },
         "lies": { "$ref": "#/$defs/count", "description": "Completed copies against the settled answer: counted as such, not as a proof of malice." },
-        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows an answer to which was a lie; a lie about a challenge's export or in a confirmation is counted in lies alone." },
+        "items_with_lies": { "$ref": "#/$defs/count", "description": "check: the rows a copy of which lied: an answer to the item in any round (the reviews among them), or an answer to the confirmation of its export, which the rows that returned that export share; a lie about a challenge's export is counted in lies alone." },
         "verifications_with_lies": { "$ref": "#/$defs/count", "description": "replay: the verifications a lie was found in." },
         "execution_failures": {
           "type": "object",
@@ -110,7 +110,7 @@
     },
     "fan_outs": {
       "type": "array",
-      "description": "Every fan-out, in the order it ran. Those of a check run are always the same seven, one with nothing to send among them: the items, the repairs, the re-checks, the items for three more machines, the challenges' exports, the confirmations, and the confirmations for three more machines.",
+      "description": "Every fan-out, in the order it ran. Those of a check run are always the same eight, one with nothing to send among them: the items, the repairs, the re-checks, the items for three more machines, the challenges' exports, the confirmations, the confirmations for three more machines, and the reviews: the accepted items whose export two machines refused at the pre-check of its confirmation, for three more machines.",
       "items": {
         "type": "object",
         "required": ["round", "packages", "copies", "selected", "complete", "unanswered"],
@@ -127,7 +127,7 @@
     },
     "disputes": {
       "type": "array",
-      "description": "Every dispute, whatever came of it: by the row's index in a check run, in order; by the verification in a replay. cause: the answers differ (the outcome, the pre-check, a digest, the axioms), more came than were asked for, or too few did; or, of a check row that stood on the word of the machine that answered its package of the first fan-out, a re-check found a lie in that machine's answer to another item of the package (lie_in_package). No package and no machine is named.",
+      "description": "Every dispute, whatever came of it: by the row's index in a check run, in order; by the verification in a replay. cause: the answers differ (the outcome, the pre-check, a digest, the axioms), more came than were asked for, or too few did; or, of a check row that stood on the word of the machine that answered its package of the first fan-out, a re-check found a lie in that machine's answer to another item of the package (lie_in_package); or, of an accepted check row, two machines refused its export at the pre-check of its confirmation, which no honest checker's export meets, and three more checked the item again after the confirmations (precheck_differs). A check row is listed once, with the last round of three it went to. No package and no machine is named.",
       "items": {
         "type": "object",
         "required": ["cause", "outcome", "copies"],

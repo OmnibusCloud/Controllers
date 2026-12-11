@@ -14,7 +14,9 @@ namespace OutWit.Controller.AI.Proof.Certify;
 /// The run's data of a <c>replay</c>'s certificate, before its settled state settles it: what only the run knows (the
 /// claim, the inputs, the versions, each verification's program, ending, time, peak, caps and sandboxes, the reader's
 /// recipe). Every word the settlement decides, every count of copies and machines and every member the contract leaves
-/// out for the state is the model's to set (<see cref="ProofCertificateDocument.Settle"/>), never this one's.
+/// out for the state is the model's to set (<see cref="ProofCertificateDocument.Settle"/>), never this one's. The lies
+/// are the one count the settled state does not hold: they are the run's, the number the integrity document states
+/// (<see cref="ProofReplayIntegrity.Lies"/>), and the model keeps them as they are given.
 /// </summary>
 internal static class ProofReplayCertificate
 {
@@ -70,6 +72,7 @@ internal static class ProofReplayCertificate
                         new ProofCertificateKernelData { Name = ProofDocumentWords.KERNEL_NANODA, Version = ProofKernelRun.VERSION, Verification = ProofResultWords.KERNEL }
                     ]
                 },
+                ExecutionIntegrity = new ProofCertificateExecutionData { Lies = ProofReplayIntegrity.Lies(ledger) },
                 SourceProvenance = new ProofCertificateSourceData { Project = inputs.Manifest.Project.Clone(), SourcesSha256 = inputs.Manifest.Sources?.Sha256 }
             },
             Inputs = new ProofCertificateInputsData

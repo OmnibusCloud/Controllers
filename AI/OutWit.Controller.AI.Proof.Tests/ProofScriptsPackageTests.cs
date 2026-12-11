@@ -7,8 +7,8 @@ namespace OutWit.Controller.AI.Proof.Tests;
 
 /// <summary>
 /// The scripts package (<c>OutWit.Controller.AI.Proof.Scripts</c>): it packs the scripts the controller's folder holds,
-/// and will depend on the controller by a half-open range from its first release, 1.0.0, to the next major. No version
-/// of the controller is on a feed yet, so the reference waits in the project as a comment until the first publication;
+/// and will depend on the controller by a half-open range from the first version its scripts run on, 1.0.2, to the
+/// next major. No version of the controller is on a feed yet, so the reference waits in the project as a comment until the first publication;
 /// and the controller's manifest names the modules its scripts need, and that the controller is installed only on the
 /// machines it was accepted for.
 /// </summary>
@@ -23,8 +23,11 @@ public sealed class ProofScriptsPackageTests
     private const string SCRIPTS = "AI/OutWit.Controller.AI.Proof/Scripts";
     private const string CONTROLLER = "OutWit.Controller.AI.Proof";
 
-    /// <summary>The first version of the controller a feed will have. Moves before the release when it is another.</summary>
-    private static readonly Version FIRST_RELEASE = new(1, 0, 0);
+    /// <summary>
+    /// The first version of the controller the scripts run on: <c>ProofRun</c>'s reviews are a fan-out of 1.0.2. Moves
+    /// before the release when the first version a feed has is a later one.
+    /// </summary>
+    private static readonly Version FIRST_RELEASE = new(1, 0, 2);
 
     #endregion
 

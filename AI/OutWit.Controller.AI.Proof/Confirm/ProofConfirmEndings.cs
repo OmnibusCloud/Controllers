@@ -11,8 +11,9 @@ namespace OutWit.Controller.AI.Proof.Confirm;
 /// Our own record of a cap or a cancel decides first, whatever the program said; a signal is a
 /// crash. Then the exit code and what it printed, line for line: exit 0 with the kernel's
 /// acceptance and "Your solution is okay!" is an acceptance; exit 1 with one error line of the
-/// statement check or the axiom check, and nothing on standard output (no kernel ran), is that
-/// refusal; exit 1 with the kernel's rejection on standard output and "Lean default exited with 1"
+/// statement check or the axiom check, or of a constant only the proof uses that the solution's
+/// export lacks, and nothing on standard output (no kernel ran), is that refusal; exit 1 with the
+/// kernel's rejection on standard output and "Lean default exited with 1"
 /// as the one error line is the kernel's rejection; exit 2 (it could not start: no <c>which</c>,
 /// <c>git</c> or <c>env</c>, a configuration it cannot read) and a constant the challenge's export
 /// lacks are a matter of the node's setup or of the package, not of the proof. Anything else,
@@ -44,6 +45,14 @@ internal static class ProofConfirmEndings
 
     /// <summary>Its error line when Lean's kernel ended with 1: the kernel's rejection (its checker runs silent and says nothing itself).</summary>
     public const string KERNEL_EXITED = "error: Lean default exited with 1";
+
+    /// <summary>
+    /// The error line, before any kernel ran, of a solution's export that lacks a constant only its proof uses (a
+    /// name in quotes follows): the proof cannot be checked, and the toolchain's exporter, which writes everything a
+    /// constant rests on, never makes such an export, so it is the proof's rejection and no matter of the machine.
+    /// It is not one of <see cref="REFUSALS"/>, which the statement check reads too: that judges statements alone.
+    /// </summary>
+    public const string PROOF_LACKS = "error: Constant not found in solution '";
 
     private const int EXIT_ACCEPTED = 0;
     private const int EXIT_JUDGED = 1;
@@ -122,7 +131,7 @@ internal static class ProofConfirmEndings
 
     #region Tools
 
-    /// <summary>Exit 1 with one error line: a refusal it knows, the kernel's rejection, a challenge's export that lacks a constant, or a crash.</summary>
+    /// <summary>Exit 1 with one error line: a refusal it knows, the kernel's rejection, a proof or a challenge's export that lacks a constant, or a crash.</summary>
     private static (string Execution, string Outcome, string Message) Judged(string line, List<string> printed)
     {
         if (line == KERNEL_EXITED)
@@ -141,6 +150,9 @@ internal static class ProofConfirmEndings
             if (Names(line, opening))
                 return (ProofResultWords.COMPLETED, outcome, line);
         }
+
+        if (Names(line, PROOF_LACKS))
+            return (ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED, line);
 
         return CHALLENGE_LACKS.Any(opening => Names(line, opening))
             ? (ProofResultWords.UNSUPPORTED, ProofResultWords.UNDETERMINED, line)

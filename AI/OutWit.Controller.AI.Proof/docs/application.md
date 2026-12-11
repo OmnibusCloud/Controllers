@@ -49,10 +49,27 @@ not the export to the source: every row says so in `confirmation.scope`, `artifa
 that returned another valid proof of the same statement is not caught by this version's
 confirmation.
 
-**What a metric counts is `counted`.** A row's `verdict` stays the elaborator's; `counted` is
-`verified` only for an accepted row whose confirmation is `confirmed`, `unverified` for an accepted
-row whose confirmation is anything else (`refused`, `disputed`, `unavailable`, `not_asked`), and
-`none` for a row that is not accepted. A refused confirmation is never a verified acceptance.
+**What a metric counts is `counted`.** A row's `verdict` is the elaborators': the machine's that
+checked the item, or that of the machines that checked it again. `counted` is `verified` only for an
+accepted row whose confirmation is `confirmed`, `unverified` for an accepted row whose confirmation
+is anything else (`refused`, `disputed`, `unavailable`, `not_asked`), and `none` for a row that is
+not accepted. A refused confirmation is never a verified acceptance.
+
+**A refused confirmation.** One the comparator refused leaves the row as its checker left it:
+accepted, `unverified`, with the alarm `accepted_confirmation_refused`. Nobody is called a liar for
+it: the comparator judged an export and not the item, and an item can fail it by a matter of its
+own. One that two machines refused at the structural pre-check is another thing. The checker ran the
+same pre-check over the same bytes before it returned them, so no honest checker returns an export
+the pre-check refuses (one of another challenge's theorem, say). Such an item goes to three more
+machines once the confirmations are in, the reviews, and their answer settles the row as three
+machines settle a dispute: `settled_by: dispute`, the checker's acceptance among `lies` where they do
+not repeat it, and the row among the integrity document's `disputes`, with the cause
+`precheck_differs`. Three that do not agree leave it `disputed`, never accepted; too few answers leave
+it `disputed` where one contradicts the acceptance, and as its confirmation left it where none came.
+Where the three accept the item, with an export of theirs, that export is confirmed by no one: the
+confirmations were before them, and nothing is sent twice. The row is then accepted, `unverified`,
+with its confirmation `unavailable` and the alarm `machines_below_two`, and its dispute says why. Under
+`confirm: sample` there are no reviews, and such a row stays accepted with its refused confirmation.
 
 **The source is declared.** A certificate prints the project's name, URL, commit and sources as
 the submitter declared them (`source_provenance`: `declared`, the only word of this version). They
@@ -163,8 +180,11 @@ sample of the accepted rows took, and every accepted row whose export another ro
 what a machine returns when it gives a false proof the export of another attempt at the same
 challenge. Such a lie is found where those re-checks are: the row goes to three more machines and ends
 `rejected` or `disputed`, `lies` counts it and the alarm of that name is raised. A machine that returns
-for a false proof the export of a proof it made itself, which no other row has, is found only where
-the sample takes the row; outside the sample the row stays `verified`. Two machines that were given
+for a false proof an export the pre-check refuses, of another challenge's theorem say, is found whatever
+the rate: two machines refuse it at its confirmation, and the reviews check the item again. One that
+returns the export of another statement is refused by the comparator, and the row is never verified.
+A machine that returns for a false proof the export of a proof it made itself, which no other row has,
+is found only where the sample takes the row; outside the sample the row stays `verified`. Two machines that were given
 one confirmation and lie together are believed. A lab that needs every link checked sets
 `recheckRate: 1`, which asks two more machines about every row on one machine's word, accepted or
 not.
@@ -176,6 +196,14 @@ name is raised, and the other rows of the package it answered go to three more m
 rejections in packages where the sample took none of them stand, so where that alarm is raised the
 `partial` rows of the run deserve another run with `recheckRate: 1`, which asks two machines about
 every row on one machine's word.
+
+**At `recheckRate: 0`** nothing is looked at again by chance; the report states the rate in
+`run.options`. A false rejection then stands, and so does any other verdict but an acceptance that an
+honest item was given on one machine's word, with no alarm. A false acceptance does not pass that way
+unseen: an export another row has as well is checked again whatever the rate, an export the pre-check
+refuses meets two refusals at its confirmation and then the reviews, and one of another statement is
+refused by the comparator. What passes is the export of another valid proof of the same statement that
+no other row has, the checker's own, which only a sample finds.
 
 **`heartbeats`** are in the unit of the option `maxHeartbeats` and comparable only between rows of
 one `path` (`pool` or `fresh`); the report gives each path's least, median, 90th percentile and

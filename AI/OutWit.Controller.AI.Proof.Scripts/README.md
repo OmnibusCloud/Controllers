@@ -7,7 +7,7 @@ the layout the runtime reads at start-up. The scripts run on the controller's ac
 this package references the controller's package `OutWit.Controller.AI.Proof` too: its targets stage the
 controller's module into `$(OutputPath)@Controllers/proof.module/`.
 
-**Status: 1.0.0, the first release, not published. The run of `check` and the scripts around it, and the run of `replay` with its preflight.**
+**Status: 1.0.1, not published. The run of `check` and the scripts around it, and the run of `replay` with its preflight.** 1.0.1 is the first release, 1.0.0, with `ProofRun`'s eighth fan-out, the reviews, which needs the controller's 1.0.2.
 
 ## Contents
 
@@ -22,11 +22,13 @@ controller's module into `$(OutputPath)@Controllers/proof.module/`.
 
 ## What they do
 
-- **ProofRun** checks a set of Lean 4 proofs on the machines of the pool. Seven fan-outs follow one another: the
+- **ProofRun** checks a set of Lean 4 proofs on the machines of the pool. Eight fan-outs follow one another: the
   items, each on one machine; the items without an answer, on two; a sample of the acceptances and one of the other
   answers that rest on one machine, and every acceptance whose export another item has as well, on two more; what those left open, on three; the challenges of the accepted items, exported on three; the accepted
-  items' exports confirmed against them, on two; and the confirmations that were left open, on three. One with
-  nothing to send is empty. The first five go to machines with about 16 GB of memory, the last two to any with 4 GB.
+  items' exports confirmed against them, on two; the confirmations that were left open, on three; and the accepted
+  items whose export two machines refused at the pre-check of its confirmation, checked again on three. One with
+  nothing to send is empty, as the last is in a run without such a refusal. The two of the confirmations go to any
+  machine with 4 GB of memory, the others to machines with about 16 GB.
   The documents are the same whatever the order the machines answered in, and name none of them.
 - **ProofPreflight** reads the item set as a run reads it and says what the set and the options come to:
   how many rows are taken and why the others are refused, the options as numbers, the packages a run would
@@ -57,9 +59,9 @@ What the documents say and what a lab can rely on is in the controller's
 
 ## Compatibility
 
-The scripts call the activities of the controller's first release, 1.0.0. The package will depend on the
-controller by a half-open range, as the repository's decision record on scripts and controller versions has it:
-from 1.0.0, the first version a feed will have, up to the next major, exclusive. No version of the controller is
+The scripts call the activities of the controller's 1.0.2: `ProofRun`'s reviews are a fan-out 1.0.2 and later
+take. The package will depend on the controller by a half-open range, as the repository's decision record on scripts
+and controller versions has it: from 1.0.2, the first version these scripts run on, up to the next major, exclusive. No version of the controller is
 published yet, and a reference to a package no feed has breaks every restore, so the reference stands in the project
 as a comment, and a test of the controller's tests holds it there with its range. At the first publication the model
 and the controller are published first, the reference is made a part of the project, and this package follows. The

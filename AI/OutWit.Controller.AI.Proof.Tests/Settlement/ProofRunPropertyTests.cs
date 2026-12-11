@@ -31,6 +31,12 @@ public sealed class ProofRunPropertyTests
 
     private static readonly ProofFanOut[] AGAIN = [ProofFanOut.REPAIRS, ProofFanOut.RECHECKS, ProofFanOut.DISPUTES];
 
+    /// <summary>
+    /// The rounds an item's answers come in. The reviews are not among <see cref="AGAIN"/>: a row two machines settled
+    /// goes to them too, where two others refused its export at the pre-check.
+    /// </summary>
+    private static readonly ProofFanOut[] ROUNDS = [ProofFanOut.ITEMS, .. AGAIN, ProofFanOut.REVIEWS];
+
     #endregion
 
     #region Fields
@@ -140,7 +146,7 @@ public sealed class ProofRunPropertyTests
         var row = run.Rows[index];
         var (status, verdict, assurance) = (row.GetProperty("status").GetString(), row.GetProperty("verdict").GetString(), row.GetProperty("assurance").GetString());
         var confirmation = row.GetProperty("confirmation").GetProperty("result").GetString();
-        var rounds = AGAIN.Prepend(ProofFanOut.ITEMS).Select(fanOut => Answers(fanOut, index)).ToList();
+        var rounds = ROUNDS.Select(fanOut => Answers(fanOut, index)).ToList();
         Assert.That(status == ProofRunWords.REFUSED, Is.EqualTo(refused));
 
         if (verdict == ProofResultWords.ACCEPTED)

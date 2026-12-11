@@ -2,7 +2,15 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.1, not on nuget.org yet, off by default.** 1.0.1 is the first release, 1.0.0, with every value an
+**Status: 1.0.2, not on nuget.org yet, off by default.** 1.0.2 is 1.0.1 with a confirmation whose pre-check refuses
+the item's export taken as that machine's answer, the export refused, where 1.0.1 took it as no answer and left the
+acceptance's confirmation `unavailable`; with such an acceptance checked again by three more machines after the
+confirmations, in an eighth fan-out, the reviews, whose answer settles the item; and with the comparator's ending of an
+export that lacks a constant its proof uses read as the kernel's rejection, where 1.0.1 read it as a crash (below, the
+confirmations and what settles an item); with an item counted among those with lies for a lie in its confirmation
+too; and with a replay's certificate stating the lies its integrity document counts, where 1.0.1 left
+`execution_integrity.lies` at 0. The scripts are 1.0.1 for the eighth fan-out. 1.0.1 is the first release,
+1.0.0, with every value an
 activity gives a job's variables of a type a server can keep: in 1.0.0 the entries of `Proof.PlanPreparations` were of
 a type the compiler makes, which MemoryPack does not know, and a server could not save a finished
 `ProofPrepareProfile`. The controller's manifest says
@@ -455,8 +463,22 @@ Before it runs, both exports are held to their records (`ProofConfirmInputs`), a
 is a refusal of the input, never a verdict: the challenge's export must be the one of this
 challenge under this policy (`package_mismatch`), there (`package_unreadable`), of the size and
 SHA-256 its maker stated (`package_hash_mismatch`); the candidate's export there, of the size and
-SHA-256 its row states (`export_size_mismatch`, `export_digest_mismatch`), and accepted by the
-structural pre-check with the theorem declared (the pre-check's code).
+SHA-256 its row states (`export_size_mismatch`, `export_digest_mismatch`). Such a refusal, and a
+machine that cannot hold the comparator (`memory_insufficient`), is no answer: three more machines
+are asked, with other blobs of the same two exports where there are others.
+
+Then the candidate's export must pass the structural pre-check with the challenge's theorem declared.
+A refusal there (the pre-check's code) is the machine's answer: it refuses the export, with
+`statement_mismatch`, as the comparator refuses an export that lacks the theorem. Where two machines
+of one round, each bound to its package, refuse an export so and the confirmation settles as that
+refusal, every item that returned the export is checked again by three more machines after the
+confirmations (the reviews, below). The checker ran the
+same pre-check over the same bytes before it returned them, and returns an export only when it passed,
+with the same limits, the same size, the same theorem (the challenge's name, which its run reports)
+and the same Lean (the one its run reports, the pinned one on the pinned toolchain); the bytes are the
+ones its row states, held to their size and SHA-256 first. So an honest checker's export never meets
+a refusal of the pre-check, and every one of its codes speaks against the acceptance
+(`ProofIntakeKindConfirm.CONTRADICTIONS`).
 
 The comparator's ending is read by a table pinned to the messages of Lean 4.36.0's comparator line
 for line (`ProofConfirmEndings`). Every message in it is one the comparator wrote on exports made
@@ -470,15 +492,16 @@ wrong on purpose, the same bytes on Linux and Windows (`Confirm/Fixtures` of the
 | exit 1, nothing printed, "Const does not match between challenge and target '...'", "Challenge and solution theorem statement do not match: '...'", "Const not found in solution: '...'" (the theorem), "Const not found in solution '...'" (a constant its statement uses) | `completed` | `statement_mismatch` |
 | exit 1, nothing printed, "Illegal axiom detected: '...'" | `completed` | `axioms_refused` |
 | exit 1, "Lean default kernel rejected the solution", "Lean default exited with 1" | `completed` | `kernel_rejected` |
+| exit 1, nothing printed, "Constant not found in solution '...'": the export lacks a constant only its proof uses, which the toolchain's exporter never leaves out | `completed` | `kernel_rejected` |
 | exit 2 (it could not start: no answer for `git` or `env`, a configuration it cannot read), or exit 1, nothing printed, "Const not found in challenge: '...'" (a permitted axiom) or "Const not found in challenge '...'" (a primitive of the kernel): the challenge's export lacks a constant | `unsupported` | `undetermined` |
 | a program that could not be started | `unsupported` | `undetermined` |
 | anything else, one line more or less among them | `crashed` | `undetermined` |
 
-Four endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
-JSON: ..."), a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
-constant kind don't match: '...'", "Solution constant is not a theorem: '...'"), and an export that
-lacks a constant only its proof uses ("Constant not found in solution '...'"). The first three never
-reach the comparator in a confirmation: the pre-check refuses them.
+Three endings of the fixtures are in no row, and are read as `crashed`: an export cut short ("Invalid
+JSON: ..."), and a theorem that is an axiom in the candidate's export or in both ("Challenge and solution
+constant kind don't match: '...'", "Solution constant is not a theorem: '...'"). None of them reaches
+the comparator in a confirmation: the pre-check refuses such an export first, a candidate's, which is then
+the confirmation's answer (above), or a challenge's, which then leaves nothing to confirm against.
 
 The comparator runs Lean's kernel silent: a rejection has no words of the kernel's, only the
 comparator's two lines.
@@ -789,7 +812,7 @@ one machine from another.
 ## A run
 
 `ProofRun(Blob:items, ProofCheckOptions:opts)` checks a set and gives four documents: `results`, `report`,
-`integrity` and `provenance`, each a `Blob`. The script is seven fan-outs, one after another; one with nothing
+`integrity` and `provenance`, each a `Blob`. The script is eight fan-outs, one after another; one with nothing
 to send is empty and costs nothing.
 
 | | Fan-out | Sent | Machines each | What it holds |
@@ -801,6 +824,7 @@ to send is empty and costs nothing.
 | 5 | `challenges` | `Proof.ChallengeExport` | 3 | one for each challenge key with an accepted item to confirm |
 | 6 | `confirmations` | `Proof.ConfirmBatch` | 2 | one for each confirmation key: the items that returned one export for one challenge share it |
 | 7 | `reconfirmations` | `Proof.ConfirmBatch` | 3 | the confirmations of 6 whose copies differ or are too few |
+| 8 | `reviews` | `Proof.CheckBatch` | 3 | the accepted items whose export two machines refused at the pre-check of its confirmation, in 6 or 7; nothing in a run without such a refusal |
 
 The activities between them run on the host and are sent to no machine:
 
@@ -877,12 +901,55 @@ lowest SHA-256 of the sample's purpose, the run's seed and the row's index. The 
 generator, drawn when the repairs are in and not before, so that no machine can tell while it answers which of its
 answers will be looked at again; the report names it, and a reader makes the samples again from it.
 
+**At `recheck_rate` 0** nothing is checked again by chance, and the run's documents say so (`report.run.options`). A
+verdict on one machine's word that is no acceptance is then never looked at: a false rejection stands, and an honest
+item that a node rejected, or said anything else than accepted of, stays so, with no alarm. A false acceptance does
+not pass that way unseen. An export that another item has as well is checked again whatever the rate. An export the
+pre-check refuses (another challenge's, say) meets two refusals at its confirmation and then the reviews (below), which
+settle the item. An export of another statement that passes the pre-check is refused by the comparator: the row stays
+accepted, never verified, with the alarm `accepted_confirmation_refused`. What passes is what no confirmation can see:
+an export of another valid proof of the same statement that no other item has, the liar's own. That is found only where
+a sample takes the row, so at rate 0 never.
+
+**What no machine can decide.** A machine that rejects an item the honest machines cannot decide, because their
+programs run out of time on it, is believed at any rate: their timeouts are no answer, so its rejection stands on its
+one copy (`settled_by: one_copy`, `partial`), with no lie and no alarm, where the row would say `undetermined` with
+`timeout`. It can write an error into the row or none. An honest rejection without an error exists too: the solution's
+theorem not in the environment, with no error from Lean (`ProofCheckClassifier`), so the controller cannot refuse the
+one row without the other. Neither is an acceptance.
+
 An accepted item is confirmed on the export its settled answer gave, against the export of its challenge that two
 of three machines made alike. Every acceptance is confirmed in the run's one fan-out of confirmations, also one that
 a re-check found and three more machines settled: the package of the dispute round checks the item, and carries no
 confirmation of its own. Without two such exports of the challenge, or without an export of its own, its confirmation is
 `unavailable`, and so is that of every item whose proof rests on a native evaluation, which the comparator
 does not take: such a row is never `verified`, and the report says it.
+
+A confirmation the comparator refused leaves the item as it was: accepted, `unverified`, with the alarm
+`accepted_confirmation_refused`. Nobody is called a liar for it, since the comparator judged an export and not the
+item, and an item can fail it by a matter of its own. A refusal at the pre-check is another thing: the checker ran the
+same pre-check over the same bytes before it returned them, so no honest checker returns an export it refuses. Where
+two machines of one round of the confirmations, each bound to its package, refused an export so and the confirmation
+settled as that refusal, every item that returned that export goes to three more machines once the confirmations are
+in: the eighth fan-out, the **reviews** (`ProofPlanReviews`). In a run without such a refusal it sends nothing. Their
+round settles the row as the round of three does, and is the row's last word, also over a round of three before it:
+two equal answers with no tie settle it, the answers against theirs are lies (the checker's acceptance among them,
+also where they accept the item with another export: the checker's was none an honest machine makes), and the
+integrity document lists the row among its disputes, with the cause `precheck_differs` and the verdict it stood on
+before. Three that do not agree leave it `disputed`, never accepted. Too few answers settle it as they do in the round
+of three: `disputed` where one contradicts the acceptance; where none came, or none that does, the acceptance stays as
+its confirmation left it, refused and `unverified`, with its alarm, and the dispute is listed with `too_few_copies`.
+
+Where the three accept the item, it is a true one whose checker returned an export no honest machine makes. The row is
+accepted with their answer and their export, and that export is not confirmed: the confirmations were before them, and
+a run sends nothing twice. So the row's confirmation is `unavailable` and it is `unverified`; the integrity document
+raises `machines_below_two` beside `lies`, and its dispute of the row, `precheck_differs`, says why. Such an item costs
+its verification, and every item reviewed costs three more checks.
+
+Under `confirm: sample` the reviews send nothing: the documents hold the rows whose confirmation was asked to the
+sample the run's seed draws of the accepted rows as the results state them, and a row the reviews settled to another
+verdict would leave the rows that sample was drawn from. There an acceptance whose export was refused at the pre-check
+stays refused and `unverified`, with its alarm.
 
 ### The documents
 

@@ -37,7 +37,7 @@ public sealed class ProofConfirmEndingsTests
     [TestCase("truncated", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
     [TestCase("kind", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
     [TestCase("no-theorem", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
-    [TestCase("dependency", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    [TestCase("dependency", ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED, TestName = "{m}(an export without a constant only its proof uses, which no exporter makes)")]
     [TestCase("part", ProofResultWords.COMPLETED, ProofResultWords.STATEMENT_MISMATCH)]
     public void EveryRealEndingIsReadAsItsDrillSaysTest(string name, string execution, string outcome)
     {
@@ -70,7 +70,7 @@ public sealed class ProofConfirmEndingsTests
             foreach (var line in lines)
                 Assert.That(said, Does.Contain(line));
 
-            foreach (var opening in ProofConfirmEndings.REFUSALS.Select(row => row.Opening).Concat(ProofConfirmEndings.CHALLENGE_LACKS))
+            foreach (var opening in ProofConfirmEndings.REFUSALS.Select(row => row.Opening).Concat(ProofConfirmEndings.CHALLENGE_LACKS).Append(ProofConfirmEndings.PROOF_LACKS))
                 Assert.That(said, Has.Some.StartsWith(opening));
 
             Assert.That(ProofConfirmFixture.Read("tools").ExitCode, Is.EqualTo(2), "a program that could not start its work");
@@ -137,6 +137,8 @@ public sealed class ProofConfirmEndingsTests
             Assert.That(Words(Exit(1, "error: Challenge and solution theorem statement do not match: 't'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH));
             Assert.That(Words(Exit(1, "error: Const not found in solution: 't'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH));
             Assert.That(Words(Exit(1, "error: Const not found in solution 't'"), []).Outcome, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH), "its other form, without the colon");
+            Assert.That(Words(Exit(1, "error: Constant not found in solution 'Classical.em'"), []), Is.EqualTo((ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED)),
+                "a constant only the proof uses: no exporter leaves it out");
             Assert.That(Words(Exit(1, "error: Illegal axiom detected: 'sorryAx'"), []).Outcome, Is.EqualTo(ProofResultWords.AXIOMS_REFUSED));
         });
     }
@@ -150,7 +152,7 @@ public sealed class ProofConfirmEndingsTests
         var crashes = new (string Case, ProofProcessResult Process, string[] Output)[]
         {
             ("another message", Exit(1, "error: Solution constant is not a theorem: 't'"), []),
-            ("a missing dependency", Exit(1, "error: Constant not found in solution 'x'"), []),
+            ("a missing dependency after a kernel ran", Exit(1, "error: Constant not found in solution 'x'"), rejected),
             ("another exit of the kernel", Exit(1, "error: Lean default exited with 134"), rejected),
             ("the kernel's rejection without its line", Exit(1, ProofConfirmEndings.KERNEL_EXITED), [ProofConfirmEndings.KERNEL_RUNNING]),
             ("the kernel's exit after its acceptance", Exit(1, ProofConfirmEndings.KERNEL_EXITED), [ProofConfirmEndings.KERNEL_RUNNING, ProofConfirmEndings.KERNEL_ACCEPTS]),

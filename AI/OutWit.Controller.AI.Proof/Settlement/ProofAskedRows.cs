@@ -10,8 +10,9 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 
 /// <summary>
 /// The accepted rows of a run whose confirmation is asked for: all of those a confirmation can judge, or the sample
-/// of them the run's options ask for (<see cref="ProofSample.Confirmed"/>). Told by the ledger alone, once every
-/// verdict is settled, and the same for the two plans and for the documents.
+/// of them the run's options ask for (<see cref="ProofSample.Confirmed"/>). Told by the ledger alone, as the rows
+/// stood once the third opinions were in, and the same for the plans and for the documents: the reviews, which come
+/// after the confirmations, change nothing of which rows were asked.
 /// </summary>
 internal sealed class ProofAskedRows
 {
@@ -40,7 +41,7 @@ internal sealed class ProofAskedRows
             return new ProofAskedRows(null);
 
         var eligible = new List<int>();
-        using var rulings = await ProofRowRulings.OpenAsync(ledger).ConfigureAwait(false);
+        using var rulings = await ProofRowRulings.OpenAsync(ledger, reviews: false).ConfigureAwait(false);
         while (rulings.Next() is { } ruling)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -74,7 +75,7 @@ internal sealed class ProofAskedRows
     {
         var rows = await OfAsync(ledger, cancellation).ConfigureAwait(false);
         var path = await blobs.GetLocalPathAsync(ledger.Data.ItemsBlobId).ConfigureAwait(false);
-        using var rulings = await ProofRowRulings.OpenAsync(ledger).ConfigureAwait(false);
+        using var rulings = await ProofRowRulings.OpenAsync(ledger, reviews: false).ConfigureAwait(false);
         ProofPlanSetScan.Read(path, cancellation, row =>
         {
             var ruling = rulings.Of(row.Index);

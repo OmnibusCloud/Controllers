@@ -135,7 +135,7 @@ public sealed class ProofRowRulingTests
     [Test]
     public void EveryCauseIsAWordOfTheDocumentsTest()
     {
-        foreach (var cause in new[] { "surplus", "outcomes_differ", "audit_differs", "digests_differ", "copies_short", "lie_in_package" })
+        foreach (var cause in new[] { "surplus", "outcomes_differ", "audit_differs", "digests_differ", "copies_short", "lie_in_package", "precheck_differs" })
             Assert.That(ProofRunWords.DISPUTE_CAUSES, Has.Member(cause));
     }
 
@@ -218,6 +218,55 @@ public sealed class ProofRowRulingTests
             Assert.That(Ruling("r?", null, null, null).State().Binding, Is.EqualTo("unbound"));
             Assert.That(Ruling("t?", "!no_answer", null, null).State().Binding, Is.EqualTo("unbound"), "of a program that did not complete too");
             Assert.That(Ruling("!no_answer", "", null, null).State().Binding, Is.Empty, "no answer is bound to nothing");
+        });
+    }
+
+    #endregion
+
+    #region Review Tests
+
+    // items, re-check, third opinions, reviews: as above, and the review settles the row whatever came before it.
+    [TestCase("a1", null, null, "r r r", "rejected dispute 3 complete - 1", TestName = "{m}(three that reject an acceptance settle it, and the acceptance is a lie)")]
+    [TestCase("a1", null, null, "i i r", "incomplete dispute 2 complete - 2")]
+    [TestCase("a1", null, null, "a2 a2 a2", "accepted dispute 3 partial - 1", TestName = "{m}(a true item with another export: the three's export, and the first is a lie)")]
+    [TestCase("a1", null, null, "a1 a1 a1", "accepted dispute 3 partial - 0", TestName = "{m}(three that repeat the refused export are believed)")]
+    [TestCase("a1", null, null, "r i a2", "no_majority dispute 0 disputed - 0", TestName = "{m}(no majority: disputed, never accepted)")]
+    [TestCase("a1", null, null, "r i", "no_majority dispute 0 disputed - 0")]
+    [TestCase("a1", null, null, "r t t", "too_few_copies dispute 0 disputed - 0", TestName = "{m}(too few answers that contradict it: disputed)")]
+    [TestCase("a1", null, null, "a1 t t", "accepted one_copy 2 partial - 0", TestName = "{m}(too few that do not: it keeps its answer)")]
+    [TestCase("a1", null, null, "t t t", "accepted one_copy 1 partial - 0", TestName = "{m}(none at all: it keeps its answer)")]
+    [TestCase("a1", "a1 a1", null, "r r r", "rejected dispute 3 complete disagree 3", TestName = "{m}(over a re-check that repeated it)")]
+    [TestCase("a1", "r r", "a1 a1 a1", "r r r", "rejected dispute 3 complete disagree 4", TestName = "{m}(and over three before it)")]
+    public void AnAcceptanceTheConfirmationsRefusedAtThePrecheckIsSettledByTheReviewTest(string items, string? recheck, string? dispute, string review, string expected)
+    {
+        var ruling = ProofRowRuling.Of(ProofRunRecords.Item(items)!, null, ProofRunRecords.Item(recheck), ProofRunRecords.Item(dispute), review: ProofRunRecords.Item(review));
+        var settled = ProofRowSettlement.Settle(ruling.State());
+        var verdict = settled.Status != ProofRunWords.OK ? settled.Code : settled.Verdict;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That($"{verdict} {settled.SettledBy} {settled.Copies} {settled.Assurance} {settled.RecheckResult ?? "-"} {ruling.Lies(settled)}", Is.EqualTo(expected));
+            Assert.That(ruling.Cause, Is.EqualTo(ProofRunWords.PRECHECK_DIFFERS));
+            Assert.That(ruling.Last, Is.SameAs(ruling.Review), "the last round of three is the review");
+            Assert.That(ProofPresenceRules.Violations(settled), Is.Empty);
+
+            var row = ruling.RowOf(settled)?.Row;
+            Assert.That((row?.Verdict ?? "none", row?.Execution ?? "none"), Is.EqualTo((settled.Verdict, settled.Execution)));
+            if (settled.Verdict == ProofResultWords.ACCEPTED)
+                Assert.That(ruling.Exports(settled), Has.All.Property("Sha256").EqualTo(row!.ExportSha256), "a confirmation would be asked of the settled export");
+        });
+    }
+
+    [Test]
+    public void ARowWithoutAReviewIsAsItWasTest()
+    {
+        var ruling = Ruling("a1", null, "r r", "r r r");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ruling.Review, Is.Null);
+            Assert.That(ruling.Last, Is.SameAs(ruling.Dispute));
+            Assert.That(ruling.Cause, Is.EqualTo(ProofRunWords.OUTCOMES_DIFFER));
         });
     }
 

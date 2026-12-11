@@ -11,7 +11,7 @@ using OutWit.Controller.AI.Proof.Tests.Mock;
 namespace OutWit.Controller.AI.Proof.Tests.Run;
 
 /// <summary>
-/// What a run costs the server: every activity of it over ten thousand items, all seven fan-outs with something to
+/// What a run costs the server: every activity of it over ten thousand items, all eight fan-outs with something to
 /// send, its time and its memory stated in the log and held to bounds, beside the sizes of the ledger and of the
 /// documents; and the largest set there can be, in a job of its own. Between the activities a pool without Lean
 /// answers as real proofs do: a third rejected with a message, the rest accepted with an export each, eight attempts at
@@ -90,7 +90,7 @@ public sealed class ProofRunLoadTests
 
     /// <summary>
     /// The same number through the script, the engine and Grid, on five machines whose programs are stand-ins: that the
-    /// seven fan-outs carry it, and what it takes beside the proofs. The engine's local host ends a job after 300 seconds.
+    /// eight fan-outs carry it, and what it takes beside the proofs. The engine's local host ends a job after 300 seconds.
     /// </summary>
     [Test]
     [Category(LOAD)]
@@ -107,7 +107,9 @@ public sealed class ProofRunLoadTests
         Assert.Multiple(() =>
         {
             Assert.That(ProofRunHost.Untrue(run).Where(row => !row.EndsWith("rejected one_copy/1 none none partial", StringComparison.Ordinal)), Is.Empty, "but for the rejections the sample did not take");
-            Assert.That(run.Integrity.GetProperty("fan_outs").EnumerateArray().Select(fanOut => fanOut.GetProperty("packages").GetInt32()), Has.All.GreaterThan(0), "every fan-out had something to send");
+            var packages = run.Integrity.GetProperty("fan_outs").EnumerateArray().Select(fanOut => fanOut.GetProperty("packages").GetInt32()).ToList();
+            Assert.That(packages.SkipLast(1), Has.All.GreaterThan(0), "every fan-out had something to send");
+            Assert.That(packages[^1], Is.Zero, "but the reviews: an honest pool's confirmations refuse no export at the pre-check");
             Assert.That(run.Alarms, Is.Empty);
         });
     }
@@ -148,7 +150,7 @@ public sealed class ProofRunLoadTests
             Item = Item,
             Lost = (fanOut, place, copy) => copy == 0 && place == 3 && fanOut != ProofFanOut.REPAIRS,
             Challenge = (entry, copy) => copy == 2 && entry.Index % 100 == 0 ? "e of another" : null,
-            Confirm = (_, entry, copy) => copy == 0 && entry.Index % 50 == 0 ? "s" : null,
+            Confirm = (_, entry, copy) => entry.Index % 500 == 1 ? "j" : copy == 0 && entry.Index % 50 == 0 ? "s" : null,
             Message = MESSAGE
         };
         var set = await m_rig.Blobs.UploadBytesAsync([], "items.jsonl");
