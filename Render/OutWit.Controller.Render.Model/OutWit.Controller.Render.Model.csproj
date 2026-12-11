@@ -23,8 +23,11 @@
     <PackageReference Include="OutWit.Cloud.Documents.Generator" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- The artifacts go into the package under documents/, the folder's own files only (a __pycache__ that
+       a Python leaves beside the binding is never packed). The package path is written with a forward
+       slash: written with a backslash, a pack on Linux names every entry documents//<file>. -->
   <ItemGroup>
-    <None Include="Documents\**" Exclude="Documents\**\__pycache__\**" Pack="true" PackagePath="documents\" />
+    <None Include="Documents/*" Exclude="Documents/*.pyc" Pack="true" PackagePath="documents/" />
   </ItemGroup>
 
   <Import Project="..\..\Build\OutWit.Controller.Model.targets" />
