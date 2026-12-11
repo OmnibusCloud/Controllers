@@ -7,12 +7,19 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 /// <summary>
 /// The rows of confirmations, each held to what the node's code (<see cref="Node.ProofPackageTaskConfirm"/>) can
 /// make of its entry: the entry's key; an answer only of a comparator that came to its end, with the digests of
-/// the two exports that were asked; or why the input was not taken, which is no answer. The comparator's message
-/// says nothing a document carries, and is not kept.
+/// the two exports that were asked; or why the input was not taken. That is no answer when it has to do with the
+/// blobs or the machine, and a refusal of the export when the pre-check refused it (<see cref="CONTRADICTIONS"/>).
+/// The comparator's message says nothing a document carries, and is not kept.
 /// </summary>
 internal sealed class ProofIntakeKindConfirm : ProofIntakeKind
 {
     #region Constants
+
+    /// <summary>
+    /// What a confirmation says of an export the pre-check refused: the export does not hold the challenge's theorem
+    /// as an export of the toolchain's exporter holds it, as the comparator says of an export that lacks the theorem.
+    /// </summary>
+    public const string CONTRADICTED = ProofResultWords.STATEMENT_MISMATCH;
 
     /// <summary>
     /// Why an input is not taken that has to do with the two records alone: the blobs are not there, or are not
@@ -24,8 +31,23 @@ internal sealed class ProofIntakeKindConfirm : ProofIntakeKind
         ProofRunRefusals.EXPORT_DIGEST_MISMATCH, ProofResultWords.DOWNLOAD_FAILED
     ];
 
-    /// <summary>Why an input is not taken: the records, a machine that cannot hold the comparator, or what the pre-check finds in the item's export.</summary>
-    public static readonly IReadOnlyList<string> REFUSALS = [.. RECORDS, ProofResultWords.MEMORY_INSUFFICIENT, .. ProofRunRefusals.PRECHECK_CODES];
+    /// <summary>
+    /// Why an input is not taken that speaks against the acceptance it was asked about: the structural pre-check
+    /// refused the candidate's export, with any of its codes. The checker ran the same pre-check over the same bytes
+    /// before it returned them, and returns an export only when it passed (<see cref="Lean.ProofLeanExport"/>): with
+    /// the same limits, the same size, the same theorem (the challenge's name, which the item's report names) and the
+    /// same Lean (the one its run reports, the pinned one on the toolchain the profile pins). The bytes here are those
+    /// its row states, held to their size and SHA-256 before the pre-check reads them, and the pre-check's verdict is a
+    /// function of the bytes and of those expectations alone. So an honest checker's export never meets one of these:
+    /// the confirmation is the machine's answer, and it refuses the export (<see cref="CONTRADICTED"/>).
+    /// </summary>
+    public static readonly IReadOnlyList<string> CONTRADICTIONS = ProofRunRefusals.PRECHECK_CODES;
+
+    /// <summary>
+    /// Why an input is not taken: the records, a machine that cannot hold the comparator, or what the pre-check finds
+    /// in the item's export. Only the last is an answer.
+    /// </summary>
+    public static readonly IReadOnlyList<string> REFUSALS = [.. RECORDS, ProofResultWords.MEMORY_INSUFFICIENT, .. CONTRADICTIONS];
 
     private static readonly IReadOnlyList<string> FAILURES =
         [ProofResultWords.UNSUPPORTED, ProofResultWords.TIMEOUT, ProofResultWords.MEMORY_CAP, ProofResultWords.CRASHED, ProofResultWords.CANCELLED];
@@ -76,6 +98,27 @@ internal sealed class ProofIntakeKindConfirm : ProofIntakeKind
     public override string ExecutionOf(ProofLedgerCopyData copy)
     {
         return copy.Confirm!.Execution;
+    }
+
+    /// <inheritdoc />
+    public override bool IsAnswer(ProofLedgerCopyData copy)
+    {
+        return AnswerOf(copy.Confirm!) != null;
+    }
+
+    /// <summary>
+    /// What a taken row answers: the comparator's result, with its outcome for a refusal; a refusal,
+    /// <see cref="CONTRADICTED"/>, for an export the pre-check refused; nothing for any other input that was not
+    /// taken, and for a comparator that did not come to its end.
+    /// </summary>
+    /// <param name="row">The row, as the intake took it.</param>
+    /// <returns>The result and the code (empty unless refused); null for no answer.</returns>
+    public static (string Result, string Code)? AnswerOf(ProofConfirmRowData row)
+    {
+        if (row.Result.Length > 0)
+            return (row.Result, row.Result == ProofRunWords.REFUSED ? row.Outcome : "");
+
+        return Has(CONTRADICTIONS, row.Refusal) ? (ProofRunWords.REFUSED, CONTRADICTED) : null;
     }
 
     /// <inheritdoc />

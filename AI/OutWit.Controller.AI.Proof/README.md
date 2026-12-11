@@ -2,7 +2,9 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.1, not on nuget.org yet, off by default.** 1.0.1 is the first release, 1.0.0, with every value an
+**Status: 1.0.2, not on nuget.org yet, off by default.** 1.0.2 is 1.0.1 with a confirmation whose pre-check refuses
+the item's export taken as that machine's answer, the export refused, where 1.0.1 took it as no answer and left the
+acceptance's confirmation `unavailable` (below, the confirmations). 1.0.1 is the first release, 1.0.0, with every value an
 activity gives a job's variables of a type a server can keep: in 1.0.0 the entries of `Proof.PlanPreparations` were of
 a type the compiler makes, which MemoryPack does not know, and a server could not save a finished
 `ProofPrepareProfile`. The controller's manifest says
@@ -455,8 +457,19 @@ Before it runs, both exports are held to their records (`ProofConfirmInputs`), a
 is a refusal of the input, never a verdict: the challenge's export must be the one of this
 challenge under this policy (`package_mismatch`), there (`package_unreadable`), of the size and
 SHA-256 its maker stated (`package_hash_mismatch`); the candidate's export there, of the size and
-SHA-256 its row states (`export_size_mismatch`, `export_digest_mismatch`), and accepted by the
-structural pre-check with the theorem declared (the pre-check's code).
+SHA-256 its row states (`export_size_mismatch`, `export_digest_mismatch`). Such a refusal, and a
+machine that cannot hold the comparator (`memory_insufficient`), is no answer: three more machines
+are asked, with other blobs of the same two exports where there are others.
+
+Then the candidate's export must pass the structural pre-check with the challenge's theorem declared.
+A refusal there (the pre-check's code) is the machine's answer: it refuses the export, with
+`statement_mismatch`, as the comparator refuses an export that lacks the theorem. The checker ran the
+same pre-check over the same bytes before it returned them, and returns an export only when it passed,
+with the same limits, the same size, the same theorem (the challenge's name, which its run reports)
+and the same Lean (the one its run reports, the pinned one on the pinned toolchain); the bytes are the
+ones its row states, held to their size and SHA-256 first. So an honest checker's export never meets
+a refusal of the pre-check, and every one of its codes speaks against the acceptance
+(`ProofIntakeKindConfirm.CONTRADICTIONS`).
 
 The comparator's ending is read by a table pinned to the messages of Lean 4.36.0's comparator line
 for line (`ProofConfirmEndings`). Every message in it is one the comparator wrote on exports made

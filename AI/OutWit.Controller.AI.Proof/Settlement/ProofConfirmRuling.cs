@@ -12,7 +12,8 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 /// <para>
 /// A machine that could not take the input gave no answer. When that had to do with the two blobs alone, the next
 /// three are given other blobs of the same two exports, where there are others, so that one machine's broken blob
-/// spoils no one else's confirmation.
+/// spoils no one else's confirmation. A machine whose pre-check refused the item's export did answer: no honest
+/// checker returns such an export, so it refused it (<see cref="ProofIntakeKindConfirm.AnswerOf"/>).
 /// </para>
 /// </summary>
 internal sealed class ProofConfirmRuling
@@ -69,7 +70,7 @@ internal sealed class ProofConfirmRuling
 
     private static List<((string Result, string Code) Answer, ProofLedgerCopyData Copy)> Answered(ProofLedgerRecordData record)
     {
-        return [.. record.Copies.Where(copy => copy.Confirm!.Result.Length > 0).Select(copy => ((copy.Confirm!.Result, copy.Confirm.Result == ProofRunWords.REFUSED ? copy.Confirm.Outcome : ""), copy))];
+        return [.. record.Copies.Select(copy => (Answer: ProofIntakeKindConfirm.AnswerOf(copy.Confirm!), Copy: copy)).Where(answer => answer.Answer != null).Select(answer => (Answer: answer.Answer!.Value, answer.Copy))];
     }
 
     private static ((string Result, string Code)? Answer, int Machines) Majority(List<((string Result, string Code) Answer, ProofLedgerCopyData Copy)> answers)

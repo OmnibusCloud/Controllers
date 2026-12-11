@@ -63,6 +63,14 @@ internal abstract class ProofIntakeKind
     /// <returns>The word.</returns>
     public abstract string ExecutionOf(ProofLedgerCopyData copy);
 
+    /// <summary>Whether a row is an answer to its entry: by default one whose program came to its end.</summary>
+    /// <param name="copy">The row.</param>
+    /// <returns>True for an answer.</returns>
+    public virtual bool IsAnswer(ProofLedgerCopyData copy)
+    {
+        return ExecutionOf(copy) == ProofResultWords.COMPLETED;
+    }
+
     /// <summary>The bytes of the export a row names, as it travelled; 0 without one.</summary>
     /// <param name="copy">The row.</param>
     /// <returns>The bytes.</returns>

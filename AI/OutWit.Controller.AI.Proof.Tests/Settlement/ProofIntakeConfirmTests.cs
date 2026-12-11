@@ -2,6 +2,8 @@ using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Export;
+using OutWit.Controller.AI.Proof.Settlement;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Settlement;
@@ -13,6 +15,24 @@ namespace OutWit.Controller.AI.Proof.Tests.Settlement;
 [TestFixture]
 public sealed class ProofIntakeConfirmTests
 {
+    #region Constants
+
+    /// <summary>The refusals that have to do with the two blobs alone, by name.</summary>
+    private static readonly string[] RECORDS =
+    [
+        ProofResultWords.PACKAGE_MISMATCH, ProofResultWords.PACKAGE_HASH_MISMATCH, ProofResultWords.PACKAGE_UNREADABLE, ProofRunRefusals.EXPORT_SIZE_MISMATCH,
+        ProofRunRefusals.EXPORT_DIGEST_MISMATCH, ProofResultWords.DOWNLOAD_FAILED
+    ];
+
+    /// <summary>The pre-check's codes, by name.</summary>
+    private static readonly string[] PRECHECK =
+    [
+        ProofExportCodes.META_INVALID, ProofExportCodes.INDEX_INVALID, ProofExportCodes.ENTRY_DUPLICATE, ProofExportCodes.LINE_TOO_LONG, ProofExportCodes.LITERAL_TOO_LONG,
+        ProofExportCodes.TERM_TOO_DEEP, ProofExportCodes.JSON_INVALID, ProofExportCodes.THEOREM_MISSING, ProofExportCodes.TOO_LARGE, ProofExportCodes.COMPRESSION_INVALID
+    ];
+
+    #endregion
+
     #region Fields
 
     private ProofRunRig m_run = null!;
@@ -80,6 +100,19 @@ public sealed class ProofIntakeConfirmTests
             yield return Confirm(refusal, _ => { }, refusal: refusal);
     }
 
+    /// <summary>
+    /// Every refusal of a confirmation's input, by name, on its side: those that say nothing of the export (its blobs,
+    /// or the machine), and those of the pre-check, which an honest checker's export never meets.
+    /// </summary>
+    private static IEnumerable<TestCaseData> Refusals()
+    {
+        foreach (var code in RECORDS.Append(ProofResultWords.MEMORY_INSUFFICIENT))
+            yield return new TestCaseData(code, false).SetName($"{{m}}({code}, no answer)");
+
+        foreach (var code in PRECHECK)
+            yield return new TestCaseData(code, true).SetName($"{{m}}({code}, refused)");
+    }
+
     private static IEnumerable<TestCaseData> ConfirmationLies()
     {
         yield return Confirm("another ticket", row => row.Ticket = ProofTickets.New());
@@ -144,6 +177,44 @@ public sealed class ProofIntakeConfirmTests
         var (section, records) = await ConfirmAsync(row);
 
         Assert.That((section.Rejected.Single().Name, records[0].Copies.Count), Is.EqualTo((ProofRunRefusals.CONTENT, 0)));
+    }
+
+    #endregion
+
+    #region Classification Tests
+
+    [Test]
+    public void EveryRefusalOfAConfirmationsInputIsOnOneSideTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofIntakeKindConfirm.RECORDS, Is.EquivalentTo(RECORDS), "what has to do with the two blobs alone");
+            Assert.That(ProofIntakeKindConfirm.CONTRADICTIONS, Is.EquivalentTo(PRECHECK), "every code of the pre-check, and nothing else");
+            Assert.That(ProofIntakeKindConfirm.CONTRADICTIONS, Is.EquivalentTo(ProofRunRefusals.PRECHECK_CODES));
+            Assert.That(ProofIntakeKindConfirm.REFUSALS, Is.EquivalentTo(RECORDS.Append(ProofResultWords.MEMORY_INSUFFICIENT).Concat(PRECHECK)), "each refusal once, on one side");
+            Assert.That(ProofRunWords.CONFIRMATION_CODES, Does.Contain(ProofIntakeKindConfirm.CONTRADICTED), "a word the documents have");
+            Assert.That(ProofIntakeKindConfirm.CONTRADICTED, Is.EqualTo(ProofResultWords.STATEMENT_MISMATCH));
+        });
+    }
+
+    /// <summary>
+    /// A refusal is taken as the node writes it, whichever side it is on; one of the pre-check is the machine's answer,
+    /// the export refused, and is counted as an answer of the fan-out, and the others are none.
+    /// </summary>
+    [TestCaseSource(nameof(Refusals))]
+    public async Task ARefusalOfTheInputAnswersOnlyWhenThePrecheckRefusedTheExportTest(string refusal, bool answers)
+    {
+        var (section, records) = await ConfirmAsync((ticket, entry) => ProofRunRows.Confirm(ticket, (ProofConfirmEntryData)entry, refusal: refusal));
+        var row = records[0].Copies.Single().Confirm!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(section.Rejected, Is.Empty);
+            Assert.That((row.Refusal, row.Execution, row.Outcome, row.Result), Is.EqualTo((refusal, ProofResultWords.NONE, ProofResultWords.UNDETERMINED, "")), "the ledger keeps what the node wrote");
+            Assert.That(ProofIntakeKindConfirm.AnswerOf(row), Is.EqualTo(answers ? ((string, string)?)(ProofRunWords.REFUSED, ProofResultWords.STATEMENT_MISMATCH) : null));
+            Assert.That(section.Answered, Is.EqualTo(answers ? 1 : 0), "an answer of the fan-out");
+            Assert.That(section.Failures, Is.Empty, "no program ran");
+        });
     }
 
     #endregion

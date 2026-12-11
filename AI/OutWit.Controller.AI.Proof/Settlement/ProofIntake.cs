@@ -327,7 +327,7 @@ internal sealed class ProofIntake
             answer.Rows.Add(new ProofIntakeRow(row.Index, spool.Append(image), image.Length, package.Place, bound));
             answer.ExportedBytes += m_kind.ExportedBytes(row.Copy);
             var execution = m_kind.ExecutionOf(row.Copy);
-            if (execution == ProofResultWords.COMPLETED)
+            if (m_kind.IsAnswer(row.Copy))
                 answer.Answered.Add(row.Index);
             else if (execution != ProofResultWords.NONE)
                 answer.Failures[execution] = answer.Failures.GetValueOrDefault(execution) + 1;
