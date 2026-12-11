@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Model.Export;
 using OutWit.Controller.AI.Proof.Tests.Mock;
+using OutWit.Controller.AI.Proof.Tests.Node;
 
 namespace OutWit.Controller.AI.Proof.Tests.Run;
 
@@ -57,6 +59,44 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
             Assert.That(Say(run, [.. lied.Keys]), Is.EqualTo(found ? Array.Empty<string>() : [UNCONFIRMED]));
             Assert.That(run.Alarms, Is.EqualTo(found ? [ProofRunWords.LIES] : new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
             Assert.That(run.Summary("items_with_lies"), Is.EqualTo(found ? lied.Count : 0), "every lie, or none");
+        });
+    }
+
+    /// <summary>
+    /// An export of another challenge's theorem, which the liar kept from another run, so that no other item of this
+    /// one has it, and nothing checked again. The two honest machines asked to confirm it never run a comparator: their
+    /// pre-check refuses the export for the theorem it lacks, as the checker's own pre-check would have before it
+    /// returned the export. That is their answer: the export is refused, as a comparator refuses an export of another
+    /// statement, and the row is neither verified nor left without a word on its confirmation.
+    /// </summary>
+    [Test]
+    public async Task AFalseProofAcceptedWithAnExportOfAnotherChallengeIsRefusedAtThePrecheckTest()
+    {
+        const string FOREIGN = "a challenge of another run";
+        var honest = Host.Machine.Lean.Confirmation!;
+        Host.Machine.Lean.Confirmation = request => File.ReadLines(request.Solution.Path).First().Contains("of " + FOREIGN, StringComparison.Ordinal)
+            ? ProofNodeLeanFake.Confirmed(request, ProofResultWords.UNDETERMINED, ProofResultWords.NONE, ProofExportCodes.THEOREM_MISSING)
+            : honest(request);
+
+        var lied = new ConcurrentDictionary<int, bool>();
+        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, _) =>
+        {
+            if (!ProofRunHost.IsFalse(row.Row.Index))
+                return;
+
+            lied[row.Row.Index] = true;
+            ProofRunLiars.Accept(row, Liars.Export(FOREIGN, $"kept for item {row.Row.Index}"));
+        });
+
+        var run = await RunAsync(new ProofCheckOptionsData { RecheckRate = 0 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Say(run, [.. lied.Keys]), Is.EqualTo(new[] { UNCONFIRMED }), "refused by two machines, not unavailable");
+            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }), "the alarm of an acceptance whose export was refused");
+            Assert.That(run.Report.GetProperty("check").GetProperty("confirmations").GetProperty("refused").GetInt32(), Is.EqualTo(lied.Count));
+            Assert.That(run.Report.GetProperty("check").GetProperty("shared_exports").GetArrayLength(), Is.Zero, "no other item has its export");
+            Assert.That(run.Summary("disputes"), Is.Zero);
         });
     }
 
