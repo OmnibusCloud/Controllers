@@ -106,7 +106,8 @@ public sealed class RenderAnnotatedPackagingTests
                 "the package's notices, whole, held to their hash");
             Assert.That(notices, Does.EndWith(packageNotices));
             Assert.That(packageNotices, Does.Contain("BSD 3-Clause License").And.Contain("Syoyo Fujita"), "tinyexr's BSD-3-Clause notice is among them");
-            Assert.That(Regex.Matches(notices, @"^\d+\. ", RegexOptions.Multiline), Has.Count.EqualTo(1), "one part: the module carries nothing else of others");
+            Assert.That(Regex.Matches(notices, @"^  \d+\. ", RegexOptions.Multiline), Has.Count.EqualTo(1), "one part in the list: the module carries nothing else of others");
+            Assert.That(Regex.Matches(notices, @"^=+\n\d+\. ", RegexOptions.Multiline), Has.Count.EqualTo(1), "and one part below it");
         });
     }
 

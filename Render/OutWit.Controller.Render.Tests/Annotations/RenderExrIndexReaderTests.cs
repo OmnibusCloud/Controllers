@@ -96,6 +96,10 @@ public sealed class RenderExrIndexReaderTests
         var problems = new List<string>();
         var refused = 0;
 
+        // The reader's first read loads and initialises its types: that is not what a file costs.
+        var control = cases.Single(item => item.File == "control--seed.exr");
+        RenderExrIndexReader.Read(control.Data, control.Width, control.Height);
+
         foreach (var (file, _, expect, width, height, data) in cases)
         {
             var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();

@@ -100,11 +100,12 @@ internal static class RenderAnnotationFixtures
         {
             while (tar.GetNextEntry() is { } entry)
             {
-                if (entry.DataStream == null)
+                if (entry.EntryType == TarEntryType.Directory)
                     continue;
 
+                // An empty file (a hostile case of zero bytes) has no data stream.
                 using var data = new MemoryStream();
-                entry.DataStream.CopyTo(data);
+                entry.DataStream?.CopyTo(data);
                 files[entry.Name] = data.ToArray();
             }
         }
