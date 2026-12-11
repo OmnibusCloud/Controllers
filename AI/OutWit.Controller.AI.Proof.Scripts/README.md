@@ -27,8 +27,8 @@ controller's module into `$(OutputPath)@Controllers/proof.module/`.
   answers that rest on one machine, and every acceptance whose export another item has as well, on two more; what those left open, on three; the challenges of the accepted items, exported on three; the accepted
   items' exports confirmed against them, on two; the confirmations that were left open, on three; and the accepted
   items whose export two machines refused at the pre-check of its confirmation, checked again on three. One with
-  nothing to send is empty, as the last is in a run without such a refusal. The fan-outs that check items go to
-  machines with about 16 GB of memory, the two of the confirmations to any with 4 GB.
+  nothing to send is empty, as the last is in a run without such a refusal. The two of the confirmations go to any
+  machine with 4 GB of memory, the others to machines with about 16 GB.
   The documents are the same whatever the order the machines answered in, and name none of them.
 - **ProofPreflight** reads the item set as a run reads it and says what the set and the options come to:
   how many rows are taken and why the others are refused, the options as numbers, the packages a run would
