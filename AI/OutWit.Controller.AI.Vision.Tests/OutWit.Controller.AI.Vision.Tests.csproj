@@ -2,8 +2,10 @@
 
   <Import Project="..\..\Build\OutWit.Controller.Tests.props" />
 
+  <!-- The controller, and its model package with it. -->
   <ItemGroup>
     <ProjectReference Include="..\OutWit.Controller.AI.Vision\OutWit.Controller.AI.Vision.csproj" />
+    <ProjectReference Include="..\OutWit.Controller.AI.Vision.Model\OutWit.Controller.AI.Vision.Model.csproj" />
   </ItemGroup>
 
   <!-- Build-only reference: Variables must be built (so its PostBuild populates

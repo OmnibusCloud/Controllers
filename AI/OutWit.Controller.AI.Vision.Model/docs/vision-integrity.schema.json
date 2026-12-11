@@ -1,0 +1,490 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-integrity.schema.json",
+  "title": "Vision integrity",
+  "description": "The integrity document of a run (vision-integrity/1): Smt's smt-integrity/1 with packages as chunks. What the host did with what the nodes returned, in counts: copies are compared by their label digests, or by the tolerance rule when the digests differ; a copy is a lie only when it differs from the settled labels. No machine is named.",
+  "type": "object",
+  "required": [
+    "schema",
+    "summary",
+    "fan_outs",
+    "disputes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vision-integrity/1"
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "chunks",
+        "copies_made",
+        "compared",
+        "agreements",
+        "agreements_within_tolerance",
+        "disagreements",
+        "one_copy",
+        "disputes",
+        "disputes_resolved",
+        "disputed",
+        "dispute_causes",
+        "dispute_outcomes",
+        "lies",
+        "chunks_with_lies",
+        "structural_by_word",
+        "repairs",
+        "repairs_by_reason",
+        "no_result",
+        "rejected_results",
+        "rejected",
+        "node_faults",
+        "node_faults_by_code",
+        "sampling_rate",
+        "sampling",
+        "binding",
+        "results_bound",
+        "results_unbound"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chunks of the plan: Smt's packages."
+        },
+        "copies_made": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The answers taken, every round together."
+        },
+        "compared": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chunks first ruled on two taken answers or more (the render's, with the repair round's)."
+        },
+        "agreements": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those, the chunks whose answers agreed: equal label digests, or within the tolerance."
+        },
+        "agreements_within_tolerance": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of those, the chunks whose answers agreed within the tolerance and not bit for bit (copies rendered on different platforms)."
+        },
+        "disagreements": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of the compared chunks, those whose answers disagreed."
+        },
+        "one_copy": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chunks whose labels rest on one machine."
+        },
+        "disputes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chunks that went to three more machines."
+        },
+        "disputes_resolved": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The disputes a majority settled."
+        },
+        "disputed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The disputes that stand: their frames are disputed."
+        },
+        "dispute_causes": {
+          "type": "object",
+          "required": [
+            "digests_differ",
+            "surplus"
+          ],
+          "additionalProperties": false,
+          "description": "Why the disputes went.",
+          "properties": {
+            "digests_differ": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "surplus": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "dispute_outcomes": {
+          "type": "object",
+          "required": [
+            "resolved",
+            "no_majority",
+            "too_few_copies",
+            "surplus_copies"
+          ],
+          "additionalProperties": false,
+          "description": "How they ended.",
+          "properties": {
+            "resolved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "no_majority": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "too_few_copies": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "surplus_copies": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "lies": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Taken answers whose labels are not the settled ones: counted, never taken as proof of malice."
+        },
+        "chunks_with_lies": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "structural_by_word": {
+          "type": "object",
+          "required": [
+            "size_mismatch",
+            "index_not_integral",
+            "index_out_of_range",
+            "index_unmapped",
+            "image_invalid",
+            "labels_too_large"
+          ],
+          "additionalProperties": false,
+          "description": "The frames that failed a structural check, by word: no lie, honest copies fail them the same way.",
+          "properties": {
+            "size_mismatch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "index_not_integral": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "index_out_of_range": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "index_unmapped": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "image_invalid": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "labels_too_large": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "repairs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chunks the repair round sent out once more, to two machines."
+        },
+        "repairs_by_reason": {
+          "type": "object",
+          "required": [
+            "no_answer",
+            "node_fault",
+            "refused",
+            "copies_short"
+          ],
+          "additionalProperties": false,
+          "description": "Why.",
+          "properties": {
+            "no_answer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "node_fault": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "refused": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "copies_short": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "no_result": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chunks left without a taken answer."
+        },
+        "rejected_results": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The results refused, every round."
+        },
+        "rejected": {
+          "type": "object",
+          "required": [
+            "unknown_ticket",
+            "duplicate",
+            "unreadable",
+            "content",
+            "surplus",
+            "other_package"
+          ],
+          "additionalProperties": false,
+          "description": "The results refused, by reason (Smt's words): a refused result is no answer, never a lie.",
+          "properties": {
+            "unknown_ticket": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "duplicate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unreadable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "content": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "surplus": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "other_package": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "node_faults": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The results that were a node's fault, every round."
+        },
+        "node_faults_by_code": {
+          "type": "object",
+          "required": [
+            "download_failed",
+            "blender_failed",
+            "index_missing",
+            "exr_unreadable",
+            "archive_too_large",
+            "annotations_too_large",
+            "upload_failed"
+          ],
+          "additionalProperties": false,
+          "description": "By Render's fault word.",
+          "properties": {
+            "download_failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "blender_failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "index_missing": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exr_unreadable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "archive_too_large": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "annotations_too_large": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "upload_failed": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "sampling_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sampling": {
+          "type": "string",
+          "enum": [
+            "none",
+            "as_asked",
+            "short"
+          ]
+        },
+        "binding": {
+          "type": "string",
+          "enum": [
+            "bound",
+            "unbound",
+            "mixed",
+            "none"
+          ],
+          "description": "Whether the platform told the host which chunk each result answers (Grid 1.4.0 and later): only bound answers count as machines."
+        },
+        "results_bound": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "results_unbound": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "fan_outs": {
+      "type": "array",
+      "description": "One record a fan-out, in the order they ran.",
+      "items": {
+        "type": "object",
+        "required": [
+          "round",
+          "chunks",
+          "copies",
+          "selected",
+          "complete",
+          "unanswered"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "round": {
+            "type": "string",
+            "enum": [
+              "main",
+              "repair",
+              "dispute"
+            ]
+          },
+          "chunks": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The chunks it gave out."
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "The answers a selected chunk was asked for."
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The chunks asked for that many."
+          },
+          "complete": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The selected chunks that came back with that many taken answers, or more."
+          },
+          "unanswered": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The chunks no taken answer came back for."
+          }
+        }
+      }
+    },
+    "disputes": {
+      "type": "array",
+      "description": "Every dispute, by chunk.",
+      "items": {
+        "type": "object",
+        "required": [
+          "chunk",
+          "first_frame",
+          "last_frame",
+          "cause",
+          "frames_that_differ",
+          "first_copies",
+          "copies",
+          "agreeing",
+          "outcome"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "chunk": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The chunk's index in the plan."
+          },
+          "first_frame": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "last_frame": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cause": {
+            "type": "string",
+            "enum": [
+              "digests_differ",
+              "surplus"
+            ]
+          },
+          "frames_that_differ": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "The frames whose digests differed between the first copies, for the author's diagnosis.",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "first_copies": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The taken answers of the render and the repair round."
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The taken answers of the dispute round."
+          },
+          "agreeing": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most of those whose labels are one answer's."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "no_majority",
+              "too_few_copies",
+              "surplus_copies"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

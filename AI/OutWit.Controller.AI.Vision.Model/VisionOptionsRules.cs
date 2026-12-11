@@ -1,0 +1,184 @@
+namespace OutWit.Controller.AI.Vision.Model;
+
+/// <summary>
+/// The defaults and the ranges of a run's options (<see cref="VisionOptionsData"/>), and what is
+/// done with them: saying which are out of range, each with its word, and resolving them as a run uses
+/// them. An option is named as the job document names it (<c>batchSize</c>, ...).
+/// </summary>
+public static class VisionOptionsRules
+{
+    #region Constants
+
+    /// <summary>The most frames a run: Render's split limit.</summary>
+    public const int MAX_FRAMES = 200_000;
+
+    /// <summary>The most pixels a frame, any aspect: 64 RGB frames stay within a 256 MiB shard whatever their content.</summary>
+    public const int MAX_PIXELS = 1_048_576;
+
+    /// <summary>The most Cycles samples.</summary>
+    public const int MAX_SAMPLES = 4_096;
+
+    /// <summary>The least sampling rate a dataset may ask for: 2 %.</summary>
+    public const double MIN_SAMPLING_RATE = 0.02;
+
+    /// <summary>The greatest sampling rate: every chunk rendered twice.</summary>
+    public const double MAX_SAMPLING_RATE = 1;
+
+    /// <summary>The sampling rate of a new instance of the options: one chunk in twenty rendered twice (one at least).</summary>
+    public const double DEFAULT_SAMPLING_RATE = 0.05;
+
+    /// <summary>The least frames a chunk of a dataset.</summary>
+    public const int MIN_BATCH_SIZE = 32;
+
+    /// <summary>The most frames a chunk of a dataset.</summary>
+    public const int MAX_BATCH_SIZE = 64;
+
+    /// <summary>The frames from which a run's chunks are <see cref="MAX_BATCH_SIZE"/> by default.</summary>
+    public const int LARGE_RUN_FRAMES = 6_400;
+
+    /// <summary>The frames a preview renders, from the first of the range.</summary>
+    public const int PREVIEW_FRAMES = 32;
+
+    /// <summary>The frames a chunk of a preview.</summary>
+    public const int PREVIEW_BATCH_SIZE = 8;
+
+    /// <summary>The resolution the bound of a preflight's bytes takes when the options leave it to the scene: the most a frame may have.</summary>
+    public const int UNKNOWN_SIDE = 1024;
+
+    // The platform's own allowance for a share that is a whole number of chunks but for rounding.
+    private const double SHARE_ROUNDING_TOLERANCE = 1E-09;
+
+    #endregion
+
+    #region Functions
+
+    /// <summary>
+    /// Says which options are out of range: one refusal an option, its word and a sentence.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <param name="preview">Whether the run is a preview, whose batch size and sampling rate are its own.</param>
+    /// <returns>The refusals, in the order of <see cref="VisionPreflightWords.REFUSALS"/>; none when every option is in range.</returns>
+    /// <exception cref="ArgumentNullException">There are no options.</exception>
+    public static IReadOnlyList<VisionRefusalData> Check(VisionOptionsData options, bool preview = false)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var refusals = new List<VisionRefusalData>();
+        if (options.FirstFrame < 1 || options.LastFrame < options.FirstFrame || (long)options.LastFrame - options.FirstFrame + 1 > MAX_FRAMES)
+            refusals.Add(VisionRefusalData.Of(VisionPreflightWords.FRAMES, $"'firstFrame' and 'lastFrame' must name 1 to {MAX_FRAMES} frames from frame 1 on"));
+
+        var unset = options.ResolutionX == 0 && options.ResolutionY == 0;
+        if (!unset && (options.ResolutionX <= 0 || options.ResolutionY <= 0 || (long)options.ResolutionX * options.ResolutionY > MAX_PIXELS))
+            refusals.Add(VisionRefusalData.Of(VisionPreflightWords.RESOLUTION, $"'resolutionX' and 'resolutionY' must be set together, at most {MAX_PIXELS} pixels"));
+
+        if (options.Samples is < 0 or > MAX_SAMPLES)
+            refusals.Add(VisionRefusalData.Of(VisionPreflightWords.SAMPLES, $"'samples' must be between 1 and {MAX_SAMPLES}"));
+
+        // Written so that a value that is no number at all is out of range too.
+        if (!preview && !(options.SamplingRate >= MIN_SAMPLING_RATE && options.SamplingRate <= MAX_SAMPLING_RATE))
+            refusals.Add(VisionRefusalData.Of(VisionPreflightWords.SAMPLING_RATE, $"'samplingRate' must be between {MIN_SAMPLING_RATE} and {MAX_SAMPLING_RATE}"));
+
+        if (!preview && options.BatchSize != 0 && options.BatchSize is < MIN_BATCH_SIZE or > MAX_BATCH_SIZE)
+            refusals.Add(VisionRefusalData.Of(VisionPreflightWords.BATCH_SIZE, $"'batchSize' must be between {MIN_BATCH_SIZE} and {MAX_BATCH_SIZE}"));
+
+        return refusals;
+    }
+
+    /// <summary>
+    /// The options as a run uses them: the batch size filled in (64 for a run of 6,400 frames or more,
+    /// else 32); for a preview, the first <see cref="PREVIEW_FRAMES"/> frames of the range in chunks of
+    /// <see cref="PREVIEW_BATCH_SIZE"/> and a sampling rate of 0 (no copies). A resolution and samples
+    /// left at 0 stay there: the scene's, which Render reads on the node. Nothing is checked here
+    /// (<see cref="Check"/> does that).
+    /// </summary>
+    /// <param name="options">The options as given.</param>
+    /// <param name="preview">Whether the run is a preview.</param>
+    /// <returns>A copy with the defaults in place of what was not set.</returns>
+    /// <exception cref="ArgumentNullException">There are no options.</exception>
+    public static VisionOptionsData Resolve(VisionOptionsData options, bool preview = false)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var resolved = options.Clone();
+        if (preview)
+        {
+            if (resolved.FirstFrame >= 1 && resolved.LastFrame >= resolved.FirstFrame)
+                resolved.LastFrame = (int)Math.Min(resolved.LastFrame, (long)resolved.FirstFrame + PREVIEW_FRAMES - 1);
+            resolved.BatchSize = PREVIEW_BATCH_SIZE;
+            resolved.SamplingRate = 0;
+            return resolved;
+        }
+
+        if (resolved.BatchSize == 0)
+            resolved.BatchSize = Frames(resolved) >= LARGE_RUN_FRAMES ? MAX_BATCH_SIZE : MIN_BATCH_SIZE;
+
+        return resolved;
+    }
+
+    /// <summary>
+    /// The frames of a range; 0 when the range is empty.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <returns>The frames.</returns>
+    public static int Frames(VisionOptionsData options)
+    {
+        var frames = (long)options.LastFrame - options.FirstFrame + 1;
+        return options.FirstFrame < 1 || frames <= 0 ? 0 : (int)Math.Min(frames, int.MaxValue);
+    }
+
+    /// <summary>
+    /// The chunks a run's frames are cut into: Render's split, chunks of the batch size and a last one of
+    /// the rest. A chunk is a shard.
+    /// </summary>
+    /// <param name="frames">The frames.</param>
+    /// <param name="batchSize">The frames a chunk.</param>
+    /// <returns>The chunks.</returns>
+    public static int Chunks(int frames, int batchSize)
+    {
+        return frames <= 0 || batchSize <= 0 ? 0 : (int)(((long)frames + batchSize - 1) / batchSize);
+    }
+
+    /// <summary>
+    /// How many chunks a rate asks to be rendered twice: the share rounded up to a whole chunk, one at
+    /// least for any rate above 0 (the rule <c>Grid.Replicas</c> selects by).
+    /// </summary>
+    /// <param name="chunks">The chunks.</param>
+    /// <param name="rate">The sampling rate.</param>
+    /// <returns>The chunks asked for twice; 0 for a rate of 0 or no chunks.</returns>
+    public static int Copied(int chunks, double rate)
+    {
+        if (chunks <= 0 || !(rate > 0))
+            return 0;
+
+        var selected = (int)Math.Ceiling(chunks * Math.Min(rate, 1.0) - SHARE_ROUNDING_TOLERANCE);
+        return Math.Clamp(selected, 1, chunks);
+    }
+
+    /// <summary>
+    /// The upper bound of a run's images in bytes: every frame's PNG with its pixels stored uncompressed
+    /// (a deflate stream of stored blocks, as a deflater writes at its worst), in 8 KiB image data
+    /// chunks, with the header, the end and the four colour chunks Render keeps, each in an archive entry
+    /// with a ten-digit name, and an end record a chunk. A bound, never an estimate: Blender compresses.
+    /// A resolution left to the scene is taken at the most a frame may have.
+    /// </summary>
+    /// <param name="options">The options as resolved.</param>
+    /// <returns>The bound; 0 when the range is empty.</returns>
+    public static long BytesUpperBound(VisionOptionsData options)
+    {
+        var frames = Frames(options);
+        if (frames == 0)
+            return 0;
+
+        var width = options.ResolutionX > 0 ? options.ResolutionX : UNKNOWN_SIDE;
+        var height = options.ResolutionY > 0 ? options.ResolutionY : UNKNOWN_SIDE;
+        var raw = (long)height * ((long)width * 3 + 1);
+        var deflate = raw + 5 * ((raw + 65534) / 65535) + 6;
+        var data = deflate + 12 * ((deflate + 8191) / 8192);
+        var png = 8 + 25 + data + 12 + 13 + 16 + 44 + 21;
+        var entry = png + 30 + 46 + 2 * 27;
+        var chunks = Chunks(frames, Math.Max(options.BatchSize, 1));
+        return frames * entry + chunks * 22L;
+    }
+
+    #endregion
+}

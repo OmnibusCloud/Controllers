@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-provenance.schema.json",
+  "title": "Vision provenance",
+  "description": "The provenance of a run (vision-provenance/1): the versions the server loaded, the Blender versions and EXR readers the results named (sets: one value of each is expected, and more than one Blender version is an alarm), the template's and the manifest's SHA-256, the frame range, the options and the Render options as resolved, and the schema of every document.",
+  "type": "object",
+  "required": [
+    "schema",
+    "versions",
+    "blender",
+    "readers",
+    "template_sha256",
+    "manifest_sha256",
+    "frames",
+    "options",
+    "render_options",
+    "schemas"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vision-provenance/1"
+    },
+    "versions": {
+      "type": "object",
+      "required": [
+        "vision",
+        "vision_model",
+        "render",
+        "render_model",
+        "grid"
+      ],
+      "additionalProperties": false,
+      "description": "The versions the server loaded.",
+      "properties": {
+        "vision": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "vision_model": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "render": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "render_model": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "grid": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "blender": {
+      "type": "object",
+      "required": [
+        "versions",
+        "asset_release"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "versions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "asset_release": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "readers": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "template_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "frames": {
+      "type": "object",
+      "required": [
+        "first",
+        "last"
+      ],
+      "additionalProperties": false,
+      "description": "The run's frame range: sample i is frame i.",
+      "properties": {
+        "first": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "last": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "required": [
+        "firstFrame",
+        "lastFrame",
+        "resolutionX",
+        "resolutionY",
+        "samples",
+        "denoise",
+        "samplingRate",
+        "batchSize"
+      ],
+      "additionalProperties": false,
+      "description": "The options as the run used them, as the job document vocabulary names them (vision.options@1).",
+      "properties": {
+        "firstFrame": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lastFrame": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resolutionX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576,
+          "description": "0: the scene's."
+        },
+        "resolutionY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576,
+          "description": "0: the scene's."
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096,
+          "description": "Cycles' samples; 0: the scene's."
+        },
+        "denoise": {
+          "type": "boolean"
+        },
+        "samplingRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The share of chunks rendered twice; 0 for a preview, which renders no copies."
+        },
+        "batchSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Frames a chunk, and so a shard: 32..64, 8 for a preview."
+        }
+      }
+    },
+    "render_options": {
+      "type": "object",
+      "required": [
+        "engine",
+        "format",
+        "colorDepth",
+        "resolutionX",
+        "resolutionY",
+        "samples",
+        "denoise",
+        "batchSize",
+        "passObjectIndex"
+      ],
+      "additionalProperties": false,
+      "description": "The members of Render's options (render.options@1) the run pins or sets.",
+      "properties": {
+        "engine": {
+          "type": "string",
+          "enum": [
+            "Cycles",
+            "Eevee",
+            "GreasePencil"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "PNG",
+            "EXR",
+            "JPEG",
+            "TIFF",
+            "WEBP",
+            "EXRMultiLayer"
+          ]
+        },
+        "colorDepth": {
+          "type": "string",
+          "enum": [
+            "Default",
+            "Eight",
+            "Sixteen",
+            "ThirtyTwo"
+          ]
+        },
+        "resolutionX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "resolutionY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "denoise": {
+          "type": "boolean"
+        },
+        "batchSize": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "passObjectIndex": {
+          "type": "boolean"
+        }
+      }
+    },
+    "schemas": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "vision-dataset/1",
+          "vision-samples/1",
+          "vision-report/1",
+          "vision-integrity/1",
+          "vision-provenance/1",
+          "vision-capabilities/1"
+        ]
+      }
+    }
+  }
+}

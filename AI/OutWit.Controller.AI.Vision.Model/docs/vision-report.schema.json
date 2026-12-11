@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-report.schema.json",
+  "title": "Vision report",
+  "description": "The report of a run (vision-report/1): its frames by status and by assurance, every class in numbers, the structural failures by word, the shards and their bytes, the options as resolved, the sampling and whether it happened, and the alarms a person must look at. It holds no time of any machine, no device and no render backend.",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "frames",
+    "categories",
+    "structural_by_word",
+    "shards",
+    "options",
+    "sampling",
+    "alarms"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vision-report/1"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "frames": {
+      "type": "object",
+      "required": [
+        "total",
+        "by_status",
+        "by_assurance",
+        "without_objects"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The frames the report counts, every status together."
+        },
+        "by_status": {
+          "type": "object",
+          "required": [
+            "ok",
+            "structural",
+            "disputed",
+            "no_result"
+          ],
+          "additionalProperties": false,
+          "description": "The frames by status.",
+          "properties": {
+            "ok": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "structural": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "disputed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "no_result": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "by_assurance": {
+          "type": "object",
+          "required": [
+            "agreed",
+            "resolved",
+            "one_copy",
+            "unbound"
+          ],
+          "additionalProperties": false,
+          "description": "The dataset's frames by assurance.",
+          "properties": {
+            "agreed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resolved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "one_copy": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unbound": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "without_objects": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The dataset's frames without any object (valid, and counted)."
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "maxItems": 1000,
+      "description": "Every class of the manifest, in its order.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "instances",
+          "frames",
+          "pixels",
+          "area",
+          "frames_dominant",
+          "frames_without",
+          "share_without"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "instances": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Its objects over the dataset's frames."
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The frames it is in."
+          },
+          "pixels": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Its pixels, all instances together."
+          },
+          "area": {
+            "type": "object",
+            "required": [
+              "median",
+              "p5",
+              "p95"
+            ],
+            "additionalProperties": false,
+            "description": "An instance's area at the median and the 5th and 95th percentiles, by nearest rank; null without an instance.",
+            "properties": {
+              "median": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "p5": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "p95": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          "frames_dominant": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The frames whose pixels it covers more than 90 % of."
+          },
+          "frames_without": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The dataset's frames it is not in."
+          },
+          "share_without": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Those as a share of the dataset's frames, to six decimals."
+          }
+        }
+      }
+    },
+    "structural_by_word": {
+      "type": "object",
+      "required": [
+        "size_mismatch",
+        "index_not_integral",
+        "index_out_of_range",
+        "index_unmapped",
+        "image_invalid",
+        "labels_too_large"
+      ],
+      "additionalProperties": false,
+      "description": "The frames that failed a structural check, by word.",
+      "properties": {
+        "size_mismatch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "index_not_integral": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "index_out_of_range": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "index_unmapped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "image_invalid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "labels_too_large": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "shards": {
+      "type": "object",
+      "required": [
+        "count",
+        "image_bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "image_bytes": {
+          "type": "object",
+          "required": [
+            "min",
+            "median",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "The images archives' bytes; null without a shard.",
+          "properties": {
+            "min": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "median": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "max": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "required": [
+        "firstFrame",
+        "lastFrame",
+        "resolutionX",
+        "resolutionY",
+        "samples",
+        "denoise",
+        "samplingRate",
+        "batchSize"
+      ],
+      "additionalProperties": false,
+      "description": "The options as the run used them, as the job document vocabulary names them (vision.options@1).",
+      "properties": {
+        "firstFrame": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lastFrame": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "resolutionX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576,
+          "description": "0: the scene's."
+        },
+        "resolutionY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576,
+          "description": "0: the scene's."
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096,
+          "description": "Cycles' samples; 0: the scene's."
+        },
+        "denoise": {
+          "type": "boolean"
+        },
+        "samplingRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The share of chunks rendered twice; 0 for a preview, which renders no copies."
+        },
+        "batchSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Frames a chunk, and so a shard: 32..64, 8 for a preview."
+        }
+      }
+    },
+    "sampling": {
+      "type": "object",
+      "required": [
+        "rate",
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "none",
+            "as_asked",
+            "short"
+          ],
+          "description": "none: no copies were asked for (the preview); as_asked: every chunk the rate asks for ended with two answers of one fan-out; short: fewer did."
+        }
+      }
+    },
+    "alarms": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Why a person must look at the run, in the list's order, each once.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "lies",
+          "disputed",
+          "not_bound",
+          "sampling_short",
+          "structural_over_limit",
+          "category_absent",
+          "category_rare",
+          "blender_versions",
+          "count_mismatch"
+        ]
+      }
+    }
+  }
+}

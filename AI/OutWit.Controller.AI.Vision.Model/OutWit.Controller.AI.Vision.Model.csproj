@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Build\OutWit.Controller.Model.props" />
+
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ControllerName>Vision</ControllerName>
+    <Version>1.0.0</Version>
+    <Description>The data side of the Vision controller, which makes labelled synthetic image datasets (COCO: boxes, instance masks, classes) from a Blender template rendered by the Render controller's Render.FrameBatch.Annotated. The manifest of a template (vision-manifest/1) read and checked with words; the options of a run (vision.options@1) and their resolution; the preflight (vision.preflight@1); the ledger a run's settlement writes; the documents of a run (vision-dataset/1, vision-samples/1, vision-report/1, vision-integrity/1, vision-provenance/1, vision-capabilities/1) with their writers and closed schemas under docs/; the COCO file of a shard; and the code an application shares with the host to read what Render returns: the reader of render-annotations/1, the label digest bit for bit as Render computes it, COCO's compressed RLE decoded and held to each row's box and pixel count, the checker of the images archive (read from its central directory and the PNGs' chunk headers, never decoding an image), and the tolerance comparison of two copies of a frame rendered on different platforms.</Description>
+    <PackageTags>vision;synthetic-data;coco;annotations;dataset;rle;render;witengine;witcloud;controller;data-types;job-documents</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- The vocabulary of what Render.FrameBatch.Annotated returns (RenderAnnotatedBatchData, the words
+       of its faults and of its rows) and of the scene inventory the preflight reads. A library
+       package: on a host its assembly is loaded from the Render module, through the Vision
+       controller's dependency on Render, so this package never stages a copy of it into the Vision
+       module (the Model's own staging copies this assembly alone). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Render\OutWit.Controller.Render.Model\OutWit.Controller.Render.Model.csproj" />
+  </ItemGroup>
+
+  <!-- The job document vocabulary: an application that is not .NET sends a run's options and reads
+       the preflight as JSON documents of the types published with [JobDocumentContract]
+       (vision.options@1, vision.preflight@1, and vision.refusal@1 and vision.inventoryEntry@1, which
+       the preflight is made of). The generator is a build-time package and no dependency of this
+       one: it compiles the attribute into this assembly (the server matches it by its full name)
+       and, after a build, writes the vocabulary into Documents/: the schema and the bindings for
+       Python and C++, with the summaries of the documentation file. The files are committed and
+       packed under documents/. On the build server it holds the committed files to the types
+       instead, and a file that is not what the types give fails the build. -->
+  <PropertyGroup>
+    <OcDocumentsCheck Condition="'$(OcDocumentsCheck)' == '' And '$(GITHUB_ACTIONS)' == 'true'">true</OcDocumentsCheck>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OutWit.Cloud.Documents.Generator" Version="1.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Forward slashes in the package paths: a package packed on Linux reads a trailing backslash as no
+       folder, and its entries would come out as documents//<file>. -->
+  <ItemGroup>
+    <None Include="Documents/*" Pack="true" PackagePath="documents/" />
+  </ItemGroup>
+
+  <!-- The schemas of the documents: what a lab writes (the manifest) and what it reads (the run's
+       documents, a shard's COCO file, the capabilities), packed under docs/ beside the README that
+       names them. -->
+  <ItemGroup>
+    <None Include="docs/*.schema.json" Pack="true" PackagePath="docs/" />
+  </ItemGroup>
+
+  <Import Project="..\..\Build\OutWit.Controller.Model.targets" />
+
+</Project>

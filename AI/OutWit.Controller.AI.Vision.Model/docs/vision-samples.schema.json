@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-samples.schema.json",
+  "title": "Vision samples line",
+  "description": "One line of samples.jsonl (vision-samples/1): a frame of the run's range, excluded frames too, in frame order. A frame in the dataset names its shard and its objects; a frame of a settled chunk the assurance of its labels and its label digest; a frame that failed a structural check its word.",
+  "type": "object",
+  "required": [
+    "frame",
+    "status",
+    "structural",
+    "shard",
+    "objects",
+    "assurance",
+    "label_digest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "frame": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "structural",
+        "disputed",
+        "no_result"
+      ]
+    },
+    "structural": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "size_mismatch",
+        "index_not_integral",
+        "index_out_of_range",
+        "index_unmapped",
+        "image_invalid",
+        "labels_too_large",
+        null
+      ]
+    },
+    "shard": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^shard-[0-9]{5,}$"
+    },
+    "objects": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 4096
+    },
+    "assurance": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "agreed",
+        "resolved",
+        "one_copy",
+        "unbound",
+        null
+      ]
+    },
+    "label_digest": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "structural": {
+            "type": "null"
+          },
+          "shard": {
+            "type": "string"
+          },
+          "objects": {
+            "type": "integer"
+          },
+          "assurance": {
+            "type": "string"
+          },
+          "label_digest": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "structural"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "structural": {
+            "type": "string"
+          },
+          "shard": {
+            "type": "null"
+          },
+          "objects": {
+            "type": "null"
+          },
+          "assurance": {
+            "type": "string"
+          },
+          "label_digest": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "disputed",
+              "no_result"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "structural": {
+            "type": "null"
+          },
+          "shard": {
+            "type": "null"
+          },
+          "objects": {
+            "type": "null"
+          },
+          "assurance": {
+            "type": "null"
+          },
+          "label_digest": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+using OutWit.Controller.AI.Vision.Model;
+
+namespace OutWit.Controller.AI.Vision.Tests.Model;
+
+/// <summary>
+/// The options of a run: their ranges, each out-of-range option refused with its word; their
+/// resolution (the batch size by the frames, the preview's 32 frames in chunks of 8 with no copies);
+/// the chunks, the copies a rate asks for (Grid's rule) and the upper bound of the images' bytes.
+/// </summary>
+[TestFixture]
+public sealed class VisionOptionsRulesTests
+{
+    #region Check Tests
+
+    [Test]
+    public void OptionsInRangeAreNotRefusedTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(VisionOptionsRules.Check(Options()), Is.Empty);
+            Assert.That(VisionOptionsRules.Check(Options(options => { options.ResolutionX = 1024; options.ResolutionY = 1024; options.Samples = 4096; options.BatchSize = 64; options.SamplingRate = 1; })), Is.Empty);
+            Assert.That(VisionOptionsRules.Check(Options(options => options.LastFrame = 200_000)), Is.Empty, "200,000 frames");
+            Assert.That(new VisionOptionsData().SamplingRate, Is.EqualTo(0.05), "a new instance holds the default rate");
+        });
+    }
+
+    [Test]
+    public void EachOptionOutOfRangeHasItsWordTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(new VisionOptionsData()), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "no range");
+            Assert.That(Words(Options(options => options.FirstFrame = 0)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
+            Assert.That(Words(Options(options => options.LastFrame = 200_001)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "200,001 frames");
+            Assert.That(Words(Options(options => { options.FirstFrame = 10; options.LastFrame = 9; })), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
+            Assert.That(Words(Options(options => options.ResolutionX = 640)), Is.EqualTo(new[] { VisionPreflightWords.RESOLUTION }), "one side only");
+            Assert.That(Words(Options(options => { options.ResolutionX = 1025; options.ResolutionY = 1024; })), Is.EqualTo(new[] { VisionPreflightWords.RESOLUTION }));
+            Assert.That(Words(Options(options => options.Samples = 4097)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLES }));
+            Assert.That(Words(Options(options => options.SamplingRate = 0.01)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE }));
+            Assert.That(Words(Options(options => options.SamplingRate = double.NaN)), Is.EqualTo(new[] { VisionPreflightWords.SAMPLING_RATE }));
+            Assert.That(Words(Options(options => options.BatchSize = 16)), Is.EqualTo(new[] { VisionPreflightWords.BATCH_SIZE }));
+            Assert.That(VisionOptionsRules.Check(Options(options => { options.BatchSize = 16; options.SamplingRate = 0; }), preview: true), Is.Empty, "a preview's batch and rate are its own");
+        });
+    }
+
+    #endregion
+
+    #region Resolve Tests
+
+    [Test]
+    public void TheBatchSizeFollowsTheFramesTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(VisionOptionsRules.Resolve(Options(options => options.LastFrame = 6_399)).BatchSize, Is.EqualTo(32));
+            Assert.That(VisionOptionsRules.Resolve(Options(options => options.LastFrame = 6_400)).BatchSize, Is.EqualTo(64));
+            Assert.That(VisionOptionsRules.Resolve(Options(options => options.BatchSize = 48)).BatchSize, Is.EqualTo(48), "as asked");
+            Assert.That(VisionOptionsRules.Resolve(Options()).ResolutionX, Is.Zero, "the scene's, read on the node");
+        });
+    }
+
+    [Test]
+    public void APreviewIsThirtyTwoFramesInChunksOfEightWithoutCopiesTest()
+    {
+        var preview = VisionOptionsRules.Resolve(Options(options => { options.FirstFrame = 101; options.LastFrame = 5_000; }), preview: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((preview.FirstFrame, preview.LastFrame), Is.EqualTo((101, 132)));
+            Assert.That(preview.BatchSize, Is.EqualTo(8));
+            Assert.That(preview.SamplingRate, Is.Zero);
+            Assert.That(VisionOptionsRules.Chunks(VisionOptionsRules.Frames(preview), preview.BatchSize), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public void ChunksCopiesAndTheBoundAreCountedTest()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(VisionOptionsRules.Chunks(100, 32), Is.EqualTo(4));
+            Assert.That(VisionOptionsRules.Chunks(100_000, 64), Is.EqualTo(1_563));
+            Assert.That(VisionOptionsRules.Copied(1_563, 0.05), Is.EqualTo(79), "chunks x rate, rounded up");
+            Assert.That(VisionOptionsRules.Copied(2, 0.05), Is.EqualTo(1), "one at least");
+            Assert.That(VisionOptionsRules.Copied(20, 0.05), Is.EqualTo(1), "a whole number stays whole");
+            Assert.That(VisionOptionsRules.Copied(4, 0), Is.Zero);
+            var bound = VisionOptionsRules.BytesUpperBound(Options(options => { options.ResolutionX = 1024; options.ResolutionY = 1024; options.BatchSize = 64; options.LastFrame = 64; }));
+            Assert.That(bound, Is.GreaterThan(64L * 1024 * 1024 * 3), "more than the pixels");
+            Assert.That(bound, Is.LessThan(256L * 1024 * 1024), "64 frames of 1,048,576 pixels stay within a 256 MiB shard");
+        });
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static VisionOptionsData Options(Action<VisionOptionsData>? change = null)
+    {
+        var options = new VisionOptionsData { FirstFrame = 1, LastFrame = 100 };
+        change?.Invoke(options);
+        return options;
+    }
+
+    private static List<string> Words(VisionOptionsData options)
+    {
+        return [.. VisionOptionsRules.Check(options).Select(refusal => refusal.Code)];
+    }
+
+    #endregion
+}

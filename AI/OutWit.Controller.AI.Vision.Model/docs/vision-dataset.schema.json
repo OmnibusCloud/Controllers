@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-dataset.schema.json",
+  "title": "Vision dataset",
+  "description": "The dataset's index (vision-dataset/1, dataset.json): its shards in the chunks' frame order, each a chunk's images archive and its COCO file, the frames it holds by assurance and those it leaves out by status. Shard names are positional; nothing names a machine.",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "frames",
+    "images",
+    "annotations",
+    "categories",
+    "shards",
+    "excluded",
+    "assurance"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "vision-dataset/1"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "frames": {
+      "type": "object",
+      "required": [
+        "first",
+        "last"
+      ],
+      "additionalProperties": false,
+      "description": "The run's frame range: sample i is frame i.",
+      "properties": {
+        "first": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "last": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "images": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The frames in the dataset (status ok)."
+    },
+    "annotations": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The objects of those frames."
+    },
+    "categories": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "The manifest's classes."
+    },
+    "shards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "first_frame",
+          "last_frame",
+          "images",
+          "images_file",
+          "images_sha256",
+          "images_bytes",
+          "annotations_file",
+          "annotations_sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^shard-[0-9]{5,}$",
+            "description": "Positional: the chunk's index in the plan."
+          },
+          "first_frame": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "last_frame": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "images": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "The shard's frames: the chunk's frames minus the excluded ones, the images its COCO file lists."
+          },
+          "images_file": {
+            "type": "string",
+            "pattern": "^shard-[0-9]{5,}\\.zip$",
+            "description": "The images archive, made by Render on the node and never repacked: it may also hold the image of a frame the host excluded."
+          },
+          "images_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "images_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 268435456
+          },
+          "annotations_file": {
+            "type": "string",
+            "pattern": "^shard-[0-9]{5,}\\.json$",
+            "description": "The shard's COCO file (vision-coco.schema.json)."
+          },
+          "annotations_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "excluded": {
+      "type": "object",
+      "required": [
+        "structural",
+        "disputed",
+        "no_result"
+      ],
+      "additionalProperties": false,
+      "description": "The frames left out, by status.",
+      "properties": {
+        "structural": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disputed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "no_result": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "assurance": {
+      "type": "object",
+      "required": [
+        "agreed",
+        "resolved",
+        "one_copy",
+        "unbound"
+      ],
+      "additionalProperties": false,
+      "description": "The dataset's frames by how their labels are vouched for.",
+      "properties": {
+        "agreed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resolved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "one_copy": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unbound": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+# The golden documents are held byte for byte: never converted on checkout
+Documents/Golden/** -text
+# The vectors Python wrote and the wire baseline: LF as they were written, so Python's check and the
+# tests read the same bytes on every platform
+Annotations/Fixtures/** text eol=lf
+Model/wire-layout.baseline.json text eol=lf
+*.py text eol=lf
