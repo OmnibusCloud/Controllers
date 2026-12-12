@@ -267,7 +267,8 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
     /// Two that are asked again about one sample and both repeat the first one's lie settle it as two honest machines
     /// would: rejected, by two machines, complete. Three have to lie about one item for that, and the two about just the
     /// items the first lied about: an acceptance of another machine that they did not repeat would go to three more.
-    /// A set of forty is one package, of which every row is checked again in one package.
+    /// A set of twelve is one package, of which every row is checked again in one package: fewer than sixteen entries
+    /// of two copies are one package.
     /// </summary>
     [Test]
     public async Task ThreeThatRejectATrueProofTogetherAreBelievedTest()
@@ -287,7 +288,7 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
                 ProofRunLiars.Reject(row);
         }, together: true);
 
-        var run = await RunAsync(items: 40);
+        var run = await RunAsync(items: 12);
 
         Assert.Multiple(() =>
         {

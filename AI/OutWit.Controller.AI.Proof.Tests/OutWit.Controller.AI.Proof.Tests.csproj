@@ -27,6 +27,13 @@
     <ProjectReference Include="..\OutWit.Controller.AI.Proof.Model\OutWit.Controller.AI.Proof.Model.csproj" />
   </ItemGroup>
 
+  <!-- The Grid controller's planner and allocator, compiled against by the tests only: the model of a copied fan-out
+       (Plan/ProofPlanPackagesDealingTests.cs) deals the plan's packages with Grid's own code. The controller itself does
+       not depend on Grid. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Grid\OutWit.Controller.Grid.Model\OutWit.Controller.Grid.Model.csproj" />
+  </ItemGroup>
+
   <!-- Build-only references: these projects must be built (so that their builds stage
        @Controllers/<Cfg>/<name>.module/) but their assemblies are not the tests'. Variables is the
        Proof module's dependency; Grid runs a package on the in-process nodes of the engine tests

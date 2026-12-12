@@ -18,8 +18,8 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// <item><b>Once more</b>, the keys two machines did not settle. Where a machine could not take the two blobs, others
 /// of the same two exports are sent, up to <see cref="MAX_PAIRS"/> pairs in all; else the same two again.</item>
 /// </list>
-/// The entries of one challenge stand together in the packages (<see cref="ProofPlanGroups"/>). An entry's index is
-/// its place in the plan.
+/// The entries of one challenge stand together in the packages, which are cut as small as the copies of a package ask
+/// (<see cref="ProofPlanGroups"/>). An entry's index is its place in the plan.
 /// </summary>
 internal sealed class ProofPlanConfirmations : IDisposable
 {
@@ -180,7 +180,7 @@ internal sealed class ProofPlanConfirmations : IDisposable
     {
         // By challenge, in the order of the challenges' plan; within one in the order they were met.
         var order = Enumerable.Range(0, m_entries.Count).OrderBy(entry => m_groups[entry]).ToList();
-        var cut = ProofPlanGroups.Cut([.. order.Select(entry => m_groups[entry])]);
+        var cut = ProofPlanGroups.Cut([.. order.Select(entry => m_groups[entry])], fanOut.Copies);
         var packages = new List<ProofBatchData>(cut.Count);
         foreach (var (start, count) in cut)
         {
