@@ -9,7 +9,9 @@ using OutWit.Controller.AI.Proof.Pool;
 namespace OutWit.Controller.AI.Proof.Node;
 
 /// <summary>
-/// The toolchain's own programs, every one of them under the node's admission.
+/// The toolchain's own programs, every one of them under the node's admission. A fresh run of an
+/// item that the machine ended rather than the item is run once more (<see cref="ProofLeanRetry"/>),
+/// as the run again of a pooled acceptance, the exporter and a challenge's elaboration are.
 /// </summary>
 internal sealed class ProofNodeLean : IProofNodeLean
 {
@@ -57,7 +59,7 @@ internal sealed class ProofNodeLean : IProofNodeLean
     /// <inheritdoc />
     public ProofCheckResult Check(ProofLeanSetup setup, ProofLeanItem item, CancellationToken token)
     {
-        return ProofLeanRun.Check(setup, item, token, module: true, m_admission);
+        return ProofLeanRetry.Run(() => ProofLeanRun.Check(setup, item, token, module: true, m_admission), ProofLeanRetry.IsEndedByMachine, m_admission, token);
     }
 
     /// <inheritdoc />

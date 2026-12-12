@@ -1,5 +1,6 @@
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
+using OutWit.Controller.AI.Proof.Pool;
 
 namespace OutWit.Controller.AI.Proof.Check;
 
@@ -17,6 +18,13 @@ namespace OutWit.Controller.AI.Proof.Check;
 /// in a fresh process that writes its module, and exported from that (<see cref="Again"/>): the
 /// text is the same bytes, and the export the same bytes as the fresh path's. The run again must
 /// accept the item too, or there is no export.
+/// </para>
+/// <para>
+/// The run again has the pool's bounds (<see cref="ModuleRun"/>): the profile's import under the
+/// pool's import cap, the item under its hard cap, as the pooled process that accepted it had them.
+/// A run again, and an exporter, that the machine ended rather than the item (a profile it could
+/// not read, an exit or a signal no text gives) is run once more (<see cref="ProofLeanRetry"/>): an
+/// acceptance without its export is one no other machine can repeat.
 /// </para>
 /// </summary>
 internal static class ProofCheckExports
@@ -104,7 +112,8 @@ internal static class ProofCheckExports
 
     /// <summary>
     /// Runs an item again in a fresh process that writes its compiled module, and exports it when
-    /// that run accepts it: the way of the pool path, whose processes write no module.
+    /// that run accepts it: the way of the pool path, whose processes write no module. A run the
+    /// machine ended is run once more (<see cref="ProofLeanRetry"/>).
     /// </summary>
     /// <param name="setup">The toolchain and the search path.</param>
     /// <param name="item">The item; its folder is written.</param>
@@ -118,8 +127,10 @@ internal static class ProofCheckExports
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(item);
 
-        var run = ProofLeanRun.Check(setup, item, token, module: true, admission);
-        var export = Written(setup, item, run, admission, token);
+        var gate = admission ?? ProofDegreeAdmission.Shared;
+        var again = ModuleRun(item);
+        var run = ProofLeanRetry.Run(() => ProofLeanRun.Check(setup, again, token, module: true, gate), ProofLeanRetry.IsEndedByMachine, gate, token);
+        var export = Written(setup, again, run, gate, token);
         return new ProofLeanExportResult
         {
             Outcome = export.Outcome,
@@ -131,6 +142,31 @@ internal static class ProofCheckExports
             Seconds = export.Seconds,
             PeakMemory = export.PeakMemory,
             Check = run
+        };
+    }
+
+    /// <summary>
+    /// The item as the run again of a pooled acceptance, which writes its module, takes it: under the pool's own
+    /// bounds, the profile's import under the pool's import cap and the item under its hard cap. A fresh process
+    /// imports the profile before the item, and on a slow machine the import alone outlasted the hard cap: the
+    /// accepted item lost its export.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The item for that run.</returns>
+    /// <exception cref="ArgumentNullException">The item is null.</exception>
+    public static ProofLeanItem ModuleRun(ProofLeanItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return new ProofLeanItem
+        {
+            Folder = item.Folder,
+            Assembly = item.Assembly,
+            ImportLines = item.ImportLines,
+            HardCap = item.HardCap,
+            ImportCap = ProofPoolOptions.DEFAULT_IMPORT_CAP,
+            MemoryCap = item.MemoryCap,
+            PermittedAxioms = item.PermittedAxioms,
+            AllowNative = item.AllowNative
         };
     }
 

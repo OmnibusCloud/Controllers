@@ -17,7 +17,9 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// it, and a refusal is a defect of the controller's or the toolchain's, never a verdict on the
 /// item. The exporter runs under the request's caps on its whole process tree, with a cleared
 /// environment, and takes its share of the machine from the admission before it starts: it
-/// imports the profile as a checking process does.
+/// imports the profile as a checking process does. An exporter that ended on its own with an exit
+/// other than 0, or by a signal, is run once more (<see cref="ProofLeanRetry"/>): on a machine short
+/// of memory it cannot read a compiled file of the profile, and ends so at once.
 /// </summary>
 internal static class ProofLeanExport
 {
@@ -43,20 +45,31 @@ internal static class ProofLeanExport
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(request);
 
+        var gate = admission ?? ProofDegreeAdmission.Shared;
+        return ProofLeanRetry.Run(() => Attempt(setup, request, gate, token), attempt => attempt.EndedByMachine, gate, token).Result;
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>One run of the exporter, and whether the machine ended it: an exit other than 0, or a signal (<see cref="ProofLeanRetry"/>).</summary>
+    private static (ProofLeanExportResult Result, bool EndedByMachine) Attempt(ProofLeanSetup setup, ProofLeanExportRequest request, ProofDegreeAdmission admission, CancellationToken token)
+    {
         var roots = ProofCheckRoots.For(setup, request.Folder, request.Folder);
         if (token.IsCancellationRequested)
-            return new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled };
+            return (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled }, false);
 
         // A module's compiled file lies at its name's parts as folders, as Lean finds it.
         if (!File.Exists(Path.Combine(request.Folder, request.Module.Replace('.', Path.DirectorySeparatorChar) + ".olean")))
-            return Failed(roots, $"there is no compiled module {request.Module} to export from");
+            return (Failed(roots, $"there is no compiled module {request.Module} to export from"), false);
 
-        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(request.Share, token);
+        using var share = admission.Enter(request.Share, token);
         if (!share.IsAdmitted)
         {
-            return share.Outcome == ProofDegreeShareOutcome.Cancelled
+            return (share.Outcome == ProofDegreeShareOutcome.Cancelled
                 ? new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled }
-                : Failed(roots, "the machine cannot hold the exporter: " + share.Reason);
+                : Failed(roots, "the machine cannot hold the exporter: " + share.Reason), false);
         }
 
         var path = Path.Combine(request.Folder, request.File);
@@ -76,17 +89,18 @@ internal static class ProofLeanExport
         if (failure != null)
         {
             TryDelete(path);
-            return process.Ending == ProofProcessEnding.Cancelled
+            var endedByMachine = process.Ending == ProofProcessEnding.Signaled || (process.Ending == ProofProcessEnding.Exited && process.ExitCode != 0);
+            return (process.Ending == ProofProcessEnding.Cancelled
                 ? new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = cost.Seconds, PeakMemory = cost.Peak }
-                : Failed(roots, failure + Said(process.ErrorTail), cost);
+                : Failed(roots, failure + Said(process.ErrorTail), cost), endedByMachine);
         }
 
         var precheck = Precheck(path, request, file.Bytes, token);
         if (precheck == null)
-            return new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = cost.Seconds, PeakMemory = cost.Peak };
+            return (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = cost.Seconds, PeakMemory = cost.Peak }, false);
 
         var accepted = precheck.IsAccepted && string.Equals(precheck.Sha256, file.Sha256, StringComparison.Ordinal) && precheck.Bytes == file.Bytes;
-        return new ProofLeanExportResult
+        return (new ProofLeanExportResult
         {
             Outcome = accepted ? ProofLeanExportOutcome.Exported : ProofLeanExportOutcome.Refused,
             Reason = accepted ? "" : ProofCheckMessages.Normalise(Refusal(precheck, file), roots),
@@ -96,12 +110,8 @@ internal static class ProofLeanExport
             Precheck = precheck,
             Seconds = cost.Seconds,
             PeakMemory = cost.Peak
-        };
+        }, false);
     }
-
-    #endregion
-
-    #region Tools
 
     /// <summary>Why a run of the exporter gave no export whole; null when it did.</summary>
     private static string? Failure(ProofProcessResult process, ProofProcessFile file, long cap)

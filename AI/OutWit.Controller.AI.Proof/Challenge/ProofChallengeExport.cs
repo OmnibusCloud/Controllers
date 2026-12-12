@@ -21,7 +21,8 @@ namespace OutWit.Controller.AI.Proof.Challenge;
 /// (<see cref="ProofChallengeRequest.ExportKey"/>). A challenge that gives an error does not
 /// elaborate on the profile: it is a <c>challenge_error</c>, with Lean's first error normalised, and
 /// there is no export. Each process takes its share of the machine from the admission before it
-/// starts.
+/// starts. An elaboration or an exporter that the machine ended rather than the challenge (a profile
+/// it could not read, an exit or a signal no text gives) is run once more (<see cref="ProofLeanRetry"/>).
 /// </summary>
 internal static class ProofChallengeExport
 {
@@ -80,9 +81,13 @@ internal static class ProofChallengeExport
         var text = ProofChallengeText.Assemble(request.Header, request.Challenge, request.Open, out var importLines);
         Directory.CreateDirectory(request.Folder);
         File.WriteAllText(Path.Combine(request.Folder, FILE_NAME), text, UTF8);
-        File.Delete(Path.Combine(request.Folder, MODULE + ".olean"));
 
-        var elaborated = Elaborate(setup, request, importLines, admission, token);
+        var gate = admission ?? ProofDegreeAdmission.Shared;
+        var elaborated = ProofLeanRetry.Run(() =>
+        {
+            File.Delete(Path.Combine(request.Folder, MODULE + ".olean"));
+            return Elaborate(setup, request, importLines, gate, token);
+        }, result => ProofLeanRetry.IsEndedByMachine(result.Execution, result.Cause), gate, token);
         if (elaborated.Verdict != ProofCheckVerdict.Accepted)
             return elaborated;
 
@@ -93,7 +98,7 @@ internal static class ProofChallengeExport
             Targets = ProofCheckExports.Targets(request.Challenge.Name, request.Policy.Set),
             Theorem = request.Challenge.Name,
             MemoryCap = request.MemoryCap
-        }, admission, token);
+        }, gate, token);
 
         return new ProofChallengeResult
         {
@@ -152,9 +157,9 @@ internal static class ProofChallengeExport
     #region Tools
 
     /// <summary>The challenge's elaboration alone, its module written: whether it elaborated, by Lean's ending and errors.</summary>
-    private static ProofChallengeResult Elaborate(ProofLeanSetup setup, ProofChallengeRequest request, int importLines, ProofDegreeAdmission? admission, CancellationToken token)
+    private static ProofChallengeResult Elaborate(ProofLeanSetup setup, ProofChallengeRequest request, int importLines, ProofDegreeAdmission admission, CancellationToken token)
     {
-        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(token);
+        using var share = admission.Enter(token);
         if (!share.IsAdmitted)
         {
             var refused = ProofLeanRun.NotAdmitted(share);
