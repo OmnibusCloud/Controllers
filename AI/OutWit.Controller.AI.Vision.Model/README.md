@@ -774,6 +774,19 @@ The golden documents of six fixture runs (clean, a dispute resolved, a dispute w
 and a node's fault, structural failures, a Grid that does not bind) are held byte for byte by the tests,
 and every golden document is searched for anything of a machine.
 
+### The validator
+
+`VisionDocumentsValidator.Check` holds the five documents of a run to what a JSON Schema cannot say: that they
+agree with each other, as the writers write them from one ledger. `samples.jsonl` is every frame of the range
+once, each `ok` in a shard or left out with its word; the report, `dataset.json`, the integrity document and the
+provenance count what it lists; the shards are positional, in the frames' order, within 256 MiB, and hold the
+frames that name them; the alarms follow from the counts; the disputes are the ones the counts name, a dispute's
+frames beyond the tolerance are frames that differ, and the recheck round says why it ran; the provenance names
+the range and the options, and the template's and the manifest's SHA-256 when the caller knows them. A member
+that is missing or of another kind breaks the rule that reads it, never with an exception. Each violation
+(`VisionViolationData`) names its rule by one of the fixed words of `VisionDocumentsValidator.RULES`. What needs
+the files of a run's folder (each shard's COCO file and archive) is the caller's: `vision-live check` adds it.
+
 ### The job documents
 
 The options and the preflight are published into the platform's job document vocabulary:

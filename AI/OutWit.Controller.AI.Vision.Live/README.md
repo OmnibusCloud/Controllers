@@ -115,11 +115,13 @@ vision-live check <folder> [--expected EXPECTED.json --run <name>] [--manifest <
 
 1. Each of the five documents and every shard's COCO file is held to its schema as the model package publishes it
    (`samples.jsonl` row by row).
-2. The documents are held to each other, as the controller's writers keep them from one ledger: `samples.jsonl` is
+2. The documents are held to each other, as the controller's writers keep them from one ledger, by the model's
+   `VisionDocumentsValidator` (the shared rules, each with its word) and then by what needs the folder: `samples.jsonl` is
    one line a frame of the range, each `ok` in a shard or left out with its word; the report, `dataset.json`, the
    integrity document and the provenance count what it lists (frames by status and by assurance, frames without
    objects, structural failures by word, images and frames left out, the shards, the disputes and their outcomes,
-   the frames of the disputes that stand); the shards are positional, follow the frames, hold the frames that name
+   the frames of the disputes that stand, each dispute's frames beyond the tolerance among its frames that differ,
+   the recheck round's reason); the shards are positional, follow the frames, hold the frames that name
    them and are within 256 MiB; every COCO file is the one `dataset.json` names by SHA-256; the alarms follow from
    the counts; the provenance names the range, the options, and, given `--template`, `--manifest` or the folder's
    `run.json`, the inputs' SHA-256; the report's classes are the COCO files' sums (instances, frames, pixels, area

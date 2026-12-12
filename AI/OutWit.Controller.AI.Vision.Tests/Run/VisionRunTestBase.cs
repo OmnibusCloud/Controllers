@@ -20,7 +20,7 @@ namespace OutWit.Controller.AI.Vision.Tests.Run;
 /// (<see cref="VisionRenderNodeModule"/>), and a blob store of files shared by the host and the nodes. When a job ends,
 /// every variable of it is held to being kept by a server as it is (<see cref="VisionJobSnapshot"/>), every document
 /// it wrote to its closed schema and to naming nothing of a machine, and its COCO files and archives are written for
-/// the build server's Python step.
+/// the build server's Python step. The documents are held together by the Model's validator as well.
 /// </summary>
 [NonParallelizable]
 public abstract class VisionRunTestBase
@@ -181,6 +181,12 @@ public abstract class VisionRunTestBase
             }
 
             using var dataset = JsonDocument.Parse(run.Dataset);
+            using var report = JsonDocument.Parse(run.Report);
+            using var integrity = JsonDocument.Parse(run.Integrity);
+            using var provenance = JsonDocument.Parse(run.Provenance);
+            var violations = VisionDocumentsValidator.Check(dataset.RootElement, run.SampleLines(), report.RootElement, integrity.RootElement, provenance.RootElement);
+            Assert.That(violations.Select(violation => $"{violation.Rule}: {violation.Detail}"), Is.Empty, "the documents hold together (the Model's validator)");
+
             var shards = dataset.RootElement.GetProperty("shards").EnumerateArray().ToList();
             Assert.That(shards, Has.Count.EqualTo(run.Shards.Count), "a shard is an archive and a COCO file");
             for (var i = 0; i < shards.Count && i < run.Shards.Count; i++)
