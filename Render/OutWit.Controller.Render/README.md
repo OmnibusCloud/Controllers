@@ -2,6 +2,8 @@
 
 Distributed rendering controller for OmnibusCloud. Current scope is a frame-based `.blend` rendering flow using Blender CLI across multiple compute nodes, with first-release engine-family support for `Cycles`, `Eevee` / `Eevee Next`, and `Grease Pencil`.
 
+**Status: 1.24.1 (Render.Model 1.9.0), not on nuget.org yet.** 1.24.1 is 1.24.0 with the device probe fixed: the probe `Render.RuntimeDiagnostics` and the preflights read a node's render backends with now binds the scene its script configures. Before, it ended with `NameError: name 'scene' is not defined` on every node, and their diagnostics named no backend.
+
 The upstream neutral DCC scene import/build boundary now lives in the separate host-only `OutWit.Controller.Render.Dcc` controller so this controller can remain focused on prepared `.blend` validation, preflight, rendering, collection, and encoding.
 
 ## Benchmark assets
