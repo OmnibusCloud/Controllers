@@ -232,7 +232,8 @@ internal static class VisionSettlement
             ],
             Versions = run.Versions,
             TemplateSha256 = run.TemplateSha256,
-            ManifestSha256 = run.ManifestSha256
+            ManifestSha256 = run.ManifestSha256,
+            SceneSamples = run.Options.Samples == 0 && run.SceneSamples is > 0 and <= VisionOptionsRules.MAX_SAMPLES ? run.SceneSamples.Value : 0
         };
     }
 

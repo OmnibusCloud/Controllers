@@ -227,10 +227,10 @@ public static class VisionDocuments
     }
 
     /// <summary>
-    /// The options as the run used them, with the resolution its frames were rendered at where the options left it
-    /// to the scene (0): the frames' width and height as the settled rows have them (Blender's floor of the scene's
-    /// resolution times its percentage). A run that settled no row keeps 0. The samples a scene sets are not in
-    /// Render's results, so they stay as the options give them.
+    /// The options as the run used them, with what the options left to the scene (0) resolved: the resolution its
+    /// frames were rendered at, the frames' width and height as the settled rows have them (Blender's floor of the
+    /// scene's resolution times its percentage; a run that settled no row keeps 0); and the samples the template's
+    /// inventory says the scene sets (<see cref="VisionLedgerData.SceneSamples"/>; a run that did not read it keeps 0).
     /// </summary>
     /// <param name="ledger">The ledger.</param>
     /// <returns>The options.</returns>
@@ -239,13 +239,15 @@ public static class VisionDocuments
         var options = ledger.Options.Clone();
         if (ledger.Width > 0 && ledger.Height > 0 && (options.ResolutionX == 0 || options.ResolutionY == 0))
             (options.ResolutionX, options.ResolutionY) = (ledger.Width, ledger.Height);
+        if (options.Samples == 0 && ledger.SceneSamples > 0)
+            options.Samples = ledger.SceneSamples;
 
         return options;
     }
 
     /// <summary>
-    /// The Render options the run sent with every chunk, with the resolution its frames were rendered at where they
-    /// left it to the scene (0), as <see cref="ResolvedOptions"/> resolves it.
+    /// The Render options the run sent with every chunk, with the resolution and the samples they left to the scene
+    /// (0) resolved as <see cref="ResolvedOptions"/> resolves them.
     /// </summary>
     /// <param name="ledger">The ledger.</param>
     /// <returns>The Render options.</returns>
@@ -254,6 +256,8 @@ public static class VisionDocuments
         var options = (RenderOptionsData)ledger.RenderOptions.Clone();
         if (ledger.Width > 0 && ledger.Height > 0 && (options.ResolutionX == 0 || options.ResolutionY == 0))
             (options.ResolutionX, options.ResolutionY) = (ledger.Width, ledger.Height);
+        if (options.Samples == 0 && ledger.SceneSamples > 0)
+            options.Samples = ledger.SceneSamples;
 
         return options;
     }

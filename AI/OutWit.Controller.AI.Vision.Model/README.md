@@ -32,9 +32,11 @@ counts.
 - a dispute's `frames_beyond_tolerance` (`VisionLedgerChunkData.FramesBeyondTolerance`,
   `VisionRowComparison.FramesBeyondTolerance`): of the frames whose digests differ, those beyond the
   tolerance rule;
-- the resolution a run's frames were rendered at, in the report's and the provenance's options and the
-  provenance's Render options, where the options leave it to the scene (`VisionDocuments.ResolvedOptions`,
-  `ResolvedRenderOptions`).
+- the resolution a run's frames were rendered at and the samples the scene sets, in the report's and the
+  provenance's options and the provenance's Render options, where the options leave them to the scene
+  (`VisionDocuments.ResolvedOptions`, `ResolvedRenderOptions`; the samples from the template's inventory,
+  `VisionLedgerData.SceneSamples`);
+- the cross-document validator (`VisionDocumentsValidator`, below).
 
 ## The manifest
 
@@ -421,7 +423,7 @@ held to this package's lists.
 | `samples.jsonl` | `vision-samples/1` | one line a frame of the range, excluded frames too |
 | `report.json` | `vision-report/1` | counts and distributions, the options, the sampling, the alarms |
 | `integrity.json` | `vision-integrity/1` | copies, disputes, lies, refusals, faults, binding (Smt's `smt-integrity/1` with packages as chunks) |
-| `provenance.json` | `vision-provenance/1` | versions, digests, the options and the Render options as resolved (the resolution the frames were rendered at where the options leave it to the scene) |
+| `provenance.json` | `vision-provenance/1` | versions, digests, the options and the Render options as resolved (the resolution the frames were rendered at and the samples the scene sets, where the options leave them to the scene) |
 | (capabilities) | `vision-capabilities/1` | engines, ceilings, defaults, the tolerance rule, every word, the reader |
 | `shard-NNNNN.json` | `vision-coco.schema.json` | a shard's COCO file |
 | (manifest) | `vision-manifest/1` | what a template ships with |
@@ -800,7 +802,8 @@ a file that is not what they give.
 
 Every wire type is a `ModelBase` (comparison by value through `Is`, a deep `Clone`) and a MemoryPack type
 whose members carry explicit orders. A test holds every wire type to a committed baseline, member by
-member (order, name, type, default), with the member count of its first layout frozen. 1.0.1 appends two
-members, each starting at its type's default and declared nullable: `VisionLedgerFanOutData.Reason`
-(order 6) and `VisionLedgerChunkData.FramesBeyondTolerance` (order 17). The ledger is written and read by
+member (order, name, type, default), with the member count of its first layout frozen. 1.0.1 appends three
+members, each starting at its type's default (a reference one declared nullable):
+`VisionLedgerFanOutData.Reason` (order 6), `VisionLedgerChunkData.FramesBeyondTolerance` (order 17) and
+`VisionLedgerData.SceneSamples` (order 16). The ledger is written and read by
 the host within one job, so no reader of the 1.0.0 layout is handed it.

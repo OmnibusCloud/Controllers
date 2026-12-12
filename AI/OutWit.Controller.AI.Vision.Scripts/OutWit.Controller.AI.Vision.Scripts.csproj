@@ -19,7 +19,7 @@
        Vision.Preview, Vision.RenderOptions, Vision.FirstFrame, Vision.LastFrame, Vision.SamplingRate,
        Vision.Repairs, Vision.Disputes, Vision.Settle, Vision.Assemble, Vision.Samples, Vision.Report,
        Vision.Integrity, Vision.Provenance, Vision.Forget) and its VisionAnswerCollection, and from 1.0.1
-       on Vision.Rechecks, with the recheck round's arguments of Vision.Disputes and Vision.Settle. The
+       on Vision.Rechecks, with the recheck round's and the inventory's arguments of Vision.Disputes and Vision.Settle. The
        lower bound is 1.0.1; the upper bound is the next major, exclusive.
        The reference keeps NuGet's default private assets, as every scripts package of the repository
        does: it states which controllers the scripts work with, and a consumer takes the controller's

@@ -27,6 +27,9 @@ internal sealed class VisionRunInput
     /// <summary>The sampling rate the main fan-out ran under.</summary>
     public required double Rate { get; init; }
 
+    /// <summary>The Cycles samples the template's inventory sets; null when the run did not read it.</summary>
+    public int? SceneSamples { get; init; }
+
     /// <summary>The manifest, as read.</summary>
     public required VisionManifestData Manifest { get; init; }
 

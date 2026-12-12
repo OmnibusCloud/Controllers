@@ -233,9 +233,10 @@ internal static class VisionGoldenRuns
             VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 3, unbound: 0);
 
         // Its options leave the resolution and the samples to the scene: the documents say the resolution the frames were
-        // rendered at, and the samples as asked (Render's results do not carry the scene's).
+        // rendered at, and the samples the template's inventory says the scene sets.
         run.Ledger.Options.ResolutionX = run.Ledger.Options.ResolutionY = run.Ledger.Options.Samples = 0;
         run.Ledger.RenderOptions.ResolutionX = run.Ledger.RenderOptions.ResolutionY = run.Ledger.RenderOptions.Samples = 0;
+        run.Ledger.SceneSamples = 32;
         return run;
     }
 

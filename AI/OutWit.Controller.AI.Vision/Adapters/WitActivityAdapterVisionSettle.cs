@@ -13,7 +13,8 @@ namespace OutWit.Controller.AI.Vision.Adapters;
 /// <summary>
 /// Adapter of <c>Vision.Settle</c>: the four fan-outs are read (every annotations blob and every archive held to what
 /// Render writes), every chunk is settled by its copies, and the run's ledger is written as a blob
-/// (<see cref="VisionSettlement.Settle"/>). A call of ten arguments (Vision.Scripts 1.0.0) has no recheck round.
+/// (<see cref="VisionSettlement.Settle"/>), with the samples the template's inventory sets where the options leave
+/// them to the scene. A call of ten arguments (Vision.Scripts 1.0.0) has no recheck round and no inventory.
 /// </summary>
 internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunction<WitActivityVisionSettle>
 {
@@ -57,6 +58,7 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
             Recheck = recheck,
             Dispute = dispute,
             Rate = VisionAdapterTools.Rate(pool, activity.Rate),
+            SceneSamples = SceneSamples(pool, activity.Inventory),
             Manifest = manifest,
             Options = options,
             RenderOptions = VisionRunOptions.RenderOptionsOf(options),
@@ -83,8 +85,8 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
     /// <inheritdoc />
     protected override WitActivityVisionSettle CreateActivity(IWitParameter[] parameters)
     {
-        VisionAdapterTools.Expect(parameters, 10, 12);
-        var rechecks = parameters.Length == 12;
+        VisionAdapterTools.Expect(parameters, 10, 13);
+        var rechecks = parameters.Length == 13;
         var at = rechecks ? 2 : 0;
         return new WitActivityVisionSettle
         {
@@ -99,8 +101,34 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
             Rechecked = rechecks ? VisionAdapterTools.Reference(parameters, 8, "Rechecked") : null,
             Disputes = VisionAdapterTools.Reference(parameters, 7 + at, "Disputes"),
             Settled = VisionAdapterTools.Reference(parameters, 8 + at, "Settled"),
-            Rate = VisionAdapterTools.Reference(parameters, 9 + at, "Rate")
+            Rate = VisionAdapterTools.Reference(parameters, 9 + at, "Rate"),
+            Inventory = rechecks ? VisionAdapterTools.Reference(parameters, 12, "Inventory") : null
         };
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>
+    /// The Cycles samples the template's inventory sets; null for a call without an inventory, and for an inventory
+    /// without the scene's settings (a Render before 1.24.0) or one that is not what <c>Render.ValidateBlend</c> writes:
+    /// the documents then say the samples as asked.
+    /// </summary>
+    private int? SceneSamples(IWitVariablesCollection pool, IWitReference? reference)
+    {
+        if (reference == null)
+            return null;
+
+        try
+        {
+            return WitActivityAdapterVisionPreflight.Inventory(VisionAdapterTools.Text(pool, reference, "Inventory")).CyclesSamples;
+        }
+        catch (InvalidOperationException exception)
+        {
+            Logger.LogWarning("Vision.Settle: the inventory does not say the scene's samples ({Reason}); the documents say them as asked", exception.Message);
+            return null;
+        }
     }
 
     #endregion

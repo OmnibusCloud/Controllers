@@ -1,6 +1,8 @@
 Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
 {
     Blob:blend = Render.BuildBlendFromRefs(scene);
+    ~ The template's inventory, on one machine: the samples the scene sets, which the documents state where the options leave them to it. ~
+    String:inventory = Render.ValidateBlend(blend);
     RenderOptions:render = Vision.RenderOptions(manifest, opts);
     Int:first = Vision.FirstFrame(opts);
     Int:last = Vision.LastFrame(opts);
@@ -29,7 +31,7 @@ Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
     VisionAnswerCollection:settled = Grid.ForEach(task in disputes, thrice)
         => Render.FrameBatch.Annotated(task);
 
-    Blob:ledger = Vision.Settle(blend, manifest, opts, tasks, rendered, repairs, repaired, rechecks, rechecked, disputes, settled, rate);
+    Blob:ledger = Vision.Settle(blend, manifest, opts, tasks, rendered, repairs, repaired, rechecks, rechecked, disputes, settled, rate, inventory);
 
     BlobCollection:dataset = Vision.Assemble(ledger);
     Blob:samples = Vision.Samples(ledger);

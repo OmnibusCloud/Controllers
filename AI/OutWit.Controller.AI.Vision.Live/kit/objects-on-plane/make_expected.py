@@ -81,8 +81,8 @@ def honest(script, first, last, rate, batch, preview=False):
     return {
         "script": script,
         # A run leaves the resolution and the samples to the scene (320 x 240, 32): from Vision 1.0.1 on its documents say
-        # the resolution its frames were rendered at, and the samples as asked (0, the scene's: Render's results do not say them).
-        "options": {"firstFrame": first, "lastFrame": last, "resolutionX": kit.WIDTH, "resolutionY": kit.HEIGHT, "samples": 0,
+        # the resolution its frames were rendered at and the samples the template's inventory says (a preview: as asked, 0).
+        "options": {"firstFrame": first, "lastFrame": last, "resolutionX": kit.WIDTH, "resolutionY": kit.HEIGHT, "samples": 0 if preview else kit.SAMPLES,
                     "denoise": False, "samplingRate": rate, "batchSize": batch, "preview": preview},
         "images": frames,
         "shards": chunks,

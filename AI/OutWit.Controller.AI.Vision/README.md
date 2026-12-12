@@ -22,8 +22,10 @@ node needs it, and a node that declined Render could not load it. 1.0.0 is on Gi
   unsampled chunks as they came.
 - **`frames_beyond_tolerance`** beside `frames_that_differ` in each dispute: the frames a lie is in, without the
   honest one-pixel differences of two platforms.
-- **The resolution a run used** is in its documents when the options leave it to the scene: the report's and the
-  provenance's options and the provenance's `render_options` say the frames' width and height, no longer 0.
+- **The resolution and the samples a run used** are in its documents when the options leave them to the scene: the
+  report's and the provenance's options and the provenance's `render_options` say the frames' width and height (as the
+  settled rows have them) and the samples the scene sets (as the template's inventory says them), no longer 0.
+  `VisionDataset` asks `Render.ValidateBlend` for the inventory first: one node call a run.
 - A script of `Vision.Scripts` 1.0.0 still runs: `Vision.Disputes` and `Vision.Settle` take its calls without the
   recheck round, as a run in which that round sent nothing.
 
@@ -49,7 +51,7 @@ The module declares Variables and Render as plugin dependencies; Grid, host-only
 | `Vision.Repairs` | the chunks, the main fan-out's answers, the rate | `RenderTaskBatchCollection` | the chunks that go out once more, to two machines |
 | `Vision.Rechecks` | the chunks, the main fan-out's answers, the repair round's chunks and answers | `RenderTaskBatchCollection` | when those answers send a chunk to a dispute, the chunks that rest on one answer, to go out once more to two machines; otherwise none |
 | `Vision.Disputes` | the chunks, the main fan-out's answers, the repair round's and the recheck round's chunks and answers | `RenderTaskBatchCollection` | the chunks that go to three more machines |
-| `Vision.Settle` | the template, the manifest, the options, the four fan-outs' chunks and answers, the rate | `Blob` (the ledger) | every answer read and held, refused or taken, every chunk settled, its archive chosen |
+| `Vision.Settle` | the template, the manifest, the options, the four fan-outs' chunks and answers, the rate, the template's inventory | `Blob` (the ledger) | every answer read and held, refused or taken, every chunk settled, its archive chosen; the samples the scene sets, where the options leave them to it |
 | `Vision.Assemble` | the ledger | `BlobCollection` | `dataset.json` first, then for every shard its images archive (by id: the node's, never repacked) and its COCO file |
 | `Vision.Samples`, `Vision.Report`, `Vision.Integrity`, `Vision.Provenance` | the ledger | `Blob` | `samples.jsonl`, `report.json`, `integrity.json`, `provenance.json` |
 | `Vision.Forget` | a `VisionAnswerCollection` | the same, emptied | the fan-outs' answers, once the documents are written |
@@ -71,7 +73,9 @@ Every documented word of a document, its schema and an example of it are in the 
 | `VisionPreview.wit` | `VisionPreview(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
 | `VisionPreflight.wit` | `VisionPreflight(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
 
-`VisionDataset` makes the plan once and sends it once: every chunk to one machine, a sampled share
+`VisionDataset` first asks `Render.ValidateBlend`, on one machine, for the template's inventory: the samples
+the scene sets, which the documents state where the options leave them to the scene. Then it makes the plan
+once and sends it once: every chunk to one machine, a sampled share
 (`Grid.Replicas(2, rate)`) to two. The repair round (two machines), the recheck round (two) and the
 dispute round (three) are the only second sends, each sent once, and send nothing in a run without
 faults or disagreements. `VisionPreview` is the same script on the options `Vision.Preview` makes,
@@ -126,7 +130,11 @@ Copies are compared per chunk, since copies are per chunk.
   dispute round with the others. The round is sent once: a chunk it leaves short stays as its answers
   leave it. So once a run catches a lie, none of its chunks rests on one machine's answer, and the
   liar's unsampled chunks do not enter the dataset unchecked. The cost falls on runs with a dispute
-  only. The integrity document counts the round in `fan_outs` (`round: "recheck"`) and says why it ran
+  only. **It also runs on a dispute that ends without a lie** (`no_majority`, or a `surplus` whose
+  copies agree): a lie is counted only once a dispute settles, so a round that waited for the count
+  would come after the dispute round and need a second dispute round for its own disagreements.
+  Run before the one dispute round, it keeps one round of each kind and is sure to have run in every
+  run that counts a lie. The integrity document counts the round in `fan_outs` (`round: "recheck"`) and says why it ran
   (`reason`: `digests_differ`, or `surplus` when no copies disagreed).
 - **Dispute.** When two first answers disagree (`digests_differ`), or a fan-out gave a chunk more
   answers than it asked for (`surplus`), the chunk goes to three more machines, and their answers are

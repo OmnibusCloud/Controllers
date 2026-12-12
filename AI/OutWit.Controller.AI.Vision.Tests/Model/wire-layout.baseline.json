@@ -67,7 +67,8 @@
       "12: FanOuts: List<VisionLedgerFanOutData> = []",
       "13: Versions: VisionLedgerVersionsData = new VisionLedgerVersionsData",
       "14: TemplateSha256: String = \"\"",
-      "15: ManifestSha256: String = \"\""
+      "15: ManifestSha256: String = \"\"",
+      "16: SceneSamples: Int32 = 0"
     ],
     "VisionLedgerFanOutData": [
       "0: Round: String = \"\"",

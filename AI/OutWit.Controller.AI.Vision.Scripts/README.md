@@ -10,8 +10,9 @@ Render's, so a project that takes this package references the controller's packa
 later.
 
 **Status: 1.0.1, for the controller from 1.0.1 on.** 1.0.0 is on GitHub Packages only. 1.0.1 adds the
-recheck round to `VisionDataset` (`Vision.Rechecks`, a controller 1.0.1 activity); `VisionPreview` and
-`VisionPreflight` do not change.
+recheck round to `VisionDataset` (`Vision.Rechecks`, a controller 1.0.1 activity), which also asks
+`Render.ValidateBlend` for the template's inventory first, so that the documents state the samples the scene sets;
+`VisionPreview` and `VisionPreflight` do not change.
 
 ## Contents
 
@@ -23,7 +24,9 @@ recheck round to `VisionDataset` (`Vision.Rechecks`, a controller 1.0.1 activity
 
 ## What VisionDataset does
 
-1. **Plan.** `Render.BuildBlendFromRefs` makes the template's packed scene; `Vision.RenderOptions`
+1. **Plan.** `Render.BuildBlendFromRefs` makes the template's packed scene; `Render.ValidateBlend`, on
+   one machine, gives its inventory (the samples the scene sets, which `Vision.Settle` writes into the
+   documents where the options leave them to the scene); `Vision.RenderOptions`
    holds the manifest and the options and makes the Render options (Cycles, a multilayer EXR with the
    object index pass); `Render.SplitBatched` cuts the frames into chunks. A chunk is a shard.
 2. **Render, sampled.** `Vision.SamplingRate` gives the share of chunks rendered twice;

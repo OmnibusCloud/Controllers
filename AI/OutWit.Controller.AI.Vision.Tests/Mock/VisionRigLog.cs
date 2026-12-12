@@ -14,6 +14,8 @@ internal sealed class VisionRigLog : ILogger
 
     private readonly ConcurrentQueue<IReadOnlyDictionary<string, object?>> m_entries = new();
 
+    private readonly ConcurrentQueue<string> m_problems = new();
+
     #endregion
 
     #region Functions
@@ -22,6 +24,14 @@ internal sealed class VisionRigLog : ILogger
     public void Clear()
     {
         m_entries.Clear();
+        m_problems.Clear();
+    }
+
+    /// <summary>The warnings and errors logged since the last run started, with their exceptions' messages: what a failed job's assertion shows.</summary>
+    /// <returns>The messages, in the order they were logged.</returns>
+    public List<string> Problems()
+    {
+        return [.. m_problems];
     }
 
     /// <summary>What every activity that read the fan-outs logged that it read, in the order it logged it.</summary>
@@ -72,6 +82,8 @@ internal sealed class VisionRigLog : ILogger
         }
 
         m_entries.Enqueue(values);
+        if (logLevel >= LogLevel.Warning)
+            m_problems.Enqueue($"{logLevel}: {formatter(state, exception)}{(exception == null ? "" : $" ({exception.GetType().Name}: {exception.Message})")}");
     }
 
     #endregion

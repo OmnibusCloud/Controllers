@@ -34,6 +34,12 @@ public abstract class VisionRunTestBase
 
     private const string TEMPLATE = "the template of the rig: its nodes render from fixtures";
 
+    /// <summary>The line of a script that asks for the template's inventory.</summary>
+    private const string VALIDATE = "String:inventory = Render.ValidateBlend(blend);";
+
+    /// <summary>A Vision run's signature, as the bundled scripts declare it.</summary>
+    private const string SIGNATURE = "VisionOptions:opts)";
+
     #endregion
 
     #region Fields
@@ -129,10 +135,19 @@ public abstract class VisionRunTestBase
         var manifest = await Blobs.UploadBytesAsync(VisionManifestWriter.Write(VisionRigFrames.Manifest()), "manifest.json");
         var template = await Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(TEMPLATE), "template.blend");
 
+        // Render.ValidateBlend opens the template in Blender, and the SDK host runs a top-level activity in-process: the
+        // rig hands the inventory in as the run's fourth argument, as the preflight's tests do.
+        var inventory = script.Contains(VALIDATE, StringComparison.Ordinal);
+        if (inventory)
+            script = script.Replace(VALIDATE, "", StringComparison.Ordinal).Replace(SIGNATURE, "VisionOptions:opts, String:inventory)", StringComparison.Ordinal);
+
         var job = Engine.Compile(script);
-        var status = await Engine.ScheduleAndWaitAsync(job, new RenderSceneRefData { BlendBlobId = template }, manifest, options);
+        var scene = new RenderSceneRefData { BlendBlobId = template };
+        var status = inventory
+            ? await Engine.ScheduleAndWaitAsync(job, scene, manifest, options, scenario.Inventory)
+            : await Engine.ScheduleAndWaitAsync(job, scene, manifest, options);
         VisionJobSnapshot.AssertKept(job.Variables);
-        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.ToString());
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), $"{status}; {string.Join(" | ", Log.Problems())}");
 
         var run = VisionRigRun.Read(job, Blobs, scenario, Log.Reads());
         TestContext.Out.WriteLine($"rig {TestContext.CurrentContext.Test.MethodName}: {run.Describe()}");

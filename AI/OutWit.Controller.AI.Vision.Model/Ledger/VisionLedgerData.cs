@@ -49,7 +49,8 @@ public sealed partial class VisionLedgerData : ModelBase
                && FanOuts.Is(other.FanOuts)
                && Versions.Is(other.Versions)
                && TemplateSha256.Is(other.TemplateSha256)
-               && ManifestSha256.Is(other.ManifestSha256);
+               && ManifestSha256.Is(other.ManifestSha256)
+               && SceneSamples.Is(other.SceneSamples);
     }
 
     /// <summary>Deep copy.</summary>
@@ -73,7 +74,8 @@ public sealed partial class VisionLedgerData : ModelBase
             FanOuts = [.. FanOuts.Select(item => item.Clone())],
             Versions = Versions.Clone(),
             TemplateSha256 = TemplateSha256,
-            ManifestSha256 = ManifestSha256
+            ManifestSha256 = ManifestSha256,
+            SceneSamples = SceneSamples
         };
     }
 
@@ -150,6 +152,15 @@ public sealed partial class VisionLedgerData : ModelBase
     /// <summary>The SHA-256 of the manifest's bytes, lowercase hex.</summary>
     [MemoryPackOrder(15)]
     public string ManifestSha256 { get; set; } = "";
+
+    /// <summary>
+    /// The Cycles samples the scene sets, as the template's inventory says them, when the options leave the samples to
+    /// the scene (0); 0 when the options set them or the run did not read the inventory. Added in 1.0.1: a ledger of
+    /// 1.0.0 has 0.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(16)]
+    public int SceneSamples { get; set; }
 
     #endregion
 }
