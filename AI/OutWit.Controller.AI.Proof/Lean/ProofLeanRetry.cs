@@ -16,11 +16,16 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// (<c>std::bad_alloc</c>, an exit of the system's own), and the program ends at once. Nothing of
 /// the item is in that, and an accepted item whose export is lost so is an acceptance no other
 /// machine can repeat, which sends it to three more machines. The same program run a moment later,
-/// once the page files have grown, gives its answer: it is run once more, after the admission's
-/// period of reading the machine again (<see cref="ProofDegreeAdmission.Reread"/>), with its share
-/// taken again. What a run gives that is not such an ending (a verdict, a cap, a refusal of the
-/// pre-check, a cancel, a program that did not start) is its answer at once, and so is the second
-/// run's whatever it is.
+/// once the page files have grown or the others have ended, gives its answer: it is run once more,
+/// after the admission's period of reading the machine again
+/// (<see cref="ProofDegreeAdmission.Reread"/>), with its share taken again. What a run gives that is
+/// not such an ending (a verdict, a cap, a refusal of the pre-check, a cancel, a program that did not
+/// start) is its answer at once, and so is the second run's whatever it is.
+/// </para>
+/// <para>
+/// The second runs of a process go one at a time. Programs the machine ended together, run again
+/// together, meet the same want of memory: four exporters started at once on a hosted Windows runner
+/// of 16 GiB all ended so, and so did their second runs when they started together again.
 /// </para>
 /// </summary>
 internal static class ProofLeanRetry
@@ -30,18 +35,22 @@ internal static class ProofLeanRetry
     /// <summary>How many times a program runs at the most: once, and once more after the machine ended it.</summary>
     public const int ATTEMPTS = 2;
 
+    /// <summary>Lets the second runs of the process go one at a time.</summary>
+    private static readonly SemaphoreSlim AGAIN = new(1, 1);
+
     #endregion
 
     #region Functions
 
     /// <summary>
-    /// Runs a program, and once more after a pause when the machine ended it.
+    /// Runs a program, and once more after a pause when the machine ended it; the second runs of the process one at a
+    /// time.
     /// </summary>
     /// <typeparam name="T">What a run gives.</typeparam>
     /// <param name="attempt">One run, which takes its share of the machine itself.</param>
     /// <param name="endedByMachine">Whether a run's result is an ending of the machine's.</param>
     /// <param name="admission">The admission the runs take their shares from; its period of reading the machine again is the pause.</param>
-    /// <param name="token">Cancels the pause: the first run's result is the answer then.</param>
+    /// <param name="token">Cancels the pause and the wait for the turn of a second run: the first run's result is the answer then.</param>
     /// <returns>The last run's result.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     public static T Run<T>(Func<T> attempt, Func<T, bool> endedByMachine, ProofDegreeAdmission admission, CancellationToken token)
@@ -56,7 +65,23 @@ internal static class ProofLeanRetry
             if (token.IsCancellationRequested || token.WaitHandle.WaitOne(admission.Reread))
                 break;
 
-            result = attempt();
+            try
+            {
+                AGAIN.Wait(token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            try
+            {
+                result = attempt();
+            }
+            finally
+            {
+                AGAIN.Release();
+            }
         }
 
         return result;

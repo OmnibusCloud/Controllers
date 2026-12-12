@@ -424,9 +424,11 @@ environment, and takes its share of the machine as a checking process does.
   and while Windows grows a page file memory requests may be denied: Lean then cannot read a
   compiled file of the profile ("failed to read file"), or an allocation fails, and the program
   ends at once. An acceptance without its export is one the re-check of another machine cannot
-  repeat, and three more machines are asked (`digests_differ`). The second run's ending is the
-  answer, whatever it is; a verdict, a cap, a refusal of the pre-check and a cancel are never run
-  again.
+  repeat, and three more machines are asked (`digests_differ`). The second runs of a node go one at
+  a time: programs the machine ended together, run again together, meet the same want of memory
+  (four exporters started at once on the 16 GiB hosted Windows runner all ended so, and their second
+  runs started together ended so again). The second run's ending is the answer, whatever it is; a
+  verdict, a cap, a refusal of the pre-check and a cancel are never run again.
 
 ### The challenges
 

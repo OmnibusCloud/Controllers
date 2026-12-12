@@ -10,7 +10,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean;
 /// machine (a profile it could not read, an exit or a signal no text gives) and what it does not (a
 /// verdict, a cap, a cancel, a program that did not start or was not admitted); a run the machine did
 /// not end runs once, one it ended runs once more after the admission's period of reading the machine
-/// again, a second such ending is the answer, and a cancel in the pause leaves the first.
+/// again, a second such ending is the answer, second runs go one at a time, and a cancel in the pause
+/// leaves the first.
 /// </summary>
 [TestFixture]
 public sealed class ProofLeanRetryTests
@@ -87,6 +88,46 @@ public sealed class ProofLeanRetryTests
         {
             Assert.That(result, Is.EqualTo(2));
             Assert.That(runs, Is.EqualTo(2), "no third run");
+        });
+    }
+
+    [Test]
+    public void SecondRunsGoOneAtATimeTest()
+    {
+        const int PROGRAMS = 4;
+        var admission = ProofDegreeFake.Roomy();
+        var first = new int[PROGRAMS];
+        var running = 0;
+        var most = 0;
+        var together = 0;
+        var gate = new object();
+
+        var results = new int[PROGRAMS];
+        Parallel.For(0, PROGRAMS, new ParallelOptions { MaxDegreeOfParallelism = PROGRAMS }, program =>
+            results[program] = ProofLeanRetry.Run(() =>
+            {
+                if (Interlocked.Increment(ref first[program]) == 1)
+                {
+                    // The first runs end together, as the machine ends them.
+                    Interlocked.Increment(ref together);
+                    SpinWait.SpinUntil(() => Volatile.Read(ref together) == PROGRAMS, TimeSpan.FromSeconds(10));
+                    return 1;
+                }
+
+                lock (gate)
+                    most = Math.Max(most, ++running);
+
+                Thread.Sleep(100);
+                lock (gate)
+                    running--;
+
+                return 2;
+            }, value => value == 1, admission, CancellationToken.None));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(results, Is.All.EqualTo(2), "every program gave its second run's result");
+            Assert.That(most, Is.EqualTo(1), "no two second runs at once");
         });
     }
 
