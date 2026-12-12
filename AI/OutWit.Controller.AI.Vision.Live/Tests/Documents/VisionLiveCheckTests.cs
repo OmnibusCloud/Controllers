@@ -49,6 +49,33 @@ public sealed class VisionLiveCheckTests
         Assert.That(output, Does.Contain("alarms   : disputed"));
     }
 
+    [Test]
+    public async Task ARunThatLeftTheResolutionToTheSceneIsHeldAtItsImagesResolutionTest()
+    {
+        var folder = VisionLiveFixtures.Run("clean", archives: true);
+        foreach (var file in new[] { VisionDocumentWords.REPORT_FILE, VisionDocumentWords.PROVENANCE_FILE })
+        {
+            VisionLiveFixtures.Change(folder, file, document =>
+            {
+                document["options"]!["resolutionX"] = 0;
+                document["options"]!["resolutionY"] = 0;
+                if (document["render_options"] is { } render)
+                {
+                    render["resolutionX"] = 0;
+                    render["resolutionY"] = 0;
+                }
+            });
+        }
+
+        var (exit, output) = await VisionLiveConsole.RunAsync(["check", folder]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exit, Is.EqualTo(0));
+            Assert.That(output, Does.Contain("2 checked whole"));
+        });
+    }
+
     #endregion
 
     #region Broken Copies Tests
