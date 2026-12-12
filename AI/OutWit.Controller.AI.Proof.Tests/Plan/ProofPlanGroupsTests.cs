@@ -3,7 +3,8 @@ using OutWit.Controller.AI.Proof.Plan;
 namespace OutWit.Controller.AI.Proof.Tests.Plan;
 
 /// <summary>
-/// How the confirmations are cut: at most 64 a package, a challenge's together where they fit, every one once.
+/// How the confirmations are cut: at most as many a package as a copied cut of that many entries puts in its largest
+/// package, and never more than 64, a challenge's together where they fit, every one once.
 /// </summary>
 [TestFixture]
 public sealed class ProofPlanGroupsTests
@@ -23,8 +24,38 @@ public sealed class ProofPlanGroupsTests
     [TestCase(new[] { 1, 128, 1 }, new[] { 1, 64, 64, 1 })]
     public void AChallengesConfirmationsStandTogetherTest(int[] groups, int[] packages)
     {
-        var cut = ProofPlanGroups.Cut([.. groups.SelectMany((size, group) => Enumerable.Repeat(group, size))]);
+        var cut = ProofPlanGroups.CutAt([.. groups.SelectMany((size, group) => Enumerable.Repeat(group, size))], ProofPlanGroups.MAX_CONFIRMATIONS);
         Assert.That(cut.Select(package => package.Count), Is.EqualTo(packages));
+    }
+
+    // The entries, then how many machines a package goes to, then the most of a package.
+    [TestCase(0, 2, 1)]
+    [TestCase(1, 2, 1)]
+    [TestCase(15, 2, 15)]
+    [TestCase(16, 2, 8)]
+    [TestCase(60, 2, 9)]
+    [TestCase(60, 3, 9)]
+    [TestCase(1_000, 2, 17)]
+    [TestCase(1_000, 3, 25)]
+    [TestCase(10_000, 2, ProofPlanGroups.MAX_CONFIRMATIONS)]
+    public void APackageHoldsAsManyAsACopiedCutsLargestTest(int entries, int copies, int most)
+    {
+        Assert.That(ProofPlanGroups.Most(entries, copies), Is.EqualTo(most));
+    }
+
+    [Test]
+    public void TheConfirmationsOfOneRunAreCutAsSmallAsTheirCopiesAskTest()
+    {
+        // Sixty confirmations of fifty-eight challenges, two of them with two each, to two machines.
+        var groups = Enumerable.Range(0, 58).SelectMany(group => Enumerable.Repeat(group, group is 10 or 40 ? 2 : 1)).ToList();
+        var cut = ProofPlanGroups.Cut(groups, 2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Select(package => package.Count), Is.EqualTo(new[] { 9, 9, 9, 9, 9, 9, 6 }));
+            Assert.That(ProofPlanGroups.Cut(groups, 1).Select(package => package.Count), Is.EqualTo(new[] { 60 }), "once a package, they are the items' cut");
+            Assert.That(() => ProofPlanGroups.Cut(groups, 0), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        });
     }
 
     [Test]
@@ -35,7 +66,7 @@ public sealed class ProofPlanGroupsTests
         {
             var sizes = Enumerable.Range(0, random.Next(12)).Select(_ => random.Next(1, random.Next(2, 150))).ToList();
             var groups = sizes.SelectMany((size, group) => Enumerable.Repeat(group, size)).ToList();
-            var cut = ProofPlanGroups.Cut(groups);
+            var cut = ProofPlanGroups.CutAt(groups, ProofPlanGroups.MAX_CONFIRMATIONS);
 
             var next = 0;
             foreach (var (start, count) in cut)

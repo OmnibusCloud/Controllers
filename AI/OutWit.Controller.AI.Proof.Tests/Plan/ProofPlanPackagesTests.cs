@@ -4,9 +4,9 @@ using OutWit.Controller.AI.Proof.Plan;
 namespace OutWit.Controller.AI.Proof.Tests.Plan;
 
 /// <summary>
-/// The cut of a run's items into packages: dealt in the set's order, every item in exactly one package, the
-/// packages within one item of each other, none above what a node takes and none below the least while there
-/// are that many, and the same cut each time, from the number of items alone.
+/// The cut of a fan-out's entries into packages: dealt in their order, every entry in exactly one package, the
+/// packages within one entry of each other, none above what a node takes and none below the least while there
+/// are that many, and the same cut each time, from the number of entries and of copies alone.
 /// </summary>
 [TestFixture]
 public sealed class ProofPlanPackagesTests
@@ -49,6 +49,66 @@ public sealed class ProofPlanPackagesTests
         Assert.That((plan.Items, plan.Count, plan.Largest), Is.EqualTo((items, packages, largest)));
     }
 
+    // The copied fan-outs: re-checks, repairs and confirmations go to two machines, the others to three.
+    [TestCase(0, 2, 0, 0)]
+    [TestCase(1, 2, 1, 1)]
+    [TestCase(2, 2, 1, 2)]
+    [TestCase(15, 2, 1, 15)]
+    [TestCase(16, 2, 2, 8)]
+    [TestCase(58, 3, 7, 9)]
+    [TestCase(60, 2, 7, 9)]
+    [TestCase(126, 2, 15, 9)]
+    [TestCase(511, 2, 63, 9)]
+    [TestCase(512, 2, 64, 8)]
+    [TestCase(1_000, 2, 62, 17)]
+    [TestCase(1_000, 3, 41, 25)]
+    [TestCase(10_000, 2, 63, 159)]
+    [TestCase(16_384, 2, 64, 256)]
+    [TestCase(100_000, 3, 391, 256)]
+    public void TheNumberOfEntriesAndOfCopiesSayThePackagesTest(int entries, int copies, int packages, int largest)
+    {
+        var plan = ProofPlanPackages.Of(entries, copies);
+
+        Assert.That((plan.Items, plan.Count, plan.Largest), Is.EqualTo((entries, packages, largest)));
+    }
+
+    [Test]
+    public void OneCopyIsTheItemsCutTest()
+    {
+        foreach (var items in Enumerable.Range(0, 3_000).Concat([8_192, 8_193, 32_769, 1_000_000]))
+            Assert.That(ProofPlanPackages.Of(items, 1).Count, Is.EqualTo(ProofPlanPackages.Of(items).Count), $"{items} items");
+    }
+
+    [Test]
+    public void ACopiedPackageKeepsTheLargestMachineBusyTest()
+    {
+        // A node works on two packages at once, with sixteen processes at the most.
+        Assert.That(ProofPlanPackages.LEAST_COPIED * Proof.Node.ProofNode.TURNS, Is.GreaterThanOrEqualTo(Proof.Degree.ProofDegree.CEILING));
+        Assert.That(ProofPlanPackages.LEAST_COPIED, Is.LessThan(ProofPlanPackages.LEAST_ITEMS));
+    }
+
+    [Test]
+    public void EveryNumberOfCopiedEntriesMakesPackagesWithinTheBoundsTest()
+    {
+        foreach (var copies in new[] { 2, 3 })
+        {
+            for (var entries = 1; entries <= EVERY; entries++)
+            {
+                var plan = ProofPlanPackages.Of(entries, copies);
+                var smallest = entries / plan.Count;
+                if (plan.Largest > ProofPlanPackages.MAX_ITEMS || plan.Largest - smallest > 1 || smallest < Math.Min(entries, ProofPlanPackages.LEAST_COPIED))
+                    Assert.Fail($"{entries} entries of {copies} copies in {plan.Count} packages of {smallest} to {plan.Largest}");
+
+                // Past the least, and until they are full, they make about as many copies as Grid is dealt of the items.
+                var copied = (long)entries * copies;
+                var dealt = plan.Count * copies;
+                if (copied > (long)ProofPlanPackages.LEAST_COPIED * ProofPlanPackages.TARGET_PACKAGES && copied <= (long)(ProofPlanPackages.MAX_ITEMS - 1) * ProofPlanPackages.TARGET_PACKAGES
+                    && (dealt < ProofPlanPackages.TARGET_PACKAGES * ProofPlanPackages.LEAST_COPIED / (ProofPlanPackages.LEAST_COPIED + 1) || dealt > ProofPlanPackages.TARGET_PACKAGES + copies))
+                    Assert.Fail($"{entries} entries of {copies} copies in {plan.Count} packages of {plan.Largest}");
+            }
+        }
+    }
+
     [Test]
     public void TheLeastIsWorthAPoolOnTheLargestMachineTest()
     {
@@ -77,6 +137,8 @@ public sealed class ProofPlanPackagesTests
     public void APackageThereIsNotHasNoItemsTest()
     {
         Assert.That(() => ProofPlanPackages.Of(-1), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => ProofPlanPackages.Of(-1, 2), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => ProofPlanPackages.Of(10, 0), Throws.InstanceOf<ArgumentOutOfRangeException>());
         Assert.That(() => ProofPlanPackages.Of(0).ItemsOf(0), Throws.InstanceOf<ArgumentOutOfRangeException>());
         Assert.That(() => ProofPlanPackages.Of(200).ItemsOf(3), Throws.InstanceOf<ArgumentOutOfRangeException>());
         Assert.That(() => ProofPlanPackages.Of(200).ItemsOf(-1), Throws.InstanceOf<ArgumentOutOfRangeException>());

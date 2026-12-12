@@ -7,7 +7,8 @@ namespace OutWit.Controller.AI.Proof.Plan;
 
 /// <summary>
 /// Stores what a fan-out sends as packages it is dealt into (<see cref="ProofPlanPackages"/>): the items of a run and
-/// those sent again, and the challenges, whose work a machine shares nothing of either.
+/// those sent again, and the challenges, whose work a machine shares nothing of either. The cut is the fan-out's: once
+/// a package for the items, copied for the others.
 /// </summary>
 internal static class ProofDealtPackages
 {
@@ -30,7 +31,7 @@ internal static class ProofDealtPackages
     public static async Task<IReadOnlyList<ProofBatchData>> PublishAsync<T>(ProofEntrySpool<T> spool, ProofFanOut fanOut, Func<T, int> index, ProofCheckOptionsData options, IWitBlobService blobs,
         string folder, CancellationToken cancellation) where T : class
     {
-        var plan = ProofPlanPackages.Of(spool.Count);
+        var plan = ProofPlanPackages.Of(spool.Count, fanOut.Copies);
         var packages = new List<ProofBatchData>(plan.Count);
         for (var package = 0; package < plan.Count; package++)
         {

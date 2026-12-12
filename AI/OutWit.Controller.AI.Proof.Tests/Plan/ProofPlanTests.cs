@@ -299,10 +299,11 @@ public sealed class ProofPlanTests
     }
 
     [Test]
-    public async Task APackageOfConfirmationsHoldsSixtyFourTest()
+    public async Task APackageOfConfirmationsHoldsWhatTheirCopiesAskTest()
     {
+        // A hundred and fifty of two copies: packages of nine, as their copied cut's largest, and the rest.
         await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(150)));
-        Assert.That(m_run.Sent[ProofFanOut.CONFIRMATIONS].Select(package => package.EntryCount), Is.EqualTo(new[] { 64, 64, 22 }));
+        Assert.That(m_run.Sent[ProofFanOut.CONFIRMATIONS].Select(package => package.EntryCount), Is.EqualTo(Enumerable.Repeat(9, 16).Append(6)));
     }
 
     #endregion

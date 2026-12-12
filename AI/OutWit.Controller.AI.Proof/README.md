@@ -2,7 +2,10 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.2, not on nuget.org yet, off by default.** 1.0.2 is 1.0.1 with a confirmation whose pre-check refuses
+**Status: 1.0.3, not on nuget.org yet, off by default.** 1.0.3 is 1.0.2 with the packages of every fan-out whose
+packages go to two or three machines cut small (below, the packages), where 1.0.2 cut them by their entries alone, so
+that a fan-out of fewer than 128 entries was one package whose copy on the slowest machine held it for the whole of it.
+1.0.2 is 1.0.1 with a confirmation whose pre-check refuses
 the item's export taken as that machine's answer, the export refused, where 1.0.1 took it as no answer and left the
 acceptance's confirmation `unavailable`; with such an acceptance checked again by three more machines after the
 confirmations, in an eighth fan-out, the reviews, whose answer settles the item; and with the comparator's ending of an
@@ -760,16 +763,22 @@ reader, as a run reads it, and asks no machine.
   (`ProofProfilePins.Axioms`: the standard three and `sorryAx`); a test reads them from Lean with the
   profile imported. To name `sorryAx` or an axiom of a native evaluation is no problem and permits
   nothing; the preflight says so.
-- **Packages** (`ProofPlanPackages`): one pure function of how many items were taken; neither the pool nor
-  the challenges have a part in it. The items are dealt in the set's order, item `i` of the taken ones into
-  package `i mod P`, so the packages differ by one item at the most and none holds the hard end of a set or
-  all the attempts at one theorem when they stand together in it. With `F` = `n / 128` rounded up, but 64 at
-  the least and 256 at the most, `n` items make `P` = `n / F` packages, rounded down, and never fewer than it
-  takes to have 256 at the most in each. A machine shares nothing between the items of one challenge, so to
-  spread them costs nothing; kept together, all the attempts at one hard theorem would wait for one machine.
-  The least of 64 comes from what a package costs a machine before its first item: the pooled processes live
-  as long as a package and each imports the profile again, and a machine of sixteen processes pools only a
-  package of more than 32 items.
+- **Packages** (`ProofPlanPackages`): one pure function of how many entries a fan-out sends and of how many
+  machines each package goes to; neither the pool nor the challenges have a part in it. The entries are dealt
+  in their order, entry `i` into package `i mod P`, so the packages differ by one entry at the most and none
+  holds the hard end of a set or all the attempts at one theorem when they stand together in it. With `F` =
+  `n` times the copies `/ 128` rounded up, but at least 64 for the items (one machine a package) and 8 for
+  every other fan-out (two or three), and 256 at the most, `n` entries make `P` = `n / F` packages, rounded
+  down, and never fewer than it takes to have 256 at the most in each; the confirmations keep a challenge's
+  together, at most as many a package as that cut's largest. A fan-out of copies waits for every copy, and a
+  machine holds one copy of a package at the most: in one package, the slowest machine given a copy works
+  through all of it while the others wait, so the copies are cut small and spread by the machines' rates. The
+  least of 64 is what a pool of sixteen processes needs (each imports the profile again a package); the least
+  of 8 keeps a package's own cost, about ten seconds on a machine of one process, under a tenth of its time
+  there, and two such packages keep a machine of sixteen processes busy. No cut does better than this: every
+  machine runs at most one copy of each entry, so with one fast machine and two slow ones the slow ones run one
+  copy of every re-checked item between them, and three copies on three machines have each export every
+  challenge. Only more machines, or fewer entries checked twice, make that shorter.
 - **What a run moves** (`ProofPlanTraffic`) is nearly all exports, and how many items will be accepted is
   not known before it. The figures are for a run in which every taken item is, made of typical sizes and
   marked as such: 44 MB an accepted item's export and 20 MB a challenge's, the medians over the golden
