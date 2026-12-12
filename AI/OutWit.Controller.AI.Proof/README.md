@@ -2,36 +2,31 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.2, not on nuget.org yet, off by default.** 1.0.2 is 1.0.1 with a confirmation whose pre-check refuses
-the item's export taken as that machine's answer, the export refused, where 1.0.1 took it as no answer and left the
-acceptance's confirmation `unavailable`; with such an acceptance checked again by three more machines after the
-confirmations, in an eighth fan-out, the reviews, whose answer settles the item; and with the comparator's ending of an
-export that lacks a constant its proof uses read as the kernel's rejection, where 1.0.1 read it as a crash (below, the
-confirmations and what settles an item); with an item counted among those with lies for a lie in its confirmation
-too; and with a replay's certificate stating the lies its integrity document counts, where 1.0.1 left
-`execution_integrity.lies` at 0. The scripts are 1.0.1 for the eighth fan-out. 1.0.1 is the first release,
-1.0.0, with every value an
-activity gives a job's variables of a type a server can keep: in 1.0.0 the entries of `Proof.PlanPreparations` were of
-a type the compiler makes, which MemoryPack does not know, and a server could not save a finished
-`ProofPrepareProfile`. The controller's manifest says
-`"installByDefault": false`: a cloud installs it only on the machines it was accepted for. This
-version holds what a node does for a `check`, as five activities (below): a package of proofs
-checked, the challenges exported, the accepted proofs confirmed by the toolchain's comparator, the
-profile made ready ahead of a run, and what a machine holds and can do; and the two of a `replay`'s
-full stage on an export that already exists (`Proof.Compare`, `Proof.Kernel`). Of the host's side it has
-what comes before a run (the preflight of an item set, the preparation of the machines, the
-capabilities document) and the run of `check` itself, from the set to its documents. Of `replay` it also holds
-what a node does with a project's compiled form, as three more activities (a revision's replay profile made, the
-solution's export made and its statement checked, the modules replayed by Lean's kernel), a challenge exported on a
-revision's profile, and the host's side: the preflight, the plan of every step, the settlement of each verification
-by its copies, and the certificate with its documents ([below](#a-replay-on-the-host)). Six scripts. The data side (the reader of a Lean
-export with its pre-check, and the language layer that sanitizes the texts and assembles the text an
-item becomes) is
-[`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
+**Status: 1.0.2, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+`check` and `replay`, with the six scripts of
+[`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md).
+The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
+for.
 
-A check runs the code it is given: a candidate proof is elaborated by Lean with the rights of the
-process that runs it, on every platform, without a sandbox. The controller is for machines whose
-owner would let them run the team's own Lean code.
+For `check`, a node has five activities (below): a package of proofs checked, the challenges exported, the accepted
+proofs confirmed by the toolchain's comparator, the profile made ready ahead of a run, and what a machine holds and can
+do. The host has what comes before a run (the preflight of an item set, the preparation of the machines, the
+capabilities document) and the run itself, from the set to its documents ([below](#a-run)). For `replay`, a node has
+the two verifications of the full stage on an export (`Proof.Compare`, `Proof.Kernel`) and three activities of a
+project's compiled form (a revision's replay profile made, the solution's export made and its statement checked, the
+modules replayed by Lean's kernel), and exports a challenge on a revision's profile; the host has the preflight, the
+plan of every step, the settlement of each verification by its copies, and the certificate with its documents
+([below](#a-replay-on-the-host)). The data side (the reader of a Lean export with its pre-check, the language layer
+that sanitizes the texts and assembles the text an item becomes, and the model and the documents of a run) is
+[`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
+What an application sends and what it reads back is
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md);
+what Proof is for, the machines and the times it needs, the limits and the words are
+[`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md).
+
+Proof runs the code it is given: a candidate proof or a challenge is elaborated by Lean with the rights of the process
+that runs it, and a compiled form's files are loaded by Lean; off Linux there is no sandbox. The controller is for
+machines whose owner would let them run the team's own Lean code.
 
 ## The activities
 

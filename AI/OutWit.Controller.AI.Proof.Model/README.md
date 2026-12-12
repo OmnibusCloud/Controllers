@@ -1,17 +1,19 @@
 # OutWit.Controller.AI.Proof.Model
 
-The model package of the OutWit Proof controller: Lean 4 proofs checked on machines that need
-not trust each other.
+The model package of the OutWit Proof controller: Lean 4 proofs checked on the machines of a group that
+trusts them, where no machine's answer is taken on its word alone.
 
-This page describes **1.0.0**, the first release, which holds the reader of a Lean export with its structural
-pre-check; the language layer, which reads the Lean texts that reach a machine before Lean does
+This page describes **1.0.0**, not on nuget.org yet. The package holds the reader of a Lean export with its
+structural pre-check; the language layer, which reads the Lean texts that reach a machine before Lean does
 (a lexer, a command splitter, a sanitizer, and the assembler of the text an item becomes); and
 the model of the controller's runs: the wire types of a `check` run and of a `replay`, the closed
 lists of words their documents are written with, the three keys a `check` run groups its work by,
 and the settlement of a certificate and of a `check` row; and the documents a lab reads and
 writes: their writers, a validator that holds one run's documents to each other, the schemas of
-what a lab writes, and the job document types an application that is not .NET sends and reads. The
-package is not published.
+what a lab writes, and the job document types an application that is not .NET sends and reads. An
+application starts from the controller's
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md):
+what it sends, what comes back, and which of this package's types and readers it uses.
 
 ## The pre-check of an export
 
@@ -924,9 +926,10 @@ file.
 
 The schemas of what a lab writes are under `docs/`: a line of a `check` item set
 (`proof-items.schema.json`), a `replay`'s manifest (`proof-replay-manifest.schema.json`) and its
-challenge (`proof-challenge.schema.json`), with the bounds of `ProofInputLimits`. The schemas of
-what a lab reads, the pages an application starts from and the examples the writers wrote are in
-the controller package's `docs/`.
+challenge (`proof-challenge.schema.json`), with the bounds of `ProofInputLimits`. Each schema's `$id`
+is its place in the repository: a name, not an address that answers. The schemas of what a lab reads,
+the pages an application starts from and the examples the writers wrote are in the controller
+package's [`docs/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs).
 
 ### The job documents
 
