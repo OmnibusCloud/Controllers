@@ -2,7 +2,11 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.3, not on nuget.org yet, off by default.** 1.0.3 is 1.0.2 with the packages of every fan-out whose
+**Status: 1.0.4, not on nuget.org yet, off by default.** 1.0.4 is 1.0.3 with a program of the toolchain that the
+machine ended rather than its input run once more (below, the export): on a Windows machine whose page files must grow
+for several processes of the profile at once, Lean could not read a compiled file of the profile and ended at once, and
+an accepted item lost its export, which no other machine could then repeat, so the item went to three more machines.
+1.0.3 is 1.0.2 with the packages of every fan-out whose
 packages go to two or three machines cut small (below, the packages), where 1.0.2 cut them by their entries alone, so
 that a fan-out of fewer than 128 entries was one package whose copy on the slowest machine held it for the whole of it.
 1.0.2 is 1.0.1 with a confirmation whose pre-check refuses
@@ -411,6 +415,18 @@ environment, and takes its share of the machine as a checking process does.
   accepted is run once more, alone, in a fresh process that writes its module, and exported from
   that run, which must accept the item too: the text is the same bytes, and the export the same
   bytes as the fresh path's.
+- **A program the machine ended** (`ProofLeanRetry`) is run once more, after the admission's period
+  of reading the machine again (5 s), with its share taken again: an exporter that ended on its own
+  with an exit other than 0 or by a signal, and a run of `lean` (a fresh run of an item, the run
+  again of a pooled acceptance, a challenge's elaboration) that crashed at the profile's import or
+  with an exit or a signal no text gives. Every Lean process of the profile is charged on Windows
+  for the whole mapping of its files, the admission counts what the page files may still grow by,
+  and while Windows grows a page file memory requests may be denied: Lean then cannot read a
+  compiled file of the profile ("failed to read file"), or an allocation fails, and the program
+  ends at once. An acceptance without its export is one the re-check of another machine cannot
+  repeat, and three more machines are asked (`digests_differ`). The second run's ending is the
+  answer, whatever it is; a verdict, a cap, a refusal of the pre-check and a cancel are never run
+  again.
 
 ### The challenges
 

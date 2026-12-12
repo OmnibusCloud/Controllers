@@ -18,6 +18,11 @@ namespace OutWit.Controller.AI.Proof.Check;
 /// text is the same bytes, and the export the same bytes as the fresh path's. The run again must
 /// accept the item too, or there is no export.
 /// </para>
+/// <para>
+/// A run again, and an exporter, that the machine ended rather than the item (a profile it could
+/// not read, an exit or a signal no text gives) is run once more (<see cref="ProofLeanRetry"/>): an
+/// acceptance without its export is one no other machine can repeat.
+/// </para>
 /// </summary>
 internal static class ProofCheckExports
 {
@@ -104,7 +109,8 @@ internal static class ProofCheckExports
 
     /// <summary>
     /// Runs an item again in a fresh process that writes its compiled module, and exports it when
-    /// that run accepts it: the way of the pool path, whose processes write no module.
+    /// that run accepts it: the way of the pool path, whose processes write no module. A run the
+    /// machine ended is run once more (<see cref="ProofLeanRetry"/>).
     /// </summary>
     /// <param name="setup">The toolchain and the search path.</param>
     /// <param name="item">The item; its folder is written.</param>
@@ -118,8 +124,9 @@ internal static class ProofCheckExports
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(item);
 
-        var run = ProofLeanRun.Check(setup, item, token, module: true, admission);
-        var export = Written(setup, item, run, admission, token);
+        var gate = admission ?? ProofDegreeAdmission.Shared;
+        var run = ProofLeanRetry.Run(() => ProofLeanRun.Check(setup, item, token, module: true, gate), ProofLeanRetry.IsEndedByMachine, gate, token);
+        var export = Written(setup, item, run, gate, token);
         return new ProofLeanExportResult
         {
             Outcome = export.Outcome,
