@@ -33,6 +33,17 @@ run-name: "Render Blender check: ${{ github.event.pull_request.title || github.r
 #   equal label digests, or agrees within the tolerance for copies rendered on different platforms
 #   (compare_annotated.py).
 #
+# - vision-kit: the Vision controller's template kit objects-on-plane (AI/OutWit.Controller.AI.Vision.Live/kit),
+#   built once by its own Blender script (make_kit.py, which holds the scene to the kit's numbers on every frame
+#   of its range: simple drivers only, the objects on the plane exactly the ones kit.py names, no object
+#   covering another or leaving the frame), its manifest and expectations held to the same numbers
+#   (make_expected.py --check). Then vision-kit (<os>) renders it through Vision's own bundled scripts with the
+#   real Render on in-process nodes (VisionKitBlenderTests): VisionPreflight must accept it, VisionPreview and a
+#   64-frame VisionDataset with every chunk twice must end with documents that vision-live check holds to the
+#   kit's EXPECTED.json, and check_kit.py holds every row to the kit's numbers. vision-kit-compare (when Windows
+#   or macOS ran too): the first 64 frames' label digests are equal on every pair of operating systems, or agree
+#   within the tolerance (compare_kit.py).
+#
 # Linux on every pull request and push to main; Windows and macOS only by hand (their inputs), the
 # digests being held per operating system. Nothing is published.
 
@@ -50,6 +61,8 @@ on:
   pull_request:
     paths:
       - 'Render/**'
+      - 'AI/OutWit.Controller.AI.Vision.Live/kit/**'
+      - 'AI/OutWit.Controller.AI.Vision.Live/KitTests/**'
       - 'Build/**'
       - 'global.json'
       - 'nuget.config'
@@ -58,6 +71,8 @@ on:
     branches: [main]
     paths:
       - 'Render/**'
+      - 'AI/OutWit.Controller.AI.Vision.Live/kit/**'
+      - 'AI/OutWit.Controller.AI.Vision.Live/KitTests/**'
       - 'Build/**'
       - 'global.json'
       - 'nuget.config'
@@ -430,5 +445,237 @@ jobs:
         with:
           name: render-annotated-compare
           path: ${{ runner.temp }}/annotated-runs/compare-report.json
+          retention-days: 7
+          if-no-files-found: warn
+
+  # The Vision controller's template kit, built once with the pinned Blender by its own script: every runner renders the
+  # same file. Its manifest and expectations are held to the kit's numbers first. The template is kept for 30 days: a
+  # run on the test fleet takes it from here.
+  vision-kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLENDER_DIR: '@Prerequisites/blender/linux-x64'
+      KIT: AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: The kit's manifest and expectations are what its numbers give
+        run: |
+          python -I "$KIT/make_expected.py" --check
+          python -I "$KIT/kit.py"
+
+      - name: The Blender the Render controller pins
+        id: pin
+        run: |
+          read -r sha size url < <(python "$METADATA/fetch_blender.py" pin "$RENDER_PROJECT" blender-linux-x64)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pinned: $sha $size $url"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: render-metadata-blender-linux-x64-${{ steps.pin.outputs.sha }}
+
+      - name: Fetch and unpack Blender
+        run: |
+          python "$METADATA/fetch_blender.py" fetch "$RENDER_PROJECT" blender-linux-x64 "$RUNNER_TEMP/blender-asset/blender.zip"
+          mkdir -p "$BLENDER_DIR"
+          unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+          chmod u+x "$BLENDER_DIR/blender"
+
+      - name: Linux libraries for Blender
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
+
+      - name: Build the template
+        run: |
+          mkdir -p "$RUNNER_TEMP/vision-kit"
+          "$BLENDER_DIR/blender" -b --factory-startup --python-exit-code 1 \
+            --python "$KIT/make_kit.py" -- \
+            "$RUNNER_TEMP/vision-kit/objects-on-plane.blend" "$RUNNER_TEMP/vision-kit/kit-report.json"
+          cp "$KIT/manifest.json" "$KIT/EXPECTED.json" "$KIT/EXPECTED.md" "$KIT/LICENSE.txt" "$RUNNER_TEMP/vision-kit/"
+          (cd "$RUNNER_TEMP/vision-kit" && sha256sum * | tee SHA256SUMS)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vision-kit
+          path: ${{ runner.temp }}/vision-kit
+          retention-days: 30
+          if-no-files-found: error
+
+  vision-kit-render:
+    name: vision kit (${{ matrix.runner }})
+    needs: [plan, vision-kit]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      BLENDER_DIR: '@Prerequisites/blender/${{ matrix.folder }}'
+      KIT: AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
+      KIT_TESTS: AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj
+      LIVE: AI/OutWit.Controller.AI.Vision.Live/OutWit.Controller.AI.Vision.Live.csproj
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: The Blender the Render controller pins
+        id: pin
+        run: |
+          read -r sha size url < <(python "$METADATA/fetch_blender.py" pin "$RENDER_PROJECT" "${{ matrix.asset }}")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pinned: $sha $size $url"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: render-metadata-${{ matrix.asset }}-${{ steps.pin.outputs.sha }}
+
+      - name: Fetch and unpack Blender
+        run: |
+          python "$METADATA/fetch_blender.py" fetch "$RENDER_PROJECT" "${{ matrix.asset }}" "$RUNNER_TEMP/blender-asset/blender.zip"
+          mkdir -p "$BLENDER_DIR"
+          case "${{ matrix.runner }}" in
+            windows)
+              7z x -y -bso0 -bsp0 "-o$BLENDER_DIR" "$RUNNER_TEMP/blender-asset/blender.zip" ;;
+            macos)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+              chmod -R u+x "$BLENDER_DIR/Blender.app/Contents/MacOS" ;;
+            *)
+              unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$BLENDER_DIR"
+              chmod u+x "$BLENDER_DIR/blender" ;;
+          esac
+
+      - name: Linux libraries for Blender
+        if: matrix.runner == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
+
+      # macOS kills the AspectInjector helper a restore unpacks until it is signed.
+      - name: Sign the AspectInjector helper (macOS)
+        if: matrix.runner == 'macos'
+        run: |
+          dotnet restore "$KIT_TESTS"
+          dotnet restore "$LIVE"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Build
+        run: |
+          dotnet build "$KIT_TESTS" -c Release
+          dotnet build "$LIVE" -c Release
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vision-kit
+          path: ${{ runner.temp }}/vision-kit
+
+      - name: Python packages of the checks
+        run: python -m pip install --disable-pip-version-check -q $PYTHON_PACKAGES
+
+      # The activity forces Cycles' CPU device itself, on every runner.
+      - name: Render the kit through Vision's bundled scripts
+        env:
+          OUTWIT_VISION_KIT_OUT: ${{ runner.temp }}/vision-kit-out
+          OUTWIT_VISION_KIT_BLEND: ${{ runner.temp }}/vision-kit/objects-on-plane.blend
+        run: |
+          set -o pipefail
+          dotnet test "$KIT_TESTS" -c Release --no-build --logger "console;verbosity=normal" | tee "$RUNNER_TEMP/vision-kit-tests.log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$RUNNER_TEMP/vision-kit-tests.log" | tail -1)"
+          [ "${passed:-0}" -eq 3 ] || { echo "::error::$passed of the 3 cases passed"; exit 1; }
+
+      - name: Hold the rows to the kit's numbers, the archives and the anonymity
+        if: ${{ !cancelled() }}
+        run: |
+          python "$KIT/check_kit.py" \
+            --files "$RUNNER_TEMP/vision-kit-out" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --report "$RUNNER_TEMP/vision-kit-out/check-report.json"
+
+      # The live tool, as it holds a run on the test fleet: every document to its schema and to the others, the COCO
+      # files in pycocotools, the archives, the kit's expectations, and nothing of the runner in any document or archive.
+      - name: vision-live check and leaks
+        if: ${{ !cancelled() }}
+        run: |
+          tool="AI/OutWit.Controller.AI.Vision.Live/bin/Release/net10.0/vision-live.dll"
+          out="$RUNNER_TEMP/vision-kit-out"
+          python -c "import getpass, json, os, platform; print('\n'.join(v for v in {platform.node(), getpass.getuser(), os.path.expanduser('~')} if v))" > "$RUNNER_TEMP/vision-kit-names.txt"
+          code=0
+          dotnet "$tool" check "$out/dataset-64" --expected "$KIT/EXPECTED.json" --run 64 --manifest "$KIT/manifest.json" --python python || code=1
+          dotnet "$tool" check "$out/preview" --expected "$KIT/EXPECTED.json" --run preview --manifest "$KIT/manifest.json" --python python || code=1
+          dotnet "$tool" leaks "$out/dataset-64" --names "$RUNNER_TEMP/vision-kit-names.txt" || code=1
+          dotnet "$tool" leaks "$out/preview" --names "$RUNNER_TEMP/vision-kit-names.txt" || code=1
+          exit $code
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: vision-kit-${{ matrix.runner }}
+          path: ${{ runner.temp }}/vision-kit-out
+          retention-days: 7
+          if-no-files-found: warn
+
+  vision-kit-compare:
+    needs: vision-kit-render
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.windows || inputs.macos) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: vision-kit-*
+          path: ${{ runner.temp }}/vision-kit-runs
+
+      - name: Python packages of the comparison
+        run: python -m pip install --disable-pip-version-check -q $PYTHON_PACKAGES
+
+      - name: Compare the operating systems frame by frame
+        run: |
+          python AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane/compare_kit.py \
+            --runs "$RUNNER_TEMP/vision-kit-runs" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --report "$RUNNER_TEMP/vision-kit-runs/compare-report.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: vision-kit-compare
+          path: ${{ runner.temp }}/vision-kit-runs/compare-report.json
           retention-days: 7
           if-no-files-found: warn

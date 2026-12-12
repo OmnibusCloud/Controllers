@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The live client of the Vision controller: drives VisionPreflight, VisionPreview and VisionDataset on a real
+       server through the public SDK, the way a lab's application does; fetches every product of a run by blob and
+       reads it streamed; holds a run's documents to their schemas, to each other, to the COCO format (and, with a
+       Python that has pycocotools, to pycocotools itself), its archives to the format Render writes, and every
+       document and archive to the rule that no machine, node, folder or time of a machine is named; and holds a
+       run to what a kit expects of it. A developer tool, not a package: never packed or published. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>vision-live</AssemblyName>
+    <RootNamespace>OutWit.Controller.AI.Vision.Live</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The tool's unit tests, the kit's Blender rig and the kit live in this folder; they are not its sources. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**;KitTests/**;kit/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OutWit.Cloud.SDK" Version="2.2.0" />
+  </ItemGroup>
+
+  <!-- The model package: the options and the preflight travel as its types (and the scene reference as Render.Model's,
+       which it references); its readers, digest, RLE, archive checker and words are what the documents are held to. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Vision.Model\OutWit.Controller.AI.Vision.Model.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OutWit.Controller.AI.Vision.Live.Tests" />
+  </ItemGroup>
+
+  <!-- The schemas of the controller's documents, beside the tool under docs/, as the model package publishes them; and
+       the Python step that loads the COCO files in pycocotools. -->
+  <ItemGroup>
+    <None Include="..\OutWit.Controller.AI.Vision.Model\docs\vision-*.schema.json" Link="docs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Python\coco_check.py" Link="python\coco_check.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

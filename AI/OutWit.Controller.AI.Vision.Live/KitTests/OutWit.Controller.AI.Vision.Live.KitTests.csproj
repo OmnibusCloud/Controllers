@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The kit objects-on-plane rendered for real, by the Blender job of the Render Blender check only: the real
+       Vision, Render, Grid and Variables modules on an engine host, three in-process nodes running the real
+       Render.FrameBatch.Annotated with the Blender the Render controller pins, and the controller's bundled
+       scripts end to end (VisionPreflight, VisionPreview, VisionDataset). Without the job's environment every
+       case is ignored, so the project builds everywhere and renders nowhere else. -->
+
+  <Import Project="..\..\..\Build\OutWit.Controller.Tests.props" />
+
+  <!-- The model package: the options, the preflight and the ledger travel as its types. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\OutWit.Controller.AI.Vision.Model\OutWit.Controller.AI.Vision.Model.csproj" />
+  </ItemGroup>
+
+  <!-- Build-only references: each must be built so that its PostBuild stages its module into
+       @Controllers/<Cfg>/, where the kit's rig takes the four modules a run needs. The host and the nodes load
+       the same folder: the real Render on both. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\OutWit.Controller.AI.Vision\OutWit.Controller.AI.Vision.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\..\Variables\OutWit.Controller.Variables\OutWit.Controller.Variables.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\..\Grid\OutWit.Controller.Grid\OutWit.Controller.Grid.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\..\Render\OutWit.Controller.Render\OutWit.Controller.Render.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!-- The rig takes its modules from the solution's staged folder, not from a copy in this output. -->
+  <ItemGroup>
+    <ExcludedControllerModule Include="render.module" />
+    <ExcludedControllerModule Include="renderdcc.module" />
+  </ItemGroup>
+
+</Project>
