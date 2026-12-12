@@ -137,23 +137,32 @@ internal static class VisionLiveExpect
         }
     }
 
+    /// <summary>
+    /// Holds the frames a lie is in to a kit's rule: each dispute's <c>frames_beyond_tolerance</c>, which leave out the
+    /// honest one-pixel differences of two platforms (a run of Vision 1.0.0 has only <c>frames_that_differ</c>, and
+    /// those are read instead).
+    /// </summary>
     private static void FramesThatDiffer(List<string> differences, VisionLiveRunFolder run, int modulus, int remainder)
     {
         var integrity = run.Integrity ?? default;
         var listed = At(integrity, "disputes").ValueKind == JsonValueKind.Array
-            ? At(integrity, "disputes").EnumerateArray().SelectMany(dispute => At(dispute, "frames_that_differ").ValueKind == JsonValueKind.Array
-                ? At(dispute, "frames_that_differ").EnumerateArray().Select(frame => frame.GetInt64())
-                : Enumerable.Empty<long>()).ToList()
+            ? At(integrity, "disputes").EnumerateArray().SelectMany(dispute => Frames(dispute)).ToList()
             : new List<long>();
         if (listed.Count == 0)
         {
-            differences.Add($"no dispute lists a frame that differs, where the kit expects frames {remainder} modulo {modulus}");
+            differences.Add($"no dispute lists a frame beyond the tolerance, where the kit expects frames {remainder} modulo {modulus}");
             return;
         }
 
         var other = listed.Where(frame => frame % modulus != remainder).ToList();
         if (other.Count > 0)
-            differences.Add($"the disputes list {other.Count} frame(s) that differ and are not {remainder} modulo {modulus} (the first: {other[0]})");
+            differences.Add($"the disputes list {other.Count} frame(s) beyond the tolerance that are not {remainder} modulo {modulus} (the first: {other[0]})");
+    }
+
+    private static IEnumerable<long> Frames(JsonElement dispute)
+    {
+        var frames = At(dispute, "frames_beyond_tolerance").ValueKind == JsonValueKind.Array ? At(dispute, "frames_beyond_tolerance") : At(dispute, "frames_that_differ");
+        return frames.ValueKind == JsonValueKind.Array ? frames.EnumerateArray().Select(frame => frame.GetInt64()) : [];
     }
 
     private static bool Same(JsonElement expected, JsonElement value)

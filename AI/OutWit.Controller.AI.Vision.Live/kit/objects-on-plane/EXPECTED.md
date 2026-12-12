@@ -39,8 +39,9 @@ archives' overhead.
 
 ## The runs
 
-Every run leaves the resolution and the samples to the scene: its report and provenance say 0 for them (the scene's),
-and its COCO files' images are 320 x 240. Every honest run: every frame `ok` (`structural`, `disputed` and `no_result` 0), no structural failure, no lie,
+Every run leaves the resolution and the samples to the scene: from Vision 1.0.1 on its report and provenance say the
+resolution its frames were rendered at (320 x 240, as its COCO files' images are), and the samples as asked (0, the
+scene's). A run of Vision 1.0.0 says 0 for the resolution too. Every honest run: every frame `ok` (`structural`, `disputed` and `no_result` 0), no structural failure, no lie,
 no dispute, no result missing, binding `bound`, and **no alarm**. The counts are exact, the copied frames a range
 (which chunks are sampled is Grid's choice, and a run's last chunk may be short).
 

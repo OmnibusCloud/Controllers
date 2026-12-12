@@ -214,6 +214,29 @@ internal sealed class VisionLiveConsistency
         if (Number(summary, "disputes_resolved") != outcomes.GetValueOrDefault(VisionRunWords.RESOLVED))
             Add("integrity_disputes", "integrity's disputes resolved are not its list's");
 
+        foreach (var dispute in disputes.Where(dispute => At(dispute, "frames_beyond_tolerance").ValueKind == JsonValueKind.Array))
+        {
+            var differ = At(dispute, "frames_that_differ").ValueKind == JsonValueKind.Array
+                ? At(dispute, "frames_that_differ").EnumerateArray().Select(frame => frame.GetInt64()).ToHashSet()
+                : [];
+            if (At(dispute, "frames_beyond_tolerance").EnumerateArray().Any(frame => !differ.Contains(frame.GetInt64())))
+                Add("integrity_frames_beyond", $"the dispute of chunk {Number(dispute, "chunk")} lists a frame beyond the tolerance whose digests do not differ");
+        }
+
+        var fanOuts = At(integrity, "fan_outs").ValueKind == JsonValueKind.Array ? At(integrity, "fan_outs").EnumerateArray().ToList() : [];
+        var recheck = fanOuts.FirstOrDefault(fanOut => Text(fanOut, "round") == VisionRunWords.RECHECK);
+        if (recheck.ValueKind == JsonValueKind.Object)
+        {
+            var sent = Number(recheck, "chunks") > 0;
+            var reason = At(recheck, "reason").ValueKind == JsonValueKind.String;
+            if (sent != reason)
+                Add("integrity_recheck", sent ? "the recheck round sent chunks and says no reason" : "the recheck round says a reason and sent nothing");
+            if (sent && disputes.Count == 0)
+                Add("integrity_recheck", "the recheck round ran in a run without a dispute");
+            if (Number(summary, "lies") > 0 && Number(summary, "one_copy") > 0 && !sent)
+                Add("integrity_recheck", "a run that caught a lie left chunks on one copy without the recheck round");
+        }
+
         var disputedFrames = samples.Where(sample => sample.Status == VisionRunWords.DISPUTED).Select(sample => sample.Frame).ToHashSet();
         var standing = disputes.Where(dispute => Text(dispute, "outcome") != VisionRunWords.RESOLVED)
             .SelectMany(dispute => Enumerable.Range((int)Number(dispute, "first_frame"), (int)(Number(dispute, "last_frame") - Number(dispute, "first_frame") + 1))).ToHashSet();

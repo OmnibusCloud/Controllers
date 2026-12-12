@@ -81,6 +81,45 @@ public sealed class VisionLiveCheckTests
     #region Broken Copies Tests
 
     [Test]
+    public async Task AFrameBeyondTheToleranceWhoseDigestsDoNotDifferDoesNotHoldTest()
+    {
+        var folder = VisionLiveFixtures.Run("dispute-resolved");
+        VisionLiveFixtures.Change(folder, VisionDocumentWords.INTEGRITY_FILE, integrity => integrity["disputes"]![0]!["frames_beyond_tolerance"]![0] = 2);
+
+        var (exit, output) = await VisionLiveConsole.RunAsync(["check", folder]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exit, Is.EqualTo(1));
+            Assert.That(output, Does.Contain("integrity_frames_beyond"));
+        });
+    }
+
+    [TestCase("reason", "the recheck round sent chunks and says no reason")]
+    [TestCase("chunks", "the recheck round says a reason and sent nothing")]
+    public async Task ARecheckRoundThatDoesNotSayWhyItRanDoesNotHoldTest(string member, string why)
+    {
+        var folder = VisionLiveFixtures.Run("dispute-resolved");
+        VisionLiveFixtures.Change(folder, VisionDocumentWords.INTEGRITY_FILE, integrity =>
+        {
+            var recheck = integrity["fan_outs"]!.AsArray().Single(fanOut => fanOut!["round"]!.GetValue<string>() == VisionRunWords.RECHECK)!;
+            if (member == "reason")
+                recheck["reason"] = null;
+            else
+                recheck["chunks"] = 0;
+        });
+
+        var (exit, output) = await VisionLiveConsole.RunAsync(["check", folder]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exit, Is.EqualTo(1));
+            Assert.That(output, Does.Contain("integrity_recheck"));
+            Assert.That(output, Does.Contain(why));
+        });
+    }
+
+    [Test]
     public async Task AReportThatCountsOtherFramesDoesNotHoldTest()
     {
         var folder = VisionLiveFixtures.Run("clean");

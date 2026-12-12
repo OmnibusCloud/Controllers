@@ -80,8 +80,9 @@ def honest(script, first, last, rate, batch, preview=False):
     names = {category["id"]: category["name"] for category in kit.CATEGORIES}
     return {
         "script": script,
-        # A run leaves the resolution and the samples to the scene (320 x 240, 32): its documents say 0, the scene's.
-        "options": {"firstFrame": first, "lastFrame": last, "resolutionX": 0, "resolutionY": 0, "samples": 0,
+        # A run leaves the resolution and the samples to the scene (320 x 240, 32): from Vision 1.0.1 on its documents say
+        # the resolution its frames were rendered at, and the samples as asked (0, the scene's: Render's results do not say them).
+        "options": {"firstFrame": first, "lastFrame": last, "resolutionX": kit.WIDTH, "resolutionY": kit.HEIGHT, "samples": 0,
                     "denoise": False, "samplingRate": rate, "batchSize": batch, "preview": preview},
         "images": frames,
         "shards": chunks,
