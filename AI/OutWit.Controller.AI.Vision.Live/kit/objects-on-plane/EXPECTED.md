@@ -69,3 +69,7 @@ Copies of a chunk rendered on two operating systems agree by equal label digests
 objects; at most max(4, boundary pixels / 1,000) pixels differ, each on a boundary in both copies; counts within 2,
 boxes within 1): `agreements_within_tolerance` may count them, and none of them is a disagreement. The presence of an
 object never depends on a pixel, so the counts above hold on every platform.
+
+Measured on the build server (the Render Blender check, the pinned Blender, the CPU): the first 64 frames' label digests
+are equal on Linux, Windows and macOS, all 64 of them, and so is their digest as one chunk,
+`17ec803a73a96da72b953ecca82e38aa238f2e9772869b9d437b899091389d2a`.

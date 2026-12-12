@@ -90,10 +90,18 @@ fetched by blob before anything else is done:
 The SDK downloads each blob to its file in chunks, resumed after a break; nothing a run makes is taken as a job's
 value, and nothing is held in memory but a document being read. Then the folder is held as `check` holds it.
 
-What a run downloads, for the kit `objects-on-plane` (320 x 240): the documents and COCO files are about 1 MiB for
-1,000 frames and 10 MiB for 10,000; the archives are the dataset itself, about 0.1 to 0.2 MiB a frame (a 32-sample
-render without the denoiser compresses poorly), so 100 to 200 MiB for 1,000 frames and 1 to 2 GiB for 10,000 with
-`--images all`, and 16 shards' worth (16 x 64 frames, 100 to 200 MiB) with `--images sample`.
+What a run downloads, for the kit `objects-on-plane` (320 x 240, 32 samples), as measured on the build server's
+render of its first 64 frames (the same within a few bytes on Linux, Windows and macOS): a PNG is 28 to 57 KB, 44 KB
+on the median, and an archive about 44 KB a frame; a COCO file about 1.1 KB a frame; `samples.jsonl` about 180 bytes
+a frame; the other documents a few KB.
+
+| Run | Archives (`--images all`) | COCO files | Documents | In all |
+|---|---|---|---|---|
+| 1,000 frames | 42 MiB | 1.1 MiB | 0.2 MiB | about 43 MiB |
+| 10,000 frames | 421 MiB | 10.8 MiB | 1.8 MiB | about 433 MiB |
+
+With `--images sample` a 10,000-frame run fetches 16 shards' archives (43 MiB) and every COCO file and document, about
+56 MiB; with `--images none`, about 13 MiB.
 
 When the tool cannot finish its part after the submit (Ctrl+C, a status unread for ten minutes, a download that
 failed), the job goes on on the server, and the tool says so with the line that fetches it:
