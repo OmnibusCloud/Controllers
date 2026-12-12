@@ -4,6 +4,7 @@ using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Profile;
 using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Model.Writing;
+using OutWit.Controller.AI.Proof.Profile;
 
 namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
@@ -11,8 +12,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 /// The data of the documents' examples and of the writers' tests: a small check run (an accepted,
 /// confirmed item; a refused one; a rejection, a budget reached and an axiom refused, which the
 /// re-checks agreed with), the check profile, and what the controller states for the capabilities. Values a kit
-/// or the profile pins in this repository are theirs (PFR's export, Lean's archive, Mathlib's
-/// commit); every other digest is the SHA-256 of a label, made for the example.
+/// or the profile pins in this repository are theirs (PFR's export, Lean's release archives, the check profile's
+/// asset, Mathlib's commit); every other digest is the SHA-256 of a label, made for the example.
 /// </summary>
 internal static class ProofDocumentSamples
 {
@@ -91,7 +92,7 @@ internal static class ProofDocumentSamples
                 Refusal = new ProofRefusalData
                 {
                     Row = 2, Id = "evil-eval", Field = ProofDocumentWords.FIELD_SOLUTION, Line = 1, Construct = "#eval", Code = "command_not_allowed",
-                    Reason = "#eval is not allowed in a solution"
+                    Reason = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none."
                 }
             },
             new ProofResultsRowData
@@ -194,9 +195,7 @@ internal static class ProofDocumentSamples
                 Githash = LEAN_GITHASH,
                 Archives =
                 [
-                    Archive(ProofDocumentWords.WIN_X64, "lean-4.36.0-windows.tar.zst", Digest("lean-4.36.0-windows.tar.zst"), 412_602_115),
-                    Archive(ProofDocumentWords.LINUX_X64, "lean-4.36.0-linux.tar.zst", LEAN_LINUX_SHA256, 344_212_076),
-                    Archive(ProofDocumentWords.OSX_ARM64, "lean-4.36.0-darwin_aarch64.tar.zst", Digest("lean-4.36.0-darwin_aarch64.tar.zst"), 301_947_408)
+                    Archive(ProofDocumentWords.WIN_X64), Archive(ProofDocumentWords.LINUX_X64), Archive(ProofDocumentWords.OSX_ARM64)
                 ]
             },
             Mathlib = new ProofProfileMathlibData { Commit = MATHLIB, Tag = "v4.36.0" },
@@ -213,12 +212,7 @@ internal static class ProofDocumentSamples
                     new ProofProfileLtarData { Key = "8840017741256011220", Sha256 = Digest("ltar 3"), Bytes = 164_000 }
                 ]
             },
-            Asset = new ProofProfileAssetData
-            {
-                Url = "https://github.com/OmnibusCloud/Controllers/releases/download/proof-mathlib-v4.36.0-fc4f59e5/proof-mathlib-v4.36.0-fc4f59e5.tar.zst",
-                Sha256 = Digest("proof-mathlib-v4.36.0-fc4f59e5.tar.zst"),
-                Bytes = 460_999_207
-            },
+            Asset = new ProofProfileAssetData { Url = ProofProfilePins.Library.Archive.Url, Sha256 = ProofProfilePins.Library.Archive.Sha256, Bytes = ProofProfilePins.Library.Archive.Bytes },
             Environment = new ProofProfileEnvironmentData
             {
                 Files = 36_252,
@@ -311,15 +305,11 @@ internal static class ProofDocumentSamples
         return row;
     }
 
-    private static ProofProfileArchiveData Archive(string platform, string file, string sha256, long bytes)
+    /// <summary>The official Lean release of a platform, as the controller pins it.</summary>
+    private static ProofProfileArchiveData Archive(string platform)
     {
-        return new ProofProfileArchiveData
-        {
-            Platform = platform,
-            Url = $"https://github.com/leanprover/lean4/releases/download/v{LEAN}/{file}",
-            Sha256 = sha256,
-            Bytes = bytes
-        };
+        var archive = ProofProfilePins.Toolchain(platform)!.Archive;
+        return new ProofProfileArchiveData { Platform = platform, Url = archive.Url, Sha256 = archive.Sha256, Bytes = archive.Bytes };
     }
 
     #endregion
