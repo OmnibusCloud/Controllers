@@ -8,8 +8,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Check;
 /// What an accepted declaration's export is asked for, in the comparator's order: the quotient's
 /// four when <c>Quot.sound</c> is permitted, the theorem, the standard axioms in their order and
 /// then the other permitted ones by name, the kernel's primitives; and that only an accepted run
-/// that named its theorem is exported, with the item's own run or a run again (the stand-in of
-/// the exporter of <see cref="ProofExportFake"/>).
+/// that named its theorem is exported, with the item's own run or a run again, and is exported when
+/// its exporter could not read the profile on its first run (the stand-in of the exporter of
+/// <see cref="ProofExportFake"/>).
 /// </summary>
 [TestFixture]
 public sealed class ProofCheckExportsTests
@@ -71,6 +72,22 @@ public sealed class ProofCheckExportsTests
         {
             Assert.That(export.Outcome, Is.EqualTo(ProofLeanExportOutcome.Exported), export.Reason);
             Assert.That(fake.Arguments(), Is.EqualTo(new[] { ProofLeanRun.MODULE, "--" }.Concat(ProofCheckExports.Targets("sum_true", item.PermittedAxioms))));
+        });
+    }
+
+    [Test]
+    public void AnAcceptedRunWhoseExporterCouldNotReadTheProfileOnceIsExportedTest()
+    {
+        using var fake = new ProofExportFake();
+        var item = fake.Item("sum_true");
+        fake.OrdersAfterAFirstRun(1, "uncaught exception: failed to read file '/profile/Mathlib/Order/Basic.olean'", fake.Payload(), exit: 0);
+
+        var export = ProofCheckExports.Written(fake.Setup, item, Accepted("sum_true"), ProofDegreeFake.Roomy());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(export.Outcome, Is.EqualTo(ProofLeanExportOutcome.Exported), export.Reason);
+            Assert.That(fake.Runs, Is.EqualTo(2));
         });
     }
 
