@@ -34,6 +34,12 @@ internal static class BlenderRenderArgsBuilder
     /// </summary>
     public const string DISABLE_AUTOEXEC = "--disable-autoexec";
 
+    /// <summary>
+    /// What the device configuration's lines assume, bound by the lines themselves: Blender's module and
+    /// the scene they configure, the context scene (the one Blender's command line renders).
+    /// </summary>
+    private static readonly string[] SCENE_PYTHON = ["import bpy", "scene = bpy.context.scene"];
+
     #endregion
 
     #region Public
@@ -59,7 +65,13 @@ internal static class BlenderRenderArgsBuilder
     /// <c>CPU</c> = force CPU; a specific GPU backend = enable ONLY that backend (still probing all
     /// candidates for the availability report, so the smart fallback keeps full info). The availability
     /// report (<c>OUTWIT_RENDER_AVAILABLE</c>) always lists every backend whose devices enumerate.
+    /// The lines start by binding what they use, <c>bpy</c> and <c>scene</c> (the context scene), so they
+    /// run as they are in a bare <c>exec</c> (the device diagnostics probe), and after a caller's own
+    /// lines, which bind the same scene.
     /// </summary>
+    /// <param name="engine">The render engine.</param>
+    /// <param name="forcedDevice">The Cycles device to force; null to probe.</param>
+    /// <returns>The script lines.</returns>
     public static IReadOnlyList<string> BuildDeviceConfigurationPython(RenderEngine engine, RenderDevice? forcedDevice)
     {
         if (engine != RenderEngine.Cycles)
@@ -70,6 +82,7 @@ internal static class BlenderRenderArgsBuilder
             var preferred = GetBlenderEngineArgument(engine);
             return
             [
+                .. SCENE_PYTHON,
                 "_engine_keys = bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items.keys()",
                 $"scene.render.engine = '{preferred}' if '{preferred}' in _engine_keys else ('BLENDER_EEVEE' if 'BLENDER_EEVEE' in _engine_keys else '{preferred}')",
                 "print('OUTWIT_RENDER_AVAILABLE=')",
@@ -84,6 +97,7 @@ internal static class BlenderRenderArgsBuilder
         {
             return
             [
+                .. SCENE_PYTHON,
                 "scene.render.engine = 'CYCLES'",
                 "scene.cycles.device = 'CPU'",
                 "print('OUTWIT_RENDER_AVAILABLE=')",
@@ -103,6 +117,7 @@ internal static class BlenderRenderArgsBuilder
 
         return
         [
+            .. SCENE_PYTHON,
             "scene.render.engine = 'CYCLES'",
             "scene.cycles.device = 'CPU'",
             "prefs = bpy.context.preferences.addons['cycles'].preferences if 'cycles' in bpy.context.preferences.addons else None",
