@@ -5,7 +5,10 @@ Lean 4 proofs checked on the machines of one trust domain.
 **Status: 1.0.4, not on nuget.org yet, off by default.** 1.0.4 is 1.0.3 with a program of the toolchain that the
 machine ended rather than its input run once more (below, the export): on a Windows machine whose page files must grow
 for several processes of the profile at once, Lean could not read a compiled file of the profile and ended at once, and
-an accepted item lost its export, which no other machine could then repeat, so the item went to three more machines.
+an accepted item lost its export, which no other machine could then repeat, so the item went to three more machines;
+and with the run that writes a pooled acceptance's module given the pool's own bounds, the profile's import under the
+pool's import cap and the item under its hard cap, where 1.0.3 gave it the hard cap alone for both, which a slow
+machine spent on the import.
 1.0.3 is 1.0.2 with the packages of every fan-out whose
 packages go to two or three machines cut small (below, the packages), where 1.0.2 cut them by their entries alone, so
 that a fan-out of fewer than 128 entries was one package whose copy on the slowest machine held it for the whole of it.
@@ -414,7 +417,10 @@ environment, and takes its share of the machine as a checking process does.
   own record of the session, not a module the exporter can import). An item a pooled process
   accepted is run once more, alone, in a fresh process that writes its module, and exported from
   that run, which must accept the item too: the text is the same bytes, and the export the same
-  bytes as the fresh path's.
+  bytes as the fresh path's. That run has the pool's bounds: the profile's import under the pool's
+  import cap (10 minutes), the item under its hard cap, as the pooled process that accepted it had
+  them. A fresh process imports the profile before the item, and under the hard cap alone a slow
+  machine's import outlasted it, and the accepted item lost its export.
 - **A program the machine ended** (`ProofLeanRetry`) is run once more, after the admission's period
   of reading the machine again (5 s), with its share taken again: an exporter that ended on its own
   with an exit other than 0 or by a signal, and a run of `lean` (a fresh run of an item, the run

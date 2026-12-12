@@ -82,14 +82,14 @@ internal static class ProofLeanRun
         return ProofCheckClassifier.Classify(item, process, output, nonce);
     }
 
-    /// <summary>The wall-clock cap of an item's process, from its start.</summary>
+    /// <summary>The wall-clock cap of an item's process, from its start: its hard cap, what it gives the profile's import, and the grace.</summary>
     /// <param name="item">The item.</param>
     /// <returns>The cap.</returns>
     /// <exception cref="ArgumentNullException">The item is null.</exception>
     public static TimeSpan WallCap(ProofLeanItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.HardCap + ProofLeanItem.GRACE;
+        return item.HardCap + item.ImportCap + ProofLeanItem.GRACE;
     }
 
     /// <summary>
