@@ -162,7 +162,7 @@ know is refused. A number is exact or `{"min": a, "max": b}`.
 | `integrity` | members of the integrity document's summary: a number, or a word (`binding`, `sampling`) |
 | `alarms` | the report's alarms, exactly |
 | `alarms_include`, `alarms_exclude` | alarms that must, or must not, be raised |
-| `frames_that_differ` | `{"modulus": m, "remainder": r}`: every frame a dispute lists as differing is r modulo m, and a dispute lists one |
+| `frames_that_differ` | `{"modulus": m, "remainder": r}`: every frame a dispute lists beyond the tolerance (`frames_beyond_tolerance`; `frames_that_differ` for a run of Vision 1.0.0) is r modulo m, and a dispute lists one; an honest platform's one-pixel difference is not held to it |
 
 Exit 4 on any difference; else 1 when the documents, the COCO files or the archives do not hold; else 3 when
 something names a machine, or the run raises an alarm the kit does not state; else 0.
