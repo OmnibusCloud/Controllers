@@ -13,7 +13,7 @@ the schemas beside it are the contract of the documents; the model package's
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
-Written for **Proof 1.0.2** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.1). Every JSON example
+Written for **Proof 1.0.3** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.1). Every JSON example
 on this page is written or read by the controller's own code in a test, which holds the page to
 what the code writes.
 
@@ -102,7 +102,7 @@ of the group with a machine that lies on purpose, in each way below, the documen
 | A machine | Caught? |
 |---|---|
 | accepts a false item, returning the export of another row's true proof | yes, at any `recheck_rate`: an export another row has as well is checked again on two more machines, and three more settle it |
-| accepts a false item, returning an export of another challenge | yes, at any rate: two machines refuse that export at the pre-check of its confirmation, and three more machines check the item again (the reviews) |
+| accepts a false item, returning an export of another challenge | yes, at any rate: two machines refuse that export at the pre-check of its confirmation, which counts as an answer against the checker; three more machines check the item again (the reviews) and settle it: the item is not accepted, and the checker's acceptance is counted among the lies |
 | accepts a false item, returning an export of another statement that passes the pre-check | the comparator refuses it: the row stays accepted, never `verified`, with the alarm `accepted_confirmation_refused` |
 | accepts a false item, returning the export of a valid proof of the same statement that no other row has | only where the sample of the accepted rows takes the row; at `recheck_rate` 0 never |
 | rejects a true proof | where a re-check takes the row: outvoted two to one, and the rest of that machine's package goes to three more machines; at `recheck_rate` 0 never, and with no alarm |
@@ -112,7 +112,9 @@ of the group with a machine that lies on purpose, in each way below, the documen
 | answers a `compare` or `kernel` copy against the honest copies | yes: a dispute of three, the lie counted in the integrity document and in the certificate's `execution_integrity.lies` |
 
 Two machines given one confirmation that lie together are believed. On a group with only two
-machines that can check, a lie can end `disputed`, never outvoted. A machine that lies can write
+machines that can check, a lie can end `disputed`, never outvoted. Once the reviews settle an item,
+the documents keep no word of the confirmation that refused its export: the row says what the
+reviews settled, and the integrity document lists its dispute with the cause `precheck_differs`. A machine that lies can write
 its own name into the messages it returns: the messages' normalisation cuts paths, not names a
 machine chooses to write, and that reveals only the liar.
 
@@ -484,7 +486,18 @@ upload.
 | `Packages`, `ItemsPerPackage` | the packages the run would send of the taken items, and the most items of one |
 | `Messages` | fixed sentences (below) |
 
-<!-- PLACEHOLDER (package grain): how a run cuts the taken items into packages is described here once the grain is settled. -->
+**How a run cuts its work.** The taken items go out once a package, each package to one machine:
+with `F` the taken items divided by 128, rounded up, but 64 at the least and 256 at the most, `n`
+items make `n / F` packages, rounded down, and never fewer than it takes to have 256 at the most in
+each; item `i` goes into package `i mod P`, so the packages differ by one item at the most. Every
+other fan-out of a run sends each package to two or three machines, and is cut by its entries times
+its copies: the same rule with `F` the entries times the copies divided by 128, rounded up, and 8 at
+the least; the confirmations keep a challenge's together, at most as many a package as that cut's
+largest and never more than 64. A copied fan-out waits for every copy, and a machine holds one copy
+of a package at the most: cut small, the copies spread over the machines by their rates, where one
+large package would hold the slowest machine given a copy for the whole of it. The cut reads no
+pool: the same set gives the same packages whatever machines there are, and the platform deals the
+packages, or their copies, by the machines' rates.
 
 A refusal (`ProofRefusalData`) names the row by `Row`, the line of the set from 1, blank lines
 counted; `Id` is the item's id (empty when it could not be read); `Field` the text refused
@@ -641,7 +654,7 @@ built from it meets no word it does not list. The document of this version, with
 ```json
 {
   "schema": "proof-capabilities/1",
-  "controller": "1.0.2",
+  "controller": "1.0.3",
   "model": "1.0.0",
   "trusted_machines": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code.",
   "profiles": {
@@ -911,7 +924,9 @@ pre-check over the same bytes before it returned them, so no honest checker retu
 pre-check refuses (one of another challenge's theorem, say). Such an item goes to three more machines
 once the confirmations are in, the reviews, and their answer settles the row as three machines settle
 a dispute: `settled_by: dispute`, the checker's acceptance among `lies` where they do not repeat it,
-and the row among the integrity document's `disputes`, with the cause `precheck_differs`. Three that
+and the row among the integrity document's `disputes`, with the cause `precheck_differs`; the
+confirmation's own words (the pre-check's code) are then in no document, the row's `confirmation`
+being that of the verdict the reviews settled. Three that
 do not agree leave it `disputed`, never accepted; too few answers leave it `disputed` where one
 contradicts the acceptance, and as its confirmation left it where none came. Where the three accept
 the item, with an export of theirs, that export is confirmed by no one: the confirmations were before
@@ -1047,7 +1062,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.0",
+    "controller": "1.0.3",
     "model": "1.0.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
@@ -1289,7 +1304,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
 ```json
 {
   "schema": "proof-provenance/1",
-  "controller": "1.0.0",
+  "controller": "1.0.3",
   "model": "1.0.0",
   "profile": {
     "id": "lean-4.36.0-mathlib-fc4f59e5",

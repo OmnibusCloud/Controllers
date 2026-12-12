@@ -145,7 +145,7 @@
         "osx-arm64": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
       }
     },
-    "controller": "1.0.0",
+    "controller": "1.0.3",
     "model": "1.0.0"
   },
   "stages": {

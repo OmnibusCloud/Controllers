@@ -12,7 +12,11 @@ Six scripts: `ProofRun` (a `check` run), `ProofReplay` (a `replay`, which gives 
 the preflight of each (`ProofPreflight`, `ProofReplayPreflight`), `ProofPrepareProfile`, and
 `ProofRuntimeDiagnostics`, which gives the capabilities document.
 
-<!-- PLACEHOLDER (package grain): how a run cuts its work into packages and batches is described here once the grain is settled. -->
+A `check` run cuts its work by a rule that never reads the pool: the items once a package, at least
+64 a package, and every fan-out whose packages go to two or three machines by its entries times its
+copies, at least 8 a package (application.md, *The preflight of a check*). A replay's fast stage is
+cut by the machines the host counts for it: as many batches as machines, 64 modules a batch when the
+host cannot count them, 1,024 batches at the most.
 
 ## Contents
 
@@ -103,11 +107,11 @@ figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `co
 - **Windows**: by its cores, and by the lower of its commit (every process is charged the whole
   mapping of the profile's files, 8.5 GiB, and 1 GiB more, against the commit limit and what the
   page files may still grow by) and its memory (3.4 GiB held once, 1.6 GiB a process). **On a 16 GB
-  Windows machine expect one at a time**: the two 16 GB Windows mini-PCs of the test fleet both came
-  out at 1. Where the page file may grow, two or more processes make Windows grow it by about
-  8.5 GiB a process.
+  Windows machine expect one or two at a time**: two 16 GB Windows mini-PCs came out at 1 each one
+  day and at 2 and 1 another; a 64 GB Windows desktop came out at 7. Where the page file may grow,
+  two or more processes make Windows grow it by about 8.5 GiB a process.
 - **macOS**: from 15 GiB of memory, by its cores and the memory beside the files (4.7 GiB) at
-  1.8 GiB a process; an Apple silicon laptop with 48 GiB ran 15.
+  1.8 GiB a process; an Apple silicon laptop with 48 GiB ran 15 one day and 14 another.
 
 **A replay.** A kit-size export (about 0.5 GB) runs on any 16 GB machine, both verifications. The
 largest export taken, the shorter RH/GRH formalization (5.17 GB), has its `compare` capped at
@@ -119,9 +123,12 @@ re-check needs 11-16 GB of disk.
 ## 4. The times it takes
 
 Measured, never estimated: no document estimates how long a run takes, since that depends on the
-items, the machines and how many of them there are. The hosted build runners have 4 cores and 16 GB;
-the test fleet that ran the drills was an Apple silicon laptop with 48 GiB (degree 15), two 16 GB
-Windows mini-PCs (degree 1 each) and a Linux virtual machine of 6 GB that holds the toolchain alone.
+items, the machines and how many of them there are. The hosted build runners have 4 cores and 16 GB.
+Two fleets of the test server ran the same honest set: with Proof 1.0.3, an Apple silicon laptop
+(degree 14), a 64 GB Windows desktop (degree 7) and two 16 GB Windows mini-PCs (degree 2 and 1);
+earlier, with Proof 1.0.1, the laptop (degree 15), the two mini-PCs (degree 1 each) and a Linux
+virtual machine of 6 GB that holds the toolchain alone, which also ran the runs with a machine that
+lies.
 
 | What | Measured | Where |
 |---|---|---|
@@ -130,16 +137,20 @@ Windows mini-PCs (degree 1 each) and a Linux virtual machine of 6 GB that holds 
 | Items of the golden set's heavy mix through the pool | 34.5 a minute on Linux at degree 4; 12.7 a minute on Windows at degree 1 | hosted build runners |
 | The export of an item accepted in the pool | 15.7 s on Linux, 15.8-23.9 s on Windows at the median | hosted build runners |
 | A confirmation | 8.8 s on Linux, 10.2 s on Windows at the median, four at once | hosted build runners |
-| A check run of 128 items (`max_heartbeats` 400,000, `hard_cap_s` 60, `recheck_rate` 1), honest | 1 h 23 min: the items 302 s; the re-check of 126 items 97 s on the laptop and 35 min on a Windows mini-PC; the challenges' exports 72 s on the laptop and 25-36 min on the mini-PCs; the confirmations about 280 s | the test fleet |
-| A check run of 23 items with a machine that lies | 8-25 min | the test fleet |
-| A replay of the PFR kit (a 0.47 GB export, the full stage) | 3 min on the test fleet; each verification 1-2 min and under 1.9 GiB on the build runners | the test fleet, hosted build runners |
+| A check run of 128 items (`max_heartbeats` 400,000, `hard_cap_s` 60, `recheck_rate` 1), honest | 34 min 59 s: the re-checks 595 s, the challenges' exports 930 s, the confirmations 56 s | the test fleet with Proof 1.0.3 |
+| The same run | 1 h 23 min: the items 302 s; the re-check of 126 items, one package, 97 s on the laptop and 35 min on a Windows mini-PC; the challenges' exports 72 s on the laptop and 25-36 min on the mini-PCs; the confirmations about 280 s | the earlier fleet, with Proof 1.0.1, which sent a fan-out of fewer than 128 entries as one package |
+| A check run of 23 items with a machine that lies | 8-25 min | the earlier fleet |
+| A replay of the PFR kit (a 0.47 GB export, the full stage) | 3 min on the test server; each verification 1-2 min and under 1.9 GiB on the build runners | the earlier fleet, hosted build runners |
 | A replay of the shorter RH/GRH formalization (5.17 GB) | `compare` 35-56 min and 10.8-12.25 GiB, `kernel` 9-13 min; both in parallel 42.9 min | a hosted 16 GB Linux runner |
 | A compiled form's fast stage at kit size, on one machine | 131 s, against 80 s for the full stage of the same kit: the fast stage pays only spread across machines | hosted build runners |
 | A reader's re-check of the shorter RH/GRH formalization | 66 min and the download | a hosted build runner |
 
-A fan-out ends when its slowest copy ends, and a package's copies run on different machines: the
-honest run above spent most of its time on the two degree-1 machines, which took the re-check and the
-challenges' copies the laptop finished in minutes.
+A fan-out whose packages go to two or three machines ends when its slowest copy ends, and a package's
+copies run on different machines. Cut small, as Proof 1.0.3 cuts them, the copies spread over the
+machines by their benchmark rates, and the honest run took 35 minutes where one package a fan-out
+took 83. Still the slowest machine given a copy ends each such fan-out: the benchmark's rates
+under-rate the gap between a fast machine and a slow one, so the slow ones are given more than their
+share.
 
 ## 5. The options
 

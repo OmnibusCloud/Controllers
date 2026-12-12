@@ -271,6 +271,30 @@ public sealed class ProofDocumentsTests
 
     #endregion
 
+    #region Cut Tests
+
+    [Test]
+    public void TheCutOfARunIsThePlansRuleTest()
+    {
+        var application = ProofMarkdown.Flat(ProofMarkdown.Read(APPLICATION));
+        var capabilities = ProofMarkdown.Flat(ProofMarkdown.Read(CAPABILITIES));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(application, Does.Contain($"with `F` the taken items divided by {ProofPlanPackages.TARGET_PACKAGES}, rounded up, but {ProofPlanPackages.LEAST_ITEMS} at the least and {ProofPlanPackages.MAX_ITEMS} at the most"));
+            Assert.That(application, Does.Contain($"the same rule with `F` the entries times the copies divided by {ProofPlanPackages.TARGET_PACKAGES}, rounded up, and {ProofPlanPackages.LEAST_COPIED} at the least"));
+            Assert.That(application, Does.Contain($"at most as many a package as that cut's largest and never more than {ProofPlanGroups.MAX_CONFIRMATIONS}"));
+            Assert.That(capabilities, Does.Contain($"the items once a package, at least {ProofPlanPackages.LEAST_ITEMS} a package"));
+            Assert.That(capabilities, Does.Contain($"by its entries times its copies, at least {ProofPlanPackages.LEAST_COPIED} a package"));
+            Assert.That(capabilities, Does.Contain($"{ProofReplayBatches.MODULES_PER_BATCH_UNKNOWN} modules a batch when the host cannot count them, {Number(ProofReplayBatches.MAX_BATCHES)} batches at the most"));
+
+            // The rule as the pages state it: 126 items once a package are one package; 126 entries copied twice, fifteen.
+            Assert.That((ProofPlanPackages.Of(126).Count, ProofPlanPackages.Of(126, 2).Count), Is.EqualTo((1, 126 / ProofPlanPackages.LEAST_COPIED)));
+        });
+    }
+
+    #endregion
+
     #region Tools
 
     /// <summary>The members of a wire type of the model package.</summary>
