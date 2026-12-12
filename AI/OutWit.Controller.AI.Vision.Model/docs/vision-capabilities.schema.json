@@ -216,6 +216,7 @@
         "rejected",
         "repair_reasons",
         "rounds",
+        "recheck_reasons",
         "alarms",
         "preflight_refusals",
         "preflight_warnings",
@@ -368,15 +369,30 @@
         },
         "rounds": {
           "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
+          "minItems": 4,
+          "maxItems": 4,
           "uniqueItems": true,
           "items": {
             "type": "string",
             "enum": [
               "main",
               "repair",
+              "recheck",
               "dispute"
+            ]
+          }
+        },
+        "recheck_reasons": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "description": "Why the recheck round runs: the cause of the disputes the first answers sent.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "digests_differ",
+              "surplus"
             ]
           }
         },

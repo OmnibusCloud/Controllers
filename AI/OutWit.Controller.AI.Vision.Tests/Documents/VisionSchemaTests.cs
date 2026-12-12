@@ -51,6 +51,7 @@ public sealed class VisionSchemaTests
         ("vision-integrity.schema.json", "properties.summary.properties.sampling.enum", [.. VisionRunWords.SAMPLINGS]),
         ("vision-integrity.schema.json", "properties.summary.properties.binding.enum", [.. VisionRunWords.BINDINGS]),
         ("vision-integrity.schema.json", "properties.fan_outs.items.properties.round.enum", [.. VisionRunWords.ROUNDS]),
+        ("vision-integrity.schema.json", "properties.fan_outs.items.properties.reason.enum", [.. VisionRunWords.RECHECK_REASONS, null]),
         ("vision-integrity.schema.json", "properties.disputes.items.properties.cause.enum", [.. VisionRunWords.DISPUTE_CAUSES]),
         ("vision-integrity.schema.json", "properties.disputes.items.properties.outcome.enum", [.. VisionRunWords.DISPUTE_OUTCOMES]),
         ("vision-provenance.schema.json", "properties.schemas.items.enum", [.. VisionDocumentWords.SCHEMAS]),

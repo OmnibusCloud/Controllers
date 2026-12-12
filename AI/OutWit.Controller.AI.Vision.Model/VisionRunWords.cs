@@ -108,6 +108,12 @@ public static class VisionRunWords
     /// <summary>A fan-out's round: the chunks without an answer, and the sampled ones short of two, once more to two machines.</summary>
     public const string REPAIR = "repair";
 
+    /// <summary>
+    /// A fan-out's round: when the first answers sent a chunk to a dispute (a lie the dispute round counts), every
+    /// chunk that rests on one answer goes once more to two machines, so that a caught liar leaves no unchecked chunk.
+    /// </summary>
+    public const string RECHECK = "recheck";
+
     /// <summary>A fan-out's round: the chunks whose copies disagree, to three more machines.</summary>
     public const string DISPUTE = "dispute";
 
@@ -178,8 +184,14 @@ public static class VisionRunWords
     /// <summary>Every reason a chunk goes out again in the repair round.</summary>
     public static readonly IReadOnlyList<string> REPAIR_REASONS = [NO_ANSWER, NODE_FAULT, REFUSED, COPIES_SHORT];
 
-    /// <summary>Every round of a fan-out.</summary>
-    public static readonly IReadOnlyList<string> ROUNDS = [MAIN, REPAIR, DISPUTE];
+    /// <summary>Every round of a fan-out, in the order a run sends them.</summary>
+    public static readonly IReadOnlyList<string> ROUNDS = [MAIN, REPAIR, RECHECK, DISPUTE];
+
+    /// <summary>
+    /// Every reason the recheck round runs: the cause of the disputes the first answers sent, <c>digests_differ</c>
+    /// before <c>surplus</c> when there are both.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RECHECK_REASONS = [DIGESTS_DIFFER, SURPLUS];
 
     /// <summary>Every alarm, in the order the report lists them.</summary>
     public static readonly IReadOnlyList<string> ALARMS =

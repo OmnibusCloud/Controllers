@@ -9,7 +9,9 @@ Render's, so a project that takes this package references the controller's packa
 `$(OutputPath)@Controllers/vision.module/`), and a host has Render 1.24.0 or later and Grid 1.4.0 or
 later.
 
-**Status: 1.0.0, the first release, not published.**
+**Status: 1.0.1, for the controller from 1.0.1 on.** 1.0.0 is on GitHub Packages only. 1.0.1 adds the
+recheck round to `VisionDataset` (`Vision.Rechecks`, a controller 1.0.1 activity); `VisionPreview` and
+`VisionPreflight` do not change.
 
 ## Contents
 
@@ -31,17 +33,22 @@ later.
    returned for.
 3. **Repair.** `Vision.Repairs` sends once more, to two machines, the chunks without an answer the
    host takes and the sampled ones that came back with fewer than two.
-4. **Dispute.** `Vision.Disputes` sends to three more machines the chunks whose copies disagree.
-5. **Settle.** `Vision.Settle` reads every answer, refuses what does not hold, settles every chunk by
+4. **Recheck.** When the answers so far send a chunk to a dispute (a lie the dispute round counts),
+   `Vision.Rechecks` sends once more, to two machines, every chunk that rests on one machine's answer,
+   so that a caught liar leaves no unchecked chunk. Otherwise it sends nothing.
+5. **Dispute.** `Vision.Disputes` sends to three more machines the chunks whose copies disagree, those
+   of the recheck round included.
+6. **Settle.** `Vision.Settle` reads every answer, refuses what does not hold, settles every chunk by
    its copies and writes the ledger.
-6. **Documents.** `Vision.Assemble` gives the dataset (`dataset.json`, then for every shard its
+7. **Documents.** `Vision.Assemble` gives the dataset (`dataset.json`, then for every shard its
    images archive and its COCO file); `Vision.Samples`, `Vision.Report`, `Vision.Integrity` and
    `Vision.Provenance` write the other documents.
-7. **Forget.** `Vision.Forget` empties what the fan-outs returned, once the documents are written.
+8. **Forget.** `Vision.Forget` empties what the fan-outs returned, once the documents are written.
 
-The work is split once and sent once; the repair round and the dispute round are the only second
-sends, and send nothing in a run without faults or disagreements. **VisionPreview** is the same
-script on the options `Vision.Preview` makes of the run's: its first 32 frames in chunks of 8, with a
+The work is split once and sent once; the repair round, the recheck round and the dispute round are
+the only second sends, each sent once, and send nothing in a run without faults or disagreements.
+**VisionPreview** is the same script, without the recheck round, on the options `Vision.Preview` makes
+of the run's: its first 32 frames in chunks of 8, with a
 sampling rate of 0, flagged as a preview's (`preview`), which every later activity goes by. **VisionPreflight** asks `Render.ValidateBlend` (on one machine) for the
 template's inventory and holds it, the manifest and the options to the rules of `Vision.Preflight`.
 What the documents say is the controller's README and its model's.
@@ -50,4 +57,5 @@ What the documents say is the controller's README and its model's.
 
 The package's reference to the controller, its compatibility marker, waits as a comment in the
 project file until the controller's first publication: a reference to a package no feed has breaks
-every restore. It will be `OutWit.Controller.AI.Vision` `[1.0.0, 2.0.0)`.
+every restore. It will be `OutWit.Controller.AI.Vision` `[1.0.1, 2.0.0)`: `VisionDataset` calls
+`Vision.Rechecks`, which the controller has from 1.0.1 on.

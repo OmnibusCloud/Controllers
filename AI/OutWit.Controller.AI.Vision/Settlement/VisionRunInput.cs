@@ -4,7 +4,7 @@ using OutWit.Controller.Render.Model;
 
 namespace OutWit.Controller.AI.Vision.Settlement;
 
-/// <summary>What the settlement of a run is given (<see cref="VisionSettlement.Settle"/>): its plan and its three rounds as the host read them, the sampling rate the main fan-out ran under, and what the ledger says of the run.</summary>
+/// <summary>What the settlement of a run is given (<see cref="VisionSettlement.Settle"/>): its plan and its four rounds as the host read them, the sampling rate the main fan-out ran under, and what the ledger says of the run.</summary>
 internal sealed class VisionRunInput
 {
     #region Properties
@@ -17,6 +17,9 @@ internal sealed class VisionRunInput
 
     /// <summary>The repair round.</summary>
     public required VisionRound Repair { get; init; }
+
+    /// <summary>The recheck round: empty when it sent nothing.</summary>
+    public required VisionRound Recheck { get; init; }
 
     /// <summary>The dispute round.</summary>
     public required VisionRound Dispute { get; init; }

@@ -11,6 +11,9 @@ internal static class VisionRigBehaviours
     /// <summary>Moves the object of pass index 1 one pixel on every fourth frame, its rows recomputed so that they hold.</summary>
     public const string SHIFTED = "shifted";
 
+    /// <summary>Returns rows without an object for every frame of the chunk, as if nothing were in the scene: a frame without objects is legitimate, so no structural check sees it.</summary>
+    public const string EMPTY = "empty";
+
     /// <summary>Returns the rows and images of the next chunk's frames under its own chunk's name.</summary>
     public const string FOREIGN_ROWS = "foreign_rows";
 

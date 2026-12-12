@@ -7,8 +7,9 @@ namespace OutWit.Controller.AI.Vision.Model.Writing;
 
 /// <summary>
 /// One chunk that went to three more machines (<c>vision-integrity/1</c>): its index and frame range,
-/// why, the frames whose digests differed between its first copies, the copies of each round and how
-/// many of the dispute's agreed, and the outcome. A host-side value: it never travels.
+/// why, the frames whose digests differed between its first copies and those of them whose rows
+/// disagree beyond the tolerance rule, the copies of each round and how many of the dispute's agreed,
+/// and the outcome. A host-side value: it never travels.
 /// </summary>
 public sealed class VisionDisputeData : ModelBase
 {
@@ -28,6 +29,7 @@ public sealed class VisionDisputeData : ModelBase
                && LastFrame.Is(other.LastFrame)
                && Cause.Is(other.Cause)
                && FramesThatDiffer.Is(other.FramesThatDiffer)
+               && FramesBeyondTolerance.Is(other.FramesBeyondTolerance)
                && FirstCopies.Is(other.FirstCopies)
                && Copies.Is(other.Copies)
                && Agreeing.Is(other.Agreeing)
@@ -45,6 +47,7 @@ public sealed class VisionDisputeData : ModelBase
             LastFrame = LastFrame,
             Cause = Cause,
             FramesThatDiffer = [.. FramesThatDiffer],
+            FramesBeyondTolerance = [.. FramesBeyondTolerance],
             FirstCopies = FirstCopies,
             Copies = Copies,
             Agreeing = Agreeing,
@@ -75,7 +78,13 @@ public sealed class VisionDisputeData : ModelBase
     /// <summary><c>frames_that_differ</c>: the frames whose digests differed between its first copies.</summary>
     public List<int> FramesThatDiffer { get; init; } = [];
 
-    /// <summary><c>first_copies</c>: the taken answers of the render and the repair round.</summary>
+    /// <summary>
+    /// <c>frames_beyond_tolerance</c>: of those, the frames whose rows disagree beyond the tolerance rule between
+    /// two of its first copies; the honest one-pixel differences of two platforms stay out of it.
+    /// </summary>
+    public List<int> FramesBeyondTolerance { get; init; } = [];
+
+    /// <summary><c>first_copies</c>: the taken answers of the render, the repair round and the recheck round.</summary>
     public int FirstCopies { get; init; }
 
     /// <summary><c>copies</c>: the taken answers of the dispute round.</summary>

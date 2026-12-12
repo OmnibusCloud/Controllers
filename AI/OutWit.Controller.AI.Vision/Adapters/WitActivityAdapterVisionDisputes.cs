@@ -9,8 +9,9 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Adapters;
 
 /// <summary>
-/// Adapter of <c>Vision.Disputes</c>: the main fan-out and the repair round are read as the settlement reads them,
-/// and the chunks of the plan that go to three more machines are given back (<see cref="VisionSettlement.Disputes"/>).
+/// Adapter of <c>Vision.Disputes</c>: the main fan-out, the repair round and the recheck round are read as the
+/// settlement reads them, and the chunks of the plan that go to three more machines are given back
+/// (<see cref="VisionSettlement.Disputes"/>). A call of four arguments (Vision.Scripts 1.0.0) has no recheck round.
 /// </summary>
 internal sealed class WitActivityAdapterVisionDisputes : WitActivityAdapterFunction<WitActivityVisionDisputes>
 {
@@ -40,7 +41,8 @@ internal sealed class WitActivityAdapterVisionDisputes : WitActivityAdapterFunct
         var main = await VisionSettlement.ReadMainAsync(plan, VisionAdapterTools.Answers(pool, activity.Answers, "Answers"), context, cancellation);
         var repair = await VisionSettlement.ReadRepairAsync(plan, VisionAdapterTools.Chunks(pool, activity.Repairs, "Repairs"),
             VisionAdapterTools.Answers(pool, activity.Repaired, "Repaired"), context, cancellation);
-        var disputes = VisionSettlement.Disputes(main, repair);
+        var recheck = await VisionAdapterTools.RecheckAsync(plan, pool, activity.Rechecks, activity.Rechecked, context, cancellation);
+        var disputes = VisionSettlement.Disputes(main, repair, recheck);
         Logger.LogInformation("Vision.Disputes: {Disputes} of {Chunks} chunk(s) go to three more machines", disputes.Count, plan.Chunks.Count);
         VisionAdapterTools.LogReads(Logger, "Vision.Disputes", context.Reads);
 
@@ -55,13 +57,15 @@ internal sealed class WitActivityAdapterVisionDisputes : WitActivityAdapterFunct
     /// <inheritdoc />
     protected override WitActivityVisionDisputes CreateActivity(IWitParameter[] parameters)
     {
-        VisionAdapterTools.Expect(parameters, 4);
+        VisionAdapterTools.Expect(parameters, 4, 6);
         return new WitActivityVisionDisputes
         {
             Chunks = VisionAdapterTools.Reference(parameters, 0, "Chunks"),
             Answers = VisionAdapterTools.Reference(parameters, 1, "Answers"),
             Repairs = VisionAdapterTools.Reference(parameters, 2, "Repairs"),
-            Repaired = VisionAdapterTools.Reference(parameters, 3, "Repaired")
+            Repaired = VisionAdapterTools.Reference(parameters, 3, "Repaired"),
+            Rechecks = parameters.Length > 4 ? VisionAdapterTools.Reference(parameters, 4, "Rechecks") : null,
+            Rechecked = parameters.Length > 5 ? VisionAdapterTools.Reference(parameters, 5, "Rechecked") : null
         };
     }
 

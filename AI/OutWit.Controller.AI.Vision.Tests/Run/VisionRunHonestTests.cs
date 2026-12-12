@@ -48,8 +48,8 @@ public sealed class VisionRunHonestTests : VisionRunTestBase
             Assert.That(run.Ledger.Chunks.Single(chunk => chunk.Assurance == VisionRunWords.AGREED).Agreement, Is.EqualTo(VisionRowComparison.DIGEST));
             Assert.That(run.Shards, Has.Count.EqualTo(2));
 
-            Assert.That(versions.GetProperty("vision").GetString(), Is.EqualTo("1.0.0"));
-            Assert.That(versions.GetProperty("vision_model").GetString(), Is.EqualTo("1.0.0"));
+            Assert.That(versions.GetProperty("vision").GetString(), Is.EqualTo("1.0.1"));
+            Assert.That(versions.GetProperty("vision_model").GetString(), Is.EqualTo("1.0.1"));
             Assert.That(versions.GetProperty("render").GetString(), Is.EqualTo("1.24.0"));
             Assert.That(versions.GetProperty("render_model").GetString(), Is.EqualTo("1.9.0"));
             Assert.That(versions.GetProperty("grid").GetString(), Is.EqualTo("1.4.0"));

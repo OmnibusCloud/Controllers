@@ -8,10 +8,11 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Activities;
 
 /// <summary>
-/// Host-side: every annotations blob and every images archive of the three fan-outs is read and held to what
+/// Host-side: every annotations blob and every images archive of the four fan-outs is read and held to what
 /// Render writes, every result taken, refused with its word or counted as a node's fault, every chunk settled by
 /// its copies (bit for bit, or within the tolerance), its archive chosen, and the run's ledger written as a blob,
-/// which every document is written from.
+/// which every document is written from. A script without the recheck round
+/// (Vision.Scripts 1.0.0) names ten arguments, and the round is read as one that sent nothing.
 /// </summary>
 [Activity("Vision.Settle")]
 [MemoryPackable]
@@ -23,7 +24,7 @@ public sealed partial class WitActivityVisionSettle : WitActivityFunction
     /// <returns>The references it is given.</returns>
     protected override string InnerString()
     {
-        return string.Join(", ", new object?[] { Blend, Manifest, Options, Chunks, Answers, Repairs, Repaired, Disputes, Settled, Rate }.OfType<object>());
+        return string.Join(", ", new object?[] { Blend, Manifest, Options, Chunks, Answers, Repairs, Repaired, Rechecks, Rechecked, Disputes, Settled, Rate }.OfType<object>());
     }
 
     #endregion
@@ -47,6 +48,8 @@ public sealed partial class WitActivityVisionSettle : WitActivityFunction
                && Answers.Check(activity.Answers)
                && Repairs.Check(activity.Repairs)
                && Repaired.Check(activity.Repaired)
+               && Rechecks.Check(activity.Rechecks)
+               && Rechecked.Check(activity.Rechecked)
                && Disputes.Check(activity.Disputes)
                && Settled.Check(activity.Settled)
                && Rate.Check(activity.Rate);
@@ -65,6 +68,8 @@ public sealed partial class WitActivityVisionSettle : WitActivityFunction
             Answers = Answers?.Clone() as IWitReference,
             Repairs = Repairs?.Clone() as IWitReference,
             Repaired = Repaired?.Clone() as IWitReference,
+            Rechecks = Rechecks?.Clone() as IWitReference,
+            Rechecked = Rechecked?.Clone() as IWitReference,
             Disputes = Disputes?.Clone() as IWitReference,
             Settled = Settled?.Clone() as IWitReference,
             Rate = Rate?.Clone() as IWitReference
@@ -114,6 +119,14 @@ public sealed partial class WitActivityVisionSettle : WitActivityFunction
     /// <summary>Reference to the 'Rate' argument of the activity: the sampling rate the main fan-out ran under.</summary>
     [MemoryPackAllowSerialize]
     public IWitReference? Rate { get; init; }
+
+    /// <summary>Reference to the 'Rechecks' argument of the activity: the chunks the recheck round sent; null for a script without it.</summary>
+    [MemoryPackAllowSerialize]
+    public IWitReference? Rechecks { get; init; }
+
+    /// <summary>Reference to the 'Rechecked' argument of the activity: what it returned; null for a script without it.</summary>
+    [MemoryPackAllowSerialize]
+    public IWitReference? Rechecked { get; init; }
 
     #endregion
 }

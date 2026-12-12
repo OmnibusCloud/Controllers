@@ -11,9 +11,9 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Adapters;
 
 /// <summary>
-/// Adapter of <c>Vision.Settle</c>: the three fan-outs are read (every annotations blob and every archive held to what
+/// Adapter of <c>Vision.Settle</c>: the four fan-outs are read (every annotations blob and every archive held to what
 /// Render writes), every chunk is settled by its copies, and the run's ledger is written as a blob
-/// (<see cref="VisionSettlement.Settle"/>).
+/// (<see cref="VisionSettlement.Settle"/>). A call of ten arguments (Vision.Scripts 1.0.0) has no recheck round.
 /// </summary>
 internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunction<WitActivityVisionSettle>
 {
@@ -45,6 +45,7 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
         var main = await VisionSettlement.ReadMainAsync(plan, VisionAdapterTools.Answers(pool, activity.Answers, "Answers"), context, cancellation);
         var repair = await VisionSettlement.ReadRepairAsync(plan, VisionAdapterTools.Chunks(pool, activity.Repairs, "Repairs"),
             VisionAdapterTools.Answers(pool, activity.Repaired, "Repaired"), context, cancellation);
+        var recheck = await VisionAdapterTools.RecheckAsync(plan, pool, activity.Rechecks, activity.Rechecked, context, cancellation);
         var dispute = await VisionSettlement.ReadDisputeAsync(plan, VisionAdapterTools.Chunks(pool, activity.Disputes, "Disputes"),
             VisionAdapterTools.Answers(pool, activity.Settled, "Settled"), context, cancellation);
 
@@ -53,6 +54,7 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
             Plan = plan,
             Main = main,
             Repair = repair,
+            Recheck = recheck,
             Dispute = dispute,
             Rate = VisionAdapterTools.Rate(pool, activity.Rate),
             Manifest = manifest,
@@ -81,7 +83,9 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
     /// <inheritdoc />
     protected override WitActivityVisionSettle CreateActivity(IWitParameter[] parameters)
     {
-        VisionAdapterTools.Expect(parameters, 10);
+        VisionAdapterTools.Expect(parameters, 10, 12);
+        var rechecks = parameters.Length == 12;
+        var at = rechecks ? 2 : 0;
         return new WitActivityVisionSettle
         {
             Blend = VisionAdapterTools.Reference(parameters, 0, "Blend"),
@@ -91,9 +95,11 @@ internal sealed class WitActivityAdapterVisionSettle : WitActivityAdapterFunctio
             Answers = VisionAdapterTools.Reference(parameters, 4, "Answers"),
             Repairs = VisionAdapterTools.Reference(parameters, 5, "Repairs"),
             Repaired = VisionAdapterTools.Reference(parameters, 6, "Repaired"),
-            Disputes = VisionAdapterTools.Reference(parameters, 7, "Disputes"),
-            Settled = VisionAdapterTools.Reference(parameters, 8, "Settled"),
-            Rate = VisionAdapterTools.Reference(parameters, 9, "Rate")
+            Rechecks = rechecks ? VisionAdapterTools.Reference(parameters, 7, "Rechecks") : null,
+            Rechecked = rechecks ? VisionAdapterTools.Reference(parameters, 8, "Rechecked") : null,
+            Disputes = VisionAdapterTools.Reference(parameters, 7 + at, "Disputes"),
+            Settled = VisionAdapterTools.Reference(parameters, 8 + at, "Settled"),
+            Rate = VisionAdapterTools.Reference(parameters, 9 + at, "Rate")
         };
     }
 

@@ -371,15 +371,18 @@
           "copies",
           "selected",
           "complete",
-          "unanswered"
+          "unanswered",
+          "reason"
         ],
         "additionalProperties": false,
         "properties": {
           "round": {
             "type": "string",
+            "description": "main: every chunk of the plan, a sampled share twice; repair: the chunks without an answer and the sampled ones short of two, once more to two machines; recheck: when the first answers sent a chunk to a dispute, every chunk that rests on one answer, once more to two machines; dispute: the chunks whose copies disagree, to three more machines.",
             "enum": [
               "main",
               "repair",
+              "recheck",
               "dispute"
             ]
           },
@@ -408,6 +411,18 @@
             "type": "integer",
             "minimum": 0,
             "description": "The chunks no taken answer came back for."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the recheck round ran: the cause of the disputes the first answers sent (digests_differ, a lie the dispute round counts, before surplus); null for the other rounds and for a recheck round that sent nothing.",
+            "enum": [
+              "digests_differ",
+              "surplus",
+              null
+            ]
           }
         }
       }
@@ -423,6 +438,7 @@
           "last_frame",
           "cause",
           "frames_that_differ",
+          "frames_beyond_tolerance",
           "first_copies",
           "copies",
           "agreeing",
@@ -453,7 +469,16 @@
           "frames_that_differ": {
             "type": "array",
             "uniqueItems": true,
-            "description": "The frames whose digests differed between the first copies, for the author's diagnosis.",
+            "description": "The frames whose digests differed between the first copies, for the author's diagnosis: frames within the tolerance included.",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "frames_beyond_tolerance": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Of frames_that_differ, the frames whose rows disagree beyond the tolerance rule between two of the first copies: where the lie is, without the honest one-pixel differences of two platforms.",
             "items": {
               "type": "integer",
               "minimum": 1
@@ -462,7 +487,7 @@
           "first_copies": {
             "type": "integer",
             "minimum": 0,
-            "description": "The taken answers of the render and the repair round."
+            "description": "The taken answers of the render, the repair round and the recheck round."
           },
           "copies": {
             "type": "integer",

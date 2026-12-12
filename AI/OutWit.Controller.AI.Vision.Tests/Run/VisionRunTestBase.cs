@@ -200,7 +200,8 @@ public abstract class VisionRunTestBase
     {
         Assert.Multiple(() =>
         {
-            Assert.That(run.Reads.Select(read => read.Activity), Is.EqualTo(new[] { "Vision.Repairs", "Vision.Disputes", "Vision.Settle" }),
+            Assert.That(run.Reads.Select(read => read.Activity), Is.AnyOf(new[] { "Vision.Repairs", "Vision.Disputes", "Vision.Settle" },
+                    new[] { "Vision.Repairs", "Vision.Rechecks", "Vision.Disputes", "Vision.Settle" }),
                 "every activity that reads the fan-outs logged what it read");
             Assert.That(run.Reads.Where(read => read.Activity == "Vision.Settle").Sum(read => read.Archives), Is.GreaterThan(0), "Vision.Settle read the archives");
             foreach (var read in run.Reads)

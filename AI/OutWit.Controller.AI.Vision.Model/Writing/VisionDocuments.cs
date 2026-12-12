@@ -155,7 +155,7 @@ public static class VisionDocuments
             ShardBytesMin = shardBytes.Count > 0 ? shardBytes[0] : null,
             ShardBytesMedian = shardBytes.Count > 0 ? NearestRank(shardBytes, 0.5) : null,
             ShardBytesMax = shardBytes.Count > 0 ? shardBytes[^1] : null,
-            Options = ledger.Options.Clone(),
+            Options = ResolvedOptions(ledger),
             SamplingRate = ledger.Options.SamplingRate,
             Sampling = ledger.Sampling,
             Alarms = [.. VisionRunWords.ALARMS.Where(alarms.Contains)]
@@ -220,10 +220,42 @@ public static class VisionDocuments
             ManifestSha256 = ledger.ManifestSha256,
             FirstFrame = ledger.Options.FirstFrame,
             LastFrame = ledger.Options.LastFrame,
-            Options = ledger.Options.Clone(),
-            RenderOptions = (RenderOptionsData)ledger.RenderOptions.Clone(),
+            Options = ResolvedOptions(ledger),
+            RenderOptions = ResolvedRenderOptions(ledger),
             Schemas = [.. VisionDocumentWords.SCHEMAS]
         };
+    }
+
+    /// <summary>
+    /// The options as the run used them, with the resolution its frames were rendered at where the options left it
+    /// to the scene (0): the frames' width and height as the settled rows have them (Blender's floor of the scene's
+    /// resolution times its percentage). A run that settled no row keeps 0. The samples a scene sets are not in
+    /// Render's results, so they stay as the options give them.
+    /// </summary>
+    /// <param name="ledger">The ledger.</param>
+    /// <returns>The options.</returns>
+    public static VisionOptionsData ResolvedOptions(VisionLedgerData ledger)
+    {
+        var options = ledger.Options.Clone();
+        if (ledger.Width > 0 && ledger.Height > 0 && (options.ResolutionX == 0 || options.ResolutionY == 0))
+            (options.ResolutionX, options.ResolutionY) = (ledger.Width, ledger.Height);
+
+        return options;
+    }
+
+    /// <summary>
+    /// The Render options the run sent with every chunk, with the resolution its frames were rendered at where they
+    /// left it to the scene (0), as <see cref="ResolvedOptions"/> resolves it.
+    /// </summary>
+    /// <param name="ledger">The ledger.</param>
+    /// <returns>The Render options.</returns>
+    public static RenderOptionsData ResolvedRenderOptions(VisionLedgerData ledger)
+    {
+        var options = (RenderOptionsData)ledger.RenderOptions.Clone();
+        if (ledger.Width > 0 && ledger.Height > 0 && (options.ResolutionX == 0 || options.ResolutionY == 0))
+            (options.ResolutionX, options.ResolutionY) = (ledger.Width, ledger.Height);
+
+        return options;
     }
 
     /// <summary>
@@ -303,6 +335,7 @@ public static class VisionDocuments
             LastFrame = chunk.LastFrame,
             Cause = chunk.DisputeCause,
             FramesThatDiffer = [.. chunk.FramesThatDiffer],
+            FramesBeyondTolerance = [.. chunk.FramesBeyondTolerance ?? []],
             FirstCopies = firstCopies,
             Copies = round.Count,
             Agreeing = agreeing,

@@ -196,6 +196,7 @@ public static class VisionDocumentWriter
                 json.WriteNumber("selected", fanOut.Selected);
                 json.WriteNumber("complete", fanOut.Complete);
                 json.WriteNumber("unanswered", fanOut.Unanswered);
+                WriteText(json, "reason", fanOut.Reason);
                 json.WriteEndObject();
             }
 
@@ -210,6 +211,10 @@ public static class VisionDocumentWriter
                 json.WriteString("cause", dispute.Cause);
                 json.WriteStartArray("frames_that_differ");
                 foreach (var frame in dispute.FramesThatDiffer)
+                    json.WriteNumberValue(frame);
+                json.WriteEndArray();
+                json.WriteStartArray("frames_beyond_tolerance");
+                foreach (var frame in dispute.FramesBeyondTolerance)
                     json.WriteNumberValue(frame);
                 json.WriteEndArray();
                 json.WriteNumber("first_copies", dispute.FirstCopies);

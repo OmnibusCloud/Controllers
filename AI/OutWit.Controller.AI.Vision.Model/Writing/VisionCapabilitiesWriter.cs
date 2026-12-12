@@ -89,6 +89,7 @@ public static class VisionCapabilitiesWriter
             ("rejected", VisionRunWords.REJECTED),
             ("repair_reasons", VisionRunWords.REPAIR_REASONS),
             ("rounds", VisionRunWords.ROUNDS),
+            ("recheck_reasons", VisionRunWords.RECHECK_REASONS),
             ("alarms", VisionRunWords.ALARMS),
             ("preflight_refusals", VisionPreflightWords.REFUSALS),
             ("preflight_warnings", VisionPreflightWords.WARNINGS),
