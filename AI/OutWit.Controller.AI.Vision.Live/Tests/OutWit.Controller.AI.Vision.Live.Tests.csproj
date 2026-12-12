@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The unit tests of vision-live, without a server: the command line and the environment; the rule of what no
+       line, document or archive may name, and the guard of every printed line; the schema check against the model's
+       own schemas; the check of a run's folder (each document to its schema, the documents to each other, the COCO
+       files to the format, the archives to Render's) on the golden runs the Vision controller's tests hold byte for
+       byte, on archives made here, and on copies changed to break one rule each; the expectations of a kit, and the
+       kit objects-on-plane's own files; and the verbs driven through a server in memory. They live in the tool's
+       folder and are run with dotnet test on this project. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.3.0" />
+    <PackageReference Include="NUnit" Version="4.5.1" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.1.0" />
+    <PackageReference Include="NUnit.Analyzers" Version="4.12.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector" Version="8.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OutWit.Controller.AI.Vision.Live.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+  <!-- The golden runs of the Vision controller's tests (their documents, written by the controller's writers and held
+       there byte for byte), and the kit's files. -->
+  <ItemGroup>
+    <None Include="..\..\OutWit.Controller.AI.Vision.Tests\Documents\Golden\**\*" Link="Golden\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\kit\objects-on-plane\manifest.json" Link="Kit\manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\kit\objects-on-plane\EXPECTED.json" Link="Kit\EXPECTED.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

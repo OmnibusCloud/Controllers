@@ -1,0 +1,15 @@
+objects-on-plane, a template kit of the Vision controller
+
+The kit has no asset of anyone else's. Its scene is made, by the kit's own script (make_kit.py), of Blender's built-in
+primitives (cylinders, cones, spheres, a torus, a grid) and plain materials; no model, texture, image or scene of a
+third party is used or downloaded. The kit's files and the template its script builds, and every image and label a run
+renders from it, are dedicated to the public domain:
+
+CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and related or neighboring rights to this kit.
+You can copy, modify, distribute and perform the work, even for commercial purposes, all without asking permission.
+
+The template is opened and rendered with Blender (GPL-2.0-or-later), which is not part of the kit: what Blender
+renders from the template is the template's, not Blender's.

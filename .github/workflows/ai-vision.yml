@@ -27,6 +27,13 @@ run-name: "AI Vision: ${{ github.event.pull_request.title || github.ref_name }}"
 # archive to Render's own checker of the format (annotations.read_archive, png_chunks), and holds the
 # committed tolerance vectors to what make_tolerance_pairs.py writes with annotations.compare_rows.
 #
+# The live client, vision-live (AI/OutWit.Controller.AI.Vision.Live), which drives the scripts on a real server: its own
+# tests (no server: the command line, the rule of what no line, document or archive may name, the check of a run's
+# folder on the golden runs above, on archives made as Render makes them and on copies broken one rule at a time, a
+# kit's expectations, the verbs through a server in memory); the project of the kit's Blender rig built (it renders only
+# in the Render Blender check); the kit objects-on-plane's manifest and expectations held to its numbers; and the tool's
+# Python step (pycocotools) run on the golden runs.
+#
 # A job that runs tests fails when they ran none.
 
 on:
@@ -96,6 +103,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           dotnet restore AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj
+          dotnet restore AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj
+          dotnet restore AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj
           for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
             chmod +x "$helper"
             codesign --force -s - "$helper"
@@ -126,6 +135,34 @@ jobs:
       - name: Python
         shell: bash
         run: python -I AI/OutWit.Controller.AI.Vision.Tests/check_vision.py --out "$RUNNER_TEMP/vision-python" --summary "$GITHUB_STEP_SUMMARY"
+
+      # The live client's own tests, and the kit's Blender rig built (its cases are ignored without the Blender job).
+      - name: The live client
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj -c Release
+          dotnet build AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj -c Release
+          dotnet test AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee vision-live-tests.log
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' vision-live-tests.log | tail -1)"
+          [ "${passed:-0}" -gt 0 ] || { echo "::error::no test ran"; exit 1; }
+
+      # The kit's manifest and expectations are what its numbers give, and its scene keeps its promise on every frame by
+      # the numbers alone (make_kit.py holds the built scene to the same in the Render Blender check). Then the tool's
+      # check with its Python step on the golden runs: the clean one holds with no alarm (0), the others raise theirs (3).
+      - name: The kit's numbers, and the live client's check with pycocotools
+        shell: bash
+        run: |
+          kit=AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
+          tool=AI/OutWit.Controller.AI.Vision.Live/bin/Release/net10.0/vision-live.dll
+          golden=AI/OutWit.Controller.AI.Vision.Tests/Documents/Golden
+          python -I "$kit/make_expected.py" --check
+          python -I "$kit/kit.py"
+          dotnet "$tool" check "$golden/clean" --python python
+          for run in dispute-resolved dispute-no-majority structural unbound; do
+            code=0; dotnet "$tool" check "$golden/$run" --python python || code=$?
+            [ "$code" -eq 3 ] || { echo "::error::vision-live check $run: exit $code, where its alarms give 3"; exit 1; }
+          done
 
       # The scripts package: the three bundled scripts and the consumer's targets, nothing else.
       - name: The scripts package

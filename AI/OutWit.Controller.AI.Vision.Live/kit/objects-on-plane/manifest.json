@@ -1,0 +1,88 @@
+{
+  "schema": "vision-manifest/1",
+  "name": "objects-on-plane",
+  "categories": [
+    {
+      "id": 1,
+      "name": "mug",
+      "supercategory": "kitchen"
+    },
+    {
+      "id": 2,
+      "name": "bowl",
+      "supercategory": "kitchen"
+    },
+    {
+      "id": 3,
+      "name": "plate",
+      "supercategory": "kitchen"
+    },
+    {
+      "id": 4,
+      "name": "bottle",
+      "supercategory": "kitchen"
+    }
+  ],
+  "instances": [
+    {
+      "pass_index": 1,
+      "category_id": 1
+    },
+    {
+      "pass_index": 2,
+      "category_id": 1
+    },
+    {
+      "pass_index": 3,
+      "category_id": 1
+    },
+    {
+      "pass_index": 4,
+      "category_id": 2
+    },
+    {
+      "pass_index": 5,
+      "category_id": 2
+    },
+    {
+      "pass_index": 6,
+      "category_id": 2
+    },
+    {
+      "pass_index": 7,
+      "category_id": 3
+    },
+    {
+      "pass_index": 8,
+      "category_id": 3
+    },
+    {
+      "pass_index": 9,
+      "category_id": 4
+    },
+    {
+      "pass_index": 10,
+      "category_id": 4
+    }
+  ],
+  "parameters": [
+    {
+      "name": "position",
+      "range": "each object within 0.30 m of its slot's centre in x and y"
+    },
+    {
+      "name": "turn",
+      "range": "any turn about z, at the object's own rate"
+    },
+    {
+      "name": "presence",
+      "range": "each object on the plane or under it, by its own wave and threshold"
+    },
+    {
+      "name": "sun",
+      "range": "the sun turns about z with the frame"
+    }
+  ],
+  "licence": "CC0-1.0",
+  "description": "Kitchen objects (mugs, bowls, plates, bottles) on a plane, seen from above at an angle: the test kit of the Vision controller. Built from Blender's own primitives by a script; frame N is sample N."
+}

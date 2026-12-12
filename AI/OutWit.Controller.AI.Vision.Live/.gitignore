@@ -1,0 +1,8 @@
+# What runs write: the folders of a preview, a dataset or a fetch, and a saved preflight
+vision-preview-*/
+vision-dataset-*/
+vision-fetch-*/
+vision-preflight-*/
+# The template a kit is built into is a product of the build server, never committed
+kit/**/*.blend
+kit/**/__pycache__/

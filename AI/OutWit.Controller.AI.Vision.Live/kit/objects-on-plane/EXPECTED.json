@@ -1,0 +1,250 @@
+{
+  "schema": "vision-live-expected/1",
+  "kit": "objects-on-plane",
+  "runs": {
+    "preview": {
+      "script": "VisionPreview",
+      "options": {
+        "firstFrame": 1,
+        "lastFrame": 32,
+        "resolutionX": 320,
+        "resolutionY": 240,
+        "samples": 32,
+        "denoise": false,
+        "samplingRate": 0.0,
+        "batchSize": 8,
+        "preview": true
+      },
+      "images": 32,
+      "shards": 4,
+      "by_status": {
+        "ok": 32,
+        "structural": 0,
+        "disputed": 0,
+        "no_result": 0
+      },
+      "by_assurance": {
+        "agreed": 0,
+        "resolved": 0,
+        "one_copy": 32,
+        "unbound": 0
+      },
+      "without_objects": 0,
+      "categories": {
+        "mug": {
+          "instances": 55,
+          "frames": 30
+        },
+        "bowl": {
+          "instances": 48,
+          "frames": 30
+        },
+        "plate": {
+          "instances": 33,
+          "frames": 18
+        },
+        "bottle": {
+          "instances": 31,
+          "frames": 24
+        }
+      },
+      "structural": 0,
+      "integrity": {
+        "lies": 0,
+        "disputes": 0,
+        "disputed": 0,
+        "no_result": 0,
+        "binding": "bound",
+        "sampling": "none",
+        "compared": 0
+      },
+      "alarms": []
+    },
+    "64": {
+      "script": "VisionDataset",
+      "options": {
+        "firstFrame": 1,
+        "lastFrame": 64,
+        "resolutionX": 320,
+        "resolutionY": 240,
+        "samples": 32,
+        "denoise": false,
+        "samplingRate": 1.0,
+        "batchSize": 32,
+        "preview": false
+      },
+      "images": 64,
+      "shards": 2,
+      "by_status": {
+        "ok": 64,
+        "structural": 0,
+        "disputed": 0,
+        "no_result": 0
+      },
+      "by_assurance": {
+        "agreed": 64,
+        "resolved": 0,
+        "one_copy": 0,
+        "unbound": 0
+      },
+      "without_objects": 0,
+      "categories": {
+        "mug": {
+          "instances": 99,
+          "frames": 57
+        },
+        "bowl": {
+          "instances": 99,
+          "frames": 57
+        },
+        "plate": {
+          "instances": 69,
+          "frames": 42
+        },
+        "bottle": {
+          "instances": 61,
+          "frames": 47
+        }
+      },
+      "structural": 0,
+      "integrity": {
+        "lies": 0,
+        "disputes": 0,
+        "disputed": 0,
+        "no_result": 0,
+        "binding": "bound",
+        "sampling": "as_asked",
+        "compared": 2
+      },
+      "alarms": []
+    },
+    "1k": {
+      "script": "VisionDataset",
+      "options": {
+        "firstFrame": 1,
+        "lastFrame": 1000,
+        "resolutionX": 320,
+        "resolutionY": 240,
+        "samples": 32,
+        "denoise": false,
+        "samplingRate": 0.05,
+        "batchSize": 32,
+        "preview": false
+      },
+      "images": 1000,
+      "shards": 32,
+      "by_status": {
+        "ok": 1000,
+        "structural": 0,
+        "disputed": 0,
+        "no_result": 0
+      },
+      "by_assurance": {
+        "agreed": {
+          "min": 40,
+          "max": 64
+        },
+        "resolved": 0,
+        "one_copy": {
+          "min": 936,
+          "max": 960
+        },
+        "unbound": 0
+      },
+      "without_objects": 2,
+      "categories": {
+        "mug": {
+          "instances": 1597,
+          "frames": 906
+        },
+        "bowl": {
+          "instances": 1499,
+          "frames": 876
+        },
+        "plate": {
+          "instances": 1128,
+          "frames": 807
+        },
+        "bottle": {
+          "instances": 963,
+          "frames": 738
+        }
+      },
+      "structural": 0,
+      "integrity": {
+        "lies": 0,
+        "disputes": 0,
+        "disputed": 0,
+        "no_result": 0,
+        "binding": "bound",
+        "sampling": "as_asked",
+        "compared": 2
+      },
+      "alarms": []
+    },
+    "10k": {
+      "script": "VisionDataset",
+      "options": {
+        "firstFrame": 1,
+        "lastFrame": 10000,
+        "resolutionX": 320,
+        "resolutionY": 240,
+        "samples": 32,
+        "denoise": false,
+        "samplingRate": 0.05,
+        "batchSize": 64,
+        "preview": false
+      },
+      "images": 10000,
+      "shards": 157,
+      "by_status": {
+        "ok": 10000,
+        "structural": 0,
+        "disputed": 0,
+        "no_result": 0
+      },
+      "by_assurance": {
+        "agreed": {
+          "min": 464,
+          "max": 512
+        },
+        "resolved": 0,
+        "one_copy": {
+          "min": 9488,
+          "max": 9536
+        },
+        "unbound": 0
+      },
+      "without_objects": 16,
+      "categories": {
+        "mug": {
+          "instances": 15974,
+          "frames": 8988
+        },
+        "bowl": {
+          "instances": 15001,
+          "frames": 8769
+        },
+        "plate": {
+          "instances": 11310,
+          "frames": 8154
+        },
+        "bottle": {
+          "instances": 9667,
+          "frames": 7392
+        }
+      },
+      "structural": 0,
+      "integrity": {
+        "lies": 0,
+        "disputes": 0,
+        "disputed": 0,
+        "no_result": 0,
+        "binding": "bound",
+        "sampling": "as_asked",
+        "compared": 8
+      },
+      "alarms": []
+    }
+  }
+}

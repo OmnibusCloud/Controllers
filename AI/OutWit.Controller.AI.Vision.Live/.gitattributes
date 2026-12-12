@@ -1,0 +1,4 @@
+# The kit's files are read byte for byte (make_expected.py --check holds manifest.json and EXPECTED.json to what it
+# writes) and run by Python on every platform: LF on every checkout
+kit/** text eol=lf
+Python/** text eol=lf
