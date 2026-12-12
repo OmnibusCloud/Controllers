@@ -18,6 +18,8 @@ run-name: "Render Blender check: ${{ github.event.pull_request.title || github.r
 #     runner;
 #   - check_render_metadata.py (the render-metadata workflow's checker) reads the same files byte for
 #     byte: no path, host name, user name or date of the runner in them.
+#   - the device probe of Render.RuntimeDiagnostics and the preflights runs through the controller's own
+#     command line (BlenderRunnerDeviceProbeTests): it must exit 0 and print the backend markers.
 #
 # - annotated: Render.FrameBatch.Annotated, run through the engine's host and a node
 #   (RenderAnnotatedBlenderTests), on a rig of 22 labelled objects (Annotations/make_annotated_rig.py, built
@@ -228,6 +230,17 @@ jobs:
             --files "$RUNNER_TEMP/render-index" \
             --summary "$GITHUB_STEP_SUMMARY" \
             --report "$RUNNER_TEMP/render-index/metadata-report.json"
+
+      # The probe Render.RuntimeDiagnostics and the preflights read the node's backends with: no scene, the
+      # Cycles device configuration as its only script. Whatever backend it picks, it must exit 0.
+      - name: The device probe through the controller
+        if: ${{ !cancelled() }}
+        env:
+          OUTWIT_RENDER_DEVICE_PROBE: '1'
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build \
+            --filter "FullyQualifiedName~BlenderRunnerDeviceProbeTests" \
+            --logger "console;verbosity=normal"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
