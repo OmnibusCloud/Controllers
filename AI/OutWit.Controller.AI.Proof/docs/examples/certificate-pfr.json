@@ -140,9 +140,9 @@
     "toolchain": {
       "lean": "4.36.0",
       "archives": {
-        "win-x64": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484",
+        "win-x64": "8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696",
         "linux-x64": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb",
-        "osx-arm64": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+        "osx-arm64": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
       }
     },
     "controller": "1.0.0",
@@ -253,13 +253,13 @@
         "lean": "4.36.0",
         "platform": "osx-arm64",
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst",
-        "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+        "sha256": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
       },
       {
         "lean": "4.36.0",
         "platform": "win-x64",
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst",
-        "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
+        "sha256": "8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696"
       }
     ],
     "recipe": [
@@ -405,7 +405,7 @@
         "checks": [
           {
             "path": "lean-4.36.0-darwin_aarch64.tar.zst",
-            "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+            "sha256": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
           }
         ],
         "inputs": [],
@@ -435,7 +435,7 @@
         "output": null,
         "checks": [],
         "inputs": [
-          "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+          "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
         ],
         "resources": {
           "threads": 0,
@@ -485,7 +485,7 @@
         "checks": [
           {
             "path": "lean-4.36.0-windows.tar.zst",
-            "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
+            "sha256": "8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696"
           }
         ],
         "inputs": [],
@@ -515,7 +515,7 @@
         "output": null,
         "checks": [],
         "inputs": [
-          "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484"
+          "8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696"
         ],
         "resources": {
           "threads": 0,
@@ -1128,10 +1128,10 @@
       "case \u0022$(uname -s)-$(uname -m)\u0022 in Linux-x86_64) printf \u0027%s  %s\\n\u0027 2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb lean-4.36.0-linux.tar.zst | sha256sum -c ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in Linux-x86_64) tar -x -f lean-4.36.0-linux.tar.zst -C lean-4.36.0 --strip-components=1 ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) curl -fsSL --retry 3 -o lean-4.36.0-darwin_aarch64.tar.zst https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst ;; esac",
-      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d lean-4.36.0-darwin_aarch64.tar.zst | shasum -a 256 -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd lean-4.36.0-darwin_aarch64.tar.zst | shasum -a 256 -c ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) tar -x -f lean-4.36.0-darwin_aarch64.tar.zst -C lean-4.36.0 --strip-components=1 ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) curl -fsSL --retry 3 -o lean-4.36.0-windows.tar.zst https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst ;; esac",
-      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) printf \u0027%s  %s\\n\u0027 c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484 lean-4.36.0-windows.tar.zst | sha256sum -c ;; esac",
+      "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) printf \u0027%s  %s\\n\u0027 8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696 lean-4.36.0-windows.tar.zst | sha256sum -c ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64) tar -x -f lean-4.36.0-windows.tar.zst -C lean-4.36.0 --strip-components=1 ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in MINGW*-x86_64|MSYS*-x86_64|Linux-x86_64) printf \u0027%s  %s\\n\u0027 e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4 solution.ndjson.zst | sha256sum -c ;; esac",
       "case \u0022$(uname -s)-$(uname -m)\u0022 in Darwin-arm64) printf \u0027%s  %s\\n\u0027 e129f05b86c141d14aa282c044c998ba5c675d452e55b47c899fb4230fe3f9d4 solution.ndjson.zst | shasum -a 256 -c ;; esac",

@@ -1295,17 +1295,17 @@ budget reached and an axiom refused, which their re-checks agreed with.
     "id": "lean-4.36.0-mathlib-fc4f59e5",
     "lean": "4.36.0",
     "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
-    "asset_sha256": "ab0dcb0d57b2baa22187b7bf68f9f1ad448fa58a3bcc9a0b90f2c938a31464c7",
-    "asset_bytes": 460999207,
+    "asset_sha256": "e8cdabdc9cbedc4143a05a3f0fa89e0eac840cd5ab2f70cce60a4d1537bf24e5",
+    "asset_bytes": 474778624,
     "manifest_sha256": "64b418d15ba3d0b9fc574a66ce592c0bfc0befcc75c86b182e38e6438f284c18",
     "reproduced_from_source": true
   },
   "toolchain": {
     "lean": "4.36.0",
     "archives": {
-      "win-x64": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484",
+      "win-x64": "8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696",
       "linux-x64": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb",
-      "osx-arm64": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d"
+      "osx-arm64": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
     }
   },
   "kernels": [
@@ -1349,8 +1349,8 @@ which the packages carry too; a test holds each file to what the writers write:
 
 Values a kit or the profile pins in this repository are theirs: PFR's export (its size, its SHA-256
 after decompression, its Lean build, the project's commit, the pre-check's counts but the largest
-literal's digits), Lean 4.36.0's Linux archive, Mathlib's commit. The other digests are the SHA-256
-of a label, and the other sizes and times are made for the example.
+literal's digits), Lean 4.36.0's release archives, the check profile's asset, Mathlib's commit. The
+other digests are the SHA-256 of a label, and the other sizes and times are made for the example.
 
 ## 5. Reading a certificate
 
