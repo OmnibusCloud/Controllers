@@ -91,7 +91,7 @@ internal static class ProofDocumentSamples
                 Refusal = new ProofRefusalData
                 {
                     Row = 2, Id = "evil-eval", Field = ProofDocumentWords.FIELD_SOLUTION, Line = 1, Construct = "#eval", Code = "command_not_allowed",
-                    Reason = "#eval is not allowed in a solution"
+                    Reason = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none."
                 }
             },
             new ProofResultsRowData

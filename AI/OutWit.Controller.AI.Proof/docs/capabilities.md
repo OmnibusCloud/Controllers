@@ -1,42 +1,70 @@
 # Proof: what the controller can do
 
-A reference for building on the Proof controller: what goes into a run and what comes out, the
-bounds of every input, the options with their defaults and ceilings, and every closed list of
-words the documents are written with. An application starts from
+A reference for building on the Proof controller: what it is for and what it is not, the machines
+and the times it needs, the bounds of every input, the options with their defaults and ceilings,
+and every closed list of words the documents are written with. An application starts from
 [application.md](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md):
-what each document means, what a lab can rely on, and when a run is alarming. The schemas beside
-this page are the contract of the documents; the capabilities document (`proof-capabilities/1`)
-states the same figures and words for a form that has no run.
+what a lab sends and what comes back, what each document means, what a lab can rely on, and when a
+run is alarming. The schemas beside this page are the contract of the documents; the capabilities
+document (`proof-capabilities/1`) states the same figures and words for a form that has no run.
 
-A `check` run exists: the script `ProofRun`, and `ProofPreflight`, `ProofPrepareProfile` and
-`ProofRuntimeDiagnostics` around it, the last of which gives the capabilities document. A `replay` run exists too:
-the script `ProofReplay`, which gives the certificate, the report, the integrity document and the provenance, and
-`ProofReplayPreflight` before it; the fast stage's batches are as many as the machines that can take one (64
-modules a batch when the host cannot count them, 1,024 batches at the most).
+Six scripts: `ProofRun` (a `check` run), `ProofReplay` (a `replay`, which gives the certificate),
+the preflight of each (`ProofPreflight`, `ProofReplayPreflight`), `ProofPrepareProfile`, and
+`ProofRuntimeDiagnostics`, which gives the capabilities document.
+
+<!-- PLACEHOLDER (package grain): how a run cuts its work into packages and batches is described here once the grain is settled. -->
 
 ## Contents
 
-1. What Proof is for
+1. What Proof is for, and what it is not
 2. At a glance
-3. The options
-4. The limits
-5. The caps of a replay
-6. The words
-7. The capabilities document
+3. The machines it needs
+4. The times it takes
+5. The options
+6. The limits
+7. The caps of a replay
+8. The words
+9. The capabilities document
 
-## 1. What Proof is for
+## 1. What Proof is for, and what it is not
 
 Checking Lean 4 proofs on the machines of a group that trusts them. In `check`, many short
 candidate proofs (a dataset's, an agent's) are elaborated against a pinned Mathlib, each verdict
 measured in heartbeats, and every accepted proof's export confirmed on two more copies, at least
 one of them on a machine other than the one that checked it. In `replay`, a built Lean project is
-certified: its export is held to a structural pre-check, its theorems to the job owner's
-challenge by the comparator, and its whole closure replayed from the axioms in two kernels, Lean's
-and nanoda, each on two machines. A certificate states three outcomes and five dimensions and how
-a reader checks it alone.
+certified: its export is held to a structural pre-check, its theorems to the job owner's challenge
+by the comparator, and its whole closure replayed from the axioms in two kernels, Lean's and
+nanoda, each on two machines. A certificate states three outcomes and five dimensions and how a
+reader checks it alone.
 
-Proof runs the code it is given. It is off by default and runs only on machines whose platform
-admin or own user accepted it.
+What it is for:
+
+- **A dataset's proofs checked again**: an item set with its labels (`expected`), each row's
+  verdict against its label, and what a metric counts (`counted`: `verified` only for an
+  acceptance two machines confirmed).
+- **An agent's or a trainer's checker**: many candidates at once, each verdict on Lean's own terms
+  (an error, `sorry`, an axiom outside the policy, another statement, the budget), the cost of each
+  in heartbeats, and no item that can make the run fail.
+- **A claimed proof certified**: a project built by its authors (Lean 4.35 or later, any Mathlib
+  revision Mathlib's cache serves), its main theorems held to a statement the job owner trusts, a
+  certificate a lab can publish, and the commands a reader runs alone.
+
+What it is not for, in this version:
+
+- **Machines you would not let run your team's Lean code.** Proof runs the code it is given (a
+  candidate, a challenge, compiled files); off Linux there is no sandbox. It is off by default and
+  installs only where a machine's admin or user accepted it. The public pool is a later milestone.
+- **Building a project.** The submitter sends what is built: the export, or the compiled files.
+  The source's URL and commit are declared, never fetched.
+- **Another Lean or Mathlib for `check`**: items are elaborated on Lean 4.36.0 with Mathlib v4.36.0
+  only. A replay takes Lean 4.35 or later; nothing older.
+- **Saying what a statement means**: that is the job owner's, and printed; statement matching is
+  one implementation (`lake comparator`), not two.
+- **Native computation**: a `check` acceptance that rests on `native_decide` is never verified, and
+  a replay refuses `allow_native`.
+- **One proof replayed across machines**: each verification is one machine's work; an export of
+  the size of all of Mathlib does not fit this version's caps on 16 GB machines.
+- **A proof of another assistant**: Lean 4 only.
 
 ## 2. At a glance
 
@@ -49,7 +77,71 @@ admin or own user accepted it.
 | Settled by | one copy, a confirmation of two, a re-check of two (sampled, or for an export two rows share), a dispute round of three | two copies a verification, a dispute round of three |
 | Platforms | `win-x64`, `linux-x64`, `osx-arm64` | the same |
 
-## 3. The options
+## 3. The machines it needs
+
+What a machine must report to be sent each kind of work (the planner reads it from the
+activities), and what it holds on disk:
+
+| Work | Memory a machine reports | Disk |
+|---|---|---|
+| Checking items (`Proof.CheckBatch`: the items, the repairs, the re-checks, the disputes, the reviews) and exporting challenges (`Proof.ChallengeExport`) | 15,360 MiB (what a machine sold as 16 GB reports; one whose graphics take part of it is sent confirmations only) | the check profile: about 1.1 GB fetched once, 9 GiB unpacked |
+| Confirming (`Proof.ConfirmBatch`) and preparing (`Proof.PrepareProfile`) | 4,096 MiB | the toolchain alone, about 3.2 GiB unpacked |
+| A replay's `compare` and `kernel` (`Proof.Verify`, `Proof.Compare`, `Proof.Kernel`) | 4,096 MiB, and the verification's memory cap free when the package arrives | the toolchain |
+| A replay profile of another revision (`Proof.MakeProfile`) | 4,096 MiB; `git` and `curl` on the machine | about 0.46 GB fetched and 6.5 GB on disk a revision, and its own toolchain |
+| A compiled form's export and fast stage (`Proof.ExportCompiled`, `Proof.ReplayModules`) | 15,360 MiB | the revision's profile |
+
+A machine keeps the check profile and at most two replay profiles, in the client's own folders. A
+machine that cannot hold a package's memory now refuses it (`memory_insufficient`) before it fetches
+anything, and the package goes to another; a cap or a refusal is never a verdict.
+
+**The degree of a check.** A machine runs as many Lean processes of the profile at once as its
+figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `cores`, `cap`,
+`memory`, `commit` or `no_memory`):
+
+- **Linux**: by its cores, and by the memory available beside the profile's files mapped once
+  (7.1 GiB) at 1.6 GiB a process; none below 8.7 GiB.
+- **Windows**: by its cores, and by the lower of its commit (every process is charged the whole
+  mapping of the profile's files, 8.5 GiB, and 1 GiB more, against the commit limit and what the
+  page files may still grow by) and its memory (3.4 GiB held once, 1.6 GiB a process). **On a 16 GB
+  Windows machine expect one at a time**: the two 16 GB Windows mini-PCs of the test fleet both came
+  out at 1. Where the page file may grow, two or more processes make Windows grow it by about
+  8.5 GiB a process.
+- **macOS**: from 15 GiB of memory, by its cores and the memory beside the files (4.7 GiB) at
+  1.8 GiB a process; an Apple silicon laptop with 48 GiB ran 15.
+
+**A replay.** A kit-size export (about 0.5 GB) runs on any 16 GB machine, both verifications. The
+largest export taken, the shorter RH/GRH formalization (5.17 GB), has its `compare` capped at
+13.54 GiB: it needs a machine above 16 GB, since a 16 GB machine has 13.5-13.6 GiB available and
+takes the package one day and refuses it the next; its `kernel` (11.90 GiB) runs on 16 GB. Two
+copies need two such machines, else the certificate is `partial` (`copies_short`). A reader's
+re-check needs 11-16 GB of disk.
+
+## 4. The times it takes
+
+Measured, never estimated: no document estimates how long a run takes, since that depends on the
+items, the machines and how many of them there are. The hosted build runners have 4 cores and 16 GB;
+the test fleet that ran the drills was an Apple silicon laptop with 48 GiB (degree 15), two 16 GB
+Windows mini-PCs (degree 1 each) and a Linux virtual machine of 6 GB that holds the toolchain alone.
+
+| What | Measured | Where |
+|---|---|---|
+| The check profile made ready from an empty folder (1.1 GB fetched, 9 GiB unpacked) | 63 s on Linux, 111 s on Windows, 195 s on macOS; the second time 1-3 s | hosted build runners |
+| A package of 40 items of the golden set, four processes at once | 347 s on Linux, 422 s on Windows (about 250 s of it one item that ran into its time cap twice); its 19 acceptances confirmed in 55 s and 47 s | hosted build runners |
+| Items of the golden set's heavy mix through the pool | 34.5 a minute on Linux at degree 4; 12.7 a minute on Windows at degree 1 | hosted build runners |
+| The export of an item accepted in the pool | 15.7 s on Linux, 15.8-23.9 s on Windows at the median | hosted build runners |
+| A confirmation | 8.8 s on Linux, 10.2 s on Windows at the median, four at once | hosted build runners |
+| A check run of 128 items (`max_heartbeats` 400,000, `hard_cap_s` 60, `recheck_rate` 1), honest | 1 h 23 min: the items 302 s; the re-check of 126 items 97 s on the laptop and 35 min on a Windows mini-PC; the challenges' exports 72 s on the laptop and 25-36 min on the mini-PCs; the confirmations about 280 s | the test fleet |
+| A check run of 23 items with a machine that lies | 8-25 min | the test fleet |
+| A replay of the PFR kit (a 0.47 GB export, the full stage) | 3 min on the test fleet; each verification 1-2 min and under 1.9 GiB on the build runners | the test fleet, hosted build runners |
+| A replay of the shorter RH/GRH formalization (5.17 GB) | `compare` 35-56 min and 10.8-12.25 GiB, `kernel` 9-13 min; both in parallel 42.9 min | a hosted 16 GB Linux runner |
+| A compiled form's fast stage at kit size, on one machine | 131 s, against 80 s for the full stage of the same kit: the fast stage pays only spread across machines | hosted build runners |
+| A reader's re-check of the shorter RH/GRH formalization | 66 min and the download | a hosted build runner |
+
+A fan-out ends when its slowest copy ends, and a package's copies run on different machines: the
+honest run above spent most of its time on the two degree-1 machines, which took the re-check and the
+challenges' copies the laptop finished in minutes.
+
+## 5. The options
 
 `proof.checkOptions@1` (`ProofCheckOptionsData`):
 
@@ -76,13 +168,15 @@ admin or own user accepted it.
 
 An empty list of permitted axioms permits none; `sorryAx` is refused whatever the list names, and
 a native-evaluation axiom is permitted only by `allow_native`. A share of 0 is a value of its own:
-`recheck_rate` 0 samples nothing; any other rate samples at least 50 rows a job of the accepted
-rows on one machine's word and as many of the others (all, when fewer are eligible); 1 checks every
-such row again. An accepted row whose export another row has as well is checked again at any rate. A replay's caps at 0 are computed from the export's size, per verification (section 5).
+`recheck_rate` 0 samples nothing, and then a false rejection on one machine's word stands with no
+alarm (application.md, *The re-checks*); any other rate samples at least 50 rows a job of the
+accepted rows on one machine's word and as many of the others (all, when fewer are eligible); 1
+checks every such row again. An accepted row whose export another row has as well is checked again
+at any rate. A replay's caps at 0 are computed from the export's size, per verification (section 7).
 The export form takes `stages: full` only; the compiled form any. No option chooses a kernel or a
 sandbox.
 
-## 4. The limits
+## 6. The limits
 
 | What | Limit |
 |---|---|
@@ -115,7 +209,7 @@ cost too much, the repeated-entry rule is left out and the export is still read
 `autoImplicit`, `relaxedAutoImplicit`, `maxHeartbeats`, `maxSynthPendingDepth`, `maxRecDepth` and
 `synthInstance.maxHeartbeats`.
 
-## 5. The caps of a replay
+## 7. The caps of a replay
 
 Each verification of a replay runs under a memory cap and a wall cap on its whole process tree.
 With the options at 0 the host computes them from the verified artifacts' sizes before it sends a
@@ -133,9 +227,10 @@ largest size taken: the shorter RH/GRH formalization, 5.17 GB and its challenge'
 at 13.54 GiB for `compare` and 11.90 GiB for `kernel`. Its `compare` needs a machine above 16 GB: the
 memory a 16 GB machine has available (13.5-13.6 GiB on the hosted build runners) is on the edge of
 that cap, so such a machine takes the package one day and refuses it the next. Its `kernel` runs on a
-16 GB machine.
+16 GB machine. The wall cap rests on the hosted runners' speed: a machine about 1.7 times slower ends
+an export of that size `timeout`.
 
-## 6. The words
+## 8. The words
 
 Every closed list of words the documents are written with is in the capabilities document's
 `words`, by these names, in the documents' order:
@@ -167,19 +262,22 @@ Every closed list of words the documents are written with is in the capabilities
 | `alarms` | what a person must look at |
 | `degree_reasons` | why a node runs as many Lean processes as it does |
 
-## 7. The capabilities document
+## 9. The capabilities document
 
-`proof-capabilities/1` ([`proof-capabilities.schema.json`](proof-capabilities.schema.json)) holds
-everything a form needs without a run: the sentence on trusted machines; the check profile (its id,
-Lean version, Mathlib commit, and its release asset's SHA-256 and size) and the least Lean a
-replay takes (4.35.0, its profile made on demand); the kernels with the verification each runs in
-and its threads; the defaults and the ceilings of both options as numbers; the limits of section
-4; the caps' figures; every list of section 6; per activity the least memory a node must report,
-and the priority the controller's processes run at (below normal); the unit of a node's benchmark;
-the platforms; and, when the server can say, the pool in totals (`pool`, null otherwise): the nodes that
-run Proof, which are those that can confirm; those that hold each profile, which are those that measured
-themselves on it; and those with each class of cap free, null when the server does not know how much of
-them is free. Never a node.
+`proof-capabilities/1` ([`proof-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-capabilities.schema.json))
+holds everything a form needs without a run: the sentence on trusted machines; the check profile
+(its id, Lean version, Mathlib commit, and its release asset's SHA-256 and size) and the least Lean
+a replay takes (4.35.0, its profile made on demand); the kernels with the verification each runs in
+and its threads; the defaults and the ceilings of both options as numbers; the limits of section 6;
+the caps' figures; every list of section 8; per activity the least memory a node must report, and
+the priority the controller's processes run at (below normal); the unit of a node's benchmark; the
+platforms; and, when the server can say, the pool in totals (`pool`, null otherwise): the nodes
+that can confirm; those that hold each profile, which are those that measured themselves on it;
+and those with each class of cap free, null when the server does not know how much of them is
+free. Never a node.
 
 `Proof.Capabilities` writes it on the host, for the script `ProofRuntimeDiagnostics`. In this version
-`kernels` names Lean's, in `compare` on one thread, and nanoda, in `kernel` on four; `with_cap_free` is null.
+`kernels` names Lean's, in `compare` on one thread, and nanoda, in `kernel` on four; `with_cap_free`
+is null. `pool.nodes` counts every machine of the pool with the memory a confirmation needs,
+whether it runs Proof or not (the diagnostics' script asks no machine for Proof); the runs' own
+planning counts only machines that run Proof.

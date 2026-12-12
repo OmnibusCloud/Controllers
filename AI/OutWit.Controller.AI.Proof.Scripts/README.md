@@ -7,7 +7,8 @@ the layout the runtime reads at start-up. The scripts run on the controller's ac
 this package references the controller's package `OutWit.Controller.AI.Proof` too: its targets stage the
 controller's module into `$(OutputPath)@Controllers/proof.module/`.
 
-**Status: 1.0.1, not published. The run of `check` and the scripts around it, and the run of `replay` with its preflight.** 1.0.1 is the first release, 1.0.0, with `ProofRun`'s eighth fan-out, the reviews, which needs the controller's 1.0.2.
+**Status: 1.0.1, not on nuget.org yet.** The six scripts of both modes: the run of `check` with the scripts around
+it, and the run of `replay` with its preflight.
 
 ## Contents
 
@@ -54,17 +55,20 @@ controller's module into `$(OutputPath)@Controllers/proof.module/`.
 - **ProofReplayPreflight** says what a submission and its options come to, within bounds, and asks no machine: what
   a run would refuse, the profile it needs and the caps its copies would run under.
 
-What the documents say and what a lab can rely on is in the controller's
-[`docs/capabilities.md`](../OutWit.Controller.AI.Proof/docs/capabilities.md).
+What an application sends, what each document says and what a lab can rely on is the controller's
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md);
+the limits and the words are its
+[`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md).
 
 ## Compatibility
 
-The scripts call the activities of the controller's 1.0.2: `ProofRun`'s reviews are a fan-out 1.0.2 and later
-take. The package will depend on the controller by a half-open range, as the repository's decision record on scripts
-and controller versions has it: from 1.0.2, the first version these scripts run on, up to the next major, exclusive. No version of the controller is
-published yet, and a reference to a package no feed has breaks every restore, so the reference stands in the project
-as a comment, and a test of the controller's tests holds it there with its range. At the first publication the model
-and the controller are published first, the reference is made a part of the project, and this package follows. The
-reference states which controllers the scripts work with; it does not stage the module, which comes from the
-controller's package a project references itself. The build server builds a project that references both packages and
-loads the module it gets.
+The scripts call activities that the controller takes from the version the project's reference names as its lower
+bound on: `ProofRun`'s eighth fan-out, the reviews, among them. The package will depend on the controller by a
+half-open range, as the repository's decision record on scripts and controller versions has it: from the first
+version these scripts run on up to the next major, exclusive. No version of the controller is published yet, and a
+reference to a package no feed has breaks every restore, so the reference stands in the project as a comment, and a
+test of the controller's tests holds it there with its range. At the first publication the model and the controller
+are published first, the reference is made a part of the project, and this package follows. The reference states
+which controllers the scripts work with; it does not stage the module, which comes from the controller's package a
+project references itself. The build server builds a project that references both packages and loads the module it
+gets.
