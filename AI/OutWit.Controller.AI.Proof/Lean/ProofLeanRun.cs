@@ -75,11 +75,21 @@ internal static class ProofLeanRun
             Arguments = arguments,
             Folder = item.Folder,
             Environment = ProofLeanEnvironment.For(setup, item.Folder, nonce),
-            WallCap = item.HardCap + ProofLeanItem.GRACE,
+            WallCap = WallCap(item),
             MemoryCap = item.MemoryCap
         }, output, token);
 
         return ProofCheckClassifier.Classify(item, process, output, nonce);
+    }
+
+    /// <summary>The wall-clock cap of an item's process, from its start.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The cap.</returns>
+    /// <exception cref="ArgumentNullException">The item is null.</exception>
+    public static TimeSpan WallCap(ProofLeanItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.HardCap + ProofLeanItem.GRACE;
     }
 
     /// <summary>

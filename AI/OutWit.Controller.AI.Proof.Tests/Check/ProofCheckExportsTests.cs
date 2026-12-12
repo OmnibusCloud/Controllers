@@ -1,5 +1,6 @@
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Lean;
+using OutWit.Controller.AI.Proof.Pool;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Check;
@@ -88,6 +89,21 @@ public sealed class ProofCheckExportsTests
         {
             Assert.That(export.Outcome, Is.EqualTo(ProofLeanExportOutcome.Exported), export.Reason);
             Assert.That(fake.Runs, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void TheRunAgainHasThePoolsImportCapBesideTheHardCapTest()
+    {
+        using var fake = new ProofExportFake();
+        var item = fake.Item("sum_true");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofLeanRun.WallCap(item), Is.EqualTo(item.HardCap + ProofLeanItem.GRACE), "the fresh path's hard cap holds the import");
+            Assert.That(ProofLeanRun.WallCap(ProofCheckExports.ModuleRun(item)), Is.EqualTo(item.HardCap + ProofPoolOptions.DEFAULT_IMPORT_CAP + ProofLeanItem.GRACE),
+                "the run that writes a pooled acceptance's module imports the profile under the pool's import cap, as the pooled process did");
+            Assert.That(ProofCheckExports.ModuleRun(item).HardCap, Is.EqualTo(item.HardCap), "and the item under its own hard cap");
         });
     }
 

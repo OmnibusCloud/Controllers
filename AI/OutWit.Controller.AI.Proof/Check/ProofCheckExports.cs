@@ -125,8 +125,9 @@ internal static class ProofCheckExports
         ArgumentNullException.ThrowIfNull(item);
 
         var gate = admission ?? ProofDegreeAdmission.Shared;
-        var run = ProofLeanRetry.Run(() => ProofLeanRun.Check(setup, item, token, module: true, gate), ProofLeanRetry.IsEndedByMachine, gate, token);
-        var export = Written(setup, item, run, gate, token);
+        var again = ModuleRun(item);
+        var run = ProofLeanRetry.Run(() => ProofLeanRun.Check(setup, again, token, module: true, gate), ProofLeanRetry.IsEndedByMachine, gate, token);
+        var export = Written(setup, again, run, gate, token);
         return new ProofLeanExportResult
         {
             Outcome = export.Outcome,
@@ -139,6 +140,16 @@ internal static class ProofCheckExports
             PeakMemory = export.PeakMemory,
             Check = run
         };
+    }
+
+    /// <summary>The item as the run again of a pooled acceptance, which writes its module, takes it.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The item for that run.</returns>
+    /// <exception cref="ArgumentNullException">The item is null.</exception>
+    public static ProofLeanItem ModuleRun(ProofLeanItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item;
     }
 
     #endregion
