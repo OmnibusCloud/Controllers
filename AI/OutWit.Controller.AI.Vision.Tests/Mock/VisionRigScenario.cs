@@ -103,6 +103,9 @@ internal sealed class VisionRigScenario
     /// <summary>The labels of a frame on a platform, when the scenario has its own; null for the rig's frames.</summary>
     public Func<int, int, int[]>? Labels { get; init; }
 
+    /// <summary>The template's inventory, as <c>Render.ValidateBlend</c> writes it, which the rig hands a run in (<c>VisionRunTestBase</c>).</summary>
+    public string Inventory { get; init; } = VisionRigFrames.Inventory();
+
     /// <summary>Every answer the nodes gave, in the order they gave them.</summary>
     public ConcurrentQueue<VisionRigAnswer> Answers { get; } = new();
 

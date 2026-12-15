@@ -155,7 +155,7 @@ public static class VisionDocuments
             ShardBytesMin = shardBytes.Count > 0 ? shardBytes[0] : null,
             ShardBytesMedian = shardBytes.Count > 0 ? NearestRank(shardBytes, 0.5) : null,
             ShardBytesMax = shardBytes.Count > 0 ? shardBytes[^1] : null,
-            Options = ledger.Options.Clone(),
+            Options = ResolvedOptions(ledger),
             SamplingRate = ledger.Options.SamplingRate,
             Sampling = ledger.Sampling,
             Alarms = [.. VisionRunWords.ALARMS.Where(alarms.Contains)]
@@ -163,7 +163,7 @@ public static class VisionDocuments
     }
 
     /// <summary>
-    /// The integrity document (<c>vision-integrity/1</c>).
+    /// The integrity document (<c>vision-integrity/2</c>).
     /// </summary>
     /// <param name="ledger">The ledger.</param>
     /// <returns>The document.</returns>
@@ -205,7 +205,7 @@ public static class VisionDocuments
     }
 
     /// <summary>
-    /// The provenance (<c>vision-provenance/1</c>).
+    /// The provenance (<c>vision-provenance/2</c>).
     /// </summary>
     /// <param name="ledger">The ledger.</param>
     /// <returns>The document.</returns>
@@ -220,10 +220,46 @@ public static class VisionDocuments
             ManifestSha256 = ledger.ManifestSha256,
             FirstFrame = ledger.Options.FirstFrame,
             LastFrame = ledger.Options.LastFrame,
-            Options = ledger.Options.Clone(),
-            RenderOptions = (RenderOptionsData)ledger.RenderOptions.Clone(),
+            Options = ResolvedOptions(ledger),
+            RenderOptions = ResolvedRenderOptions(ledger),
             Schemas = [.. VisionDocumentWords.SCHEMAS]
         };
+    }
+
+    /// <summary>
+    /// The options as the run used them, with what the options left to the scene (0) resolved: the resolution its
+    /// frames were rendered at, the frames' width and height as the settled rows have them (Blender's floor of the
+    /// scene's resolution times its percentage; a run that settled no row keeps 0); and the samples the template's
+    /// inventory says the scene sets (<see cref="VisionLedgerData.SceneSamples"/>; a run that did not read it keeps 0).
+    /// </summary>
+    /// <param name="ledger">The ledger.</param>
+    /// <returns>The options.</returns>
+    public static VisionOptionsData ResolvedOptions(VisionLedgerData ledger)
+    {
+        var options = ledger.Options.Clone();
+        if (ledger.Width > 0 && ledger.Height > 0 && (options.ResolutionX == 0 || options.ResolutionY == 0))
+            (options.ResolutionX, options.ResolutionY) = (ledger.Width, ledger.Height);
+        if (options.Samples == 0 && ledger.SceneSamples > 0)
+            options.Samples = ledger.SceneSamples;
+
+        return options;
+    }
+
+    /// <summary>
+    /// The Render options the run sent with every chunk, with the resolution and the samples they left to the scene
+    /// (0) resolved as <see cref="ResolvedOptions"/> resolves them.
+    /// </summary>
+    /// <param name="ledger">The ledger.</param>
+    /// <returns>The Render options.</returns>
+    public static RenderOptionsData ResolvedRenderOptions(VisionLedgerData ledger)
+    {
+        var options = (RenderOptionsData)ledger.RenderOptions.Clone();
+        if (ledger.Width > 0 && ledger.Height > 0 && (options.ResolutionX == 0 || options.ResolutionY == 0))
+            (options.ResolutionX, options.ResolutionY) = (ledger.Width, ledger.Height);
+        if (options.Samples == 0 && ledger.SceneSamples > 0)
+            options.Samples = ledger.SceneSamples;
+
+        return options;
     }
 
     /// <summary>
@@ -303,6 +339,7 @@ public static class VisionDocuments
             LastFrame = chunk.LastFrame,
             Cause = chunk.DisputeCause,
             FramesThatDiffer = [.. chunk.FramesThatDiffer],
+            FramesBeyondTolerance = [.. chunk.FramesBeyondTolerance ?? []],
             FirstCopies = firstCopies,
             Copies = round.Count,
             Agreeing = agreeing,

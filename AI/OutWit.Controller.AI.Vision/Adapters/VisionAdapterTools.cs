@@ -52,6 +52,37 @@ internal static class VisionAdapterTools
             throw new ArgumentException($"Expected {count} parameter(s), got {parameters.Length}.");
     }
 
+    /// <summary>Holds a call to one of two numbers of arguments: a script of an earlier Vision.Scripts, and the current one.</summary>
+    /// <param name="parameters">The call's arguments.</param>
+    /// <param name="earlier">How many an earlier script gives.</param>
+    /// <param name="count">How many the current script gives.</param>
+    /// <exception cref="ArgumentException">It has another number.</exception>
+    public static void Expect(IWitParameter[] parameters, int earlier, int count)
+    {
+        if (parameters.Length != earlier && parameters.Length != count)
+            throw new ArgumentException($"Expected {earlier} or {count} parameter(s), got {parameters.Length}.");
+    }
+
+    /// <summary>
+    /// Reads the recheck round of a call: the round as the settlement reads it, or, for a script without it
+    /// (Vision.Scripts 1.0.0), a round that sent nothing.
+    /// </summary>
+    /// <param name="plan">The run's chunks.</param>
+    /// <param name="pool">The job's variables.</param>
+    /// <param name="rechecks">The chunks it sent; null for a script without it.</param>
+    /// <param name="rechecked">What it returned; null for a script without it.</param>
+    /// <param name="context">The blobs and the blob ids seen so far.</param>
+    /// <param name="cancellation">Ends the reading.</param>
+    /// <returns>The round.</returns>
+    public static Task<VisionRound> RecheckAsync(VisionPlan plan, IWitVariablesCollection pool, IWitReference? rechecks, IWitReference? rechecked,
+        VisionIntakeContext context, CancellationToken cancellation)
+    {
+        if (rechecks == null || rechecked == null)
+            return Task.FromResult(new VisionRound { Name = VisionRunWords.RECHECK, CopiesAsked = VisionRulings.SAMPLE_COPIES, Issued = [] });
+
+        return VisionSettlement.ReadRecheckAsync(plan, Chunks(pool, rechecks, "Rechecks"), Answers(pool, rechecked, "Rechecked"), context, cancellation);
+    }
+
     /// <summary>An argument of a call, which must be a variable of the script.</summary>
     /// <param name="parameters">The call's arguments.</param>
     /// <param name="index">The argument's place.</param>

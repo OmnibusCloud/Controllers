@@ -7,7 +7,7 @@ using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Vision.Adapters;
 
-/// <summary>Adapter of <c>Vision.Provenance</c>: <c>provenance.json</c> (<c>vision-provenance/1</c>), written from the run's ledger by the model's writer.</summary>
+/// <summary>Adapter of <c>Vision.Provenance</c>: <c>provenance.json</c> (<c>vision-provenance/2</c>), written from the run's ledger by the model's writer.</summary>
 internal sealed class WitActivityAdapterVisionProvenance : WitActivityAdapterVisionDocument<WitActivityVisionProvenance>
 {
     #region Constructors

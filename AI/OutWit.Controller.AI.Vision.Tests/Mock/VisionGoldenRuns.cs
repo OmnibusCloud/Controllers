@@ -42,7 +42,7 @@ internal static class VisionGoldenRuns
     public const string BLENDER = "Blender 5.1.0";
 
     /// <summary>The controller's version the documents name.</summary>
-    public const string CONTROLLER_VERSION = "1.0.0";
+    public const string CONTROLLER_VERSION = "1.0.1";
 
     /// <summary>The job's completion date, from the server.</summary>
     public static readonly DateOnly COMPLETED = new(2026, 12, 11);
@@ -113,7 +113,7 @@ internal static class VisionGoldenRuns
             Settled(1, second, manifest, [Taken(VisionRunWords.MAIN, second, "a")], VisionRunWords.ONE_COPY, "")
         };
 
-        return Run(CLEAN, manifest, chunks, first, second, [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), Empty(VisionRunWords.DISPUTE, 3)],
+        return Run(CLEAN, manifest, chunks, first, second, [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), Empty(VisionRunWords.RECHECK, 2), Empty(VisionRunWords.DISPUTE, 3)],
             VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 3, unbound: 0);
     }
 
@@ -131,11 +131,19 @@ internal static class VisionGoldenRuns
         disputed.DisputeCause = VisionRunWords.DIGESTS_DIFFER;
         disputed.DisputeOutcome = VisionRunWords.RESOLVED;
         disputed.FramesThatDiffer = [.. VisionRowComparison.FramesThatDiffer(first, shifted)];
+        disputed.FramesBeyondTolerance = [.. VisionRowComparison.FramesBeyondTolerance(first, shifted)];
 
-        var chunks = new List<VisionLedgerChunkData> { disputed, Settled(1, second, manifest, [Taken(VisionRunWords.MAIN, second, "a")], VisionRunWords.ONE_COPY, "") };
+        // The lie sends the chunk that rests on one answer once more, to two machines, before the dispute round.
+        var rechecked = Settled(1, second, manifest,
+            [Taken(VisionRunWords.MAIN, second, "a"), Taken(VisionRunWords.RECHECK, second, "b"), Taken(VisionRunWords.RECHECK, second, "c")],
+            VisionRunWords.AGREED, VisionRowComparison.DIGEST);
+        var chunks = new List<VisionLedgerChunkData> { disputed, rechecked };
         return Run(DISPUTE_RESOLVED, manifest, chunks, first, second,
-            [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), FanOut(VisionRunWords.DISPUTE, 1, 3, 1, 1, 0)],
-            VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 6, unbound: 0);
+            [
+                FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), FanOut(VisionRunWords.RECHECK, 1, 2, 1, 1, 0, VisionRunWords.DIGESTS_DIFFER),
+                FanOut(VisionRunWords.DISPUTE, 1, 3, 1, 1, 0)
+            ],
+            VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 8, unbound: 0);
     }
 
     private static VisionGoldenRun DisputeNoMajority()
@@ -158,13 +166,21 @@ internal static class VisionGoldenRuns
             DisputeCause = VisionRunWords.DIGESTS_DIFFER,
             DisputeOutcome = VisionRunWords.NO_MAJORITY,
             FramesThatDiffer = [.. VisionRowComparison.FramesThatDiffer(first, shifted)],
+            FramesBeyondTolerance = [.. VisionRowComparison.FramesBeyondTolerance(first, shifted)],
             Frames = VisionLedgerFrames.Unsettled(Enumerable.Range(1, 32), VisionRunWords.DISPUTED)
         };
 
-        var chunks = new List<VisionLedgerChunkData> { disputed, Settled(1, second, manifest, [Taken(VisionRunWords.MAIN, second, "a")], VisionRunWords.ONE_COPY, "") };
+        // The disagreement sends the chunk that rests on one answer once more, to two machines, whatever the dispute comes to.
+        var rechecked = Settled(1, second, manifest,
+            [Taken(VisionRunWords.MAIN, second, "a"), Taken(VisionRunWords.RECHECK, second, "b"), Taken(VisionRunWords.RECHECK, second, "c")],
+            VisionRunWords.AGREED, VisionRowComparison.DIGEST);
+        var chunks = new List<VisionLedgerChunkData> { disputed, rechecked };
         return Run(DISPUTE_NO_MAJORITY, manifest, chunks, first, second,
-            [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), FanOut(VisionRunWords.DISPUTE, 1, 3, 1, 1, 0)],
-            VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 6, unbound: 0);
+            [
+                FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), FanOut(VisionRunWords.RECHECK, 1, 2, 1, 1, 0, VisionRunWords.DIGESTS_DIFFER),
+                FanOut(VisionRunWords.DISPUTE, 1, 3, 1, 1, 0)
+            ],
+            VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 8, unbound: 0);
     }
 
     private static VisionGoldenRun Refusals()
@@ -186,7 +202,7 @@ internal static class VisionGoldenRuns
         faulted.RepairReason = VisionRunWords.NODE_FAULT;
 
         var run = Run(REFUSALS, manifest, [short1, faulted], first, second,
-            [FanOut(VisionRunWords.MAIN, 2, 2, 1, 0, 1), FanOut(VisionRunWords.REPAIR, 2, 2, 2, 2, 0), Empty(VisionRunWords.DISPUTE, 3)],
+            [FanOut(VisionRunWords.MAIN, 2, 2, 1, 0, 1), FanOut(VisionRunWords.REPAIR, 2, 2, 2, 2, 0), Empty(VisionRunWords.RECHECK, 2), Empty(VisionRunWords.DISPUTE, 3)],
             VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 9, unbound: 0);
         run.Ledger.Rejected = VisionCountData.By(VisionRunWords.REJECTED, [VisionRunWords.UNKNOWN_TICKET, VisionRunWords.DUPLICATE, VisionRunWords.CONTENT]);
         run.Ledger.NodeFaults = VisionCountData.By(RenderAnnotatedFault.All, [RenderAnnotatedFault.BLENDER_FAILED]);
@@ -212,8 +228,16 @@ internal static class VisionGoldenRuns
             Settled(1, second, manifest, [Taken(VisionRunWords.MAIN, second, "a")], VisionRunWords.ONE_COPY, "")
         };
 
-        return Run(STRUCTURAL, manifest, chunks, first, second, [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), Empty(VisionRunWords.DISPUTE, 3)],
+        var run = Run(STRUCTURAL, manifest, chunks, first, second,
+            [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), Empty(VisionRunWords.RECHECK, 2), Empty(VisionRunWords.DISPUTE, 3)],
             VisionRunWords.AS_ASKED, VisionRunWords.BOUND, bound: 3, unbound: 0);
+
+        // Its options leave the resolution and the samples to the scene: the documents say the resolution the frames were
+        // rendered at, and the samples the template's inventory says the scene sets.
+        run.Ledger.Options.ResolutionX = run.Ledger.Options.ResolutionY = run.Ledger.Options.Samples = 0;
+        run.Ledger.RenderOptions.ResolutionX = run.Ledger.RenderOptions.ResolutionY = run.Ledger.RenderOptions.Samples = 0;
+        run.Ledger.SceneSamples = 32;
+        return run;
     }
 
     private static VisionGoldenRun Unbound()
@@ -228,7 +252,7 @@ internal static class VisionGoldenRuns
             Settled(1, second, manifest, [Taken(VisionRunWords.MAIN, second, "a", bound: false)], VisionRunWords.ONE_COPY, "")
         };
 
-        var run = Run(UNBOUND, manifest, chunks, first, second, [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), Empty(VisionRunWords.DISPUTE, 3)],
+        var run = Run(UNBOUND, manifest, chunks, first, second, [FanOut(VisionRunWords.MAIN, 2, 2, 1, 1, 0), Empty(VisionRunWords.REPAIR, 2), Empty(VisionRunWords.RECHECK, 2), Empty(VisionRunWords.DISPUTE, 3)],
             VisionRunWords.AS_ASKED, VisionRunWords.UNBOUND, bound: 0, unbound: 3);
         run.Ledger.Versions.Grid = "1.2.0";
         return run;
@@ -320,9 +344,12 @@ internal static class VisionGoldenRuns
         return new VisionLedgerAnswerData { Round = round, Bound = true, Refusal = reason };
     }
 
-    private static VisionLedgerFanOutData FanOut(string round, int chunks, int copies, int selected, int complete, int unanswered)
+    private static VisionLedgerFanOutData FanOut(string round, int chunks, int copies, int selected, int complete, int unanswered, string? reason = null)
     {
-        return new VisionLedgerFanOutData { Round = round, Chunks = chunks, Copies = copies, Selected = selected, Complete = complete, Unanswered = unanswered };
+        return new VisionLedgerFanOutData
+        {
+            Round = round, Chunks = chunks, Copies = copies, Selected = selected, Complete = complete, Unanswered = unanswered, Reason = reason
+        };
     }
 
     private static VisionLedgerFanOutData Empty(string round, int copies)

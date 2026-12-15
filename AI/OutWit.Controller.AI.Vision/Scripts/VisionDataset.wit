@@ -1,6 +1,8 @@
 Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
 {
     Blob:blend = Render.BuildBlendFromRefs(scene);
+    ~ The template's inventory, on one machine: the samples the scene sets, which the documents state where the options leave them to it. ~
+    String:inventory = Render.ValidateBlend(blend);
     RenderOptions:render = Vision.RenderOptions(manifest, opts);
     Int:first = Vision.FirstFrame(opts);
     Int:last = Vision.LastFrame(opts);
@@ -18,13 +20,18 @@ Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
     VisionAnswerCollection:repaired = Grid.ForEach(task in repairs, twice)
         => Render.FrameBatch.Annotated(task);
 
+    ~ When the answers so far send a chunk to a dispute (a lie the dispute round counts), every chunk that rests on one machine's answer goes out once more, to two machines: a caught liar leaves no unchecked chunk. Otherwise nothing goes out. ~
+    RenderTaskBatchCollection:rechecks = Vision.Rechecks(tasks, rendered, repairs, repaired);
+    VisionAnswerCollection:rechecked = Grid.ForEach(task in rechecks, twice)
+        => Render.FrameBatch.Annotated(task);
+
     ~ A chunk whose copies disagree (neither equal digests nor within the tolerance) goes to three more machines. ~
-    RenderTaskBatchCollection:disputes = Vision.Disputes(tasks, rendered, repairs, repaired);
+    RenderTaskBatchCollection:disputes = Vision.Disputes(tasks, rendered, repairs, repaired, rechecks, rechecked);
     ProcessingOptions:thrice = Grid.Replicas(3);
     VisionAnswerCollection:settled = Grid.ForEach(task in disputes, thrice)
         => Render.FrameBatch.Annotated(task);
 
-    Blob:ledger = Vision.Settle(blend, manifest, opts, tasks, rendered, repairs, repaired, disputes, settled, rate);
+    Blob:ledger = Vision.Settle(blend, manifest, opts, tasks, rendered, repairs, repaired, rechecks, rechecked, disputes, settled, rate, inventory);
 
     BlobCollection:dataset = Vision.Assemble(ledger);
     Blob:samples = Vision.Samples(ledger);
@@ -35,5 +42,6 @@ Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
     ~ The submitter of a finished job can read its variables, and the fan-outs hold their results there one machine's after another's: emptied once the documents are written. ~
     rendered = Vision.Forget(rendered);
     repaired = Vision.Forget(repaired);
+    rechecked = Vision.Forget(rechecked);
     settled = Vision.Forget(settled);
 }

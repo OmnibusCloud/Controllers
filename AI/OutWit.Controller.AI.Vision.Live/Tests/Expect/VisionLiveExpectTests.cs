@@ -112,17 +112,38 @@ public sealed class VisionLiveExpectTests
     }
 
     [Test]
-    public async Task FramesThatDifferOutsideTheShareAreADifferenceTest()
+    public async Task FramesBeyondTheToleranceOutsideTheShareAreADifferenceTest()
     {
         var folder = VisionLiveFixtures.Run("dispute-resolved");
-        VisionLiveFixtures.Change(folder, "integrity.json", integrity => integrity["disputes"]![0]!["frames_that_differ"]![1] = 6);
+        VisionLiveFixtures.Change(folder, "integrity.json", integrity =>
+        {
+            integrity["disputes"]![0]!["frames_that_differ"]![1] = 6;
+            integrity["disputes"]![0]!["frames_beyond_tolerance"]![1] = 6;
+        });
 
         var (code, output) = await VisionLiveConsole.RunAsync(["check", folder, "--expected", Expected(), "--run", "drill"]);
 
         Assert.Multiple(() =>
         {
             Assert.That(code, Is.EqualTo(4));
-            Assert.That(output, Does.Contain("the disputes list 1 frame(s) that differ and are not 1 modulo 4 (the first: 6)"));
+            Assert.That(output, Does.Contain("the disputes list 1 frame(s) beyond the tolerance that are not 1 modulo 4 (the first: 6)"));
+        });
+    }
+
+    [Test]
+    public async Task AnHonestFrameWithinTheToleranceIsNoDifferenceTest()
+    {
+        // The test fleet's shift drill: an honest macOS copy and an honest Windows copy of frame 499 differ by one boundary
+        // pixel, so the frame differs by digest and stays within the tolerance.
+        var folder = VisionLiveFixtures.Run("dispute-resolved");
+        VisionLiveFixtures.Change(folder, "integrity.json", integrity => integrity["disputes"]![0]!["frames_that_differ"]!.AsArray().Add(6));
+
+        var (code, output) = await VisionLiveConsole.RunAsync(["check", folder, "--expected", Expected(), "--run", "drill"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(code, Is.EqualTo(0), output);
+            Assert.That(output, Does.Not.Contain("modulo"));
         });
     }
 

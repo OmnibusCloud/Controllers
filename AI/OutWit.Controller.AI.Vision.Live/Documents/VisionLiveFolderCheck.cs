@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Vision.Live.Leaks;
+using OutWit.Controller.AI.Vision.Model;
 
 namespace OutWit.Controller.AI.Vision.Live.Documents;
 
@@ -54,7 +55,7 @@ internal sealed class VisionLiveFolderCheck
     {
         var verdict = new VisionLiveFolderVerdict();
         foreach (var document in VisionLiveDocuments.ALL)
-            Schema(folder, document.File, document.Schema, document.Lines, verdict);
+            Schema(folder, document, verdict);
 
         var run = VisionLiveRunFolder.Load(folder);
         var cocoSchema = VisionLiveDocuments.SchemaOf(VisionLiveDocuments.COCO_SCHEMA);
@@ -112,8 +113,9 @@ internal sealed class VisionLiveFolderCheck
 
     #region Tools
 
-    private void Schema(string folder, string file, string schemaFile, bool lines, VisionLiveFolderVerdict verdict)
+    private void Schema(string folder, VisionLiveDocument document, VisionLiveFolderVerdict verdict)
     {
+        var (file, lines) = (document.File, document.Lines);
         var path = Path.Combine(folder, file);
         if (!File.Exists(path))
         {
@@ -122,7 +124,18 @@ internal sealed class VisionLiveFolderCheck
             return;
         }
 
-        var schema = VisionLiveDocuments.SchemaOf(schemaFile);
+        // A document of an earlier version is said to be one: its schema is not the one beside the tool, and the faults
+        // that schema would find in it say nothing of the run.
+        if (!lines && VisionLiveJson.Read(path) is { } read && VisionDocumentWords.PREVIOUS_SCHEMAS.Contains(VisionLiveJson.Text(read, "schema")))
+        {
+            m_output.WriteLine($"{VisionLiveGuard.LOUD}{file,-18} IS {VisionLiveJson.Text(read, "schema")}, WHICH VISION 1.0.0 WROTE: "
+                               + $"this vision-live reads {document.Format} (Vision 1.0.1 and later); check the run with the vision-live of its version");
+            verdict.Invalid.Add(file);
+            verdict.Leaks.AddRange(m_leaks.FindInFile(path, lines));
+            return;
+        }
+
+        var schema = VisionLiveDocuments.SchemaOf(document.Schema);
         var held = VisionLiveDocumentCheck.CheckFile(path, schema, lines);
         var size = lines ? $"{held.Items} row(s), {held.Bytes} bytes" : $"{held.Bytes} bytes";
         m_output.WriteLine(held.IsValid
