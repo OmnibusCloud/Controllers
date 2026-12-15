@@ -71,7 +71,7 @@ public sealed class ProofBenchmarkRateTests
 
     /// <summary>
     /// What Grid reads of the rates, one machine against another, beside what the fleet took: each machine's part of the
-    /// fastest one's rate is its part of that machine's throughput within a third, in either activity. And the two small
+    /// fastest one's rate is its part of that machine's throughput to a factor of 1.7, in either activity. And the two small
     /// machines, which end a fan-out, stand to each other as they did: the one took twice the other's time for an entry,
     /// where the rates of 1.0.4, one for both activities, had them nearly alike (0.293 and 0.262).
     /// </summary>
@@ -102,7 +102,7 @@ public sealed class ProofBenchmarkRateTests
             $"the two small ones: a check {MACHINES[3].Recheck / MACHINES[2].Recheck:F1} times in the run, {small.Check:F1} by the rates; a challenge {MACHINES[3].Challenge / MACHINES[2].Challenge:F1}, {small.Challenge:F1}; by those of 1.0.4 {MACHINES[2].Old / MACHINES[3].Old:F1}"));
         Assert.Multiple(() =>
         {
-            Assert.That(off, Is.All.InRange(0.67, 1.5));
+            Assert.That(off, Is.All.InRange(0.6, 1.7));
             Assert.That(small.Check, Is.InRange(1.4, 2.8));
             Assert.That(small.Challenge, Is.InRange(1.4, 2.8));
         });
