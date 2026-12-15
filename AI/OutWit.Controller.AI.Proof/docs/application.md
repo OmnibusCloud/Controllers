@@ -114,19 +114,22 @@ or the controller's own tests showed it:
 | answers a `compare` or `kernel` copy against the honest copies | yes: a dispute of three, the lie counted in the integrity document and in the certificate's `execution_integrity.lies` |
 
 **Two machines that lie together are believed.** A run rests on this: no two machines given one
-package lie together. Two that were given one confirmation and both give the same false answer are
-believed, with no alarm. So are the two that were asked for one challenge's export, when both return
-the export of another statement: no third machine is asked, and nothing says that they lied. By
+package lie together. Two that were given one confirmation and both call it confirmed are believed,
+with no alarm. So are the two that were asked for one challenge's export, when both return the
+export of another statement: no third machine is asked, and nothing says that they lied. By
 itself that costs true proofs their verification, since honest machines then refuse those proofs'
 confirmations (`accepted_confirmation_refused`). With a lie about an item beside it, it verifies a
 false proof: one of the two accepts the item with a proof of another statement, both return that
 statement as the challenge's, and the row says `verified` unless a re-check takes the item.
 
-On a group with only two machines that can check, a lie can end `disputed`, never outvoted. Once the reviews settle an item,
-the documents keep no word of the confirmation that refused its export: the row says what the
-reviews settled, and the integrity document lists its dispute with the cause `precheck_differs`. A machine that lies can write
-its own name into the messages it returns: the messages' normalisation cuts paths, not names a
-machine chooses to write, and that reveals only the liar.
+On a group with only two machines that can check, a lie can end `disputed`, never outvoted.
+
+Once the reviews settle an item, the documents keep no word of the confirmation that refused its
+export: the row says what the reviews settled, and the integrity document lists its dispute with the
+cause `precheck_differs`.
+
+A machine that lies can write its own name into the messages it returns: the messages' normalisation
+cuts paths, not names a machine chooses to write, and that reveals only the liar.
 
 ### What is not claimed
 
@@ -941,9 +944,8 @@ once the confirmations are in, the reviews, and their answer settles the row as 
 a dispute: `settled_by: dispute`, the checker's acceptance among `lies` where they do not repeat it,
 and the row among the integrity document's `disputes`, with the cause `precheck_differs`; the
 confirmation's own words (the pre-check's code) are then in no document, the row's `confirmation`
-being that of the verdict the reviews settled. Three that
-do not agree leave it `disputed`, never accepted; too few answers leave it `disputed` where one
-contradicts the acceptance, and as its confirmation left it where none came. Where the three accept
+being that of the verdict the reviews settled. Three that do not agree leave it
+`disputed`, never accepted; too few answers leave it `disputed` where one contradicts the acceptance, and as its confirmation left it where none came. Where the three accept
 the item, with an export of theirs, that export is confirmed by no one: the confirmations were before
 them, and nothing is sent twice. The row is then accepted, `unverified`, with its confirmation
 `unavailable` and the alarm `machines_below_two`, and its dispute says why. Under `confirm: sample`
@@ -952,8 +954,9 @@ there are no reviews, and such a row stays accepted with its refused confirmatio
 **What `verified` says, and what it does not.** Two machines, at least one of them another than the
 one that checked the item, had Lean's kernel check the export that came back for the item against
 the export of its challenge: the challenge's statement is proved, on the permitted axioms, as surely
-as two machines say it. That the export was made from the item's own text is the word of the machine
-that checked it, but for the rows two more machines elaborated again and made the same export of:
+as two machines say it. That this export is the challenge's own is the word of the two machines that
+made it alike. That the item's export was made from its own text is the word of the machine that
+checked it, but for the rows two more machines elaborated again and made the same export of:
 those the sample of the accepted rows took, and every accepted row whose export another row has as
 well.
 
