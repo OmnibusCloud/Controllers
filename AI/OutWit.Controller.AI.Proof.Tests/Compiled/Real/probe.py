@@ -3,7 +3,7 @@
 packs a project; and two copies of it whose proofs Lean's kernel rejects. Linux only; meant for the
 build server. Run with python3 -I.
 
-    probe.py <dest>
+    probe.py <dest> [<project>]
 
 The project, Probe, has four modules:
 
@@ -19,6 +19,9 @@ honest one: rejected-root in the root module, rejected-leaf in the leaf. Each el
 exporter and the statement check take it (they run no kernel); only Lean's kernel, replaying the
 module, rejects it. Into <dest>/probe/ go honest/, rejected-root/, rejected-leaf/ (each with
 compiled.zip, manifest.json, what.txt), challenge.ndjson.zst and facts.json, as kits.py writes them.
+
+With the name of another project of pins.env (carleson), it is built on that project's revision instead,
+into <dest>/probe-<project>/: a small project whose replay needs that revision's replay profile.
 """
 
 import hashlib
@@ -60,13 +63,13 @@ run_meta addDecl (.thmDecl {{
 """
 
 
-def sources(variant):
-    """The files of the project, as the variant has them."""
+def sources(variant, revision="PFR"):
+    """The files of the project, as the variant has them, for the revision of a project of pins.env."""
     leaf = unchecked("Probe.leafFact", 4, 5) if variant == "rejected-leaf" else "theorem Probe.leafFact : (4 : Nat) = 4 := rfl\n"
     root = unchecked("Probe.rootFact", 2, 3) if variant == "rejected-root" else "theorem Probe.rootFact : (2 : Nat) = 2 := rfl\n"
     return {
         "lakefile.toml": LAKEFILE,
-        "lean-toolchain": f"leanprover/lean4:v{kits.pin('PFR_LEAN')}\n",
+        "lean-toolchain": f"leanprover/lean4:v{kits.pin(revision + '_LEAN')}\n",
         "Probe/Basic/Leaf.lean": "import Lean\n\n" + leaf,
         "Probe/Basic.lean": "import Probe.Basic.Leaf\n\ntheorem Probe.basicFact : (4 : Nat) = 4 := Probe.leafFact\n",
         "Probe.lean": "import Probe.Basic\n\n" + root,
@@ -81,30 +84,42 @@ VARIANTS = {
 }
 
 
-def fingerprint():
+def fingerprint(revision="PFR"):
     """What the project is made of: every variant's files, as one digest in the form of a commit."""
-    text = json.dumps({variant: sources(variant) for variant in ["honest", *VARIANTS]}, sort_keys=True)
+    text = json.dumps({variant: sources(variant, revision) for variant in ["honest", *VARIANTS]}, sort_keys=True)
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
-kits.P.update({
-    "PROBE_REPO": "https://github.com/OmnibusCloud/Controllers",
-    "PROBE_COMMIT": fingerprint(),
-    "PROBE_FOLDER": ".",
-    "PROBE_LEAN": kits.pin("PFR_LEAN"),
-    "PROBE_LEAN_GITHASH": kits.pin("PFR_LEAN_GITHASH"),
-    "PROBE_MATHLIB": kits.pin("PFR_MATHLIB"),
-    "PROBE_BUILD": "Probe Challenge",
-    "PROBE_SOLUTION": "Probe.Main",
-    "PROBE_CHALLENGE": "Challenge",
-    "PROBE_THEOREMS": "Probe.main",
-    "PROBE_VARIANTS": ",".join(VARIANTS),
-})
+def pins(revision):
+    """The project's pins, as pins.env gives those of another: its revision is that of the project named."""
+    return {
+        "PROBE_REPO": "https://github.com/OmnibusCloud/Controllers",
+        "PROBE_COMMIT": fingerprint(revision),
+        "PROBE_FOLDER": ".",
+        "PROBE_LEAN": kits.pin(revision + "_LEAN"),
+        "PROBE_LEAN_GITHASH": kits.pin(revision + "_LEAN_GITHASH"),
+        "PROBE_MATHLIB": kits.pin(revision + "_MATHLIB"),
+        "PROBE_BUILD": "Probe Challenge",
+        "PROBE_SOLUTION": "Probe.Main",
+        "PROBE_CHALLENGE": "Challenge",
+        "PROBE_THEOREMS": "Probe.main",
+        "PROBE_VARIANTS": ",".join(VARIANTS),
+    }
+
+
+kits.P.update(pins("PFR"))
 
 
 class Probe(kits.Kit):
+    def __init__(self, dest, project=""):
+        self.revision = project.upper() or "PFR"
+        kits.P.update(pins(self.revision))
+        super().__init__("probe", dest)
+        if project:
+            self.dest = os.path.join(dest, "probe-" + project)
+
     def write(self, variant):
-        for name, text in sources(variant).items():
+        for name, text in sources(variant, self.revision).items():
             path = os.path.join(self.project, name)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8", newline="\n") as handle:
@@ -141,13 +156,13 @@ class Probe(kits.Kit):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__, file=sys.stderr)
         return 64
 
-    kit = Probe("probe", os.path.abspath(sys.argv[1]))
+    kit = Probe(os.path.abspath(sys.argv[1]), *sys.argv[2:])
     if kit.kept():
-        print("probe: there whole for its pins", flush=True)
+        print(f"{os.path.basename(kit.dest)}: there whole for its pins", flush=True)
         return 0
 
     shutil.rmtree(kit.dest, ignore_errors=True)

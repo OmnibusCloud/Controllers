@@ -25,6 +25,9 @@ internal static class ProofProfileReal
     /// <summary>What Lean's programs do with long paths: on Windows.</summary>
     public const string PATHS = "LeanProfilePaths";
 
+    /// <summary>A replay profile made, taken and used as deep as a client keeps it: on Windows.</summary>
+    public const string DEEP = "LeanProfileDeep";
+
     /// <summary>The variable that names the store the workflow prepared the profile in.</summary>
     public const string ROOT_VARIABLE = "PROOF_PROFILE_ROOT";
 
