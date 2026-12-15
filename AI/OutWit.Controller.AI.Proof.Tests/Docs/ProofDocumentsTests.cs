@@ -315,7 +315,7 @@ public sealed class ProofDocumentsTests
             Assert.That(application, Does.Contain($"(\"{ProofRunProgress.Sent(ProofFanOut.RECHECKS, 126, ProofPlanPackages.Of(126, ProofFanOut.RECHECKS.Copies).Count)}\")"), "the progress the page quotes");
             Assert.That((ProofFanOut.CHALLENGES.Copies, ProofFanOut.RECHALLENGES.Copies), Is.EqualTo((2, 3)), "a challenge's export is asked of two machines, then of three");
             Assert.That(application, Does.Contain($"the profile's import has {ProofPoolOptions.DEFAULT_IMPORT_CAP.TotalMinutes} minutes"));
-            Assert.That(ProofMarkdown.Flat(ProofMarkdown.Read(CAPABILITIES)), Does.Contain($"none of the three measurements takes more than {ProofBenchmarkShare.BUDGET.TotalMinutes} minutes"));
+            Assert.That(ProofMarkdown.Flat(ProofMarkdown.Read(CAPABILITIES)), Does.Contain($"none of the three measurements takes more than {ProofBenchmarkCheck.BUDGET.TotalMinutes} minutes"));
         });
     }
 
