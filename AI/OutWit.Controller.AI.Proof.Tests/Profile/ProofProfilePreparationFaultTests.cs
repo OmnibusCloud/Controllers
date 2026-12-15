@@ -253,7 +253,7 @@ public sealed class ProofProfilePreparationFaultTests : ProofProfilePreparationT
             Assert.That(answer.Fault, Is.EqualTo(OperatingSystem.IsWindows() ? ProofProfileFault.PathTooLong : ProofProfileFault.None));
             if (OperatingSystem.IsWindows())
             {
-                Assert.That(answer.Reason, Does.Contain($"its own path has {deep.Length} characters").And.Contain($"none past {ProofProfilePreparation.WINDOWS_LONGEST}").And.Not.Contain("ddd"));
+                Assert.That(answer.Reason, Does.Contain($"its own path has {deep.Length} characters").And.Contain($"none past {ProofProfileDepth.LONGEST}").And.Not.Contain("ddd"));
                 Assert.That(m_server.Requests, Is.Empty);
             }
         });

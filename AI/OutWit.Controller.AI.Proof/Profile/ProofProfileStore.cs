@@ -31,6 +31,7 @@ internal sealed class ProofProfileStore
     private const string FETCH = "fetch";
     private const string STAGING = "staging";
     private const int KEY_SHOWN = 8;
+    private const int STAGED = 8;
     private const int MOVES = 60;
 
     private static readonly TimeSpan MOVE_AGAIN = TimeSpan.FromMilliseconds(500);
@@ -133,7 +134,7 @@ internal sealed class ProofProfileStore
     /// <exception cref="IOException">The folder could not be made.</exception>
     public string Stage()
     {
-        var folder = Path.Combine(Folder, STAGING, RandomNumberGenerator.GetHexString(8, lowercase: true));
+        var folder = Path.Combine(Folder, STAGING, RandomNumberGenerator.GetHexString(STAGED, lowercase: true));
         Directory.CreateDirectory(Path.Combine(folder, ProofProfileHeld.FILES));
         return folder;
     }
@@ -147,6 +148,7 @@ internal sealed class ProofProfileStore
     /// <param name="list">The list of its files, as they were read from the disk.</param>
     /// <param name="token">Cancels the move before it is done.</param>
     /// <returns>The part as it is held.</returns>
+    /// <exception cref="ProofProfileException">A file of the part has too long a path in its place for the toolchain's programs.</exception>
     /// <exception cref="IOException">The part could not be put into its place.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder may not be moved.</exception>
     /// <exception cref="OperationCanceledException">The move was cancelled.</exception>
@@ -160,6 +162,8 @@ internal sealed class ProofProfileStore
         var place = Path.Combine(Folder, PARTS, NameOf(part));
         for (var count = 2; Path.Exists(place); count++)
             place = Path.Combine(Folder, PARTS, string.Create(CultureInfo.InvariantCulture, $"{NameOf(part)}-{count}"));
+
+        EnsureDepth(Path.Combine(place, ProofProfileHeld.FILES).Length + 1 + list.Longest);
 
         // Right after many files were written a scanner of the machine may hold one of them open, and
         // Windows then refuses to move their folder: it is asked again for a while.
@@ -263,12 +267,36 @@ internal sealed class ProofProfileStore
         return Path.Combine(Folder, FETCH, archive.Sha256[..(3 * KEY_SHOWN)]);
     }
 
-    /// <summary>How long the longest path of a part is in this store.</summary>
+    /// <summary>How long the longest path of a part is in this store, where it is made or where it is held.</summary>
     /// <param name="part">The part.</param>
     /// <returns>The length, in characters.</returns>
     public int LongestPath(ProofProfilePart part)
     {
-        return Path.Combine(Folder, PARTS, NameOf(part) + "-2", ProofProfileHeld.FILES).Length + 1 + part.Longest;
+        ArgumentNullException.ThrowIfNull(part);
+
+        return LongestPath(part.Kind, part.Longest, part.LongestMade);
+    }
+
+    /// <summary>The same of a part whose longest names are given.</summary>
+    /// <param name="kind">The part's kind.</param>
+    /// <param name="held">The length of the longest path below its files as it is held.</param>
+    /// <param name="made">The length of the longest one the toolchain's programs write there while it is made.</param>
+    /// <returns>The length, in characters.</returns>
+    public int LongestPath(ProofProfilePartKind kind, int held, int made)
+    {
+        // The folders' names by their lengths: a part made again stands beside a broken one with a number after its name.
+        var place = Path.Combine(Folder, PARTS, WordOf(kind) + "-" + new string('0', KEY_SHOWN) + "-2", ProofProfileHeld.FILES);
+        var staged = Path.Combine(Folder, STAGING, new string('0', STAGED), ProofProfileHeld.FILES);
+        return Math.Max(place.Length + 1 + held, staged.Length + 1 + made);
+    }
+
+    /// <summary>Holds the store's folder to what the toolchain's programs open.</summary>
+    /// <param name="longest">The length of the longest path in the store, its own folder's included.</param>
+    /// <exception cref="ProofProfileException">The folder is too deep.</exception>
+    public void EnsureDepth(int longest)
+    {
+        if (!ProofProfileDepth.Fits(longest))
+            throw new ProofProfileException(ProofProfileFault.PathTooLong, ProofProfileDepth.TooDeep("the store's folder", Folder, longest));
     }
 
     #endregion
@@ -372,7 +400,12 @@ internal sealed class ProofProfileStore
 
     private static string NameOf(ProofProfilePart part)
     {
-        var kind = part.Kind switch
+        return WordOf(part.Kind) + "-" + part.Key[..KEY_SHOWN];
+    }
+
+    private static string WordOf(ProofProfilePartKind kind)
+    {
+        return kind switch
         {
             ProofProfilePartKind.Toolchain => "lean",
             ProofProfilePartKind.Library => "mathlib",
@@ -384,7 +417,6 @@ internal sealed class ProofProfileStore
             ProofProfilePartKind.Loop => "repl",
             _ => "part"
         };
-        return kind + "-" + part.Key[..KEY_SHOWN];
     }
 
     #endregion

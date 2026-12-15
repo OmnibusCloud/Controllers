@@ -11,7 +11,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 /// (<see cref="ProofCompiledRig.TEMP_VARIABLE"/>): Carleson's revision's profile made with Mathlib's own tool, in a scope
 /// of the temp storage as the activity takes one; the revision's parts then taken away, and the profile taken by key as a
 /// machine takes it that did not make it; and a small project of that revision exported, checked and replayed on it, and
-/// one of the <c>check</c> profile's revision beside it. The record states the longest path of the store as it was.
+/// one of the <c>check</c> profile's revision beside it. The record states the longest path of every part the store held.
 /// </summary>
 [TestFixture]
 [Category(ProofProfileReal.LEAN)]
@@ -42,6 +42,7 @@ public sealed class ProofProfileDeepRealTests
         TestContext.Out.WriteLine($"the store's folder has {store.Folder.Length} characters: {store.Folder}");
 
         var made = await rig.MakeAsync(REVISION);
+        var said = rig.Log.Lines.Count;
         Assert.That((made.FaultCode, made.FaultMessage), Is.EqualTo(("", "")), "the profile is made here");
 
         // What a machine has that did not make the profile: nothing of its revision.
@@ -49,16 +50,15 @@ public sealed class ProofProfileDeepRealTests
         Assert.That(removed, Has.Count.EqualTo(2), "the revision's release and its compiled files");
 
         var taken = await rig.PrepareAsync(made.Profile);
-        var longest = Longest(store.Folder);
         var replayed = await ReplayAsync(rig, SMALL, made.Profile);
         var pinned = await rig.PrepareAsync(null);
         var replayedPinned = await ReplayAsync(rig, SMALL_PINNED, null);
-        foreach (var line in rig.Log.Lines)
+        foreach (var line in rig.Log.Lines.Skip(said))
             TestContext.Out.WriteLine(line.Text);
 
         rig.Record("deep", new
         {
-            store = store.Folder.Length, longest = longest.Length, longest_of = longest[(store.Folder.Length + 1)..],
+            store = store.Folder.Length, longest = store.Held().ToDictionary(part => Path.GetFileName(part.Folder), part => part.Files.Length + 1 + part.List.Longest),
             taken = new { taken.Prepared, taken.FaultCode, taken.FaultMessage, taken.Seconds, taken.FetchedBytes },
             replayed = replayed.ToString(), pinned = new { pinned.Prepared, pinned.FaultMessage, pinned.Seconds }, replayed_pinned = replayedPinned.ToString()
         });
@@ -84,12 +84,6 @@ public sealed class ProofProfileDeepRealTests
         var export = await rig.ExportAsync(await kit.PackageAsync(rig.Blobs, ProofResultWords.EXPORT_COMPILED, profile));
         var replay = await rig.ReplayAsync(await kit.PackageAsync(rig.Blobs, ProofResultWords.FAST, profile));
         return new Replayed(export.FaultMessage, export.Execution, export.Refusal, export.CheckOutcome, replay.FaultMessage, replay.Execution, replay.Outcome, replay.Accepted);
-    }
-
-    /// <summary>The longest path of a file the store holds.</summary>
-    private static string Longest(string folder)
-    {
-        return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).MaxBy(path => path.Length)!;
     }
 
     private sealed record Replayed(string ExportFault, string Export, string Refusal, string? Check, string ReplayFault, string Replay, string Outcome, int Accepted);

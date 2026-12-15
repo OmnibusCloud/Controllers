@@ -94,12 +94,13 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
     /// <param name="names">The packed files' names in that folder.</param>
     /// <param name="bytes">Their bytes, for the progress.</param>
     /// <param name="token">Cancels the unpacking.</param>
-    /// <exception cref="ProofProfileException">The toolchain's program failed.</exception>
+    /// <exception cref="ProofProfileException">The toolchain's program failed, or would: a path it would write is too long for it.</exception>
     /// <exception cref="OperationCanceledException">The unpacking was cancelled.</exception>
     public static void Unpack(ProofProfilePart part, ProofProfileMaking making, string packed, IReadOnlyList<string> names, long bytes, CancellationToken token)
     {
         var toolchain = making.Toolchain ?? throw new InvalidOperationException("The files are unpacked with a toolchain.");
         var clock = making.Begin(part, ProofProfileStage.Unpack);
+        EnsureDepth(part, making, packed, names);
         var relative = Path.GetRelativePath(making.Files, packed).Replace('\\', '/');
         var peak = 0L;
         var done = 0L;
@@ -129,6 +130,19 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// Holds the store to the revision's own names, which the packed files give as soon as they are here, before any is
+    /// unpacked: the figure the store was held to before the fetch is the longest of the revisions measured.
+    /// </summary>
+    private static void EnsureDepth(ProofProfilePart part, ProofProfileMaking making, string packed, IReadOnlyList<string> names)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var longest = names.Max(name => ProofProfilePacked.Longest(Path.Combine(packed, name)));
+        making.Store.EnsureDepth(making.Store.LongestPath(part.Kind, longest, longest + ProofProfilePacked.HASH.Length));
+    }
 
     /// <summary>Fetches every packed file into the folder, several at a time, each held to its pins by the fetcher.</summary>
     private async Task FetchAsync(ProofProfileMaking making, string packed, CancellationToken token)
@@ -169,6 +183,9 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
 
     /// <inheritdoc />
     public override int Longest => ProofProfileReplay.LONGEST;
+
+    /// <inheritdoc />
+    public override int LongestMade => Longest + ProofProfilePacked.HASH.Length;
 
     /// <inheritdoc />
     public override ProofProfilePartKind MadeWith { get; }

@@ -11,8 +11,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Profile;
 /// <summary>
 /// What Lean's own programs do with paths as long as Windows takes by default (259 characters for a
 /// file, 247 for a folder) and longer: <c>lean</c> imports a compiled module, and <c>leantar</c> unpacks
-/// a packed file. The preparation refuses a store whose longest path would pass
-/// <see cref="ProofProfilePreparation.WINDOWS_LONGEST"/>; this holds that figure to what the programs do.
+/// a packed file as the controller has it do, into its current folder. The preparation refuses a store whose
+/// longest path would pass <see cref="ProofProfileDepth.LONGEST"/>; this holds that figure to what the programs do.
 /// The workflow runs it with the system's setting for long paths on and off.
 /// </summary>
 [TestFixture]
@@ -24,7 +24,7 @@ public sealed class ProofProfilePathsRealTests
 {
     #region Constants
 
-    private static readonly int[] LENGTHS = [200, 240, ProofProfilePreparation.WINDOWS_LONGEST, 248, 252, 256, 258, 259, 260, 300, 400];
+    private static readonly int[] LENGTHS = [200, 240, 247, 252, ProofProfileDepth.LONGEST, 256, 257, 258, 259, 260, 300, 400];
 
     #endregion
 
@@ -77,12 +77,14 @@ public sealed class ProofProfilePathsRealTests
     public void LeantarUnpacksUpToTheLimitTest()
     {
         Setting();
-        var packed = Packed(out var name);
+        var packed = Packed(out var name, out var names);
+        Assert.That(ProofProfilePacked.Longest(packed), Is.EqualTo(names.Where(one => ProofProfileEnvironment.KindOf(one) != null).Max(one => one.Length)), "the longest name Lean reads, from the packed file's head");
+        Assert.That(name, Has.Length.EqualTo(ProofProfilePacked.Longest(packed) + ProofProfilePacked.HASH.Length), "the longest name the unpacker writes: that file's hash");
         var done = new List<int>();
         foreach (var length in LENGTHS)
         {
             var folder = Deep(length, name);
-            var (code, said) = Run("leantar", ["-x", "-C", folder, packed], new ProofLeanSetup { Root = m_answer.Setup!.Root }, "");
+            var (code, said) = Run("leantar", ["-x", packed], new ProofLeanSetup { Root = m_answer.Setup!.Root }, "", folder);
             var there = File.Exists(Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar)));
             TestContext.Out.WriteLine($"leantar, its longest file at {length} characters: exit {code}, {(there ? "unpacked" : "not there")}; {said}");
             if (code == 0 && there)
@@ -104,7 +106,7 @@ public sealed class ProofProfilePathsRealTests
 
     private static void Enough(List<int> done)
     {
-        Assert.That(LENGTHS.Where(length => length <= ProofProfilePreparation.WINDOWS_LONGEST), Is.SubsetOf(done), "every length the preparation allows");
+        Assert.That(LENGTHS.Where(length => length <= ProofProfileDepth.LONGEST), Is.SubsetOf(done), "every length the preparation allows");
     }
 
     /// <summary>A folder in which a file of this name has a path of this length.</summary>
@@ -122,7 +124,7 @@ public sealed class ProofProfilePathsRealTests
         return folder;
     }
 
-    private (int? Code, string Said) Run(string program, IReadOnlyList<string> arguments, ProofLeanSetup setup, string text)
+    private (int? Code, string Said) Run(string program, IReadOnlyList<string> arguments, ProofLeanSetup setup, string text, string? current = null)
     {
         var folder = Path.Combine(m_work, "run");
         Directory.CreateDirectory(folder);
@@ -130,14 +132,14 @@ public sealed class ProofProfilePathsRealTests
         var lines = new ProofLeanPreludeLines();
         var process = ProofProcessRunner.Run(new ProofProcessRequest
         {
-            Program = Path.Combine(setup.Bin, program + ".exe"), Arguments = arguments, Folder = folder, Environment = ProofLeanEnvironment.For(setup, folder, ""), WallCap = TimeSpan.FromMinutes(2)
+            Program = Path.Combine(setup.Bin, program + ".exe"), Arguments = arguments, Folder = current ?? folder, Environment = ProofLeanEnvironment.For(setup, folder, ""), WallCap = TimeSpan.FromMinutes(2)
         }, lines);
         var said = (lines.Text + process.ErrorTail).Trim().ReplaceLineEndings(" ");
         return (process.ExitCode, said.Length > 300 ? said[..300] : said);
     }
 
-    /// <summary>The first packed file of the library's archive, and the longest name it unpacks to.</summary>
-    private string Packed(out string name)
+    /// <summary>The first packed file of the library's archive, the longest name it unpacks to, and all of them.</summary>
+    private string Packed(out string name, out IReadOnlyList<string> names)
     {
         var file = Path.Combine(m_work, "one.ltar");
         using (var archive = new TarReader(File.OpenRead(Environment.GetEnvironmentVariable(ProofProfileReal.LIBRARY_VARIABLE)!)))
@@ -155,7 +157,8 @@ public sealed class ProofProfilePathsRealTests
         var folder = Path.Combine(m_work, "one");
         var (code, said) = Run("leantar", ["-x", "-C", Directory.CreateDirectory(folder).FullName, file], new ProofLeanSetup { Root = m_answer.Setup!.Root }, "");
         Assert.That(code, Is.Zero, said);
-        name = ProofProfileWalk.Files(folder).Select(one => one.Path).OrderByDescending(path => path.Length).ThenBy(path => path, StringComparer.Ordinal).First();
+        names = [.. ProofProfileWalk.Files(folder).Select(one => one.Path).OrderByDescending(path => path.Length).ThenBy(path => path, StringComparer.Ordinal)];
+        name = names[0];
         return file;
     }
 

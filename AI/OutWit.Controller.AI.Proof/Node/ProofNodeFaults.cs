@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
@@ -26,6 +27,12 @@ internal static class ProofNodeFaults
     /// <summary>The sentence of a profile that could not be had.</summary>
     public const string PROFILE = "this machine could not get the pinned profile ready";
 
+    /// <summary>The sentence of a machine whose store is too deep for the toolchain's programs (Windows).</summary>
+    public const string DEEP = "the store's folder is too deep on this machine: Lean's programs on Windows do not open the longest path in it";
+
+    /// <summary>The sentence of a machine whose folder for a job is too deep for the programs that work in it (Windows).</summary>
+    public const string DEEP_JOB = "the job's folder is too deep on this machine: Lean's programs on Windows do not open the longest path in it";
+
     /// <summary>The sentence of a toolchain whose program did not start for any entry.</summary>
     public const string TOOLCHAIN_NOT_STARTED = "this machine holds the pinned Lean toolchain and could not start it";
 
@@ -47,9 +54,29 @@ internal static class ProofNodeFaults
         if (answer.Fault == ProofProfileFault.Disk)
             return Disk();
 
+        var deep = answer.Fault == ProofProfileFault.PathTooLong;
         return answer.Fault == ProofProfileFault.Platform || answer.Report.At == ProofProfilePartKind.Toolchain || use == ProofProfileUse.Confirm
-            ? new ProofPackageException(ProofResultWords.TOOLCHAIN_UNAVAILABLE, TOOLCHAIN)
-            : new ProofPackageException(ProofResultWords.PROFILE_UNAVAILABLE, PROFILE);
+            ? new ProofPackageException(ProofResultWords.TOOLCHAIN_UNAVAILABLE, deep ? DEEP : TOOLCHAIN)
+            : new ProofPackageException(ProofResultWords.PROFILE_UNAVAILABLE, deep ? DEEP : PROFILE);
+    }
+
+    /// <summary>
+    /// Holds a job's folder to what the programs that work in it open on Windows. A path too long for them is this
+    /// machine's, and says nothing of what the package asks.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="below">The length of the longest path below it.</param>
+    /// <param name="code">The fault's code.</param>
+    /// <param name="logger">The node's log, which is told the figures.</param>
+    /// <exception cref="ProofPackageException">The folder is too deep.</exception>
+    public static void EnsureDepth(string folder, int below, string code, ILogger logger)
+    {
+        var longest = folder.Length + 1 + below;
+        if (ProofProfileDepth.Fits(longest))
+            return;
+
+        logger.LogWarning("Proof: {Reason}", ProofProfileDepth.TooDeep("the job's folder", folder, longest));
+        throw new ProofPackageException(code, DEEP_JOB);
     }
 
     /// <summary>A machine that cannot hold what a package needs.</summary>

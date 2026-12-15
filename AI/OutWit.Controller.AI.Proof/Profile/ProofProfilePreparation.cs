@@ -16,18 +16,6 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// </summary>
 internal sealed class ProofProfilePreparation
 {
-    #region Constants
-
-    /// <summary>
-    /// The longest path, in characters, a store may have on Windows. The programs of a Lean toolchain do
-    /// not take the system's long paths, whatever its setting: <c>lean</c> opens no file past 259
-    /// characters, and <c>leantar</c>, which writes the library's files and their folders, stops short of
-    /// that. 247 is the longest folder Windows makes without long paths, and what both take.
-    /// </summary>
-    public const int WINDOWS_LONGEST = 247;
-
-    #endregion
-
     #region Fields
 
     private readonly ProofProfileSet? m_set;
@@ -104,8 +92,11 @@ internal sealed class ProofProfilePreparation
         if (m_set == null)
             throw new ProofProfileException(ProofProfileFault.Platform, $"no Lean toolchain is pinned for {ProofProfilePlatforms.Current}");
 
+        // A store too deep for the toolchain's programs is refused before anything is fetched.
         var parts = m_set.Parts(use);
-        Depth(parts);
+        foreach (var part in parts.Concat(m_set.Made(use)))
+            m_store.EnsureDepth(m_store.LongestPath(part));
+
         using var entered = await m_store.EnterAsync(() => progress?.Step(ProofProfilePartKind.Toolchain, ProofProfileStage.Wait), token).ConfigureAwait(false);
         progress?.Step(ProofProfilePartKind.Toolchain, ProofProfileStage.Look);
         var held = new Dictionary<ProofProfilePartKind, ProofProfileHeld>();
@@ -172,20 +163,6 @@ internal sealed class ProofProfilePreparation
             // The archive stays for the next preparation; what was made of it does not.
             ProofProfileRemoval.Remove(m_store.Folder, staged);
             throw;
-        }
-    }
-
-    /// <summary>On Windows, the programs of the toolchain open no path past a length: a store too deep is refused before anything is fetched.</summary>
-    private void Depth(IReadOnlyList<ProofProfilePart> parts)
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        var longest = parts.Max(m_store.LongestPath);
-        if (longest > WINDOWS_LONGEST)
-        {
-            throw new ProofProfileException(ProofProfileFault.PathTooLong,
-                $"the store's folder is too deep: its own path has {m_store.Folder.Length} characters, the longest path in it would have {longest}, and Lean's programs take none past {WINDOWS_LONGEST} on Windows");
         }
     }
 

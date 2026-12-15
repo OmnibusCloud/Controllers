@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Degree;
+using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Interfaces;
@@ -26,6 +27,9 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
 
     /// <summary>The wall-clock cap of a copy when its package names none.</summary>
     public static readonly TimeSpan DEFAULT_WALL_CAP = TimeSpan.FromHours(4);
+
+    /// <summary>The folder of the project's unpacked files, in the package's.</summary>
+    private const string FILES = "files";
 
     /// <summary>How many times the archive's size a package's folder needs free: the archive, its files, the export and its packed form.</summary>
     private const int DISK_RATIO = 4;
@@ -73,6 +77,8 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
             ProofCompiledRules.Ensure(package, Verification);
             EnsureMachine();
             var inputs = await ProofCompiledInputs.FetchAsync(package, Blobs, Logger, Node.Retries, token).ConfigureAwait(false);
+            // Were files of too long a path unpacked, Lean would not find their modules: a refusal of the project, load_error.
+            ProofNodeFaults.EnsureDepth(Path.Combine(folder, FILES), inputs.Files.Paths.Max(path => path.Length), ProofResultWords.PACKAGE_UNREADABLE, Logger);
             await FetchAsync(package, folder, token).ConfigureAwait(false);
             using (await Node.TurnAsync(token).ConfigureAwait(false))
             {
@@ -91,7 +97,7 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
                     Inputs = inputs,
                     Revision = profile.Setup!,
                     Checker = profile.Checker!,
-                    Files = Path.Combine(folder, "files"),
+                    Files = Path.Combine(folder, FILES),
                     Folder = folder,
                     MemoryCap = package.Caps?.MemoryBytes ?? 0,
                     WallCap = package.Caps is { WallSeconds: > 0 } caps ? TimeSpan.FromSeconds(caps.WallSeconds) : DEFAULT_WALL_CAP,

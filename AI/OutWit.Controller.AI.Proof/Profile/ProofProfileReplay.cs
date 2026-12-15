@@ -28,8 +28,12 @@ internal sealed partial class ProofProfileReplay
     /// <summary>The container of Mathlib's cache its own builds write: of its master, its staging and its release tags.</summary>
     public const string CONTAINER = "mathlib4-master";
 
-    /// <summary>The longest path below an environment's folder that a node makes room for: Mathlib's is 125 to 130.</summary>
-    public const int LONGEST = 160;
+    /// <summary>
+    /// The longest path below an environment's folder: 125 in Mathlib's revisions for Lean 4.35.0, 4.36.0-rc1 and 4.36.0.
+    /// A profile's document does not name its files, so a store is held to this before anything is fetched, and to the
+    /// revision's own names as soon as its packed files are here (<see cref="ProofProfilePartCache"/>).
+    /// </summary>
+    public const int LONGEST = 125;
 
     private static readonly ProofProfileOrigins CACHE = new([new Uri(ENDPOINT).Host]);
 

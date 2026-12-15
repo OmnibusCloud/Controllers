@@ -48,8 +48,11 @@ internal abstract class ProofProfilePart
     /// <summary>What the part is, exactly: 64 hexadecimal digits.</summary>
     public abstract string Key { get; }
 
-    /// <summary>The length of the longest path below the part's files.</summary>
+    /// <summary>The length of the longest path below the part's files: as it is pinned, or the longest one measured when the part's own names are not known yet.</summary>
     public abstract int Longest { get; }
+
+    /// <summary>The length of the longest path a program of the toolchain writes below the part's files while they are made: the same, but for what is removed again.</summary>
+    public virtual int LongestMade => Longest;
 
     /// <summary>The archive the part is made from; null when it is built, or made from many files.</summary>
     public virtual ProofProfileArchive? Archive => null;

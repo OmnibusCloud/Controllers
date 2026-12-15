@@ -3,6 +3,7 @@ using System.Text.Json;
 using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Controller.AI.Proof.Tests.Profile;
 
@@ -33,6 +34,24 @@ public sealed class ProofReplayRefusalsTests
             Assert.That(Refusal(certificate), Is.EqualTo(ProofRunRefusals.PROFILE_UNAVAILABLE));
             Assert.That(certificate.GetProperty("outcome").GetString(), Is.EqualTo(ProofResultWords.UNDETERMINED));
             Assert.That(drive.Sent["challenge"], Is.Empty, "nothing is sent without the revision's profile");
+        });
+    }
+
+    [TestCase(ProofNodeFaults.DEEP)]
+    [TestCase(ProofNodeFaults.DEEP_JOB)]
+    public async Task AProfileNoMachineCouldMakeForItsOwnFoldersSaysSoTest(string sentence)
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (_, package, _) => package is ProofProfileRequestData request
+            ? new ProofReplayDrive.Said(new ProofProfileMadeData { Ticket = request.Ticket, FaultCode = ProofResultWords.PROFILE_UNAVAILABLE, FaultMessage = sentence })
+            : null;
+        await drive.RunAsync(await drive.SubmitAsync(ProofRunWords.COMPILED, pinned: false));
+
+        var refusal = (await ProofReplayRunTests.Certified(drive)).GetProperty("refusal");
+        Assert.Multiple(() =>
+        {
+            Assert.That(refusal.GetProperty("code").GetString(), Is.EqualTo(ProofRunRefusals.PROFILE_UNAVAILABLE));
+            Assert.That(refusal.GetProperty("message").GetString(), Does.Contain("too deep on this machine").And.Not.Contain("cache lacks"), "nothing is known of the revision");
         });
     }
 
