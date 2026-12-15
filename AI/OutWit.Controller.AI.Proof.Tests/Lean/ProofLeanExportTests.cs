@@ -10,9 +10,11 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean;
 /// it writes is the export, byte for byte with its SHA-256, and the pre-check accepts it; it runs
 /// in the module's folder with that folder on its search path and the toolchain's root named; an
 /// export the pre-check refuses is a refusal with the rule's code, not a verdict; an exporter that
-/// fails, an export past its bound, a module that is not there, a cancel and a machine that can
-/// never hold the exporter give no export, and what the exporter said is kept without a folder of
-/// the machine.
+/// ended on its own with an exit other than 0 (as one that could not read a compiled file of the
+/// profile on a machine short of memory does) is run once more, and gives the export then; one that
+/// ends so twice, an export past its bound, a module that is not there, a cancel and a machine that
+/// can never hold the exporter give no export, and what the exporter said is kept without a folder
+/// of the machine.
 /// </summary>
 [TestFixture]
 public sealed class ProofLeanExportTests
@@ -72,6 +74,7 @@ public sealed class ProofLeanExportTests
             Assert.That(export.Precheck!.Verdict, Is.EqualTo(ProofExportCodes.THEOREM_MISSING));
             Assert.That(export.Reason, Does.StartWith("the pre-check refused the export: theorem_missing"));
             Assert.That(export.Sha256, Is.Not.Empty, "a refused export still has its digest");
+            Assert.That(fake.Runs, Is.EqualTo(1), "an export the pre-check refuses is not made again");
         });
     }
 
@@ -105,6 +108,25 @@ public sealed class ProofLeanExportTests
             Assert.That(export.Reason, Does.StartWith("the exporter ended with 1; it said: PANIC at <item>/item.olean and <home>/x and y.lean"));
             Assert.That(export.Path, Is.Empty);
             Assert.That(File.Exists(Path.Combine(fake.ItemFolder, ProofLeanExportRequest.DEFAULT_FILE)), Is.False, "a part of an export is not left");
+            Assert.That(fake.Runs, Is.EqualTo(2), "an exporter that ends so once more is not run a third time");
+        });
+    }
+
+    [Test]
+    public void AnExporterThatCouldNotReadTheProfileIsRunOnceMoreTest()
+    {
+        using var fake = new ProofExportFake();
+        fake.OrdersAfterAFirstRun(1, "uncaught exception: failed to read file '/profile/Mathlib/Order/Basic.olean.private'", fake.Payload(), exit: 0);
+        var payload = File.ReadAllBytes(Path.Combine(fake.ItemFolder, "payload.ndjson"));
+
+        var export = Run(fake, Request(fake, "sum_true"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(export.Outcome, Is.EqualTo(ProofLeanExportOutcome.Exported), export.Reason);
+            Assert.That(export.Sha256, Is.EqualTo(Convert.ToHexStringLower(SHA256.HashData(payload))));
+            Assert.That(export.Precheck!.IsAccepted, Is.True);
+            Assert.That(fake.Runs, Is.EqualTo(2));
         });
     }
 
@@ -120,6 +142,7 @@ public sealed class ProofLeanExportTests
         {
             Assert.That(export.Outcome, Is.EqualTo(ProofLeanExportOutcome.Failed));
             Assert.That(export.Reason, Does.StartWith("the export is larger than 100 bytes"));
+            Assert.That(fake.Runs, Is.EqualTo(1), "an export past its bound is not made again");
         });
     }
 

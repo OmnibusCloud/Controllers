@@ -24,7 +24,7 @@ internal interface IProofNodeLean
     /// <returns>A row for every item.</returns>
     ProofPoolRun Pool(ProofLeanSetup setup, IReadOnlyList<ProofLeanItem> items, ProofPoolOptions options, CancellationToken token);
 
-    /// <summary>Runs one item in a fresh process that writes its compiled module.</summary>
+    /// <summary>Runs one item in a fresh process that writes its compiled module, once more when the machine ended it.</summary>
     /// <param name="setup">The profile.</param>
     /// <param name="item">The item.</param>
     /// <param name="token">Cancels the run.</param>

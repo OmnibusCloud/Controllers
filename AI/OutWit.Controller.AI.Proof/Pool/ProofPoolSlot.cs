@@ -226,6 +226,7 @@ internal sealed class ProofPoolSlot
             Assembly = item.Assembly,
             ImportLines = item.ImportLines,
             HardCap = item.HardCap,
+            ImportCap = item.ImportCap,
             MemoryCap = memoryCap,
             PermittedAxioms = item.PermittedAxioms,
             AllowNative = item.AllowNative

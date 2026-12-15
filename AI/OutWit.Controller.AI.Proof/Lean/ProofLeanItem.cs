@@ -38,8 +38,16 @@ internal sealed class ProofLeanItem
     /// </summary>
     public required int ImportLines { get; init; }
 
-    /// <summary>The item's hard cap; the wall-clock cap is this and <see cref="GRACE"/>.</summary>
+    /// <summary>The item's hard cap; the wall-clock cap is this, <see cref="ImportCap"/> and <see cref="GRACE"/>.</summary>
     public TimeSpan HardCap { get; init; } = DEFAULT_HARD_CAP;
+
+    /// <summary>
+    /// What the wall-clock cap gives the profile's import beside the hard cap. None on the fresh path, whose hard cap
+    /// holds the import as it holds the item. The run that writes the module of an item a pooled process accepted has
+    /// the pool's import cap: the pooled process imported the profile under it, and the item then ran under its hard
+    /// cap alone (<see cref="Check.ProofCheckExports.ModuleRun"/>).
+    /// </summary>
+    public TimeSpan ImportCap { get; init; }
 
     /// <summary>The memory cap of Lean's process tree, in bytes; 0: none.</summary>
     public long MemoryCap { get; init; }
