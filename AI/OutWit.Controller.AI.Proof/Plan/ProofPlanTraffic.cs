@@ -7,8 +7,8 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// <summary>
 /// What a run moves between its machines and the server, in round numbers. Nearly all of it is exports: an
 /// accepted item's goes from the machine that checked it to the server, and from there to the machines that
-/// confirm it, with the export of its challenge, which three machines make; and an accepted item the sample checks
-/// again sends two more. How many items will be accepted is not known before the run, so the figures are for a run in
+/// confirm it, with the export of its challenge, which two machines make, and three more where those two differ; and an
+/// accepted item the sample checks again sends two more. How many items will be accepted is not known before the run, so the figures are for a run in
 /// which every taken item is.
 /// <para>
 /// The sizes are typical ones and no bound. They are the medians over the 646 items the controller is measured
@@ -44,7 +44,10 @@ internal sealed class ProofPlanTraffic
     /// <summary>A challenge's export as it travels, in kilobytes: the median (20.3 MB) by the factor.</summary>
     public const int CHALLENGE_PACKED_KILOBYTES = 3_200;
 
-    /// <summary>The machines that export a challenge.</summary>
+    /// <summary>
+    /// The exports of a challenge that are reckoned: those of the two machines that are asked first, and one for the
+    /// challenges that go out once more.
+    /// </summary>
     public const int CHALLENGE_COPIES = 3;
 
     /// <summary>The machines that confirm an accepted item.</summary>

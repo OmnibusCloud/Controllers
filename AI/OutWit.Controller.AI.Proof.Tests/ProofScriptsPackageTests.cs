@@ -24,10 +24,10 @@ public sealed class ProofScriptsPackageTests
     private const string CONTROLLER = "OutWit.Controller.AI.Proof";
 
     /// <summary>
-    /// The first version of the controller the scripts run on: <c>ProofRun</c>'s reviews are a fan-out of 1.0.2. Moves
+    /// The first version of the controller the scripts run on: <c>ProofRun</c>'s second round of the challenges is a fan-out of 1.0.5. Moves
     /// before the release when the first version a feed has is a later one.
     /// </summary>
-    private static readonly Version FIRST_RELEASE = new(1, 0, 2);
+    private static readonly Version FIRST_RELEASE = new(1, 0, 5);
 
     #endregion
 

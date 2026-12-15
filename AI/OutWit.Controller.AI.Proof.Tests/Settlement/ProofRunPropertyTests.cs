@@ -43,6 +43,9 @@ public sealed class ProofRunPropertyTests
 
     private readonly Dictionary<(ProofFanOut FanOut, int Index), List<string>> m_said = [];
 
+    /// <summary>What the two machines a challenge was first given to said of it, by its place; an honest one nothing.</summary>
+    private readonly Dictionary<int, List<string?>> m_exported = [];
+
     #endregion
 
     #region Tests
@@ -60,6 +63,7 @@ public sealed class ProofRunPropertyTests
         });
 
         m_said.Clear();
+        m_exported.Clear();
         var run = Draw(new ProofRunDrive(rig), random);
         var refused = Enumerable.Range(0, ITEMS).Where(_ => random.Next(12) == 0).ToArray();
         var items = await run.SetAsync(ProofRunDrive.Lines(ITEMS, random.Next(1, 4), refused));
@@ -68,6 +72,7 @@ public sealed class ProofRunPropertyTests
 
         NothingIsInTwoPackages(run);
         NoSettledRowIsSentAgain(run);
+        NoSettledChallengeIsSentAgain(run);
         Assert.That(Enumerable.Range(0, ITEMS).Except(refused), Is.EqualTo(run.ItemsOf(ProofFanOut.ITEMS)), "every taken item was sent");
         for (var index = 0; index < ITEMS; index++)
             RowHolds(settled, index, refused.Contains(index));
@@ -97,7 +102,14 @@ public sealed class ProofRunPropertyTests
             said.Add(word);
             return word;
         };
-        run.Challenge = (_, _) => random.Next(5) > 0 ? null : CHALLENGES[random.Next(CHALLENGES.Length)];
+        run.Challenge = (fanOut, entry, _) =>
+        {
+            var word = random.Next(5) > 0 ? null : CHALLENGES[random.Next(CHALLENGES.Length)];
+            if (fanOut == ProofFanOut.CHALLENGES)
+                (m_exported.TryGetValue(entry.Index, out var said) ? said : m_exported[entry.Index] = []).Add(word);
+
+            return word;
+        };
         run.Confirm = (_, _, _) => random.Next(5) > 0 ? null : CONFIRMATIONS[random.Next(CONFIRMATIONS.Length)];
         return run;
     }
@@ -138,6 +150,17 @@ public sealed class ProofRunPropertyTests
                     Assert.That(run.IsBound && (IsByTwo(repair) || (IsByTwo(recheck) && (recheck[0] == standing[0] || (recheck[0][0] != 'a' && standing[0][0] != 'a')))), Is.False,
                         $"row {index} was settled by two and went to three more");
             }
+        }
+    }
+
+    /// <summary>A challenge goes out once more only where its two copies were not two equal answers, and under the index it had.</summary>
+    private void NoSettledChallengeIsSentAgain(ProofRunDrive run)
+    {
+        var first = run.Entries<ProofChallengeEntryData>(ProofFanOut.CHALLENGES).SelectMany(package => package).ToDictionary(entry => entry.Index);
+        foreach (var entry in run.Entries<ProofChallengeEntryData>(ProofFanOut.RECHALLENGES).SelectMany(package => package))
+        {
+            Assert.That(first[entry.Index].Is(entry), Is.True, $"challenge {entry.Index} went out again as another one");
+            Assert.That(m_exported.GetValueOrDefault(entry.Index) is [var one, var other] && one == other && one is not ("t" or "e-"), Is.False, $"challenge {entry.Index} was settled by two and went to three more");
         }
     }
 

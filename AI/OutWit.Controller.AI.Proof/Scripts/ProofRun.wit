@@ -25,22 +25,27 @@ Job:ProofRun(Blob:items, ProofCheckOptions:opts)
     returned = Grid.ForEach(package in packages, three) => Proof.CheckBatch(package);
     run = Proof.Take(run, "disputes", packages, returned);
 
-    ~ 5. Every challenge with an accepted solution is exported on three machines: two equal exports are what the solutions are held to. ~
+    ~ 5. Every challenge with an accepted solution is exported on two machines: two equal exports are what the solutions are held to. ~
     packages = Proof.Plan(run, "challenges");
-    returned = Grid.ForEach(package in packages, three) => Proof.ChallengeExport(package);
+    returned = Grid.ForEach(package in packages, two) => Proof.ChallengeExport(package);
     run = Proof.Take(run, "challenges", packages, returned);
 
-    ~ 6. The export of every accepted item is confirmed against its challenge's on two machines, which need no Mathlib. ~
+    ~ 6. Where those two differ or are too few, three more are asked, and two equal exports of theirs settle the challenge. Where every pair agreed nothing is sent. ~
+    packages = Proof.Plan(run, "rechallenges");
+    returned = Grid.ForEach(package in packages, three) => Proof.ChallengeExport(package);
+    run = Proof.Take(run, "rechallenges", packages, returned);
+
+    ~ 7. The export of every accepted item is confirmed against its challenge's on two machines, which need no Mathlib. ~
     packages = Proof.Plan(run, "confirmations");
     returned = Grid.ForEach(package in packages, two) => Proof.ConfirmBatch(package);
     run = Proof.Take(run, "confirmations", packages, returned);
 
-    ~ 7. Where those two differ or are too few, three more are asked. ~
+    ~ 8. Where those two differ or are too few, three more are asked. ~
     packages = Proof.Plan(run, "reconfirmations");
     returned = Grid.ForEach(package in packages, three) => Proof.ConfirmBatch(package);
     run = Proof.Take(run, "reconfirmations", packages, returned);
 
-    ~ 8. An acceptance whose export two machines refused at the pre-check of its confirmation is no answer an honest checker gives: three more check the item again, and their answer settles it. Without such a refusal nothing is sent. ~
+    ~ 9. An acceptance whose export two machines refused at the pre-check of its confirmation is no answer an honest checker gives: three more check the item again, and their answer settles it. Without such a refusal nothing is sent. ~
     packages = Proof.Plan(run, "reviews");
     returned = Grid.ForEach(package in packages, three) => Proof.CheckBatch(package);
     run = Proof.Take(run, "reviews", packages, returned);

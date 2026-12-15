@@ -132,14 +132,14 @@ internal sealed class ProofRunDrive
         var results = new List<ProofResultBatchData>();
         foreach (var (package, place) in packages.Select((package, place) => (package, place)))
         {
-            for (var copy = 0; copy < Math.Min(fanOut.Copies, Machines); copy++)
+            for (var copy = 0; copy < Math.Min(fanOut.Copies, Machines) + More(fanOut, place); copy++)
             {
                 if (Lost(fanOut, place, copy))
                     continue;
 
                 var result = fanOut.Entries switch
                 {
-                    ProofPackageKind.Challenges => await RowsAsync<ProofChallengeEntryData, ProofChallengeRowData>(fanOut, package, entry => ProofRunRecords.Challenge(Challenge(entry, copy) ?? $"e of {entry.Key}",
+                    ProofPackageKind.Challenges => await RowsAsync<ProofChallengeEntryData, ProofChallengeRowData>(fanOut, package, entry => ProofRunRecords.Challenge(Challenge(fanOut, entry, copy) ?? $"e of {entry.Key}",
                         entry, package.Ticket, m_rig.Options)),
                     ProofPackageKind.Confirmations => await RowsAsync<ProofConfirmEntryData, ProofConfirmRowData>(fanOut, package, entry => ProofRunRecords.Confirm(Confirm(fanOut, entry, copy) ?? "y", entry,
                         package.Ticket)),
@@ -196,13 +196,16 @@ internal sealed class ProofRunDrive
     public string Message { get; set; } = "";
 
     /// <summary>What a machine answers to a challenge.</summary>
-    public Func<ProofChallengeEntryData, int, string?> Challenge { get; set; } = (_, _) => null;
+    public Func<ProofFanOut, ProofChallengeEntryData, int, string?> Challenge { get; set; } = (_, _, _) => null;
 
     /// <summary>What a machine answers to a confirmation.</summary>
     public Func<ProofFanOut, ProofConfirmEntryData, int, string?> Confirm { get; set; } = (_, _, _) => null;
 
     /// <summary>Whether a machine's answer to a package never comes.</summary>
     public Func<ProofFanOut, int, int, bool> Lost { get; set; } = (_, _, _) => false;
+
+    /// <summary>How many answers more than were asked for come for a package.</summary>
+    public Func<ProofFanOut, int, int> More { get; set; } = (_, _) => 0;
 
     /// <summary>The ledger so far.</summary>
     public Guid Run { get; private set; }

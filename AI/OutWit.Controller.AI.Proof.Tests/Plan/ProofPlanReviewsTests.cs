@@ -5,7 +5,7 @@ using OutWit.Controller.AI.Proof.Tests.Mock;
 namespace OutWit.Controller.AI.Proof.Tests.Plan;
 
 /// <summary>
-/// What the eighth fan-out sends, made of the ledger and the set as the activity makes it: the accepted items whose
+/// What the last fan-out, the reviews, sends, made of the ledger and the set as the activity makes it: the accepted items whose
 /// export two machines refused at the pre-check of its confirmation, and nothing else. Nothing is checked again by
 /// chance here, so every acceptance rests on one machine's word, as it does at a re-check rate of 0. The machines'
 /// answers are written short (<see cref="ProofRunScript"/>).

@@ -10,7 +10,7 @@ namespace OutWit.Controller.AI.Proof.Ledger;
 /// <summary>
 /// The ledger of a run as the server's activities use it. It is one small blob written anew by every intake,
 /// which names a blob of records for every fan-out taken in; a fan-out's records are written once and only named
-/// by the ledgers after it, so a run keeps each answer once and not seven times. An activity that is run again
+/// by the ledgers after it, so a run keeps each answer once and not once a fan-out. An activity that is run again
 /// over the same ledger finds it as it was.
 /// </summary>
 internal sealed class ProofLedger

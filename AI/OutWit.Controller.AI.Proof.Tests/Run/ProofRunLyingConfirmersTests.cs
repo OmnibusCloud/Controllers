@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
@@ -8,7 +9,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Run;
 
 /// <summary>
 /// Machines that lie about a challenge's export or in a confirmation. One of them changes nothing a lab reads of an
-/// item; two that were given the same confirmation and lie together are believed, and that is written down here.
+/// item; two that were given the same challenge, or the same confirmation, and lie together are believed, and that is
+/// written down here.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -23,24 +25,89 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
     #region Challenge Tests
 
     /// <summary>
-    /// The two others give the same export and the items are held to theirs: every row is as in an honest run. The lie
-    /// is counted, and two alarms say that a machine's export of a challenge is another than the rest's.
+    /// The other machine's export differs from the liar's, and three more are asked: the two honest ones of them give the
+    /// same export, and the items are held to theirs, so every row is as in an honest run, also where the liar tells its
+    /// lie again among the three. Every lie it told is counted, and two alarms say that a machine's export of a challenge
+    /// is another than the rest's.
     /// </summary>
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task AChallengesExportOfAnotherStatementIsOutvotedTest(bool anotherChallenges)
+    /// <param name="anotherChallenges">Whether the export is another challenge's of the package, rather than one of the liar's own.</param>
+    /// <param name="twice">Whether the liar lies in the second round too.</param>
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public async Task AChallengesExportOfAnotherStatementIsOutvotedTest(bool anotherChallenges, bool twice)
     {
         var made = Liars.Export("something else");
-        Liars.Say<ProofChallengeRowData>(ProofFanOut.CHALLENGES, (row, rows) => row.Export = (anotherChallenges ? rows.First(other => other.Key != row.Key).Export! : made).Clone());
+        var told = new ConcurrentDictionary<ProofFanOut, int>();
+        foreach (var fanOut in twice ? new[] { ProofFanOut.CHALLENGES, ProofFanOut.RECHALLENGES } : [ProofFanOut.CHALLENGES])
+        {
+            Liars.Say<ProofChallengeRowData>(fanOut, (row, rows) =>
+            {
+                row.Export = (anotherChallenges ? rows.First(other => other.Key != row.Key).Export! : made).Clone();
+                told.AddOrUpdate(fanOut, 1, (_, count) => count + 1);
+            });
+        }
 
         var run = await RunAsync();
 
         Assert.Multiple(() =>
         {
             Assert.That(Say(run), Is.Empty);
-            Assert.That(run.Summary("lies"), Is.EqualTo(33), "one for each challenge");
+            Assert.That(Sent(run, ProofFanOut.CHALLENGES).Copies, Is.EqualTo(2));
+            Assert.That(Sent(run, ProofFanOut.RECHALLENGES), Is.EqualTo((ProofRunWords.DISPUTE, Sent(run, ProofFanOut.RECHALLENGES).Packages, 3)));
+            Assert.That(Sent(run, ProofFanOut.RECHALLENGES).Packages, Is.Positive, "three more were asked");
+            Assert.That(told.Keys, Has.Count.EqualTo(twice ? 2 : 1), "on three machines the liar is one of any three");
+            Assert.That(run.Summary("lies"), Is.EqualTo(told.Values.Sum()), "each time it was told");
             Assert.That(run.Summary("items_with_lies"), Is.Zero, "no row's own answer was a lie");
             Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES, ProofRunWords.CHALLENGE_EXPORT_DISAGREE }));
+        });
+    }
+
+    /// <summary>
+    /// A machine that says it could not export a challenge, or whose answer never comes, gives no answer: three more are
+    /// asked about what it was given, every row is as in an honest run, and no alarm is raised.
+    /// </summary>
+    /// <param name="arrives">Whether its answer comes, and says so.</param>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AnExporterThatHasNoAnswerCostsOnlyAnotherSendTest(bool arrives)
+    {
+        if (arrives)
+            Liars.Say<ProofChallengeRowData>(ProofFanOut.CHALLENGES, (row, _) => row.Export = null);
+        else
+            Liars.In(ProofFanOut.CHALLENGES, _ => Task.FromResult<ProofResultBatchData?>(null));
+
+        var run = await RunAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Say(run), Is.Empty);
+            Assert.That(Sent(run, ProofFanOut.RECHALLENGES).Packages, Is.Positive);
+            Assert.That(run.Summary("lies") + run.Summary("disagreements"), Is.Zero);
+            Assert.That(run.Alarms, Is.Empty);
+        });
+    }
+
+    /// <summary>
+    /// What a run cannot see. Both machines that were given a challenge return the export of another statement: no third
+    /// one is asked, and the true proofs of that challenge are held to it. No false proof is verified by that. The two
+    /// cost true ones their verification: two honest confirmers refuse them, which is the alarm that always stands for an
+    /// acceptance that was refused.
+    /// </summary>
+    [Test]
+    public async Task TwoThatExportAnotherStatementTogetherAreBelievedTest()
+    {
+        var made = Liars.Export("something else");
+        Liars.Say<ProofChallengeRowData>(ProofFanOut.CHALLENGES, (row, _) => row.Export = made.Clone(), together: true);
+
+        var run = await RunAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Say(run), Is.SubsetOf(new[] { "true item: ok accepted one_copy/1 refused:statement_mismatch unverified partial", "true item: ok accepted copies/3 refused:statement_mismatch unverified partial" }).And.Not.Empty);
+            Assert.That(Sent(run, ProofFanOut.RECHALLENGES).Packages, Is.Zero, "two equal exports are what settles a challenge");
+            Assert.That(run.Summary("lies") + run.Summary("disagreements"), Is.Zero);
+            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
         });
     }
 
@@ -177,6 +244,13 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
     private static ProofCheckOptionsData NoRechecks()
     {
         return new ProofCheckOptionsData { RecheckRate = 0 };
+    }
+
+    /// <summary>What a fan-out sent, as the integrity document says it.</summary>
+    private static (string Round, int Packages, int Copies) Sent(ProofSettledRun run, ProofFanOut fanOut)
+    {
+        var sent = run.Integrity.GetProperty("fan_outs")[fanOut.Place];
+        return (sent.GetProperty("round").GetString()!, sent.GetProperty("packages").GetInt32(), sent.GetProperty("copies").GetInt32());
     }
 
     /// <summary>How the rows' confirmations were settled, each way once.</summary>
