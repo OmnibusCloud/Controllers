@@ -105,9 +105,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
         OwnCaps += items.Count(item => item.MemoryCap > 0);
         var stats = new ProofPoolStats();
         var rows = new ProofPoolRow[items.Count];
-        Parallel.For(0, items.Count, new ParallelOptions { MaxDegreeOfParallelism = options.Degree }, at =>
+
+        void Done(int at, ProofCheckResult result)
         {
-            var result = Check(items[at], token);
             rows[at] = new ProofPoolRow
             {
                 Index = at,
@@ -124,7 +124,13 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
             };
             stats.Done(rows[at], 0);
             options.Progress?.Done(rows[at]);
-        });
+        }
+
+        if (Costs is { } costs)
+            Places(items, options.Degree, costs, Done, token);
+        else
+            Parallel.For(0, items.Count, new ParallelOptions { MaxDegreeOfParallelism = options.Degree }, at => Done(at, Check(items[at], default, token)));
+
         return new ProofPoolRun { Rows = rows, Stats = stats, Seconds = 1 };
     }
 
@@ -133,12 +139,13 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     {
         Checks.Enqueue(item);
         Setups.Enqueue(setup);
-        return Check(item, token);
+        return Check(item, Costs?.Fresh ?? default, token);
     }
 
     /// <inheritdoc />
     public ProofLeanExportResult Written(ProofLeanSetup setup, ProofLeanItem item, ProofCheckResult result, CancellationToken token)
     {
+        Exporter(token);
         return Export(item, null);
     }
 
@@ -146,15 +153,18 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
     public ProofLeanExportResult Again(ProofLeanSetup setup, ProofLeanItem item, CancellationToken token)
     {
         Agains.Enqueue(item);
-        return Export(item, Check(item, token));
+        var again = Check(item, Costs?.Fresh ?? default, token);
+        Exporter(token);
+        return Export(item, again);
     }
 
     /// <inheritdoc />
     public ProofChallengeResult Challenge(ProofLeanSetup setup, ProofChallengeRequest request, CancellationToken token)
     {
         Challenges.Enqueue(request);
-        var result = Run(0, token, () => (Challenged != null ? Challenged(request) : Judge?.Invoke(IndexOf(request.Folder))) ?? Result(ProofCheckVerdict.Accepted));
+        var result = Run(0, Costs?.Fresh ?? default, token, () => (Challenged != null ? Challenged(request) : Judge?.Invoke(IndexOf(request.Folder))) ?? Result(ProofCheckVerdict.Accepted));
         Directory.CreateDirectory(request.Folder);
+        Exporter(token);
         return new ProofChallengeResult
         {
             Key = request.Key,
@@ -203,7 +213,7 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
         if (Read != null)
             Read(File.ReadAllText(request.Solution.Path), File.ReadAllText(request.Challenge.Path));
 
-        return Run(request.Share, token, null) is { } ended
+        return Run(request.Share, Costs?.Confirm ?? default, token, null) is { } ended
             ? Confirmed(request, ProofResultWords.UNDETERMINED, ProofCheckWords.Of(ended.Execution), ended.Cause == ProofCheckCause.NotAdmitted ? ProofResultWords.MEMORY_INSUFFICIENT : "")
             : Confirmation?.Invoke(request) ?? Confirmed(request, ProofResultWords.ACCEPTED, ProofResultWords.COMPLETED);
     }
@@ -251,14 +261,44 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
         };
     }
 
-    private ProofCheckResult Check(ProofLeanItem item, CancellationToken token)
+    private ProofCheckResult Check(ProofLeanItem item, TimeSpan cost, CancellationToken token)
     {
         Directory.CreateDirectory(item.Folder);
-        return Run(0, token, () => Judge?.Invoke(IndexOf(item.Folder)) ?? Result(ProofCheckVerdict.Accepted))!;
+        return Run(0, cost, token, () => Judge?.Invoke(IndexOf(item.Folder)) ?? Result(ProofCheckVerdict.Accepted))!;
     }
 
-    /// <summary>Takes a share, counts itself as running, waits while the test holds the programs, and gives what was asked for; what ended it instead, when something did.</summary>
-    private ProofCheckResult Run(long bytes, CancellationToken token, Func<ProofCheckResult>? judge)
+    /// <summary>The places of a pool as they spend a machine's time: each takes a share, imports, and answers items until none is left.</summary>
+    private void Places(IReadOnlyList<ProofLeanItem> items, int degree, ProofNodeLeanCosts costs, Action<int, ProofCheckResult> done, CancellationToken token)
+    {
+        var queue = new ConcurrentQueue<int>(Enumerable.Range(0, items.Count));
+        Task.WaitAll([.. Enumerable.Range(0, Math.Min(degree, items.Count)).Select(_ => Task.Factory.StartNew(() =>
+        {
+            Run(0, costs.Import, token, () =>
+            {
+                while (queue.TryDequeue(out var at))
+                {
+                    done(at, token.WaitHandle.WaitOne(costs.Item)
+                        ? Result(ProofCheckVerdict.Undetermined, ProofCheckExecution.Cancelled)
+                        : Judge?.Invoke(IndexOf(items[at].Folder)) ?? Result(ProofCheckVerdict.Accepted));
+                }
+
+                return Result(ProofCheckVerdict.Accepted);
+            });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default))]);
+
+        while (queue.TryDequeue(out var left))
+            done(left, Result(ProofCheckVerdict.Undetermined, ProofCheckExecution.Cancelled));
+    }
+
+    /// <summary>An exporter's share of the machine and its time, where programs take any.</summary>
+    private void Exporter(CancellationToken token)
+    {
+        if (Costs is { } costs)
+            Run(0, costs.Export, token, () => Result(ProofCheckVerdict.Accepted));
+    }
+
+    /// <summary>Takes a share, counts itself as running, waits its time and while the test holds the programs, and gives what was asked for; what ended it instead, when something did.</summary>
+    private ProofCheckResult Run(long bytes, TimeSpan cost, CancellationToken token, Func<ProofCheckResult>? judge)
     {
         using var share = m_admission.Enter(bytes, token);
         if (!share.IsAdmitted)
@@ -275,6 +315,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
             Started.Release();
             if (Hold && !token.WaitHandle.WaitOne(HELD))
                 throw new TimeoutException("nobody ended a held program");
+
+            if (cost > TimeSpan.Zero)
+                token.WaitHandle.WaitOne(cost);
 
             return token.IsCancellationRequested ? Result(ProofCheckVerdict.Undetermined, ProofCheckExecution.Cancelled) : judge?.Invoke()!;
         }
@@ -347,6 +390,9 @@ internal sealed class ProofNodeLeanFake : IProofNodeLean
 
     /// <summary>Why the benchmark's pair is not made; empty: it is.</summary>
     public string PairProblem { get; set; } = "";
+
+    /// <summary>The time the programs take; null: none.</summary>
+    public ProofNodeLeanCosts? Costs { get; set; }
 
     /// <summary>Whether every program runs until its token is cancelled.</summary>
     public bool Hold { get; set; }

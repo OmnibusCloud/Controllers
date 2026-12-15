@@ -33,7 +33,9 @@ internal sealed class ProofPoolProgressNode : IProofPoolProgress
     /// <inheritdoc />
     public void Done(ProofPoolRow row)
     {
-        m_progress.Checked(export: row.Result.Verdict == ProofCheckVerdict.Accepted);
+        // A cancel gives the items it met a row too: nothing of them was worked on.
+        if (row.Ending != ProofPoolEnding.Cancelled)
+            m_progress.Checked(export: row.Result.Verdict == ProofCheckVerdict.Accepted);
     }
 
     #endregion

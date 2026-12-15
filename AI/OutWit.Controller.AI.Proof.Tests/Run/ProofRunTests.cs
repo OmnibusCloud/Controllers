@@ -85,6 +85,7 @@ public sealed class ProofRunTests
     [TestCase("rechecks")]
     [TestCase("disputes", "rechecks")]
     [TestCase("challenges")]
+    [TestCase("rechallenges", "challenges")]
     [TestCase("confirmations")]
     [TestCase("reconfirmations", "confirmations")]
     public async Task AnAnswerLostInAnyFanOutCostsNoRowItsVerdictTest(string lost, params string[] before)
@@ -158,12 +159,13 @@ public sealed class ProofRunTests
     [TestCase("rechecks")]
     [TestCase("disputes")]
     [TestCase("challenges")]
+    [TestCase("rechallenges")]
     [TestCase("confirmations")]
     [TestCase("reconfirmations")]
     public async Task ACancelInAnyFanOutEndsEverythingTest(string word)
     {
         var host = Start(3);
-        host.Lose([ProofFanOut.ITEMS, ProofFanOut.RECHECKS, ProofFanOut.CONFIRMATIONS]);
+        host.Lose([ProofFanOut.ITEMS, ProofFanOut.RECHECKS, ProofFanOut.CHALLENGES, ProofFanOut.CONFIRMATIONS]);
 
         // The job ends on the host when it is cancelled there; a machine ends its programs and removes its files a moment later.
         // A package that was on its way begins after its machine was told of the cancel, so it is told until every one has ended.

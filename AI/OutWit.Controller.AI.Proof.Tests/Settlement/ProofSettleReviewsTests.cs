@@ -74,7 +74,7 @@ public sealed class ProofSettleReviewsTests
     }
 
     [Test]
-    public async Task TheEighthFanOutIsARoundOfThreeInTheIntegrityDocumentTest()
+    public async Task TheLastFanOutIsARoundOfThreeInTheIntegrityDocumentTest()
     {
         var run = await PlayAsync("a0; confirmations j j; reviews r r r");
         var fanOuts = run.Integrity.GetProperty("fan_outs").EnumerateArray().ToList();

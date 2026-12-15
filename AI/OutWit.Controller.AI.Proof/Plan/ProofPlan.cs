@@ -39,7 +39,7 @@ internal static class ProofPlan
 
         var packages = fanOut.Entries switch
         {
-            ProofPackageKind.Challenges => await ProofPlanChallenges.RunAsync(ledger, call).ConfigureAwait(false),
+            ProofPackageKind.Challenges => await ProofPlanChallenges.RunAsync(ledger, fanOut, call).ConfigureAwait(false),
             ProofPackageKind.Confirmations => await ProofPlanConfirmations.RunAsync(ledger, fanOut, call).ConfigureAwait(false),
             _ => await ProofPlanItems.RunAsync(ledger, fanOut, call).ConfigureAwait(false)
         };

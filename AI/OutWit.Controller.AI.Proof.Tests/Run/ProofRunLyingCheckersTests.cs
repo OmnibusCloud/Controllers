@@ -94,7 +94,7 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
             Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.LIES }));
             Assert.That(run.Summary("items_with_lies"), Is.EqualTo(lied.Count).And.Positive, "the liar's acceptance of each");
             Assert.That(run.Disputes, Is.EqualTo(lied.Keys.Order().Select(index => $"{index} {ProofRunWords.PRECHECK_DIFFERS} {ProofRunWords.RESOLVED} 4")), "each item once, settled by the three");
-            Assert.That(Reviewed(run), Is.Positive, "the eighth fan-out sent them");
+            Assert.That(Reviewed(run), Is.Positive, "the reviews sent them");
             Assert.That(run.Report.GetProperty("check").GetProperty("shared_exports").GetArrayLength(), Is.Zero, "no other item has its export");
         });
     }
@@ -314,11 +314,10 @@ public sealed class ProofRunLyingCheckersTests : ProofRunLyingTestBase
             : honest(request);
     }
 
-    /// <summary>The packages of the run's eighth fan-out, a round of three after the confirmations; -1 when the run has none.</summary>
+    /// <summary>The packages of the run's reviews, a round of three after the confirmations.</summary>
     private static int Reviewed(ProofSettledRun run)
     {
-        var fanOuts = run.Integrity.GetProperty("fan_outs").EnumerateArray().ToList();
-        return fanOuts.Count > 7 && fanOuts[7].GetProperty("round").GetString() == ProofRunWords.DISPUTE ? fanOuts[7].GetProperty("packages").GetInt32() : -1;
+        return run.Integrity.GetProperty("fan_outs")[ProofFanOut.REVIEWS.Place].GetProperty("packages").GetInt32();
     }
 
     #endregion

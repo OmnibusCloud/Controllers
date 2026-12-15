@@ -54,12 +54,12 @@ internal sealed class ProofSettleConfirmations
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
     public static async Task<ProofSettleConfirmations> ReadAsync(ProofLedger ledger, ProofSettleCounts counts, ProofHostCall call)
     {
-        using (var challenges = await ledger.ReadAsync(ProofFanOut.CHALLENGES).ConfigureAwait(false))
+        using (var challenges = await ProofChallengeRulings.OpenAsync(ledger).ConfigureAwait(false))
         {
-            while (challenges.Next() is { } record)
+            while (challenges.Next() is var (_, challenge))
             {
                 call.Cancellation.ThrowIfCancellationRequested();
-                counts.Add(ProofChallengeRuling.Of(record));
+                counts.Add(challenge);
             }
         }
 

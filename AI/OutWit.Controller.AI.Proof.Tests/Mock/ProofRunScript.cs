@@ -36,7 +36,7 @@ internal sealed class ProofRunScript
     public void Play(ProofRunDrive run)
     {
         run.Item = (fanOut, index, copy) => Word(index, fanOut, copy) ?? m_lines[index][ProofFanOut.ITEMS.Word][0];
-        run.Challenge = (entry, copy) => Word(Index(entry.Challenge.Split(' ')[1]), ProofFanOut.CHALLENGES, copy);
+        run.Challenge = (fanOut, entry, copy) => Word(Index(entry.Challenge.Split(' ')[1]), fanOut, copy);
         run.Confirm = (fanOut, entry, copy) => Word(Index(entry.Theorem), fanOut, copy);
     }
 

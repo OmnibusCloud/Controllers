@@ -108,7 +108,7 @@ public sealed class ProofPoolTests
 
     private static WitBenchmarkResult Measured()
     {
-        return ProofBenchmark.Rate(count: 4, seconds: 2, degree: 4, elapsed: TimeSpan.FromSeconds(1));
+        return ProofBenchmark.Rate(answered: 8, entries: 8, elapsed: TimeSpan.FromSeconds(2), degree: 4);
     }
 
     private static ProofTestServices Services(IWitNodesManager pool)

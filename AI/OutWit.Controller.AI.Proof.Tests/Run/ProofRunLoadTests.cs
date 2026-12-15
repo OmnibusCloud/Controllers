@@ -11,7 +11,7 @@ using OutWit.Controller.AI.Proof.Tests.Mock;
 namespace OutWit.Controller.AI.Proof.Tests.Run;
 
 /// <summary>
-/// What a run costs the server: every activity of it over ten thousand items, all eight fan-outs with something to
+/// What a run costs the server: every activity of it over ten thousand items, all nine fan-outs with something to
 /// send, its time and its memory stated in the log and held to bounds, beside the sizes of the ledger and of the
 /// documents; and the largest set there can be, in a job of its own. Between the activities a pool without Lean
 /// answers as real proofs do: a third rejected with a message, the rest accepted with an export each, eight attempts at
@@ -90,7 +90,7 @@ public sealed class ProofRunLoadTests
 
     /// <summary>
     /// The same number through the script, the engine and Grid, on five machines whose programs are stand-ins: that the
-    /// eight fan-outs carry it, and what it takes beside the proofs. The engine's local host ends a job after 300 seconds.
+    /// nine fan-outs carry it, and what it takes beside the proofs. The engine's local host ends a job after 300 seconds.
     /// </summary>
     [Test]
     [Category(LOAD)]
@@ -98,7 +98,7 @@ public sealed class ProofRunLoadTests
     {
         using var host = new ProofRunHost(5);
         host.TellTheTruth(ATTEMPTS);
-        host.Lose([ProofFanOut.ITEMS, ProofFanOut.RECHECKS, ProofFanOut.CONFIRMATIONS]);
+        host.Lose([ProofFanOut.ITEMS, ProofFanOut.RECHECKS, ProofFanOut.CHALLENGES, ProofFanOut.CONFIRMATIONS]);
 
         var watch = Stopwatch.StartNew();
         var run = await host.RunAsync(ProofRunDrive.Lines(ITEMS, ATTEMPTS));
@@ -149,7 +149,7 @@ public sealed class ProofRunLoadTests
             Step = m_meter.RunAsync,
             Item = Item,
             Lost = (fanOut, place, copy) => copy == 0 && place == 3 && fanOut != ProofFanOut.REPAIRS,
-            Challenge = (entry, copy) => copy == 2 && entry.Index % 100 == 0 ? "e of another" : null,
+            Challenge = (fanOut, entry, copy) => fanOut == ProofFanOut.CHALLENGES && copy == 1 && entry.Index % 100 == 0 ? "e of another" : null,
             Confirm = (_, entry, copy) => entry.Index % 500 == 1 ? "j" : copy == 0 && entry.Index % 50 == 0 ? "s" : null,
             Message = MESSAGE
         };
