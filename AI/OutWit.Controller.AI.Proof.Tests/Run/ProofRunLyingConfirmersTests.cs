@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
@@ -90,9 +91,8 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
 
     /// <summary>
     /// What a run cannot see. Both machines that were given a challenge return the export of another statement: no third
-    /// one is asked, and the true proofs of that challenge are held to it. No false proof is verified by that. The two
-    /// cost true ones their verification: two honest confirmers refuse them, which is the alarm that always stands for an
-    /// acceptance that was refused.
+    /// one is asked, and the true proofs of that challenge are held to it. Alone, that costs those their verification: two
+    /// honest confirmers refuse them, which is the alarm that always stands for an acceptance that was refused.
     /// </summary>
     [Test]
     public async Task TwoThatExportAnotherStatementTogetherAreBelievedTest()
@@ -108,6 +108,39 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
             Assert.That(Sent(run, ProofFanOut.RECHALLENGES).Packages, Is.Zero, "two equal exports are what settles a challenge");
             Assert.That(run.Summary("lies") + run.Summary("disagreements"), Is.Zero);
             Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }));
+        });
+    }
+
+    /// <summary>
+    /// The same with a lie about an item beside it: its checker accepts a false item with a proof of another statement, and
+    /// the two that were given its challenge return that statement as the challenge's. Two honest confirmers then find the
+    /// one to prove the other, and the false item is verified, with nothing raised for it: what two confirmers that lie
+    /// together win as well (<see cref="TwoThatConfirmTogetherWhatIsNotConfirmedAreBelievedTest"/>). Where the sample takes
+    /// the item, its checker is found out.
+    /// </summary>
+    [Test]
+    public async Task TwoThatExportTheStatementAFalseItemProvesAreBelievedTest()
+    {
+        const string OTHER = "another statement";
+        var honest = Host.Machine.Lean.Confirmation!;
+        Host.Machine.Lean.Confirmation = request => IsOf(request.Solution, OTHER) && IsOf(request.Challenge, OTHER)
+            ? ProofNodeLeanFake.Confirmed(request, ProofResultWords.ACCEPTED, ProofResultWords.COMPLETED)
+            : honest(request);
+        var made = Liars.Export(OTHER);
+        Liars.Say<ProofChallengeRowData>(ProofFanOut.CHALLENGES, (row, _) => row.Export = made.Clone(), together: true);
+        Liars.Say<ProofCheckRowData>(ProofFanOut.ITEMS, (row, _) =>
+        {
+            if (ProofRunHost.IsFalse(row.Row.Index))
+                ProofRunLiars.Accept(row, Liars.Export(OTHER, $"made for item {row.Row.Index}"));
+        });
+
+        var run = await RunAsync(NoRechecks());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Say(run), Does.Contain("false item: ok accepted one_copy/1 confirmed verified complete"));
+            Assert.That(run.Summary("lies") + run.Summary("disagreements"), Is.Zero);
+            Assert.That(run.Alarms, Is.EqualTo(new[] { ProofRunWords.ACCEPTED_CONFIRMATION_REFUSED }), "of the true items of those challenges, and of the false ones of the others");
         });
     }
 
@@ -244,6 +277,12 @@ public sealed class ProofRunLyingConfirmersTests : ProofRunLyingTestBase
     private static ProofCheckOptionsData NoRechecks()
     {
         return new ProofCheckOptionsData { RecheckRate = 0 };
+    }
+
+    /// <summary>Whether an export of the stand-in is of something.</summary>
+    private static bool IsOf(ProofConfirmExport export, string what)
+    {
+        return File.ReadLines(export.Path).First().Contains("of " + what, StringComparison.Ordinal);
     }
 
     /// <summary>What a fan-out sent, as the integrity document says it.</summary>

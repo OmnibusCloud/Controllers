@@ -35,9 +35,10 @@ public sealed class ProofNodeGoldenTests
 
     /// <summary>
     /// How far a rate may be from what the golden packages take, either way. They are other items than the benchmark's, with
-    /// exports of other sizes, on a hosted machine: a rate that leaves something of a package out is further off.
+    /// exports of other sizes, on a hosted machine: the golden ones take twice as long to check, on Linux as on Windows,
+    /// since some of them compute for longer, and as long to export and to confirm.
     /// </summary>
-    private const double OFF = 2.5;
+    private const double OFF = 3;
 
     /// <summary>A cancelled job ends within this, its processes with it.</summary>
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(15);

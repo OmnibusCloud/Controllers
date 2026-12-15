@@ -135,7 +135,8 @@ In each are the path a package takes by its size and the machine's degree, the s
 the wait for them, what the machine's memory and commit do to programs that run beside each other, a program the machine
 ended and that ran once more, and the last entries of a package, which the other processes wait for. What is not in it:
 the network (the fixed packages' blobs lie on the machine's disk), and what a set's own items compute, which are
-seconds for most and the whole cap for some: a set whose items compute for a minute each weighs the machines by their processors more than the rate does.
+seconds for most and the whole cap for some: a set whose items compute for a minute each weighs the machines by their
+processors more than the rate does.
 
 - **Its time.** The profile is made ready first and is no part of it. Then a machine of 16 GB that holds one process
   takes about 6 to 7 minutes (the checks 3, the challenges 2 to 3, the confirmations about 1), one that holds two about 4,
@@ -1040,12 +1041,14 @@ machines that made it, each bound to its package. Case by case:
 | the pool has two machines | their two exports settle it when they are equal | the same |
 | the pool has one | nothing is settled | the same, after a second round that cannot help |
 
-So the two differ in one case against the new shape: **two machines that lie together about one challenge**, and are the two that were
-asked, are believed in silence, where a third one would have raised an alarm over an export that was settled all the
-same. That is the trust the rest of a run has already (two that lie together in a re-check or in a confirmation are
-believed), and it wins them little: a false export of a challenge verifies no false proof by itself, since an item's
-export is compared with it by two machines more, and what it does to true proofs is said. Their confirmations are
-refused, with the alarm `accepted_confirmation_refused`. In two cases the new shape settles what the old one could not.
+In two cases the new shape settles what the old one could not. In one it says less: **two machines that lie together
+about one challenge**, and are the two that were asked, are believed in silence, where a third machine's export would
+have raised an alarm over theirs, which was settled all the same. Alone that costs true proofs their verification: two
+honest machines refuse their confirmations, with the alarm `accepted_confirmation_refused`. With a lie about an item
+beside it, it verifies a false proof: one of the two accepts the item with a proof of another statement, and both
+return that statement as the challenge's. Two such machines could do as much before, as silently: the two that are asked
+for a confirmation and both give it are believed. So what a run rests on is what it was, that no two machines given
+one package lie together.
 
 A machine returns an export by its digest and a blob, and a blob can be broken where the digest is right. A
 confirmation that could not take its two blobs is asked with every other pair of the first two blobs of either export
