@@ -8,8 +8,8 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// What a run moves between its machines and the server, in round numbers. Nearly all of it is exports: an
 /// accepted item's goes from the machine that checked it to the server, and from there to the machines that
 /// confirm it, with the export of its challenge, which two machines make, and three more where those two differ; and an
-/// accepted item the sample checks again sends two more. How many items will be accepted is not known before the run, so the figures are for a run in
-/// which every taken item is.
+/// accepted item the sample checks again sends two more. How many items will be accepted is not known before the run, so
+/// the figures are for a run in which every taken item is.
 /// <para>
 /// The sizes are typical ones and no bound. They are the medians over the 646 items the controller is measured
 /// with (333 accepted items' exports, 497 challenges'), made smaller by the factor a node's packing gives

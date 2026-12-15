@@ -106,23 +106,16 @@ internal abstract class ProofBenchmarkShare<TEntry, TRow>
 
         // Asked again: the preparation may have taken minutes.
         var degree = Math.Max(1, Node.Admission.Ask(Share).Degree);
-        var blobs = new ProofBenchmarkBlobs(Path.Combine(folder, "blobs"));
-        var entries = await EntriesAsync(profile.Setup!, blobs, folder, token).ConfigureAwait(false);
-        if (entries.Count == 0)
-            return ProofBenchmark.Unmeasured(ProofBenchmark.FAILED);
-
-        var packages = new List<(ProofBatchData Package, IReadOnlyList<TEntry> Entries)>();
-        foreach (var size in ProofBenchmarkCut.Of(degree, Least))
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(token);
+        end.CancelAfter(m_budget);
+        try
         {
-            IReadOnlyList<TEntry> given = [.. entries.Take(size)];
-            packages.Add((await ProofPackages.PublishAsync(blobs, folder, Entries, Verification, given, IndexOf, ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData())).ConfigureAwait(false), given));
+            return await MeasureAsync(profile.Setup!, folder, degree, token, end.Token).ConfigureAwait(false);
         }
-
-        var result = await RunAsync(packages, blobs, folder, degree, token).ConfigureAwait(false);
-        if (result.Iterations > 0)
-            Node.Remember(Work, result);
-
-        return result;
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            return ProofBenchmark.Unmeasured(ProofBenchmark.SLOW);
+        }
     }
 
     /// <summary>
@@ -164,36 +157,57 @@ internal abstract class ProofBenchmarkShare<TEntry, TRow>
             return await Node.PrepareAsync(Use, null, Logger, token).ConfigureAwait(false);
     }
 
-    /// <summary>Works on the packages, all at once, and says the rate.</summary>
+    /// <summary>Makes the packages, works on them and keeps the rate. The caller's token cancels it; the other one does too, and when the time is over.</summary>
+    private async Task<WitBenchmarkResult> MeasureAsync(ProofLeanSetup setup, string folder, int degree, CancellationToken token, CancellationToken end)
+    {
+        var blobs = new ProofBenchmarkBlobs(Path.Combine(folder, "blobs"));
+        var entries = await EntriesAsync(setup, blobs, folder, end).ConfigureAwait(false);
+        if (entries.Count == 0)
+            return ProofBenchmark.Unmeasured(ProofBenchmark.FAILED);
+
+        var packages = new List<(ProofBatchData Package, IReadOnlyList<TEntry> Entries)>();
+        foreach (var size in ProofBenchmarkCut.Of(degree, Least))
+        {
+            IReadOnlyList<TEntry> given = [.. entries.Take(size)];
+            packages.Add((await ProofPackages.PublishAsync(blobs, folder, Entries, Verification, given, IndexOf, ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData())).ConfigureAwait(false), given));
+        }
+
+        var result = await RunAsync(packages, blobs, folder, degree, token, end).ConfigureAwait(false);
+        if (result.Iterations > 0)
+            Node.Remember(Work, result);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Works on the packages, all at once, and says the rate: of every answer, or, when the time was over first, of what was
+    /// finished by then.
+    /// </summary>
     private async Task<WitBenchmarkResult> RunAsync(IReadOnlyList<(ProofBatchData Package, IReadOnlyList<TEntry> Entries)> packages, ProofBenchmarkBlobs blobs, string folder, int degree,
-        CancellationToken token)
+        CancellationToken token, CancellationToken end)
     {
         var entries = packages.Sum(package => package.Entries.Count);
         var share = Guid.NewGuid();
         var progress = packages.Select(package => ProofNodeProgress.Enter(share, Work, package.Entries.Count, null, NullLogger.Instance)).ToList();
+        var watch = Stopwatch.StartNew();
         try
         {
-            using var end = CancellationTokenSource.CreateLinkedTokenSource(token);
-            end.CancelAfter(m_budget);
-            var watch = Stopwatch.StartNew();
-            try
+            var answers = await Task.WhenAll(packages.Select((package, at) => Task.Run(() =>
             {
-                var answers = await Task.WhenAll(packages.Select((package, at) => Task.Run(() =>
-                {
-                    var own = Path.Combine(folder, $"package-{at}");
-                    Directory.CreateDirectory(own);
-                    return TaskOf(blobs).RunAsync(package.Package, own, progress[at], end.Token);
-                }, CancellationToken.None))).ConfigureAwait(false);
+                var own = Path.Combine(folder, $"package-{at}");
+                Directory.CreateDirectory(own);
+                return TaskOf(blobs).RunAsync(package.Package, own, progress[at], end);
+            }, CancellationToken.None))).ConfigureAwait(false);
 
-                var elapsed = watch.Elapsed;
-                return await RateAsync([.. packages.Zip(answers, (package, answer) => (package.Entries, answer))], blobs, elapsed, degree).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            {
-                var finished = Math.Min(entries, progress[0].Finished);
-                Logger.LogWarning("Proof: the benchmark was ended after {Seconds:F0} s: {Finished} of {Entries} entries were finished", watch.Elapsed.TotalSeconds, finished, entries);
-                return finished > 0 ? ProofBenchmark.Rate(finished, entries, watch.Elapsed, degree) : ProofBenchmark.Unmeasured(ProofBenchmark.SLOW);
-            }
+            var elapsed = watch.Elapsed;
+            return await RateAsync([.. packages.Zip(answers, (package, answer) => (package.Entries, answer))], blobs, elapsed, degree).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            // Every package shares the one picture.
+            var finished = Math.Min(entries, progress[0].Finished);
+            Logger.LogWarning("Proof: the benchmark was ended after {Seconds:F0} s: {Finished} of {Entries} entries were finished", watch.Elapsed.TotalSeconds, finished, entries);
+            return finished > 0 ? ProofBenchmark.Rate(finished, entries, watch.Elapsed, degree) : ProofBenchmark.Unmeasured(ProofBenchmark.SLOW);
         }
         finally
         {
