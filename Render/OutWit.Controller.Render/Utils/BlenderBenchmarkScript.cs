@@ -116,6 +116,35 @@ internal static class BlenderBenchmarkScript
         return lines;
     }
 
+    /// <summary>
+    /// The Python that builds the benchmark's scene and saves it as a <c>.blend</c>, for a benchmark that renders
+    /// it through a command line of its own (<c>Render.FrameBatch.Annotated</c>): the same floor, spheres, lights
+    /// and camera, one view layer, every sphere labelled by its <c>pass_index</c> (1 on; the floor 0). Every pixel
+    /// takes all its samples (no adaptive sampling), so that the pixel-samples counted are the ones rendered.
+    /// Nothing is rendered here.
+    /// </summary>
+    /// <param name="blendPath">Where the scene is saved.</param>
+    /// <param name="gridSize">Scene complexity: a <c>gridSize×gridSize</c> grid of spheres.</param>
+    /// <param name="maxBounces">Cycles light-path max bounces.</param>
+    /// <returns>The script lines.</returns>
+    public static IReadOnlyList<string> BuildSceneFileScript(string blendPath, int gridSize, int maxBounces)
+    {
+        return
+        [
+            "import bpy, math",
+            "bpy.ops.wm.read_factory_settings(use_empty=True)",
+            "scene = bpy.context.scene",
+            "scene.render.engine = 'CYCLES'",
+            "scene.cycles.use_adaptive_sampling = False",
+            $"scene.cycles.max_bounces = {maxBounces}",
+            .. BuildSceneLines(gridSize),
+            "_spheres = [item for item in scene.objects if item.type == 'MESH' and len(item.data.polygons) > 1]",
+            "for _n, _sphere in enumerate(_spheres):",
+            "    _sphere.pass_index = _n + 1",
+            $"bpy.ops.wm.save_as_mainfile(filepath={BlenderRenderArgsBuilder.ToPythonStringLiteral(blendPath)}, check_existing=False)"
+        ];
+    }
+
     #endregion
 
     #region Parse

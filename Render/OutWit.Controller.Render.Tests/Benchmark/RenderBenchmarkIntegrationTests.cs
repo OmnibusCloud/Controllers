@@ -60,6 +60,7 @@ public class RenderBenchmarkIntegrationTests
         yield return new TestCaseData("Render.Frame.Cycles", "render-pixels@v1", "benchmark-still-cycles@v2");
         yield return new TestCaseData("Render.Frame.Eevee", "render-pixels@v1", "benchmark-still-eevee@v2");
         yield return new TestCaseData("Render.Frame.GreasePencil", "render-pixels@v1", "benchmark-still-grease-pencil@v2");
+        yield return new TestCaseData("Render.FrameBatch.Annotated", "render-pixels@v1", "benchmark-annotated-chunk@v1");
         yield return new TestCaseData("Render.BlenderVersion", "version-checks@v1", "runtime-diagnostics@v1");
         yield return new TestCaseData("Render.RuntimeDiagnostics", "runtime-diagnostics@v1", "runtime-diagnostics@v1");
         yield return new TestCaseData("Render.ValidateBlend", "blend-validations@v1", "benchmark-still@v2");

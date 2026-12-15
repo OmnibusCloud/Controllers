@@ -25,5 +25,10 @@ internal sealed class RenderBlenderInvocationResult
     /// (<see cref="BlenderStampScript.REFUSED_MARKER"/>); null when every field went off.</summary>
     public string? StampsRefused { get; set; }
 
+    /// <summary>What the scene does not hold of what the render needs, when Blender was ended for it before it
+    /// rendered (<see cref="OutWit.Controller.Render.Annotations.RenderAnnotatedCommandLine.REFUSED_MARKER"/>);
+    /// null when there was no such refusal. Set by the render that asked for it: no device changes it.</summary>
+    public string? ConfigurationRefused { get; set; }
+
     #endregion
 }

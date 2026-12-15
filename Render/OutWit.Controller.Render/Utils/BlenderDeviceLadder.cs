@@ -72,9 +72,10 @@ internal static class BlenderDeviceLadder
                 return result;
             }
 
-            // The scene refused to switch its metadata fields off: no device renders it, and the
-            // device that was asked for did not fail, so it is neither retried nor remembered as bad.
-            if (result.StampsRefused != null)
+            // The scene refused to switch its metadata fields off, or does not hold what the render needs
+            // of it: no device renders it, and the device that was asked for did not fail, so it is
+            // neither retried nor remembered as bad.
+            if (result.StampsRefused != null || result.ConfigurationRefused != null)
                 return result;
 
             var outOfMemory = IndicatesOutOfMemory(result.Stderr);
@@ -97,6 +98,18 @@ internal static class BlenderDeviceLadder
             onBeforeRetry();
             requested = next;
             result = await runAttempt(next);
+        }
+    }
+
+    /// <summary>
+    /// Forgets the backends this process learned to be good or bad, as a node that has just started.
+    /// </summary>
+    internal static void ForgetBackends()
+    {
+        lock (DEVICE_MEMO_LOCK)
+        {
+            KNOWN_BAD_GPU_BACKENDS.Clear();
+            m_knownGoodGpuBackend = null;
         }
     }
 

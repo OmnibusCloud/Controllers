@@ -10,15 +10,18 @@ namespace OutWit.Controller.Render.Annotations;
 /// <c>Render.FrameBatch.Annotated</c> on a node, one chunk:
 /// <list type="number">
 /// <item>the scene and its attachments are downloaded, as <c>Render.FrameBatch</c> downloads them;</item>
-/// <item>the chunk renders in one Blender process (<see cref="RenderAnnotatedCommandLine"/>): a multilayer
-/// EXR and a PNG a frame;</item>
+/// <item>the chunk renders in one Blender process (<see cref="RenderAnnotatedCommandLine"/>), on the node's GPU
+/// when it has one and on the CPU when it has none or the GPU fails (<see cref="RenderAnnotatedRender"/>): a
+/// multilayer EXR and a PNG a frame;</item>
 /// <item>each frame, in frame order, gets its row (<see cref="RenderFrameAnnotator"/>), written to the
 /// annotations blob (<see cref="RenderAnnotationsWriter"/>), and its filtered PNG goes into the archive
 /// (<see cref="RenderImageArchive"/>); then its EXR is deleted;</item>
 /// <item>both blobs are uploaded and named in the result by id and SHA-256, with the package's label digest.</item>
 /// </list>
-/// A node fault ends the chunk with its word and no blobs. Nothing this class logs carries a path, a
-/// message of Blender or of an exception, or a time: the chunk's frames, counts, words and exit codes only.
+/// A node fault ends the chunk with its word and no blobs. What is checked, and what is written, is the same
+/// whatever rendered the frames: nothing of the device is in a row, an archive or the result. Nothing the chunk
+/// logs on the node carries a path, a message of Blender or of an exception, or a time: the chunk's frames,
+/// counts, words (the render backend's among them) and exit codes only.
 /// </summary>
 internal sealed class RenderAnnotator
 {
@@ -39,8 +42,6 @@ internal sealed class RenderAnnotator
     /// </summary>
     public const string ANNOTATIONS_FILE = "annotations.jsonl";
 
-    private const string EXR_FOLDER = "exr";
-
     #endregion
 
     #region Fields
@@ -51,7 +52,7 @@ internal sealed class RenderAnnotator
 
     private readonly ILogger m_logger;
 
-    private readonly Func<BlenderRunner> m_runner;
+    private readonly Func<BlenderCall> m_blender;
 
     #endregion
 
@@ -63,13 +64,13 @@ internal sealed class RenderAnnotator
     /// <param name="blobService">The node's blob service.</param>
     /// <param name="tempStorage">Where the chunk's files are written and deleted.</param>
     /// <param name="logger">The activity's logger.</param>
-    /// <param name="runner">Gives the Blender runner; called once the scene is downloaded.</param>
-    public RenderAnnotator(IWitBlobService blobService, IWitTempStorage tempStorage, ILogger logger, Func<BlenderRunner> runner)
+    /// <param name="blender">Gives the node's Blender; called once the scene is downloaded.</param>
+    public RenderAnnotator(IWitBlobService blobService, IWitTempStorage tempStorage, ILogger logger, Func<BlenderCall> blender)
     {
         m_blobService = blobService;
         m_tempStorage = tempStorage;
         m_logger = logger;
-        m_runner = runner;
+        m_blender = blender;
     }
 
     #endregion
@@ -123,16 +124,12 @@ internal sealed class RenderAnnotator
                 return Faulted(result, RenderAnnotatedFault.DOWNLOAD_FAILED, exception);
             }
 
-            var render = await RenderAsync(m_runner(), blendPath, batch.Options, frames, workDir, cancellationToken);
-            result.BlenderVersion = render.BlenderVersion;
+            var rendered = await RenderAnnotatedRender.RenderAsync(m_blender(), blendPath, batch.Options, frames, workDir, m_logger, cancellationToken);
+            result.BlenderVersion = rendered.BlenderVersion;
 
             var archivePath = Path.Combine(workDir, ARCHIVE_FILE);
             var annotationsPath = Path.Combine(workDir, ANNOTATIONS_FILE);
-            var (rows, labelDigest) = Collect(
-                frames, render.Width, render.Height,
-                frame => BlenderRenderedFiles.Find(render.ExrBase, frame, RenderFormat.EXRMultiLayer),
-                frame => FindPng(render.PngDir, frame),
-                archivePath, annotationsPath, cancellationToken);
+            var (rows, labelDigest) = Collect(frames, rendered, archivePath, annotationsPath, cancellationToken);
 
             try
             {
@@ -160,6 +157,22 @@ internal sealed class RenderAnnotator
             TryDelete(workDir);
             RenderSceneAttachmentTransfer.TryDeleteWorkingScene(sceneWorkingDir);
         }
+    }
+
+    /// <summary>
+    /// Writes the two blobs of a chunk <see cref="RenderAnnotatedRender"/> rendered.
+    /// </summary>
+    /// <param name="frames">The chunk's frames, ascending.</param>
+    /// <param name="rendered">The rendered frames.</param>
+    /// <param name="archivePath">Where the archive is written.</param>
+    /// <param name="annotationsPath">Where the annotations blob is written.</param>
+    /// <param name="cancellationToken">Cancels the writing.</param>
+    /// <returns>The rows written and the package's label digest.</returns>
+    /// <exception cref="RenderAnnotatedFaultException">A node fault.</exception>
+    public static (int Rows, string LabelDigest) Collect(
+        IReadOnlyList<int> frames, RenderAnnotatedFrames rendered, string archivePath, string annotationsPath, CancellationToken cancellationToken)
+    {
+        return Collect(frames, rendered.Width, rendered.Height, rendered.FindExr, rendered.FindPng, archivePath, annotationsPath, cancellationToken);
     }
 
     /// <summary>
@@ -227,46 +240,6 @@ internal sealed class RenderAnnotator
     #endregion
 
     #region Tools
-
-    private async Task<(int Width, int Height, string BlenderVersion, string ExrBase, string PngDir)> RenderAsync(
-        BlenderRunner runner, string blendPath, RenderOptionsData options, IReadOnlyList<int> frames, string workDir,
-        CancellationToken cancellationToken)
-    {
-        var exrDir = Path.Combine(workDir, EXR_FOLDER);
-        var pngDir = Path.Combine(exrDir, RenderAnnotatedCommandLine.PNG_FOLDER);
-        Directory.CreateDirectory(pngDir);
-        var exrBase = BlenderFrameCommandLine.ChunkOutputBase(exrDir);
-
-        var args = RenderAnnotatedCommandLine.Build(blendPath, frames[0], frames[^1], exrBase, options);
-        var (exitCode, stdout, _) = await runner.Process.RunAsync(args, cancellationToken);
-
-        var refused = BlenderInvocationParser.ParseMarker(stdout, RenderAnnotatedCommandLine.REFUSED_MARKER);
-        if (refused != null)
-        {
-            var fault = refused.Split(',').Contains(RenderAnnotatedCommandLine.REFUSED_LAYERS)
-                ? RenderAnnotatedFault.INDEX_MISSING
-                : RenderAnnotatedFault.BLENDER_FAILED;
-            m_logger.LogWarning("{Prefix}: the configuration did not hold ({Refused})", LOG_PREFIX, refused);
-            throw new RenderAnnotatedFaultException(fault);
-        }
-
-        if (exitCode != 0)
-        {
-            var stamps = BlenderInvocationParser.ParseMarker(stdout, BlenderStampScript.REFUSED_MARKER) != null;
-            m_logger.LogWarning("{Prefix}: Blender exited with {ExitCode}{Stamps}", LOG_PREFIX, exitCode, stamps ? ", a stamp could not be switched off" : string.Empty);
-            throw new RenderAnnotatedFaultException(RenderAnnotatedFault.BLENDER_FAILED);
-        }
-
-        var size = BlenderInvocationParser.ParseMarker(stdout, RenderAnnotatedCommandLine.SIZE_MARKER)?.Split('x');
-        if (size is not { Length: 2 }
-            || !int.TryParse(size[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var width)
-            || !int.TryParse(size[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var height)
-            || width <= 0 || height <= 0)
-            throw new RenderAnnotatedFaultException(RenderAnnotatedFault.BLENDER_FAILED);
-
-        var version = BlenderInvocationParser.ParseMarker(stdout, RenderAnnotatedCommandLine.BLENDER_MARKER);
-        return (width, height, string.IsNullOrWhiteSpace(version) ? string.Empty : $"Blender {version}", exrBase, pngDir);
-    }
 
     private RenderAnnotatedBatchData Faulted(RenderAnnotatedBatchData result, string fault, Exception? exception)
     {

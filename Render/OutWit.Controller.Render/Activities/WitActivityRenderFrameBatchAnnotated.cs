@@ -8,12 +8,12 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.Render.Activities;
 
 /// <summary>
-/// Renders a chunk of frames (a <c>RenderTaskBatch</c> of <c>Render.SplitBatched</c>) in Cycles, on the CPU,
-/// in one Blender process, and labels it on the node from the object index of its own multilayer EXR:
-/// returns a <c>RenderAnnotatedBatch</c> naming two blobs, the archive of the beauty PNGs and the
-/// <c>render-annotations/1</c> rows (each object's box, pixel count and COCO RLE mask), with the chunk's
-/// label digest. The EXR never leaves the node. Allocated by the Cycles frame benchmark, as
-/// <c>Render.FrameBatch.Cycles</c>.
+/// Renders a chunk of frames (a <c>RenderTaskBatch</c> of <c>Render.SplitBatched</c>) in Cycles, on the node's
+/// GPU when it has one (else the CPU, where a GPU that fails ends too), in one Blender process, and labels it on
+/// the node from the object index of its own multilayer EXR: returns a <c>RenderAnnotatedBatch</c> naming two
+/// blobs, the archive of the beauty PNGs and the <c>render-annotations/1</c> rows (each object's box, pixel count
+/// and COCO RLE mask), with the chunk's label digest. The EXR never leaves the node, and the result does not say
+/// what rendered it. Allocated by a benchmark of its own: a whole chunk, rendered and labelled.
 /// </summary>
 [Activity("Render.FrameBatch.Annotated")]
 [CanRunInParallelOnClientAttribute(false)]
