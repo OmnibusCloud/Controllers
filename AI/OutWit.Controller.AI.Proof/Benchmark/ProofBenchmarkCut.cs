@@ -8,8 +8,8 @@ namespace OutWit.Controller.AI.Proof.Benchmark;
 /// (<see cref="ProofPlanPackages.LEAST_COPIED"/>). Twice, so that what is measured is a machine at work and not one
 /// entry on each of its processes; of that size, because a package's own cost is spread over its entries, and because a
 /// machine of many processes has several packages at work beside each other. A machine of one or two processes has at
-/// least <see cref="HALF"/> a package, and a whole one where a package costs something before its first entry: the
-/// programs of a small machine push each other's files out of its memory, and the first ones do not show it.
+/// least <see cref="HALF"/> a package, and a whole one where a package costs something before its first entry: in a
+/// benchmark of two exports each took such a machine half the time one took it in the runs that were measured.
 /// </summary>
 internal static class ProofBenchmarkCut
 {
