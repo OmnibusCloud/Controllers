@@ -69,10 +69,10 @@ sentence of fixed words and no blob:
 |---|---|
 | `version_mismatch` | the package was made for another version of the controller |
 | `package_invalid`, `ticket_invalid`, `package_too_large` | the reference is not one a node takes |
-| `package_hash_mismatch`, `package_unreadable`, `package_mismatch` | the blob is not the one the reference names, cannot be read, or holds other entries than it says |
+| `package_hash_mismatch`, `package_unreadable`, `package_mismatch` | the blob is not the one the reference names, cannot be read, or holds other entries than it says; `package_unreadable` also where a project's files have paths too long for the job's folder on this machine (Windows) |
 | `memory_insufficient` | the machine can never hold a process of the work, or has had no room for one for ten minutes while nothing of the controller's ran. A machine that can never is asked first: nothing is fetched |
 | `disk_insufficient` | the volume has not the free disk |
-| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, or the package is for another profile than the controller's |
+| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, the store's or the job's folder is too deep on this machine (Windows), or the package is for another profile than the controller's |
 | `download_failed`, `upload_failed` | a blob could not be moved, retries included |
 
 An item that fails on its own is a row with its execution, never a fault. An item Lean could not be
@@ -170,6 +170,13 @@ counting among them. A part a running job holds is never removed, whatever its a
 disk than the volume has free, the replay parts nobody holds go first, the one used the longest ago first, until the
 disk is enough. Jobs that need one profile at once install it once: the second waits for the store and finds it
 whole.
+
+On Windows Lean's programs open no path past 255 to 259 characters, whatever the system's setting for long paths, so a
+store is held to the length of the longest path it will have (`Profile/ProofProfileDepth.cs`): before anything is
+fetched by the figures measured for Mathlib's libraries, and before a replay profile's files are unpacked by their own
+names. The store's folder may have up to 98 characters, which a client's default folder has for a user's name of 32. A
+deeper one is this machine's fault (`toolchain_unavailable` or `profile_unavailable`), the figures are in the node's
+log, and a shorter "Activity temp folder" in the client's settings is the remedy.
 
 ## The controller's Lean module
 

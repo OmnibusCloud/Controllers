@@ -1019,12 +1019,12 @@ writes it, and the report and the integrity document are written from that count
 | `no_result` | `ticket_invalid` | the package carried no ticket in the form of one |
 | `no_result` | `package_too_large` | the package held more than a machine takes |
 | `no_result` | `package_hash_mismatch` | the package's blob reached the last machine with other bytes |
-| `no_result` | `package_unreadable` | the last machine could not read the package |
+| `no_result` | `package_unreadable` | the last machine could not read the package, or (Windows) its job's folder is too deep for the paths of the package's files |
 | `no_result` | `package_mismatch` | the package held other items than its reference names |
 | `no_result` | `memory_insufficient` | the last machine could not hold the work's memory now |
 | `no_result` | `disk_insufficient` | the last machine had not the disk the work needs |
-| `no_result` | `toolchain_unavailable` | the toolchain could not be had and verified on the last machine |
-| `no_result` | `profile_unavailable` | the profile could not be had on the last machine |
+| `no_result` | `toolchain_unavailable` | the toolchain could not be had and verified on the last machine, or (Windows) the folder it is kept in is too deep |
+| `no_result` | `profile_unavailable` | the profile could not be had on the last machine, or (Windows) the folder it is kept in is too deep |
 | `no_result` | `download_failed` | the last machine could not download a blob |
 | `no_result` | `upload_failed` | the last machine could not upload its rows |
 | `no_result` | `node_refused` | every machine given the item refused it, which an honest machine never does |
@@ -1486,7 +1486,7 @@ was found.
 | `export_size_mismatch` | `precheck` | the export's length after decompression is not the manifest's |
 | `export_digest_mismatch` | `precheck` | the export's SHA-256 after decompression is not the manifest's |
 | `cap_over_ceiling` | `caps` | a cap computed from the verified artifacts' sizes passes the ceiling |
-| `profile_unavailable` | `profile` | Mathlib's cache lacks the revision, or two machines did not agree on its profile's manifest |
+| `profile_unavailable` | `profile` | Mathlib's cache lacks the revision, two machines did not agree on its profile's manifest, or (Windows) the folder profiles are kept in is too deep on every machine that tried: `refusal.message` says which |
 | `challenge_error` | `challenge` | the challenge does not elaborate on the revision's profile |
 | `challenge_mismatch` | `challenge` | the copies of the challenge's export differ, and three more did not settle it |
 | `compiled_invalid` | `files` | the nodes refused the compiled form's archive before any program read it: a name, an entry or a size outside the rules, a file the manifest does not list or of another digest, a module the library already holds |
@@ -1557,7 +1557,7 @@ alarm the certificate states.
 |---|---|
 | `refusal` with a code of `precheck` | export again with the toolchain's `lean4export` as the manifest says (no `--export-mdata`), and check the manifest's digests and sizes |
 | `cap_over_ceiling` | nothing in the options: the export is past what this version holds |
-| `profile_unavailable` | a revision Mathlib's cache no longer serves, or machines that made different profiles: run again; report a repeat |
+| `profile_unavailable` | a revision Mathlib's cache no longer serves, or machines that made different profiles: run again; report a repeat. Where the message says that the store's folder is too deep: a shorter "Activity temp folder" in the client's settings on the group's Windows machines |
 | `challenge_error` | fix the challenge: it does not elaborate on the revision's profile |
 | `compiled_invalid`, `load_error` | build again with the manifest's Lean, and list every file of the archive with its digest |
 | `statement_mismatch` | the project's theorem is not the challenge's: read the challenge and the project's statement |

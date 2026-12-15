@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MemoryPack;
+using OutWit.Controller.AI.Proof.Adapters;
 using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Delivery;
@@ -53,8 +54,22 @@ internal sealed class ProofCompiledRig : IDisposable
     /// <summary>The variable that names the node's store.</summary>
     public const string STORE_VARIABLE = "PROOF_COMPILED_STORE";
 
+    /// <summary>
+    /// The variable that names the root of a host's temp storage, as deep as a client's, in the place of
+    /// <see cref="STORE_VARIABLE"/>: the store lies in it where the controller puts it on a host that has no cache storage,
+    /// and every package's folder is a scope of it, so that every path is as long as on a node.
+    /// </summary>
+    public const string TEMP_VARIABLE = "PROOF_COMPILED_TEMP";
+
     /// <summary>The variable that names the replay profile's document, as it travels.</summary>
     public const string PROFILE_VARIABLE = "PROOF_COMPILED_PROFILE";
+
+    /// <summary>
+    /// The variable that names GitHub's description of the release, as the workflow asked for it with its own token:
+    /// GitHub answers 403 to the unauthenticated asks of a runner's shared address once their hourly bound is spent.
+    /// The node takes it as it takes GitHub's answer, and holds the archive it fetches to the digest it states.
+    /// </summary>
+    public const string RELEASE_VARIABLE = "PROOF_COMPILED_RELEASE";
 
     /// <summary>The variable that names the folder of what the tests measured.</summary>
     public const string OUT_VARIABLE = "PROOF_COMPILED_OUT";
@@ -66,13 +81,15 @@ internal sealed class ProofCompiledRig : IDisposable
     #region Fields
 
     private readonly ProofProfileFolder m_folder = new();
+    private readonly ProofTestTempStorage? m_temp;
 
     #endregion
 
     #region Constructors
 
-    private ProofCompiledRig(string store, string data, string output)
+    private ProofCompiledRig(string store, string data, string output, ProofTestTempStorage? temp)
     {
+        m_temp = temp;
         Data = data;
         Out = output;
         Directory.CreateDirectory(output);
@@ -97,7 +114,8 @@ internal sealed class ProofCompiledRig : IDisposable
     /// <returns>The rig.</returns>
     public static ProofCompiledRig Require(bool needsData = true)
     {
-        var store = Environment.GetEnvironmentVariable(STORE_VARIABLE);
+        var temp = Environment.GetEnvironmentVariable(TEMP_VARIABLE) is { Length: > 0 } root ? new ProofTestTempStorage(Path.GetFullPath(root)) : null;
+        var store = temp == null ? Environment.GetEnvironmentVariable(STORE_VARIABLE) : new ProofProfileRootTemp(temp).Folder;
         var data = Environment.GetEnvironmentVariable(DATA_VARIABLE);
         var output = Environment.GetEnvironmentVariable(OUT_VARIABLE);
         if (string.IsNullOrEmpty(store) || string.IsNullOrEmpty(output) || (needsData && string.IsNullOrEmpty(data)))
@@ -109,7 +127,7 @@ internal sealed class ProofCompiledRig : IDisposable
             Assert.Ignore(message);
         }
 
-        return new ProofCompiledRig(store!, data ?? "", output!);
+        return new ProofCompiledRig(store!, data ?? "", output!, temp);
     }
 
     /// <summary>The replay profile's document the workflow settled, put into the blob store; null when the workflow names none.</summary>
@@ -135,6 +153,31 @@ internal sealed class ProofCompiledRig : IDisposable
     public ProofCompiledKit Kit(string name, string variant = ProofCompiledKit.HONEST)
     {
         return ProofCompiledKit.Of(Data, name, variant);
+    }
+
+    /// <summary>
+    /// Makes the replay profile of a project's revision on the node with Mathlib's own tool, as <c>Proof.MakeProfile</c>
+    /// makes it, and writes what the node said of it into the test's log.
+    /// </summary>
+    /// <param name="project">The project, as the pins name it.</param>
+    /// <returns>The document made, or why there is none.</returns>
+    public async Task<ProofProfileMadeData> MakeAsync(string project)
+    {
+        var request = new ProofProfileRequestData
+        {
+            Ticket = ProofTickets.New(), RequiredControllerVersion = ControllerBuildInfo.VERSION, Lean = ProofCompiledPins.Of(project, "LEAN"),
+            LeanGithash = ProofCompiledPins.Of(project, "LEAN_GITHASH"), Mathlib = ProofCompiledPins.Of(project, "MATHLIB")
+        };
+
+        using var server = new ProofProfileServer();
+        var release = Environment.GetEnvironmentVariable(RELEASE_VARIABLE) is { Length: > 0 } described && File.Exists(described)
+            ? server.Serve("release.json", new ProofProfileServerFile(described))
+            : null;
+        var made = await new ProofProfileMakeTask(Node, Blobs, Log, release).RunAsync(request, Folder(WitActivityAdapterProofMakeProfile.WORK_LABEL), null, CancellationToken.None);
+        foreach (var line in Log.Lines)
+            TestContext.Out.WriteLine(line.Text);
+
+        return made;
     }
 
     /// <summary>
@@ -208,8 +251,7 @@ internal sealed class ProofCompiledRig : IDisposable
     /// <returns>The answer.</returns>
     public Task<ProofCompiledExportData> ExportAsync(ProofCompiledPackageData package)
     {
-        var folder = m_folder.In("work-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(folder);
+        var folder = Folder(WitActivityAdapterProofExportCompiled.WORK_LABEL);
         return new ProofCompiledTaskExport(Node, Blobs, Log).RunAsync(package, folder, null, CancellationToken.None);
     }
 
@@ -218,9 +260,21 @@ internal sealed class ProofCompiledRig : IDisposable
     /// <returns>The answer.</returns>
     public Task<ProofReplayModulesData> ReplayAsync(ProofCompiledPackageData package)
     {
+        var folder = Folder(WitActivityAdapterProofReplayModules.WORK_LABEL);
+        return new ProofCompiledTaskReplay(Node, Blobs, Log).RunAsync(package, folder, null, CancellationToken.None);
+    }
+
+    /// <summary>A package's folder: a scope of the host's temp storage where the workflow names one, as the activity takes it, else a folder of the test's own.</summary>
+    /// <param name="label">The label the activity gives its scope.</param>
+    /// <returns>The folder, made.</returns>
+    public string Folder(string label)
+    {
+        if (m_temp != null)
+            return m_temp.CreateScope(label);
+
         var folder = m_folder.In("work-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
-        return new ProofCompiledTaskReplay(Node, Blobs, Log).RunAsync(package, folder, null, CancellationToken.None);
+        return folder;
     }
 
     /// <summary>The rows of a replay's blob.</summary>

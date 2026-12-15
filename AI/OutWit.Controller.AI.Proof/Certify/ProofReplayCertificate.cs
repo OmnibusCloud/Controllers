@@ -4,6 +4,7 @@ using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Certificate;
 using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Model.Writing;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Controller.AI.Proof.Settlement;
@@ -160,6 +161,7 @@ internal static class ProofReplayCertificate
         var message = settlement.RefusalCode switch
         {
             ProofRunRefusals.CAP_OVER_CEILING => "A cap computed from the verified sizes of the exports passes the ceilings of 24 GiB of memory and 8 hours.",
+            ProofRunRefusals.PROFILE_UNAVAILABLE when TooDeep(ledger) => "No machine could make the revision's profile: " + ProofNodeFaults.DEEP + ".",
             ProofRunRefusals.PROFILE_UNAVAILABLE => "Mathlib's cache lacks the revision, or two machines did not agree on its manifest.",
             ProofRunRefusals.CHALLENGE_MISMATCH => "The machines that exported the challenge made exports of different bytes, and three more did not settle it.",
             ProofRunRefusals.CHALLENGE_ERROR => ProofReplaySettled.Settled(ledger, ProofReplayStep.CHALLENGE, ProofResultWords.CHALLENGE_EXPORT)?.Copy.Challenge?.Message ?? "",
@@ -171,6 +173,15 @@ internal static class ProofReplayCertificate
         };
 
         return new ProofCertificateRefusalData { Code = settlement.RefusalCode, Where = settlement.RefusalWhere, Message = ProofDocumentText.Cut(message) };
+    }
+
+    /// <summary>Whether every machine that was to make the revision's profile said that a folder of its own is too deep: nothing is known of the revision then.</summary>
+    private static bool TooDeep(ProofReplayLedger ledger)
+    {
+        var views = ProofReplayRulings.Of(ledger, ProofReplayStep.PROFILE, ProofResultWords.PROFILE)
+            .SelectMany(entry => entry.Ruling.FirstCopies.Concat(entry.Ruling.AgainCopies ?? []))
+            .ToList();
+        return views.Count > 0 && views.All(view => view.Message is ProofNodeFaults.DEEP or ProofNodeFaults.DEEP_JOB);
     }
 
     /// <summary>The export the full stage read: the manifest's (export form) or the one machines made from the files.</summary>

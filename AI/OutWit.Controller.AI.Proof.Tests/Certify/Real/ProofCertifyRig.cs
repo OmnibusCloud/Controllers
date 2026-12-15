@@ -84,7 +84,7 @@ internal sealed class ProofCertifyRig : IDisposable
         // unauthenticated asks of a runner's shared address once their hourly bound is spent), served to the nodes that
         // make a profile; the node still holds the archive it fetches to the digest the description states.
         string? releases = null;
-        if (Environment.GetEnvironmentVariable(ProofProfileMakeRealTests.RELEASE_VARIABLE) is { Length: > 0 } described && File.Exists(described))
+        if (Environment.GetEnvironmentVariable(ProofCompiledRig.RELEASE_VARIABLE) is { Length: > 0 } described && File.Exists(described))
         {
             m_releases = new ProofProfileServer();
             releases = m_releases.Serve("release.json", new ProofProfileServerFile(described));

@@ -34,6 +34,13 @@ internal static class ProofProfileMathlib
     /// <summary>The folder the cache tool keeps the packed files in, in the job's folder.</summary>
     public const string CACHE = "cache";
 
+    /// <summary>
+    /// The longest path below the job's folder that the tool's run needs: a pack of one of the packages <c>lake</c>
+    /// fetches with <c>git</c> (<c>mathlib/.lake/packages/LeanSearchClient/.git/objects/pack/</c>), which takes no long
+    /// paths on Windows either; the same for the revisions of Lean 4.35.0, 4.36.0-rc1 and 4.36.0.
+    /// </summary>
+    public const int LONGEST = 113;
+
     private const string HOME = "home";
     private const string TEMPORARY = "temp";
     private const int SAID = 1024;

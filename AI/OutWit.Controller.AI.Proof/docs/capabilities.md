@@ -100,6 +100,11 @@ anything, and the package goes to another; a cap or a refusal is never a verdict
 toolchain that the machine ended, for want of memory while Windows grows its page file say, is run
 once more.
 
+On Windows Lean's programs open no path past 255 to 259 characters, so the folder profiles are kept
+in may have up to 98: the client's default place has that many for a user's name of 32. A machine with
+a deeper one refuses the work (`toolchain_unavailable`, `profile_unavailable`) before it fetches a
+profile; a shorter "Activity temp folder" in its client's settings makes it fit.
+
 **The degree of a check.** A machine runs as many Lean processes of the profile at once as its
 figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `cores`, `cap`,
 `memory`, `commit` or `no_memory`):

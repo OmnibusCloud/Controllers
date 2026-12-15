@@ -220,6 +220,9 @@ internal sealed class ProofProfilePartLibrary : ProofProfilePart
     public override int Longest => m_library.Tree.Longest;
 
     /// <inheritdoc />
+    public override int LongestMade => Longest + ProofProfilePacked.HASH.Length;
+
+    /// <inheritdoc />
     public override ProofProfileArchive Archive => m_library.Archive;
 
     #endregion

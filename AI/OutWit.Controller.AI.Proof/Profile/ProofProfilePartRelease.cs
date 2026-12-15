@@ -20,8 +20,12 @@ internal sealed class ProofProfilePartRelease : ProofProfilePart
     /// <summary>How many times its archive a release is counted as when the disk is asked for.</summary>
     public const int UNPACKED_RATIO = 6;
 
-    /// <summary>The longest path below a release's folder that a node makes room for: a release of 2026 has 96.</summary>
-    public const int LONGEST = 128;
+    /// <summary>
+    /// The longest path below a release's folder: 96 in the releases of Lean 4.35.0, 4.36.0-rc1 and 4.36.0. A store is
+    /// held to it before the release is fetched, and to the release's own names once it is unpacked
+    /// (<see cref="ProofProfileStore.InstallAsync"/>).
+    /// </summary>
+    public const int LONGEST = 96;
 
     /// <summary>The program a release must hold, which a replay runs: its exporter, its checker and its unpacker.</summary>
     private static readonly string[] PROGRAMS = ["lean", "lake", "leanexport", "leanchecker", "leantar"];

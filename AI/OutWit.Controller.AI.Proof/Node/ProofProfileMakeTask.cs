@@ -79,6 +79,7 @@ internal sealed class ProofProfileMakeTask
         try
         {
             ProofProfileMaker.Ensure(request);
+            ProofNodeFaults.EnsureDepth(folder, ProofProfileMathlib.LONGEST, ProofResultWords.PROFILE_UNAVAILABLE, m_logger);
             List<ProofProfileArchiveData> archives;
             using (var client = ProofProfileReleases.Client())
                 archives = await ProofProfileReleases.ArchivesAsync(request.Lean, client, m_releases, token).ConfigureAwait(false);
@@ -113,6 +114,12 @@ internal sealed class ProofProfileMakeTask
         {
             token.ThrowIfCancellationRequested();
             Refused(made, refused.Code, refused.Message);
+        }
+        catch (ProofProfileException deep) when (deep.Fault == ProofProfileFault.PathTooLong)
+        {
+            token.ThrowIfCancellationRequested();
+            m_logger.LogWarning("Proof: {Reason}", deep.Message);
+            Refused(made, ProofResultWords.PROFILE_UNAVAILABLE, ProofNodeFaults.DEEP);
         }
         catch (ProofProfileException failure) when (failure.Fault != ProofProfileFault.Cancelled)
         {

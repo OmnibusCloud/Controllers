@@ -25,13 +25,6 @@ public sealed class ProofProfileMakeRealTests
     /// <summary>The variable that names the project whose revision's profile is made.</summary>
     public const string PROJECT_VARIABLE = "PROOF_COMPILED_MAKE";
 
-    /// <summary>
-    /// The variable that names GitHub's description of the release, as the workflow asked for it with its own token:
-    /// GitHub answers 403 to the unauthenticated asks of a runner's shared address once their hourly bound is spent.
-    /// The node takes it as it takes GitHub's answer, and holds the archive it fetches to the digest it states.
-    /// </summary>
-    public const string RELEASE_VARIABLE = "PROOF_COMPILED_RELEASE";
-
     #endregion
 
     #region Make Tests
@@ -41,21 +34,7 @@ public sealed class ProofProfileMakeRealTests
     {
         using var rig = ProofCompiledRig.Require(needsData: false);
         var project = Environment.GetEnvironmentVariable(PROJECT_VARIABLE) is { Length: > 0 } named ? named : "carleson";
-        var request = new ProofProfileRequestData
-        {
-            Ticket = ProofTickets.New(), RequiredControllerVersion = ControllerBuildInfo.VERSION, Lean = ProofCompiledPins.Of(project, "LEAN"),
-            LeanGithash = ProofCompiledPins.Of(project, "LEAN_GITHASH"), Mathlib = ProofCompiledPins.Of(project, "MATHLIB")
-        };
-
-        var folder = Path.Combine(rig.Work, "make");
-        Directory.CreateDirectory(folder);
-        using var server = new ProofProfileServer();
-        var release = Environment.GetEnvironmentVariable(RELEASE_VARIABLE) is { Length: > 0 } described && File.Exists(described)
-            ? server.Serve("release.json", new ProofProfileServerFile(described))
-            : null;
-        var made = await new ProofProfileMakeTask(rig.Node, rig.Blobs, rig.Log, release).RunAsync(request, folder, null, CancellationToken.None);
-        foreach (var line in rig.Log.Lines)
-            TestContext.Out.WriteLine(line.Text);
+        var made = await rig.MakeAsync(project);
 
         Assert.That((made.FaultCode, made.FaultMessage), Is.EqualTo(("", "")));
         var document = Path.Combine(rig.Out, ProofProfileMakeTask.DOCUMENT);

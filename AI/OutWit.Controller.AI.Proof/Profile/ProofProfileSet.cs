@@ -54,6 +54,14 @@ internal sealed class ProofProfileSet
         };
     }
 
+    /// <summary>The parts a use puts into the store after its own are ready: the compiled files of the revision whose replay profile is made.</summary>
+    /// <param name="use">The use.</param>
+    /// <returns>The parts, which have no key yet.</returns>
+    public IReadOnlyList<ProofProfilePart> Made(ProofProfileUse use)
+    {
+        return use == ProofProfileUse.Make && Replay != null ? [new ProofProfilePartCache(Replay, ProofProfilePartKind.Release)] : [];
+    }
+
     /// <summary>Every part of the pinned profile, whatever it is needed for: what a preparation of one use leaves to the others.</summary>
     /// <returns>The parts.</returns>
     public IReadOnlyList<ProofProfilePart> Pinned()
