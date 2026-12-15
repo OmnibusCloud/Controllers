@@ -58,7 +58,7 @@ internal static class RenderAnnotatedBenchmark
 
     private const int GRID = 4;
 
-    private const int MAX_BOUNCES = 8;
+    private const int MAX_BOUNCES = 4;
 
     private const int MAX_CHUNKS = 4;
 

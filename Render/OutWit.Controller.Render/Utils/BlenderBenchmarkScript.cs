@@ -120,9 +120,8 @@ internal static class BlenderBenchmarkScript
     /// The Python that builds the benchmark's scene and saves it as a <c>.blend</c>, for a benchmark that renders
     /// it through a command line of its own (<c>Render.FrameBatch.Annotated</c>): the same floor, spheres, lights
     /// and camera, one view layer, every sphere labelled by its <c>pass_index</c> (1 on; the floor 0). No sphere is
-    /// glass: labelled scenes are solid objects, and glass doubles what a sample costs. Every pixel takes all its
-    /// samples (no adaptive sampling), so that the pixel-samples counted are the ones rendered. Nothing is
-    /// rendered here.
+    /// glass: labelled scenes are solid objects. Every pixel takes all its samples (no adaptive sampling), so that
+    /// the pixel-samples counted are the ones rendered. Nothing is rendered here.
     /// </summary>
     /// <param name="blendPath">Where the scene is saved.</param>
     /// <param name="gridSize">Scene complexity: a <c>gridSize×gridSize</c> grid of spheres.</param>
