@@ -81,6 +81,25 @@ public sealed class VisionLiveCheckTests
     #region Broken Copies Tests
 
     [Test]
+    public async Task ARunOfVision100IsSaidToBeOneTest()
+    {
+        var folder = VisionLiveFixtures.Run("clean");
+        VisionLiveFixtures.Change(folder, VisionDocumentWords.INTEGRITY_FILE, integrity => integrity["schema"] = "vision-integrity/1");
+        VisionLiveFixtures.Change(folder, VisionDocumentWords.PROVENANCE_FILE, provenance => provenance["schema"] = "vision-provenance/1");
+
+        var (exit, output) = await VisionLiveConsole.RunAsync(["check", folder]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exit, Is.EqualTo(1));
+            Assert.That(output, Does.Contain("IS vision-integrity/1, WHICH VISION 1.0.0 WROTE: this vision-live reads vision-integrity/2"));
+            Assert.That(output, Does.Contain("IS vision-provenance/1, WHICH VISION 1.0.0 WROTE: this vision-live reads vision-provenance/2"));
+            Assert.That(output, Does.Not.Contain("DOES NOT HOLD TO"), "it is not held to the schema of another name");
+            Assert.That(output, Does.Contain("2 RULE(S) DO NOT HOLD"), "the two names, and no rule that reads what those documents do not have");
+        });
+    }
+
+    [Test]
     public async Task AFrameBeyondTheToleranceWhoseDigestsDoNotDifferDoesNotHoldTest()
     {
         var folder = VisionLiveFixtures.Run("dispute-resolved");

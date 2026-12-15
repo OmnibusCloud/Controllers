@@ -139,14 +139,13 @@ internal static class VisionLiveExpect
 
     /// <summary>
     /// Holds the frames a lie is in to a kit's rule: each dispute's <c>frames_beyond_tolerance</c>, which leave out the
-    /// honest one-pixel differences of two platforms (a run of Vision 1.0.0 has only <c>frames_that_differ</c>, and
-    /// those are read instead).
+    /// honest one-pixel differences of two platforms.
     /// </summary>
     private static void FramesThatDiffer(List<string> differences, VisionLiveRunFolder run, int modulus, int remainder)
     {
         var integrity = run.Integrity ?? default;
         var listed = At(integrity, "disputes").ValueKind == JsonValueKind.Array
-            ? At(integrity, "disputes").EnumerateArray().SelectMany(dispute => Frames(dispute)).ToList()
+            ? At(integrity, "disputes").EnumerateArray().SelectMany(Frames).ToList()
             : new List<long>();
         if (listed.Count == 0)
         {
@@ -161,7 +160,7 @@ internal static class VisionLiveExpect
 
     private static IEnumerable<long> Frames(JsonElement dispute)
     {
-        var frames = At(dispute, "frames_beyond_tolerance").ValueKind == JsonValueKind.Array ? At(dispute, "frames_beyond_tolerance") : At(dispute, "frames_that_differ");
+        var frames = At(dispute, "frames_beyond_tolerance");
         return frames.ValueKind == JsonValueKind.Array ? frames.EnumerateArray().Select(frame => frame.GetInt64()) : [];
     }
 

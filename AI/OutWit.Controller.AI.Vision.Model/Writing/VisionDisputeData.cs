@@ -6,7 +6,7 @@ using OutWit.Common.Values;
 namespace OutWit.Controller.AI.Vision.Model.Writing;
 
 /// <summary>
-/// One chunk that went to three more machines (<c>vision-integrity/1</c>): its index and frame range,
+/// One chunk that went to three more machines (<c>vision-integrity/2</c>): its index and frame range,
 /// why, the frames whose digests differed between its first copies and those of them whose rows
 /// disagree beyond the tolerance rule, the copies of each round and how many of the dispute's agreed,
 /// and the outcome. A host-side value: it never travels.

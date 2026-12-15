@@ -17,7 +17,7 @@ namespace OutWit.Controller.AI.Vision.Live.Expect;
 /// <item><term><c>integrity</c></term><description>members of the integrity document's summary: a number or a word</description></item>
 /// <item><term><c>alarms</c></term><description>the report's alarms, exactly</description></item>
 /// <item><term><c>alarms_include</c>, <c>alarms_exclude</c></term><description>alarms that must, or must not, be raised</description></item>
-/// <item><term><c>frames_that_differ</c></term><description><c>{"modulus": m, "remainder": r}</c>: every frame a dispute lists beyond the tolerance (<c>frames_beyond_tolerance</c>, or <c>frames_that_differ</c> for a run of Vision 1.0.0) is r modulo m, and some dispute lists one</description></item>
+/// <item><term><c>frames_that_differ</c></term><description><c>{"modulus": m, "remainder": r}</c>: every frame a dispute lists beyond the tolerance (<c>frames_beyond_tolerance</c>) is r modulo m, and some dispute lists one</description></item>
 /// </list>
 /// </summary>
 internal sealed class VisionLiveExpected

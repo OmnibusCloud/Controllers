@@ -24,7 +24,8 @@ of its rows and faults) and never ships a copy of it in a module: on a host it i
 No type and no document names a machine, a user, a folder, a ticket or a time of a machine. Machines are
 counts.
 
-**1.0.1** (1.0.0 is on GitHub Packages only) adds, under the same document names:
+**1.0.1** (1.0.0 is on GitHub Packages only) writes three documents under their next names
+([The documents' names](#the-documents-names)) and adds:
 
 - the recheck round: the word `recheck` among the rounds (`VisionRunWords.RECHECK`, between `repair` and
   `dispute`), and a fan-out's `reason` (`VisionLedgerFanOutData.Reason`, `RECHECK_REASONS`): why the recheck
@@ -422,11 +423,33 @@ held to this package's lists.
 | `dataset.json` | `vision-dataset/1` | the shards (per shard the node-made images archive and the host-made COCO file), the frames held by assurance and left out by status |
 | `samples.jsonl` | `vision-samples/1` | one line a frame of the range, excluded frames too |
 | `report.json` | `vision-report/1` | counts and distributions, the options, the sampling, the alarms |
-| `integrity.json` | `vision-integrity/1` | copies, disputes, lies, refusals, faults, binding (Smt's `smt-integrity/1` with packages as chunks) |
-| `provenance.json` | `vision-provenance/1` | versions, digests, the options and the Render options as resolved (the resolution the frames were rendered at and the samples the scene sets, where the options leave them to the scene) |
-| (capabilities) | `vision-capabilities/1` | engines, ceilings, defaults, the tolerance rule, every word, the reader |
+| `integrity.json` | `vision-integrity/2` | copies, disputes, lies, refusals, faults, binding (Smt's `smt-integrity/1` with packages as chunks) |
+| `provenance.json` | `vision-provenance/2` | versions, digests, the options and the Render options as resolved (the resolution the frames were rendered at and the samples the scene sets, where the options leave them to the scene) |
+| (capabilities) | `vision-capabilities/2` | engines, ceilings, defaults, the tolerance rule, every word, the reader |
 | `shard-NNNNN.json` | `vision-coco.schema.json` | a shard's COCO file |
 | (manifest) | `vision-manifest/1` | what a template ships with |
+
+### The documents' names
+
+A document names its format in its `schema` field (a line of `samples.jsonl` is the format of the report it came
+with). Under one name nothing is added, removed or renamed, and no word is added to a list: a document that changes
+any of them is written under the next name, and a schema's descriptions alone may be made clearer under the same
+one. A controller writes one name of each document, and the files under `docs/` are the schemas of those names; a
+schema's `$id` is a name of its file, not an address, and stays. An application reads `schema` first and says plainly
+when it meets a name it does not know.
+
+| Document | Vision 1.0.0 | Vision 1.0.1 | What changed |
+|---|---|---|---|
+| `integrity.json` | `/1` | **`/2`** | a fan-out's `round` may be `recheck`, and every run lists that round; every fan-out has `reason`; every dispute has `frames_beyond_tolerance` |
+| `provenance.json` | `/1` | **`/2`** | `schemas`, a closed list of the documents' names, has the names of this table; nothing else |
+| (capabilities) | `/1` | **`/2`** | `rounds` has `recheck`; a new list, `recheck_reasons`; `schemas` has the names of this table |
+| `dataset.json`, `samples.jsonl`, `report.json`, the manifest | `/1` | `/1` | nothing |
+
+`VisionDocumentWords.SCHEMAS` are the names written, `PREVIOUS_SCHEMAS` the three that 1.0.0 wrote and 1.0.1 does
+not. Nothing in this repository reads the three old ones: the validator and `vision-live check` say which document is
+one and hold it to nothing else. Their schemas are in the packages of 1.0.0.
+
+### What they say
 
 A frame is in the dataset when its status is `ok`; its labels are `agreed` (two bound copies on two
 machines, one digest or within the tolerance), `resolved` (a dispute's majority), `one_copy` (not sampled,
@@ -563,7 +586,7 @@ the tolerance rule: where the lie is).
 <!-- example: integrity -->
 ```json
 {
-  "schema": "vision-integrity/1",
+  "schema": "vision-integrity/2",
   "summary": {
     "chunks": 2,
     "copies_made": 8,
@@ -673,7 +696,7 @@ the tolerance rule: where the lie is).
 <!-- example: provenance -->
 ```json
 {
-  "schema": "vision-provenance/1",
+  "schema": "vision-provenance/2",
   "versions": {
     "vision": "1.0.1",
     "vision_model": "1.0.1",
@@ -711,14 +734,14 @@ the tolerance rule: where the lie is).
     "batchSize": 32,
     "passObjectIndex": true
   },
-  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/1", "vision-provenance/1", "vision-capabilities/1"]
+  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/2", "vision-provenance/2", "vision-capabilities/2"]
 }
 ```
 
 <!-- example: capabilities -->
 ```json
 {
-  "schema": "vision-capabilities/1",
+  "schema": "vision-capabilities/2",
   "controller_version": "1.0.1",
   "engines": ["cycles"],
   "reader": "TinyEXR.NET 1.3.0",
@@ -768,7 +791,7 @@ the tolerance rule: where the lie is).
     "row_statuses": ["ok", "size_mismatch", "index_not_integral", "index_out_of_range", "image_invalid", "labels_too_large"],
     "node_faults": ["download_failed", "blender_failed", "index_missing", "exr_unreadable", "archive_too_large", "annotations_too_large", "upload_failed"]
   },
-  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/1", "vision-provenance/1", "vision-capabilities/1"]
+  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/2", "vision-provenance/2", "vision-capabilities/2"]
 }
 ```
 
@@ -779,7 +802,8 @@ and every golden document is searched for anything of a machine.
 ### The validator
 
 `VisionDocumentsValidator.Check` holds the five documents of a run to what a JSON Schema cannot say: that they
-agree with each other, as the writers write them from one ledger. `samples.jsonl` is every frame of the range
+agree with each other, as the writers write them from one ledger. A document of another name than this package
+writes is said to be one (`schema`), and nothing else is held. `samples.jsonl` is every frame of the range
 once, each `ok` in a shard or left out with its word; the report, `dataset.json`, the integrity document and the
 provenance count what it lists; the shards are positional, in the frames' order, within 256 MiB, and hold the
 frames that name them; the alarms follow from the counts; the disputes are the ones the counts name, a dispute's

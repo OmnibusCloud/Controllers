@@ -42,6 +42,46 @@ public sealed class VisionDocumentsValidatorTests
     #region Broken Copies Tests
 
     [Test]
+    public void ARunOfVision100IsSaidToBeOneAndHeldToNothingElseTest()
+    {
+        // As 1.0.0 wrote them: /1, no recheck round, no reason, no frames beyond the tolerance.
+        var documents = Documents(VisionGoldenRuns.DISPUTE_RESOLVED);
+        documents.Integrity["schema"] = "vision-integrity/1";
+        var fanOuts = documents.Integrity["fan_outs"]!.AsArray();
+        fanOuts.Remove(fanOuts.Single(fanOut => fanOut!["round"]!.GetValue<string>() == VisionRunWords.RECHECK));
+        foreach (var fanOut in fanOuts)
+            fanOut!.AsObject().Remove("reason");
+        documents.Integrity["disputes"]![0]!.AsObject().Remove("frames_beyond_tolerance");
+        documents.Provenance["schema"] = "vision-provenance/1";
+
+        Assert.That(Check(documents).Select(violation => $"{violation.Rule}: {violation.Detail}"), Is.EqualTo(new[]
+        {
+            "schema: integrity.json is vision-integrity/1, which Vision 1.0.0 wrote: vision-integrity/2 is read",
+            "schema: provenance.json is vision-provenance/1, which Vision 1.0.0 wrote: vision-provenance/2 is read"
+        }));
+    }
+
+    [Test]
+    public void ADocumentOfAnUnknownNameIsFoundWithoutItsTextTest()
+    {
+        var documents = Documents(VisionGoldenRuns.CLEAN);
+        documents.Report["schema"] = "somebody's report";
+
+        Assert.That(Check(documents).Select(violation => $"{violation.Rule}: {violation.Detail}"),
+            Is.EqualTo(new[] { "schema: report.json does not name vision-report/1 as its format" }));
+    }
+
+    [Test]
+    public void AnIntegrityDocumentWithoutTheRecheckRoundIsFoundTest()
+    {
+        var documents = Documents(VisionGoldenRuns.CLEAN);
+        var fanOuts = documents.Integrity["fan_outs"]!.AsArray();
+        fanOuts.Remove(fanOuts.Single(fanOut => fanOut!["round"]!.GetValue<string>() == VisionRunWords.RECHECK));
+
+        Assert.That(Rules(Check(documents)), Is.EqualTo(new[] { VisionDocumentsValidator.INTEGRITY_RECHECK }));
+    }
+
+    [Test]
     public void AReportThatCountsOtherFramesIsFoundTest()
     {
         var documents = Documents(VisionGoldenRuns.CLEAN);

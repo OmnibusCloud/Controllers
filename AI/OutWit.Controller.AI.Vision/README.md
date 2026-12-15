@@ -26,6 +26,12 @@ node needs it, and a node that declined Render could not load it. 1.0.0 is on Gi
   report's and the provenance's options and the provenance's `render_options` say the frames' width and height (as the
   settled rows have them) and the samples the scene sets (as the template's inventory says them), no longer 0.
   `VisionDataset` asks `Render.ValidateBlend` for the inventory first: one node call a run.
+- **Three documents have their next names:** `vision-integrity/2`, `vision-provenance/2` and
+  `vision-capabilities/2` (1.0.0 wrote `/1`). The integrity document has the recheck round, a fan-out's `reason` and a
+  dispute's `frames_beyond_tolerance`; the capabilities have the round's words; the provenance and the capabilities
+  list the documents' names. `vision-dataset/1`, `vision-samples/1`, `vision-report/1` and `vision-manifest/1` did not
+  change. The table is in the
+  [model's README](../OutWit.Controller.AI.Vision.Model/README.md#the-documents-names).
 - A script of `Vision.Scripts` 1.0.0 still runs: `Vision.Disputes` and `Vision.Settle` take its calls without the
   recheck round, as a run in which that round sent nothing.
 
@@ -55,7 +61,7 @@ The module declares Variables and Render as plugin dependencies; Grid, host-only
 | `Vision.Assemble` | the ledger | `BlobCollection` | `dataset.json` first, then for every shard its images archive (by id: the node's, never repacked) and its COCO file |
 | `Vision.Samples`, `Vision.Report`, `Vision.Integrity`, `Vision.Provenance` | the ledger | `Blob` | `samples.jsonl`, `report.json`, `integrity.json`, `provenance.json` |
 | `Vision.Forget` | a `VisionAnswerCollection` | the same, emptied | the fan-outs' answers, once the documents are written |
-| `Vision.Capabilities` | nothing | `Blob` | `vision-capabilities/1` |
+| `Vision.Capabilities` | nothing | `Blob` | `vision-capabilities/2` |
 
 The scripts name Vision's own return collection, `VisionAnswerCollection`, for every
 `Grid.ForEach`. Its items are Render's results (`RenderAnnotatedBatchData`); the collection is

@@ -163,7 +163,7 @@ public static class VisionDocuments
     }
 
     /// <summary>
-    /// The integrity document (<c>vision-integrity/1</c>).
+    /// The integrity document (<c>vision-integrity/2</c>).
     /// </summary>
     /// <param name="ledger">The ledger.</param>
     /// <returns>The document.</returns>
@@ -205,7 +205,7 @@ public static class VisionDocuments
     }
 
     /// <summary>
-    /// The provenance (<c>vision-provenance/1</c>).
+    /// The provenance (<c>vision-provenance/2</c>).
     /// </summary>
     /// <param name="ledger">The ledger.</param>
     /// <returns>The document.</returns>

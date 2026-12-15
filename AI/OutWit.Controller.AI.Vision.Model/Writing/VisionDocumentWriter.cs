@@ -148,7 +148,7 @@ public static class VisionDocumentWriter
         });
     }
 
-    /// <summary>Writes the integrity document (<c>vision-integrity/1</c>).</summary>
+    /// <summary>Writes the integrity document (<c>vision-integrity/2</c>).</summary>
     /// <param name="integrity">The document.</param>
     /// <returns>Its bytes.</returns>
     public static byte[] Integrity(VisionIntegrityData integrity)
@@ -228,7 +228,7 @@ public static class VisionDocumentWriter
         });
     }
 
-    /// <summary>Writes the provenance (<c>vision-provenance/1</c>).</summary>
+    /// <summary>Writes the provenance (<c>vision-provenance/2</c>).</summary>
     /// <param name="provenance">The document.</param>
     /// <returns>Its bytes.</returns>
     public static byte[] Provenance(VisionProvenanceData provenance)

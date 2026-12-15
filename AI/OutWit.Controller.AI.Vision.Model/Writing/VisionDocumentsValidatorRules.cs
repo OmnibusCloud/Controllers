@@ -39,6 +39,20 @@ internal sealed class VisionDocumentsValidatorRules
 
     #region Functions
 
+    /// <summary>The four documents that name their format in <c>schema</c> are the ones this model writes.</summary>
+    /// <param name="report">The report.</param>
+    /// <param name="integrity">The integrity document.</param>
+    /// <param name="provenance">The provenance.</param>
+    /// <returns>False when one is not: the other rules read members it may not have.</returns>
+    public bool Names(JsonElement report, JsonElement integrity, JsonElement provenance)
+    {
+        Name(VisionDocumentWords.DATASET_FILE, m_dataset, VisionDocumentWords.DATASET);
+        Name(VisionDocumentWords.REPORT_FILE, report, VisionDocumentWords.REPORT);
+        Name(VisionDocumentWords.INTEGRITY_FILE, integrity, VisionDocumentWords.INTEGRITY);
+        Name(VisionDocumentWords.PROVENANCE_FILE, provenance, VisionDocumentWords.PROVENANCE);
+        return Found.Count == 0;
+    }
+
     /// <summary><c>samples.jsonl</c>: every frame of the range once, in order, each <c>ok</c> in a shard or left out with its word.</summary>
     public void Samples()
     {
@@ -198,6 +212,17 @@ internal sealed class VisionDocumentsValidatorRules
 
     #region Tools
 
+    private void Name(string file, JsonElement document, string written)
+    {
+        var name = Text(document, "schema");
+        if (name == written)
+            return;
+
+        Add(SCHEMA, VisionDocumentWords.PREVIOUS_SCHEMAS.Contains(name)
+            ? $"{file} is {name}, which Vision 1.0.0 wrote: {written} is read"
+            : $"{file} does not name {written} as its format");
+    }
+
     private void Disputes(JsonElement summary, IReadOnlyList<JsonElement> disputes)
     {
         if (Number(summary, "disputes") != disputes.Count)
@@ -229,15 +254,17 @@ internal sealed class VisionDocumentsValidatorRules
     }
 
     /// <summary>
-    /// The recheck round of a run of Vision 1.0.1 or later (a run of 1.0.0 has none): a reason when it sent chunks and
-    /// none when it did not; a dispute in a run that ran it; and no chunk left on one copy without it in a run that
-    /// caught a lie.
+    /// The recheck round, which every run lists: a reason when it sent chunks and none when it did not; a dispute in a
+    /// run that ran it; and no chunk left on one copy without it in a run that caught a lie.
     /// </summary>
     private void Recheck(JsonElement summary, IReadOnlyList<JsonElement> fanOuts, int disputes)
     {
         var recheck = fanOuts.FirstOrDefault(fanOut => Text(fanOut, "round") == VisionRunWords.RECHECK);
         if (recheck.ValueKind != JsonValueKind.Object)
+        {
+            Add(INTEGRITY_RECHECK, "integrity lists no recheck round");
             return;
+        }
 
         var sent = Number(recheck, "chunks") > 0;
         var reason = At(recheck, "reason").ValueKind == JsonValueKind.String;

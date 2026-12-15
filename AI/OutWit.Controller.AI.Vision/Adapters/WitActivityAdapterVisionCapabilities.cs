@@ -7,7 +7,7 @@ using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Vision.Adapters;
 
-/// <summary>Adapter of <c>Vision.Capabilities</c>: the controller's capabilities (<c>vision-capabilities/1</c>) as a blob.</summary>
+/// <summary>Adapter of <c>Vision.Capabilities</c>: the controller's capabilities (<c>vision-capabilities/2</c>) as a blob.</summary>
 internal sealed class WitActivityAdapterVisionCapabilities : WitActivityAdapterFunction<WitActivityVisionCapabilities>
 {
     #region Constants

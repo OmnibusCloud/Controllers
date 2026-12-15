@@ -8,7 +8,7 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Activities;
 
 /// <summary>
-/// Host-side: <c>integrity.json</c> (<c>vision-integrity/1</c>): copies, disputes, lies, refusals, faults and the
+/// Host-side: <c>integrity.json</c> (<c>vision-integrity/2</c>): copies, disputes, lies, refusals, faults and the
 /// binding.
 /// </summary>
 [Activity("Vision.Integrity")]

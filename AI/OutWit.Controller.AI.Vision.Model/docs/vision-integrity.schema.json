@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-integrity.schema.json",
   "title": "Vision integrity",
-  "description": "The integrity document of a run (vision-integrity/1): Smt's smt-integrity/1 with packages as chunks. What the host did with what the nodes returned, in counts: copies are compared by their label digests, or by the tolerance rule when the digests differ; a copy is a lie only when it differs from the settled labels. No machine is named.",
+  "description": "The integrity document of a run (vision-integrity/2): Smt's smt-integrity/1 with packages as chunks. What the host did with what the nodes returned, in counts: copies are compared by their label digests, or by the tolerance rule when the digests differ; a copy is a lie only when it differs from the settled labels. No machine is named.",
   "type": "object",
   "required": [
     "schema",
@@ -14,7 +14,7 @@
   "properties": {
     "schema": {
       "type": "string",
-      "const": "vision-integrity/1"
+      "const": "vision-integrity/2"
     },
     "summary": {
       "type": "object",

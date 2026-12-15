@@ -11,7 +11,8 @@ namespace OutWit.Controller.AI.Vision.Model.Writing;
 /// dispute's frames beyond the tolerance are frames that differ, and the recheck round says why it ran; the
 /// provenance names the range, the options and, when they are known, the inputs. The documents are read as
 /// they are: a member that is missing or of another kind breaks the rule that reads it, never with an
-/// exception. Each violation names its rule by a fixed word. What needs the files of a run's folder (a shard's
+/// exception. A document of another name than this model writes (one of Vision 1.0.0's, <c>/1</c>, among them) is
+/// said to be one, and no other rule is held. Each violation names its rule by a fixed word. What needs the files of a run's folder (a shard's
 /// COCO file and its sums, its archive) is the caller's: the host's writers, <c>vision-live</c> and a lab
 /// share these rules.
 /// </summary>
@@ -21,6 +22,9 @@ public static class VisionDocumentsValidator
 
     /// <summary>The largest images archive of a shard: 256 MiB.</summary>
     public const long MAX_SHARD_BYTES = 256L * 1024 * 1024;
+
+    /// <summary>A document's <c>schema</c> is not the name this model writes it under.</summary>
+    public const string SCHEMA = "schema";
 
     /// <summary><c>samples.jsonl</c> is not every frame of the range once, in order.</summary>
     public const string SAMPLES_RANGE = "samples_range";
@@ -109,7 +113,7 @@ public static class VisionDocumentsValidator
     /// <summary>Every rule's word, in the order the rules run.</summary>
     public static readonly IReadOnlyList<string> RULES =
     [
-        SAMPLES_RANGE, SAMPLES_WORD, REPORT_TOTAL, REPORT_BY_STATUS, REPORT_BY_ASSURANCE, REPORT_WITHOUT_OBJECTS, REPORT_STRUCTURAL, REPORT_SHARDS,
+        SCHEMA, SAMPLES_RANGE, SAMPLES_WORD, REPORT_TOTAL, REPORT_BY_STATUS, REPORT_BY_ASSURANCE, REPORT_WITHOUT_OBJECTS, REPORT_STRUCTURAL, REPORT_SHARDS,
         DATASET_IMAGES, DATASET_EXCLUDED, DATASET_ASSURANCE, DATASET_NAME, SHARD_NAMES, SHARD_ORDER, SHARD_FRAMES, SHARD_SIZE, REPORT_ALARMS,
         INTEGRITY_SAMPLING, INTEGRITY_DISPUTES, INTEGRITY_FRAMES_BEYOND, INTEGRITY_RECHECK, INTEGRITY_DISPUTED, INTEGRITY_NO_RESULT, INTEGRITY_BINDING,
         PROVENANCE_FRAMES, PROVENANCE_OPTIONS, PROVENANCE_TEMPLATE, PROVENANCE_MANIFEST
@@ -135,6 +139,9 @@ public static class VisionDocumentsValidator
         ArgumentNullException.ThrowIfNull(samples);
 
         var rules = new VisionDocumentsValidatorRules(dataset, [.. samples.Select(VisionDocumentsValidatorSample.Of)]);
+        if (!rules.Names(report, integrity, provenance))
+            return rules.Found;
+
         rules.Samples();
         rules.Report(report);
         rules.Dataset(report);
