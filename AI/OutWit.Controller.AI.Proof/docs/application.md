@@ -255,6 +255,9 @@ past the ceiling (`cap_over_ceiling`), the profile (`profile_unavailable`), the 
 refused the archive before any program read it (a name, an entry or a size outside the rules, a
 file the manifest does not list or of another digest, a module the library already holds),
 `load_error` when Lean could not load a file the nodes took. A refusal is never a rejection.
+`profile_unavailable` says in its sentence whether Mathlib's cache lacks the revision (or two machines did not agree on
+its manifest), or whether the store's folder is too deep on every machine that tried (Windows): the second says nothing
+of the project, and a shorter "Activity temp folder" in the client's settings on those machines is the remedy.
 
 **`kernel_verification`** says which kernels settled what: `two_kernels`, `one_kernel` (only
 Lean's kernel inside `compare`), `rejected` (a kernel's rejection stands: `compare`'s, or nanoda's

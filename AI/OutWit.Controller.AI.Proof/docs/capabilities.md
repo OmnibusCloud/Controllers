@@ -135,6 +135,10 @@ memory a 16 GB machine has available (13.5-13.6 GiB on the hosted build runners)
 that cap, so such a machine takes the package one day and refuses it the next. Its `kernel` runs on a
 16 GB machine.
 
+A Windows node takes a profile only when the paths of its files are short enough for Lean's programs: the folder the
+controller keeps its profiles in may have up to 98 characters, which the client's default place has for a user's name
+of 32. A machine with a deeper one answers `toolchain_unavailable` or `profile_unavailable`.
+
 ## 6. The words
 
 Every closed list of words the documents are written with is in the capabilities document's
