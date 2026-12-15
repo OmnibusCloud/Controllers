@@ -50,7 +50,7 @@ public sealed class VisionRunHonestTests : VisionRunTestBase
 
             Assert.That(versions.GetProperty("vision").GetString(), Is.EqualTo("1.0.1"));
             Assert.That(versions.GetProperty("vision_model").GetString(), Is.EqualTo("1.0.1"));
-            Assert.That(versions.GetProperty("render").GetString(), Is.EqualTo("1.24.1"));
+            Assert.That(versions.GetProperty("render").GetString(), Is.EqualTo("1.25.0"));
             Assert.That(versions.GetProperty("render_model").GetString(), Is.EqualTo("1.9.0"));
             Assert.That(versions.GetProperty("grid").GetString(), Is.EqualTo("1.4.0"));
             Assert.That(provenance.RootElement.GetProperty("blender").GetProperty("asset_release").GetString(), Does.StartWith("render-v"), "the release Render's module names");
