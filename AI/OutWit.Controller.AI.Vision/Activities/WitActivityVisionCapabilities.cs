@@ -8,7 +8,7 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Activities;
 
 /// <summary>
-/// Host-side: what a lab can know before a run, as a JSON document blob (<c>vision-capabilities/1</c>): the
+/// Host-side: what a lab can know before a run, as a JSON document blob (<c>vision-capabilities/2</c>): the
 /// engines, the ceilings, the defaults, the tolerance, every word and the EXR reader.
 /// </summary>
 [Activity("Vision.Capabilities")]

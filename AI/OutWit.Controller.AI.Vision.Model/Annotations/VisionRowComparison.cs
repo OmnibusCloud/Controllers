@@ -145,6 +145,20 @@ public static class VisionRowComparison
     }
 
     /// <summary>
+    /// The frames of two answers of a chunk whose rows disagree beyond the tolerance rule (<see cref="Compare"/> is
+    /// <c>differ</c>), ascending: of <see cref="FramesThatDiffer"/>, those an honest platform's difference does not
+    /// explain. A frame that only one of them has is not listed.
+    /// </summary>
+    /// <param name="a">One answer's rows.</param>
+    /// <param name="b">The other's.</param>
+    /// <returns>The frames.</returns>
+    public static IReadOnlyList<int> FramesBeyondTolerance(IReadOnlyList<VisionAnnotationRow> a, IReadOnlyList<VisionAnnotationRow> b)
+    {
+        var rows = b.ToDictionary(row => row.Frame);
+        return [.. a.Where(row => rows.TryGetValue(row.Frame, out var other) && Compare(row, other).Agree == DIFFER).Select(row => row.Frame).Order()];
+    }
+
+    /// <summary>
     /// The object index a row's masks give, column-major: the <c>pass_index</c> of each pixel, 0 for the
     /// background.
     /// </summary>

@@ -7,7 +7,7 @@ using OutWit.Controller.AI.Vision.Model.Ledger;
 namespace OutWit.Controller.AI.Vision.Model.Writing;
 
 /// <summary>
-/// The integrity document of a run (<c>vision-integrity/1</c>): Smt's <c>smt-integrity/1</c> with
+/// The integrity document of a run (<c>vision-integrity/2</c>): Smt's <c>smt-integrity/1</c> with
 /// packages as chunks. The copies made and how they compared (by digest, or within the tolerance), the
 /// disputes and how they ended, the answers a lie was found in, the structural failures, the repairs
 /// and why, the chunks left without a result, the results refused and the nodes' faults, the sampling,

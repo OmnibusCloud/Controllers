@@ -9,8 +9,8 @@ namespace OutWit.Controller.AI.Vision.Settlement;
 /// <list type="bullet">
 /// <item>Two answers <b>agree</b> when <see cref="VisionRowComparison.CompareChunks"/> is not <c>differ</c>: equal
 /// label digests, or every frame within the tolerance. An answer within the tolerance is never a lie.</item>
-/// <item><b>First answers</b> are the main fan-out's, with the repair round's when that one answered. When every
-/// two of them agree, the chunk settles: <c>one_copy</c> for a single answer; <c>agreed</c> when two of them came
+/// <item><b>First answers</b> are the main fan-out's, with the repair round's and the recheck round's when those
+/// answered. When every two of them agree, the chunk settles: <c>one_copy</c> for a single answer; <c>agreed</c> when two of them came
 /// back bound within one fan-out (two machines); otherwise <c>unbound</c> when one of them came back unbound (the
 /// platform did not tell), and <c>one_copy</c> when every one is bound but no two in one fan-out (Smt's rule: Grid keeps
 /// copies apart within a call, not across two).</item>
@@ -46,16 +46,25 @@ internal static class VisionRulings
     /// <param name="chunk">The chunk's index in the plan.</param>
     /// <param name="main">The main fan-out.</param>
     /// <param name="repair">The repair round; null when there was none.</param>
+    /// <param name="recheck">The recheck round; null when there was none.</param>
     /// <returns>The first answers.</returns>
-    public static VisionFirstAnswers First(int chunk, VisionRound main, VisionRound? repair)
+    public static VisionFirstAnswers First(int chunk, VisionRound main, VisionRound? repair, VisionRound? recheck = null)
     {
         var answers = main.Of(chunk);
-        var again = repair?.Of(chunk) ?? [];
         var surplus = answers.Count > 0 && main.Surplus.Contains(chunk);
-        if (repair == null || again.Count == 0)
-            return new VisionFirstAnswers(answers, TwoMachines(answers), surplus);
+        var twoMachines = TwoMachines(answers);
+        foreach (var round in new[] { repair, recheck })
+        {
+            var again = round?.Of(chunk) ?? [];
+            if (round == null || again.Count == 0)
+                continue;
 
-        return new VisionFirstAnswers([.. answers, .. again], TwoMachines(answers) || TwoMachines(again), surplus || repair.Surplus.Contains(chunk));
+            answers = [.. answers, .. again];
+            twoMachines |= TwoMachines(again);
+            surplus |= round.Surplus.Contains(chunk);
+        }
+
+        return new VisionFirstAnswers(answers, twoMachines, surplus);
     }
 
     /// <summary>Why a chunk goes to three more machines.</summary>
@@ -143,6 +152,7 @@ internal static class VisionRulings
 
         chunk.DisputeCause = cause;
         chunk.FramesThatDiffer = FramesThatDiffer(first.Copies);
+        chunk.FramesBeyondTolerance = FramesBeyondTolerance(first.Copies);
 
         var votes = chunkCase.Votes ?? [];
         if (votes.Count < MAJORITY)
@@ -197,7 +207,10 @@ internal static class VisionRulings
     /// machines; otherwise copies the platform did not tell of are unbound, and bound copies of different fan-outs, which
     /// may be one machine's, are one copy.
     /// </summary>
-    private static string Assurance(IReadOnlyList<VisionCopy> copies, bool twoMachines)
+    /// <param name="copies">The first answers; at least one.</param>
+    /// <param name="twoMachines">Whether two of them came back bound within one fan-out.</param>
+    /// <returns>One of <see cref="VisionRunWords.ASSURANCES"/> but <c>resolved</c>.</returns>
+    public static string Assurance(IReadOnlyList<VisionCopy> copies, bool twoMachines)
     {
         if (copies.Count == 1)
             return VisionRunWords.ONE_COPY;
@@ -226,6 +239,22 @@ internal static class VisionRulings
             {
                 if (!string.Equals(copies[i].LabelDigest, copies[j].LabelDigest, StringComparison.Ordinal))
                     frames.UnionWith(VisionRowComparison.FramesThatDiffer(copies[i].Rows, copies[j].Rows));
+            }
+        }
+
+        return [.. frames];
+    }
+
+    /// <summary>The frames whose rows disagree beyond the tolerance rule between two of the first answers, ascending.</summary>
+    private static List<int> FramesBeyondTolerance(IReadOnlyList<VisionCopy> copies)
+    {
+        var frames = new SortedSet<int>();
+        for (var i = 0; i < copies.Count; i++)
+        {
+            for (var j = i + 1; j < copies.Count; j++)
+            {
+                if (!string.Equals(copies[i].LabelDigest, copies[j].LabelDigest, StringComparison.Ordinal))
+                    frames.UnionWith(VisionRowComparison.FramesBeyondTolerance(copies[i].Rows, copies[j].Rows));
             }
         }
 

@@ -8,9 +8,10 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Activities;
 
 /// <summary>
-/// Host-side: what the main fan-out and the repair round returned is taken in, and the chunks that go to three more
-/// machines are given back: those whose first answers disagree (neither equal digests nor within the tolerance),
-/// and those of which a fan-out returned more answers than it asked for.
+/// Host-side: what the main fan-out, the repair round and the recheck round returned is taken in, and the chunks that
+/// go to three more machines are given back: those whose first answers disagree (neither equal digests nor within
+/// the tolerance), and those of which a fan-out returned more answers than it asked for. A script without the recheck
+/// round (Vision.Scripts 1.0.0) names four arguments, and the round is read as one that sent nothing.
 /// </summary>
 [Activity("Vision.Disputes")]
 [MemoryPackable]
@@ -22,7 +23,7 @@ public sealed partial class WitActivityVisionDisputes : WitActivityFunction
     /// <returns>The references it is given.</returns>
     protected override string InnerString()
     {
-        return string.Join(", ", new object?[] { Chunks, Answers, Repairs, Repaired }.OfType<object>());
+        return string.Join(", ", new object?[] { Chunks, Answers, Repairs, Repaired, Rechecks, Rechecked }.OfType<object>());
     }
 
     #endregion
@@ -42,7 +43,9 @@ public sealed partial class WitActivityVisionDisputes : WitActivityFunction
                && Chunks.Check(activity.Chunks)
                && Answers.Check(activity.Answers)
                && Repairs.Check(activity.Repairs)
-               && Repaired.Check(activity.Repaired);
+               && Repaired.Check(activity.Repaired)
+               && Rechecks.Check(activity.Rechecks)
+               && Rechecked.Check(activity.Rechecked);
     }
 
     /// <summary>Deep copy of the activity's own part.</summary>
@@ -54,7 +57,9 @@ public sealed partial class WitActivityVisionDisputes : WitActivityFunction
             Chunks = Chunks?.Clone() as IWitReference,
             Answers = Answers?.Clone() as IWitReference,
             Repairs = Repairs?.Clone() as IWitReference,
-            Repaired = Repaired?.Clone() as IWitReference
+            Repaired = Repaired?.Clone() as IWitReference,
+            Rechecks = Rechecks?.Clone() as IWitReference,
+            Rechecked = Rechecked?.Clone() as IWitReference
         };
     }
 
@@ -77,6 +82,14 @@ public sealed partial class WitActivityVisionDisputes : WitActivityFunction
     /// <summary>Reference to the 'Repaired' argument of the activity: what it returned.</summary>
     [MemoryPackAllowSerialize]
     public IWitReference? Repaired { get; init; }
+
+    /// <summary>Reference to the 'Rechecks' argument of the activity: the chunks the recheck round sent; null for a script without it.</summary>
+    [MemoryPackAllowSerialize]
+    public IWitReference? Rechecks { get; init; }
+
+    /// <summary>Reference to the 'Rechecked' argument of the activity: what it returned; null for a script without it.</summary>
+    [MemoryPackAllowSerialize]
+    public IWitReference? Rechecked { get; init; }
 
     #endregion
 }

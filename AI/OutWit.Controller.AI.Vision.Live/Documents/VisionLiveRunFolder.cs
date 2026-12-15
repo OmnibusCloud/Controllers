@@ -51,6 +51,7 @@ internal sealed class VisionLiveRunFolder
             {
                 foreach (var row in Rows(samples))
                 {
+                    run.SampleRows.Add(row);
                     run.Samples.Add(new VisionLiveSample((int)Number(row, "frame"), Text(row, "status"),
                         At(row, "structural").ValueKind == JsonValueKind.String ? Text(row, "structural") : null,
                         At(row, "shard").ValueKind == JsonValueKind.String ? Text(row, "shard") : null,
@@ -145,6 +146,9 @@ internal sealed class VisionLiveRunFolder
 
     /// <summary>The lines of <c>samples.jsonl</c> as they were read.</summary>
     public List<VisionLiveSample> Samples { get; } = [];
+
+    /// <summary>The lines of <c>samples.jsonl</c> as JSON values, for the model's validator.</summary>
+    public List<JsonElement> SampleRows { get; } = [];
 
     /// <summary>Whether a line of <c>samples.jsonl</c> is not one JSON value.</summary>
     public bool SamplesUnreadable { get; private set; }

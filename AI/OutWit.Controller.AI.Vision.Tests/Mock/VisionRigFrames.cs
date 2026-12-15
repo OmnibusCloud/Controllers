@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using OutWit.Controller.AI.Vision.Model;
 using OutWit.Controller.AI.Vision.Model.Annotations;
+using OutWit.Controller.Render.Model;
 
 namespace OutWit.Controller.AI.Vision.Tests.Mock;
 
@@ -65,6 +66,33 @@ internal static class VisionRigFrames
             Licence = "CC0-1.0",
             Description = "Shapes on a plane, the engine rig of the Vision controller."
         };
+    }
+
+    /// <summary>The Cycles samples the rig's scene sets: what its inventory says.</summary>
+    public const int SCENE_SAMPLES = 32;
+
+    /// <summary>
+    /// The rig's template inventory as <c>Render.ValidateBlend</c> writes it (its data as JSON, System.Text.Json's
+    /// defaults): Cycles, one view layer, an object for every pass index of the manifest, and the scene's settings as
+    /// Render writes them from 1.24.0 on (frames 1 to 100,000, the rig's resolution at 100 %, <see cref="SCENE_SAMPLES"/>).
+    /// </summary>
+    /// <returns>The inventory's text.</returns>
+    public static string Inventory()
+    {
+        return JsonSerializer.Serialize(new RenderValidateBlendData
+        {
+            IsValid = true,
+            SceneEngine = "CYCLES",
+            RenderedViewLayers = ["ViewLayer"],
+            Objects = [.. Enumerable.Range(1, PASSES).Select(pass => new RenderObjectPassIndexData { Name = $"Object.{pass:D3}", Type = "MESH", PassIndex = pass })],
+            FrameStart = 1,
+            FrameEnd = 100_000,
+            FrameStep = 1,
+            ResolutionX = SIDE,
+            ResolutionY = SIDE,
+            ResolutionPercentage = 100,
+            CyclesSamples = SCENE_SAMPLES
+        });
     }
 
     /// <summary>Whether a frame is the one rendered on three platforms.</summary>
