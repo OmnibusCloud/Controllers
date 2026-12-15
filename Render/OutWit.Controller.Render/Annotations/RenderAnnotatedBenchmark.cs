@@ -12,10 +12,11 @@ namespace OutWit.Controller.Render.Annotations;
 /// The node benchmark of <c>Render.FrameBatch.Annotated</c>: a whole chunk, run by the activity's own code on
 /// a scene built in code, timed from the start of Blender to the last byte of the two blobs.
 ///
-/// The Cycles frame benchmark times the render loop alone, at 128 samples a pixel. An annotated chunk is made
-/// of small frames of few samples, and on a GPU most of its time is not the render: Blender's start, the scene's
-/// sync, writing the EXR and the PNG, and then the labels, on the CPU. Rated by the render alone, a GPU node
-/// would be given many times the frames it can label in the time, and every fan-out would wait for it.
+/// The Cycles frame benchmark times the render loop alone, at 512x512 and 128 samples. An annotated chunk is made
+/// of small frames of few samples, and a part of its time is not the render: Blender's start, the scene's sync,
+/// writing the EXR and the PNG, and then the labels, on the CPU. The faster the GPU, the larger that part. Rated
+/// by the render alone, a GPU node would be given many more frames than it can label in the time, and every
+/// fan-out would wait for it.
 ///
 /// So the timed work is what a node does for a dataset's default chunk: <see cref="FRAMES"/> frames of
 /// <see cref="WIDTH"/>x<see cref="HEIGHT"/> at <see cref="SAMPLES"/> samples, on the device the activity takes

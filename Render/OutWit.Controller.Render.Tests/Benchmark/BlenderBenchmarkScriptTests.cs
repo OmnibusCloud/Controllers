@@ -104,6 +104,8 @@ public sealed class BlenderBenchmarkScriptTests
             Assert.That(scene, Has.Count.GreaterThan(30));
             Assert.That(lines.Skip(lines.IndexOf(scene[0])).Take(scene.Count), Is.EqualTo(scene), "the floor, the spheres, the lights and the camera");
             Assert.That(lines, Does.Contain("    _sphere.pass_index = _n + 1"));
+            Assert.That(lines.IndexOf("    _m.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 0.0"),
+                Is.GreaterThan(lines.IndexOf(scene[^1])), "no sphere is glass");
             Assert.That(lines, Does.Contain("scene.cycles.use_adaptive_sampling = False"), "every pixel takes all its samples");
             Assert.That(lines, Does.Contain("scene.cycles.max_bounces = 8"));
             Assert.That(lines[^1], Is.EqualTo("bpy.ops.wm.save_as_mainfile(filepath='C:\\\\it\\'s here\\\\scene.blend', check_existing=False)"));
