@@ -11,7 +11,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
 /// The data of the documents' examples and of the writers' tests: a small check run (an accepted,
-/// confirmed item; a refused one; a rejection, a budget reached and an axiom refused, which the
+/// confirmed item; a refused one; two rejections and an axiom refused, which the
 /// re-checks agreed with), the check profile, and what the controller states for the capabilities. Values a kit
 /// or the profile pins in this repository are theirs (PFR's export, Lean's release archives, the check profile's
 /// asset, Mathlib's commit); every other digest is the SHA-256 of a label, made for the example.
@@ -120,12 +120,12 @@ internal static class ProofDocumentSamples
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
-                    First = Answer(ProofResultWords.BUDGET, ProofResultWords.POOL),
-                    Recheck = Answer(ProofResultWords.BUDGET, ProofResultWords.POOL, 2),
+                    First = Answer(ProofResultWords.REJECTED, ProofResultWords.POOL),
+                    Recheck = Answer(ProofResultWords.REJECTED, ProofResultWords.POOL, 2),
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
                 },
-                Answer = Row(3, "numina-11208", ProofResultWords.BUDGET, ProofResultWords.POOL, [], 200_000, null)
+                Answer = TooDeep()
             },
             new ProofResultsRowData
             {
@@ -300,6 +300,16 @@ internal static class ProofDocumentSamples
         var row = Row(2, "minif2f-amc12a-2002-p6", ProofResultWords.REJECTED, ProofResultWords.FRESH, [], 121_044, null);
         row.Error = new ProofErrorData { Line = 2, Column = 2, Message = "linarith failed to find a contradiction" };
         row.ErrorKind = ProofResultWords.TACTIC_FAILED;
+        row.Errors = 1;
+        return row;
+    }
+
+    /// <summary>The node's row of an item whose <c>decide</c> goes past Lean's recursion depth long before its budget: the verdict, the error and the heartbeats as a run on machines gave them.</summary>
+    private static ProofResultData TooDeep()
+    {
+        var row = Row(3, "numina-11208", ProofResultWords.REJECTED, ProofResultWords.POOL, [], 115, null);
+        row.Error = new ProofErrorData { Line = 1, Column = 3, Message = "maximum recursion depth has been reached" };
+        row.ErrorKind = ProofResultWords.OTHER;
         row.Errors = 1;
         return row;
     }

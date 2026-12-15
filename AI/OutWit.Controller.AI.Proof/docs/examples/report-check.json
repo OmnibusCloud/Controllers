@@ -61,12 +61,12 @@
     },
     "verdicts": {
       "accepted": 1,
-      "rejected": 1,
+      "rejected": 2,
       "incomplete": 0,
       "axioms_refused": 1,
       "statement_mismatch": 0,
       "challenge_error": 0,
-      "budget": 1,
+      "budget": 0,
       "undetermined": 0,
       "none": 1
     },
@@ -125,10 +125,10 @@
       "budget": 200000,
       "pool": {
         "rows": 3,
-        "min": 1204,
-        "median": 48213,
-        "p90": 200000,
-        "max": 200000
+        "min": 115,
+        "median": 1204,
+        "p90": 48213,
+        "max": 48213
       },
       "fresh": {
         "rows": 1,
@@ -148,7 +148,7 @@
       "unsolved_goals": 0,
       "tactic_failed": 1,
       "syntax": 0,
-      "other": 0
+      "other": 1
     },
     "expected": {
       "agree": 0,

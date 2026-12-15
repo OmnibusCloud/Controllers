@@ -845,8 +845,8 @@ words. What comes back for each entry is what is held now, what it took, or why 
 `Proof.Capabilities()` writes what a form needs without a run: the versions, the profile, the options with
 their defaults and ceilings, the limits, every list of words, the caps' figures, what each activity needs of a
 machine (read from the activities themselves), and the pool in totals when the host can say them
-(`ProofPool`): the machines that can confirm, and those that measured themselves on the profile and so hold
-it. How much of a machine is free the host does not know, and the document says null. Nothing in it tells
+(`ProofPool`): the machines that can confirm, and those that measured themselves on the profile, which is not
+a count of those that have it in place. How much of a machine is free the host does not know, and the document says null. Nothing in it tells
 one machine from another.
 
 ## A run

@@ -658,6 +658,10 @@ none:
 the sentence on trusted machines, the profiles, the kernels, the defaults and the ceilings of both
 options, the limits, the caps' rule, every list of words, per activity the least memory a machine
 must report, the benchmark's unit, the platforms, and, when the server can say, the pool in totals.
+`pool.with_profile` counts the machines that measured themselves on the profile, not those that hold
+it: a machine that has prepared the profile and was not measured is not counted, and one that was
+measured may have lost its files since. An application must not read it as "has Lean and Mathlib in
+place"; what is in place on each machine asked is what `ProofPrepareProfile` gives back.
 Every list of words is the list the controller writes the documents with: a legend or a filter
 built from it meets no word it does not list. The document of this version, without a pool:
 
@@ -875,7 +879,7 @@ counted).
 | `verdict` | the elaborator's: `accepted`, `rejected` (Lean reported an error), `incomplete` (`sorryAx`), `axioms_refused`, `statement_mismatch`, `challenge_error` (the challenge does not elaborate on the profile), `budget` (`maxHeartbeats` reached: deterministic, within a few counts), `undetermined` (the process did not complete), or `none` for a row that is not `ok` |
 | `execution` | how the settled answer's process ended: `completed`, `timeout`, `memory_cap`, `crashed`, `cancelled`, or `none`. A cap or a crash is never a rejection |
 | `error`, `error_kind`, `errors` | Lean's first error (its line, column and message, normalised), its class (`unknown_identifier`, `type_mismatch`, `unsolved_goals`, `tactic_failed`, `syntax`, `other`), and how many errors there were |
-| `axioms` | the axioms the proof rests on, sorted |
+| `axioms` | the axioms the declaration rests on, sorted. Show them as the proof's axioms for an `accepted` row alone: a `rejected` row can list `sorryAx`, Lean's stand-in for the proof that failed, which means nothing there, and an `axioms_refused` row lists what was refused |
 | `heartbeats`, `path` | Lean's count of work, in the unit of `maxHeartbeats`, and the path that gave the answer (`pool` or `fresh`); null and `none` where no process completed |
 | `export_sha256` | the SHA-256 of an accepted item's export |
 | `confirmation` | `result` (`confirmed`, `refused`, `disputed`, `unavailable`, `not_asked`, or `none` for a row that is not accepted), `scope` (`artifact`), `code` (for `refused`: `statement_mismatch`, `axioms_refused` or `kernel_rejected`), `copies`, `machines`, `settled_by` |
@@ -1064,8 +1068,9 @@ kernel rejected its terms, a constant its proof uses missing from it among them)
 ### The example
 
 The example set of part 2, run with the default options on machines that answered alike: an
-accepted item, confirmed, which the sample of the accepted re-checked; a refused one; a rejection, a
-budget reached and an axiom refused, which their re-checks agreed with.
+accepted item, confirmed, which the sample of the accepted re-checked; a refused one; two rejections
+(a tactic that failed, and a `decide` that went past Lean's recursion depth long before its budget)
+and an axiom refused, which their re-checks agreed with.
 
 <details><summary>The results</summary>
 
@@ -1074,7 +1079,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
 {"index":0,"id":"numina-04217","status":"ok","code":"","message":"","field":"","line":0,"verdict":"accepted","execution":"completed","error":null,"error_kind":"","errors":0,"axioms":["Classical.choice","Quot.sound","propext"],"heartbeats":48213,"path":"pool","export_sha256":"094459481dadd85973b4e278903ad8a2bb42f4938cdce0c5972e1c3b2dd76f1b","confirmation":{"result":"confirmed","scope":"artifact","code":"","copies":2,"machines":2,"settled_by":"copies"},"counted":"verified","recheck":{"reason":"sample","result":"agree","verdict":"accepted","copies":2,"machines":2},"copies":3,"settled_by":"copies","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
 {"index":1,"id":"evil-eval","status":"refused","code":"command_not_allowed","message":"This is a command of a hash sign, which runs while Lean reads the text. A text holds none.","field":"solution","line":1,"verdict":"none","execution":"none","error":null,"error_kind":"","errors":0,"axioms":[],"heartbeats":null,"path":"none","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":null,"copies":0,"settled_by":"","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
 {"index":2,"id":"minif2f-amc12a-2002-p6","status":"ok","code":"","message":"","field":"","line":0,"verdict":"rejected","execution":"completed","error":{"line":2,"column":2,"message":"linarith failed to find a contradiction"},"error_kind":"tactic_failed","errors":1,"axioms":[],"heartbeats":121044,"path":"fresh","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":{"reason":"sample","result":"agree","verdict":"rejected","copies":2,"machines":2},"copies":3,"settled_by":"copies","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":"minif2f/test"}
-{"index":3,"id":"numina-11208","status":"ok","code":"","message":"","field":"","line":0,"verdict":"budget","execution":"completed","error":null,"error_kind":"","errors":0,"axioms":[],"heartbeats":200000,"path":"pool","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":{"reason":"sample","result":"agree","verdict":"budget","copies":2,"machines":2},"copies":3,"settled_by":"copies","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
+{"index":3,"id":"numina-11208","status":"ok","code":"","message":"","field":"","line":0,"verdict":"rejected","execution":"completed","error":{"line":1,"column":3,"message":"maximum recursion depth has been reached"},"error_kind":"other","errors":1,"axioms":[],"heartbeats":115,"path":"pool","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":{"reason":"sample","result":"agree","verdict":"rejected","copies":2,"machines":2},"copies":3,"settled_by":"copies","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
 {"index":4,"id":"native-gcd","status":"ok","code":"","message":"","field":"","line":0,"verdict":"axioms_refused","execution":"completed","error":null,"error_kind":"","errors":0,"axioms":["Classical.choice","Lean.ofReduceBool","Lean.trustCompiler","Quot.sound","propext"],"heartbeats":1204,"path":"pool","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":{"reason":"sample","result":"agree","verdict":"axioms_refused","copies":2,"machines":2},"copies":3,"settled_by":"copies","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
 ```
 
@@ -1135,12 +1140,12 @@ budget reached and an axiom refused, which their re-checks agreed with.
     "statuses": {"ok": 4, "refused": 1, "no_result": 0, "disputed": 0},
     "verdicts": {
       "accepted": 1,
-      "rejected": 1,
+      "rejected": 2,
       "incomplete": 0,
       "axioms_refused": 1,
       "statement_mismatch": 0,
       "challenge_error": 0,
-      "budget": 1,
+      "budget": 0,
       "undetermined": 0,
       "none": 1
     },
@@ -1161,7 +1166,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
     ],
     "heartbeats": {
       "budget": 200000,
-      "pool": {"rows": 3, "min": 1204, "median": 48213, "p90": 200000, "max": 200000},
+      "pool": {"rows": 3, "min": 115, "median": 1204, "p90": 48213, "max": 48213},
       "fresh": {"rows": 1, "min": 121044, "median": 121044, "p90": 121044, "max": 121044}
     },
     "flips": {
@@ -1174,7 +1179,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
       "unsolved_goals": 0,
       "tactic_failed": 1,
       "syntax": 0,
-      "other": 0
+      "other": 1
     },
     "expected": {"agree": 0, "disagree": 0, "n/a": 5},
     "bytes_moved": {
