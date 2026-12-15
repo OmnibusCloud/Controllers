@@ -128,8 +128,8 @@ in packages of eight, as a run's copied fan-outs are cut, all of them given to t
 | Activity | The fixed entries | What its rate holds beside the entries themselves |
 |---|---|---|
 | `Proof.CheckBatch` | packages of eight small proofs, four of them accepted, the others rejected, with a hole, or of another statement | the profile's import by every pooled process of a package; every accepted item run once more and exported |
-| `Proof.ChallengeExport` | the statements of those eight; one package of two, four or six on a machine of one, two or three processes | a fresh program and an exporter for each, with an import of the profile each |
-| `Proof.ConfirmBatch` | one pair of exports of the size of a run's, made with the toolchain alone: a theorem of Lean's own library and its proof | both exports unpacked, hashed and pre-checked, the proof replayed by Lean's kernel; needs no library |
+| `Proof.ChallengeExport` | the statements of those eight; one package of four on a machine of one or two processes, of six on one of three | a fresh program and an exporter for each, with an import of the profile each |
+| `Proof.ConfirmBatch` | one pair of exports of the size of a run's (32 and 22 MB), made with the toolchain alone: a theorem of Lean's own library and its proof | both exports unpacked, hashed and pre-checked, the proof replayed by Lean's kernel; needs no library |
 
 In each are the path a package takes by its size and the machine's degree, the shares the admission really gives and
 the wait for them, what the machine's memory and commit do to programs that run beside each other, a program the machine
@@ -138,9 +138,9 @@ the network (the fixed packages' blobs lie on the machine's disk), and what a se
 seconds for most and the whole cap for some: a set whose items compute for a minute each weighs the machines by their processors more than the rate does.
 
 - **Its time.** The profile is made ready first and is no part of it. Then a machine of 16 GB that holds one process
-  takes about 4 to 5 minutes (the checks about 3, the challenges about 1, the confirmations under one), one that holds two about 3, a
-  machine of seven or fourteen processes 1 to 4. No measurement takes more than 10 minutes (`BUDGET`): a machine that
-  was not done by then has the rate of what it had finished, and one that had finished nothing has none.
+  takes about 6 to 7 minutes (the checks 3, the challenges 2 to 3, the confirmations about 1), one that holds two about 4,
+  machines of seven and of fourteen processes 2 to 5. None of the three measurements takes more than 10 minutes (`BUDGET`): a
+  machine that was not done by then has the rate of what it had finished, and one that had finished nothing has none.
 - **It fails where a package would.** A machine that cannot hold the work, has not the disk, or cannot have the profile
   gives the engine's unmeasured result with the package's own reason, and the planner ranks it last. A wrong
   verdict does too. An entry without an answer (a cap, a crash, an acceptance without its export) is none of those: a

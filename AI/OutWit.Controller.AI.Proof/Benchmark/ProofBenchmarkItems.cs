@@ -10,7 +10,7 @@ namespace OutWit.Controller.AI.Proof.Benchmark;
 /// of a package's time, and none of the others is. The items themselves take a fraction of a second to a few seconds.
 /// <para>
 /// Their challenges are the fixed set of the challenges' exports, the first ones of them where a machine is measured with
-/// fewer, so the first two differ in what they rest on: the reals, and finite sums.
+/// fewer, so the first four differ in what they rest on: the reals and finite sums, two of each.
 /// </para>
 /// </summary>
 internal static class ProofBenchmarkItems

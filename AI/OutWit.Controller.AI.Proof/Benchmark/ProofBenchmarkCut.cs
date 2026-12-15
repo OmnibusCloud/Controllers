@@ -7,8 +7,9 @@ namespace OutWit.Controller.AI.Proof.Benchmark;
 /// of them at work twice over, in packages of the size a run's copied fan-outs send
 /// (<see cref="ProofPlanPackages.LEAST_COPIED"/>). Twice, so that what is measured is a machine at work and not one
 /// entry on each of its processes; of that size, because a package's own cost is spread over its entries, and because a
-/// machine of many processes has several packages at work beside each other. A machine of one process is measured with
-/// two entries where a package costs nothing beside them, and with a whole package where it does.
+/// machine of many processes has several packages at work beside each other. A machine of one or two processes has at
+/// least <see cref="HALF"/> a package, and a whole one where a package costs something before its first entry: the
+/// programs of a small machine push each other's files out of its memory, and the first ones do not show it.
 /// </summary>
 internal static class ProofBenchmarkCut
 {
@@ -20,6 +21,9 @@ internal static class ProofBenchmarkCut
     /// <summary>The entries of a whole package.</summary>
     public const int PACKAGE = ProofPlanPackages.LEAST_COPIED;
 
+    /// <summary>The fewest entries a machine is measured with.</summary>
+    public const int HALF = PACKAGE / 2;
+
     #endregion
 
     #region Functions
@@ -28,10 +32,10 @@ internal static class ProofBenchmarkCut
     /// Says the packages.
     /// </summary>
     /// <param name="degree">How many processes the machine holds at once.</param>
-    /// <param name="least">The fewest entries of a package: <see cref="PACKAGE"/> where a package costs a machine something before its first entry.</param>
+    /// <param name="least">The fewest entries: <see cref="HALF"/>, or <see cref="PACKAGE"/> where a package costs a machine something before its first entry.</param>
     /// <returns>How many entries each holds.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The degree or the least is below 1, or the least above a whole package.</exception>
-    public static IReadOnlyList<int> Of(int degree, int least = 1)
+    public static IReadOnlyList<int> Of(int degree, int least = HALF)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(degree, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(least, 1);

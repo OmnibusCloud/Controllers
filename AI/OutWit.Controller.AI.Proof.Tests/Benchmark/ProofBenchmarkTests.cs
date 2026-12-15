@@ -50,14 +50,14 @@ public sealed class ProofBenchmarkTests
         });
     }
 
-    // The degree, the fewest entries of a package, and the packages: two entries a process, in whole packages from eight on.
-    [TestCase(1, 1, "2")]
-    [TestCase(2, 1, "4")]
-    [TestCase(3, 1, "6")]
-    [TestCase(4, 1, "8")]
-    [TestCase(7, 1, "8 8")]
-    [TestCase(14, 1, "8 8 8 8")]
-    [TestCase(16, 1, "8 8 8 8")]
+    // The degree, the fewest entries, and the packages: two entries a process, in whole packages from eight on.
+    [TestCase(1, 4, "4", TestName = "{m}(half a package at the least)")]
+    [TestCase(2, 4, "4")]
+    [TestCase(3, 4, "6")]
+    [TestCase(4, 4, "8")]
+    [TestCase(7, 4, "8 8")]
+    [TestCase(14, 4, "8 8 8 8")]
+    [TestCase(16, 4, "8 8 8 8")]
     [TestCase(1, 8, "8", TestName = "{m}(an import is a whole package's)")]
     [TestCase(2, 8, "8")]
     [TestCase(7, 8, "8 8")]
@@ -202,12 +202,12 @@ public sealed class ProofBenchmarkTests
     #region Challenge Tests
 
     [Test]
-    public async Task AMachineOfOneProcessIsMeasuredWithTwoChallengesTest()
+    public async Task AMachineOfOneProcessIsMeasuredWithFourChallengesTest()
     {
         using var rig = Rig(ProofDegreeFake.Linux(cores: 1, total: 64, available: 60));
 
-        Measured(await ChallengeAsync(rig), 2, 2, 1);
-        Assert.That(rig.Lean.Challenges.Select(request => request.Challenge.Name), Is.EquivalentTo(new[] { "bench_nlinarith", "bench_wrong_sum" }));
+        Measured(await ChallengeAsync(rig), 4, 4, 1);
+        Assert.That(rig.Lean.Challenges.Select(request => request.Challenge.Name), Is.EquivalentTo(new[] { "bench_nlinarith", "bench_wrong_sum", "bench_sum", "bench_hole" }));
     }
 
     [Test]
@@ -233,7 +233,7 @@ public sealed class ProofBenchmarkTests
         Assert.Multiple(() =>
         {
             Assert.That(degree, Is.InRange(1, 3));
-            Measured(result, 2 * degree, 2 * degree, degree);
+            Measured(result, Math.Max(4, 2 * degree), Math.Max(4, 2 * degree), degree);
             Assert.That(rig.Lean.Pairs, Is.EqualTo(1));
             Assert.That(rig.Server.Requests, Has.All.Contains("toolchain"));
             Assert.That(rig.Lean.Confirms.Select(request => request.ChallengeExportKey), Has.All.EqualTo(ProofConfirmPolicy.STANDARD.ChallengeExportKey(rig.Lean.Confirms.First().ChallengeKey)));

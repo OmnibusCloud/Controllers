@@ -270,8 +270,8 @@ internal abstract class ProofBenchmarkShare<TEntry, TRow>
     /// <summary>What one process of the work may hold; 0: the profile.</summary>
     protected abstract long Share { get; }
 
-    /// <summary>The fewest entries of a package.</summary>
-    protected virtual int Least => 1;
+    /// <summary>The fewest entries the machine is measured with.</summary>
+    protected virtual int Least => ProofBenchmarkCut.HALF;
 
     /// <summary>The node.</summary>
     protected ProofNode Node { get; }
