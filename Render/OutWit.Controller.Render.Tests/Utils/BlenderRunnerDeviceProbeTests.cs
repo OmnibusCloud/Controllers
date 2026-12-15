@@ -11,8 +11,9 @@ namespace OutWit.Controller.Render.Tests.Utils;
 /// <c>scene</c> without binding it, and every run ended with a <c>NameError</c> and exit code 1.
 ///
 /// It runs only where the render-blender workflow asks for it: <c>OUTWIT_RENDER_DEVICE_PROBE</c> set to 1
-/// (without it every case is ignored and no Blender starts). A runner's GPU, when Cycles finds one, may be
-/// the selected backend: the cases hold the probe's run, not which backend it picks.
+/// (without it every case is ignored and no Blender starts). <c>OUTWIT_RENDER_DEVICE_PROBE_BACKEND</c>, when set,
+/// names the backend the probe must select: <c>CPU</c> on the hosted runners. The macOS one is a virtual machine
+/// whose paravirtual GPU Cycles lists as a Metal device and cannot render on: the probe must pass over it.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -21,6 +22,10 @@ public sealed class BlenderRunnerDeviceProbeTests
     #region Constants
 
     private const string PROBE_VARIABLE = "OUTWIT_RENDER_DEVICE_PROBE";
+
+    private const string BACKEND_VARIABLE = "OUTWIT_RENDER_DEVICE_PROBE_BACKEND";
+
+    private const string DEVICE_MARKER = "OUTWIT_TEST_DEVICE=";
 
     private const string PROBE_FAILED_LOG = "device diagnostics probe failed";
 
@@ -88,7 +93,45 @@ public sealed class BlenderRunnerDeviceProbeTests
             Assert.That(message, Is.Not.Null.And.Not.Empty, "No selection-message marker.");
             Assert.That(result.SelectedRenderBackend, Is.Not.Null, $"The selected backend '{selected}' is no render device.");
             Assert.That(m_logger.Lines, Has.None.Contains(PROBE_FAILED_LOG));
+            if (Environment.GetEnvironmentVariable(BACKEND_VARIABLE) is { Length: > 0 } expected)
+                Assert.That(selected, Is.EqualTo(expected), $"The probe selected another backend than {BACKEND_VARIABLE} names.");
         });
+    }
+
+    [Test]
+    public async Task TheProbeReportsTheBackendsThatHaveARealGpuTest()
+    {
+        using var timeout = new CancellationTokenSource(BLENDER_TIMEOUT);
+
+        // What Cycles itself lists here, backend by backend, with the devices' names.
+        var listing = BlenderRenderArgsBuilder.BuildPythonExecArgument(
+        [
+            "import bpy",
+            "prefs = bpy.context.preferences.addons['cycles'].preferences",
+            $"for backend in [{string.Join(", ", GPU_BACKENDS.Select(BlenderRenderArgsBuilder.ToPythonStringLiteral))}]:",
+            "    try:",
+            "        prefs.compute_device_type = backend",
+            "        prefs.refresh_devices()",
+            "    except Exception:",
+            "        continue",
+            "    for device in prefs.devices:",
+            "        if device.type != 'CPU':",
+            $"            print('{DEVICE_MARKER}' + backend + '|' + device.name)"
+        ]);
+        var (exitCode, stdout, stderr) = await m_runner.Process.RunAsync(
+            $"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --python-exit-code 1 {listing}", timeout.Token);
+        Assert.That(exitCode, Is.EqualTo(0), BlenderInvocationParser.Tail(stderr, STDERR_TAIL));
+
+        var listed = stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => line.StartsWith(DEVICE_MARKER, StringComparison.Ordinal))
+            .Select(line => line[DEVICE_MARKER.Length..].Split('|', 2))
+            .ToList();
+        foreach (var device in listed)
+            TestContext.Out.WriteLine($"Cycles lists {device[0]}: {device[1]}");
+
+        var real = listed.Where(device => !device[1].Contains("paravirtual", StringComparison.OrdinalIgnoreCase)).Select(device => device[0]).Distinct();
+        var diagnostics = await m_runner.GetDeviceDiagnosticsAsync(timeout.Token);
+        Assert.That(diagnostics.AvailableRenderBackends, Is.EquivalentTo(real));
     }
 
     [Test]

@@ -8,6 +8,7 @@ using OutWit.Controller.Render.Model;
 using OutWit.Controller.Render.Tests.Mock;
 using OutWit.Controller.Render.Tests.Utils;
 using OutWit.Controller.Render.Utils;
+using OutWit.Engine.Data.Benchmark;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -28,11 +29,18 @@ namespace OutWit.Controller.Render.Tests.Annotations;
 /// <item><c>rig-grid</c>: frames 33..64 split into two chunks by <c>Render.SplitBatched</c> and sent by
 /// <c>Grid.ForEach</c> (each result must be bound to its chunk);</item>
 /// <item><c>rig-denoise</c>: frames 1..4 with the denoiser on (the labels must be those of <c>rig</c>);</item>
-/// <item><c>standing</c>: the standing rig, which renders two view layers: the fault <c>index_missing</c>.</item>
+/// <item><c>standing</c>: the standing rig, which renders two view layers: the fault <c>index_missing</c>;</item>
+/// <item><c>benchmark-chunk</c>: frames 1..32 at the size and samples of the activity's benchmark, after the
+/// benchmark itself: what the node's rate says against what a chunk of another scene took, for
+/// <c>compare_annotated.py</c> to set the operating systems side by side.</item>
 /// </list>
+/// The device is the controller's own choice. A hosted runner has no GPU Cycles can use, so every chunk here ends
+/// on the CPU: what a GPU writes is not held by this check.
+/// </summary>
+/// <remarks>
 /// It runs only where the render-blender workflow asks for it: <c>OUTWIT_RENDER_ANNOTATED_OUT</c> names the
 /// folder for the files and <c>OUTWIT_RENDER_ANNOTATED_RIG</c> the rig; without them every case is ignored.
-/// </summary>
+/// </remarks>
 [TestFixture]
 [NonParallelizable]
 public sealed class RenderAnnotatedBlenderTests
@@ -73,6 +81,8 @@ public sealed class RenderAnnotatedBlenderTests
     #region Fields
 
     private readonly List<Dictionary<string, object?>> m_cases = [];
+
+    private Dictionary<string, object?>? m_benchmark;
 
     private string? m_outDir;
 
@@ -135,7 +145,8 @@ public sealed class RenderAnnotatedBlenderTests
             configureServices: services => services.AddSingleton<IWitBlobService>(m_blobService));
 
         // The host runs a direct call of the activity itself, and sends Grid's tasks to the node: both
-        // log to the capture, of which annotated-log.txt keeps the activity's own lines.
+        // log to the capture, of which annotated-log.txt keeps the activity's own lines and those of its
+        // device fallback ("Blender Render.FrameBatch.Annotated frames 1..32 failed on ...").
         m_engine = WitEngineSdk.Instance;
         m_engine.Reload(
             useIsolatedContext: false,
@@ -198,13 +209,14 @@ public sealed class RenderAnnotatedBlenderTests
         var options = Options(denoise: false);
         options.BatchSize = 16;
 
+        var watch = Stopwatch.StartNew();
         var status = await WithTimeout(m_engine.ScheduleAndWaitAsync(job, sceneBlobId, 33, 64, options));
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
 
         var rendered = ((IEnumerable<RenderAnnotatedBatchData?>)job.Variables["rendered"].Value!).OfType<RenderAnnotatedBatchData>()
             .OrderBy(result => result.FirstFrame).ToList();
         var bound = rendered.Count(result => RenderAnnotatedBatchBindings.ChunkOf(result) is { } chunk && chunk.Tasks.Min(task => task.Frame) == result.FirstFrame);
-        Record("rig-grid", 33, 64, false, rendered, bound);
+        Record("rig-grid", 33, 64, options, rendered, bound, watch.Elapsed);
 
         Assert.Multiple(() =>
         {
@@ -239,26 +251,59 @@ public sealed class RenderAnnotatedBlenderTests
         });
     }
 
+    [Test]
+    [Order(6)]
+    public async Task TheBenchmarkRatesAChunkTest()
+    {
+        var measured = await WithTimeout(WitEngineNodeSdk.Instance.RunBenchmark(RenderAnnotator.LOG_PREFIX, (WitBenchmarkOptions)WitBenchmarkOptions.Default));
+        m_benchmark = new Dictionary<string, object?>
+        {
+            ["rate"] = measured.Rate,
+            ["unit"] = measured.Unit,
+            ["dataset"] = measured.DatasetId,
+            ["frames"] = measured.Iterations,
+            ["seconds"] = measured.Elapsed.TotalSeconds
+        };
+        TestContext.Out.WriteLine($"benchmark: {measured.Rate:N0} {measured.Unit}, {measured.Iterations} frames in {measured.Elapsed.TotalSeconds:N1} s");
+
+        var result = await RunDirectAsync("benchmark-chunk", 1, RenderAnnotatedBenchmark.FRAMES, RenderAnnotatedBenchmark.CreateOptions(), m_rigPath);
+
+        AssertLabelled(result, RenderAnnotatedBenchmark.FRAMES);
+        Assert.Multiple(() =>
+        {
+            Assert.That(measured.Rate, Is.GreaterThan(0));
+            Assert.That(measured.Iterations, Is.GreaterThanOrEqualTo(RenderAnnotatedBenchmark.FRAMES));
+            Assert.That(measured.DatasetId, Is.EqualTo(RenderAnnotatedBenchmark.DATASET_ID));
+            Assert.That(measured.Unit, Is.EqualTo(RenderBenchmarkHelper.FRAME_UNIT));
+        });
+    }
+
     #endregion
 
     #region Tools
 
-    private async Task<RenderAnnotatedBatchData> RunDirectAsync(string name, int first, int last, bool denoise, string? scene = null, int size = SIZE)
+    private Task<RenderAnnotatedBatchData> RunDirectAsync(string name, int first, int last, bool denoise, string? scene = null, int size = SIZE)
+    {
+        return RunDirectAsync(name, first, last, Options(denoise, size), scene ?? m_rigPath);
+    }
+
+    private async Task<RenderAnnotatedBatchData> RunDirectAsync(string name, int first, int last, RenderOptionsData options, string scene)
     {
         var job = m_engine.Compile(DIRECT_SCRIPT);
-        var options = Options(denoise, size);
         var batch = new RenderTaskBatchData
         {
-            SceneBlobId = m_blobService.RegisterExistingFile(scene ?? m_rigPath),
+            SceneBlobId = m_blobService.RegisterExistingFile(scene),
             Options = options,
             Tasks = Enumerable.Range(first, last - first + 1).Select(frame => new RenderTaskData { Frame = frame, TaskIndex = frame - 1, Options = options }).ToList()
         };
 
+        var watch = Stopwatch.StartNew();
         var status = await WithTimeout(m_engine.ScheduleAndWaitAsync(job, batch));
+        watch.Stop();
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
 
         var result = (RenderAnnotatedBatchData)job.Variables["result"].Value!;
-        Record(name, first, last, denoise, [result], null);
+        Record(name, first, last, options, [result], null, watch.Elapsed);
         RenderJobSnapshot.AssertKept(job.Variables);
         return result;
     }
@@ -286,7 +331,8 @@ public sealed class RenderAnnotatedBlenderTests
     /// Copies a case's results and blobs to the output folder, its archives' PNGs for the metadata checker, and
     /// the lines the activity logged so far.
     /// </summary>
-    private void Record(string name, int first, int last, bool denoise, IReadOnlyList<RenderAnnotatedBatchData> results, int? bound)
+    private void Record(
+        string name, int first, int last, RenderOptionsData options, IReadOnlyList<RenderAnnotatedBatchData> results, int? bound, TimeSpan elapsed)
     {
         var files = new List<Dictionary<string, object?>>();
         var pngs = new List<string>();
@@ -320,7 +366,9 @@ public sealed class RenderAnnotatedBlenderTests
         {
             ["name"] = name,
             ["frames"] = new[] { first, last },
-            ["denoise"] = denoise,
+            ["denoise"] = options.Denoise,
+            ["pixel_samples"] = (long)options.ResolutionX * options.ResolutionY * options.Samples * (last - first + 1),
+            ["seconds"] = elapsed.TotalSeconds,
             ["results"] = files,
             ["bound"] = bound,
             ["pngs"] = pngs
@@ -334,7 +382,9 @@ public sealed class RenderAnnotatedBlenderTests
             return;
 
         var lines = m_nodeLogger?.Lines ?? [];
-        File.WriteAllLines(Path.Combine(m_outDir, "annotated-log.txt"), lines.Where(line => line.StartsWith(RenderAnnotator.LOG_PREFIX, StringComparison.Ordinal)));
+        File.WriteAllLines(Path.Combine(m_outDir, "annotated-log.txt"), lines.Where(line =>
+            line.StartsWith(RenderAnnotator.LOG_PREFIX, StringComparison.Ordinal)
+            || line.StartsWith($"Blender {RenderAnnotator.LOG_PREFIX}", StringComparison.Ordinal)));
 
         var common = new Dictionary<string, object?>
         {
@@ -349,6 +399,7 @@ public sealed class RenderAnnotatedBlenderTests
         var manifest = new Dictionary<string, object?>(common)
         {
             ["log"] = "annotated-log.txt",
+            ["benchmark"] = m_benchmark,
             ["cases"] = m_cases
         };
         File.WriteAllText(Path.Combine(m_outDir, "annotated.json"), JsonSerializer.Serialize(manifest, JSON_OPTIONS));

@@ -4,7 +4,7 @@
 
 <folder> holds one folder per runner, render-annotated-<linux|windows|macos>, each what
 RenderAnnotatedBlenderTests wrote there. For every pair of runners and every frame of the rig's cases (rig,
-rig-grid, rig-denoise) the two rows are compared (annotations.compare_rows):
+rig-grid, rig-denoise, benchmark-chunk) the two rows are compared (annotations.compare_rows):
 
     digest     the label digests are equal: the same labels, bit for bit
     tolerance  the digests differ, and the rule for copies rendered on different platforms holds: the same
@@ -16,6 +16,10 @@ rig-grid, rig-denoise) the two rows are compared (annotations.compare_rows):
 Cycles' object index is the same bits on every run of one machine, and can differ between the platforms'
 Blender builds by a pixel or two on object boundaries; within one runner check_annotated.py holds the
 digests bit for bit. Exit code 0 when no frame differs, 1 otherwise.
+
+The summary also sets the runners' benchmark rates beside what a chunk took on each: a rate is right when its
+ratio to the measured throughput is the same on every machine. It is shown, not held: a hosted runner's speed is
+not its own.
 """
 
 import argparse
@@ -29,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import annotations  # noqa: E402
 
-CASES = ("rig", "rig-grid", "rig-denoise")
+CASES = ("rig", "rig-grid", "rig-denoise", "benchmark-chunk")
 
 
 def load_rows(folder):
@@ -49,6 +53,17 @@ def load_rows(folder):
     return rows
 
 
+def load_speed(folder):
+    """The benchmark's rate and the measured one of the chunk of its size and samples, in pixel-samples a second."""
+    with open(os.path.join(folder, "annotated.json"), encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    benchmark = manifest.get("benchmark") or {}
+    chunk = next((case for case in manifest.get("cases", []) if case["name"] == "benchmark-chunk"), None)
+    if not benchmark.get("rate") or not chunk:
+        return None
+    return {"benchmark": benchmark["rate"], "measured": chunk["pixel_samples"] / chunk["seconds"]}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", required=True)
@@ -60,6 +75,7 @@ def main():
                for path in sorted(glob.glob(os.path.join(args.runs, "render-annotated-*")))
                if os.path.isfile(os.path.join(path, "annotated.json"))}
     loaded = {name: load_rows(path) for name, path in runners.items()}
+    speeds = {name: speed for name, speed in ((name, load_speed(path)) for name, path in runners.items()) if speed}
 
     pairs = {}
     failures = []
@@ -89,7 +105,7 @@ def main():
     if len(loaded) < 2:
         failures.append("fewer than two runners to compare: %s" % sorted(loaded))
 
-    report = {"runners": sorted(loaded), "pairs": pairs, "failures": failures}
+    report = {"runners": sorted(loaded), "pairs": pairs, "speeds": speeds, "failures": failures}
     if args.report:
         with open(args.report, "w", encoding="utf-8") as handle:
             json.dump(report, handle, indent=2)
@@ -103,6 +119,11 @@ def main():
             name, tally["frames"], tally["digest"], tally["tolerance"], tally["differ"], tally["most_pixels_differ"],
             tally["most_count_delta"], tally["most_box_delta"]))
     lines.append("")
+    if speeds:
+        lines += ["| Runner | Benchmark, M pixel-samples/s | A chunk of the rig, M pixel-samples/s | Benchmark / chunk |", "|---|---|---|---|"]
+        lines += ["| %s | %.2f | %.2f | %.2f |" % (name, speed["benchmark"] / 1e6, speed["measured"] / 1e6, speed["benchmark"] / speed["measured"])
+                  for name, speed in sorted(speeds.items())]
+        lines.append("")
     if failures:
         lines.append("### FAILED: %d finding(s)" % len(failures))
         lines.append("")
