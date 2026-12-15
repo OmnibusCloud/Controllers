@@ -5,7 +5,7 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// system's long paths, whatever its setting: <c>lean</c> opens no file past 259 characters, and <c>leantar</c>, which
 /// writes the library's files from the part's folder, none past 255. The controller itself opens files of any length, so
 /// only what the toolchain's programs read and write is held to the figure. <c>lean</c> writes no path as long as it
-/// reads (247 characters worked, 251 did not); nothing it writes in a store or while a profile is made comes near that.
+/// reads (247 characters worked, 251 did not); nothing it writes in a store or while a profile is made gets that long (238 at most).
 /// On Linux and macOS there is no such limit.
 /// </summary>
 internal static class ProofProfileDepth
