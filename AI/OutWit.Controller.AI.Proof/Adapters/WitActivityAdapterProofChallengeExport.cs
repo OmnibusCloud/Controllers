@@ -93,7 +93,7 @@ internal sealed class WitActivityAdapterProofChallengeExport : WitActivityAdapte
     /// <inheritdoc />
     protected override Task<WitBenchmarkResult> MeasureAsync(ProofNode node, string folder, CancellationToken token)
     {
-        return ProofBenchmarkCheck.MeasureAsync(node, folder, Logger, token);
+        return new ProofBenchmarkChallenge(node, Logger).MeasureAsync(folder, token);
     }
 
     /// <inheritdoc />

@@ -10,9 +10,12 @@ using OutWit.Controller.AI.Proof.Profile;
 namespace OutWit.Controller.AI.Proof.Benchmark;
 
 /// <summary>
-/// The two exports the confirmations of the benchmark judge: a small theorem stated with a hole, and its
-/// proof, over what Lean itself carries and no library. They are made with the toolchain alone, so a machine
-/// that can hold a comparator and not the profile measures itself with them, and nothing is fetched for it.
+/// The two exports the confirmations of the benchmark judge: a theorem stated with a hole, and its proof, over what
+/// Lean itself carries and no library. They are made with the toolchain alone, so a machine that can hold a comparator
+/// and not the profile measures itself with them, and nothing is fetched for it. The theorem is that Lean's own checker
+/// of bit-vector certificates is right, which rests on the whole of its proof: so the exports are of the size a run's
+/// are, and what a confirmation costs (two exports unpacked and read twice, every declaration of the proof checked by
+/// Lean's kernel) is measured, and not the start of a program.
 /// </summary>
 internal sealed class ProofBenchmarkPair
 {
@@ -25,9 +28,10 @@ internal sealed class ProofBenchmarkPair
     public const string CHALLENGE = STATEMENT + "by sorry\n";
 
     /// <summary>The statement with its proof.</summary>
-    public const string SOLUTION = STATEMENT + "by omega\n";
+    public const string SOLUTION = STATEMENT + "Reflect.unsat_of_verifyBVExpr_eq_true e c h\n";
 
-    private const string STATEMENT = "theorem " + THEOREM + " (a b c d : Nat) (h : a = b + 1) (g : b = 2 * c) (e : d = a + c) : 2 * d = 6 * c + 2 := ";
+    private const string STATEMENT = "import Std.Tactic.BVDecide\n\nopen Std.Tactic.BVDecide\n\ntheorem " + THEOREM
+                                     + " (e : BVLogicalExpr) (c : String) (h : Reflect.verifyBVExpr e c = true) : e.Unsat := ";
     private const string MODULE = "pair";
     private const string SOURCE = MODULE + ".lean";
     private const string COMPILED = MODULE + ".olean";

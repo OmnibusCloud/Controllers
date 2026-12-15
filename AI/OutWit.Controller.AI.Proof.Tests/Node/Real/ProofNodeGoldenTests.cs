@@ -17,7 +17,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Node.Real;
 /// The golden package through the engine's node on the real profile: forty items go out as one blob
 /// and come back with the verdicts of the committed list and the exports the golden jobs made; their
 /// challenges' exports are the golden jobs' too; every accepted item is confirmed; a cancel in the middle ends
-/// every process; and the machine's benchmark judges its fixed set as it must. How long each took is written.
+/// every process; and the machine's benchmark judges its fixed set as it must, and gives rates that say what packages
+/// of the golden items take. How long each took is written.
 /// </summary>
 [TestFixture]
 [Category(ProofProfileReal.LEAN)]
@@ -28,6 +29,15 @@ public sealed class ProofNodeGoldenTests
     #region Constants
 
     private const long BUDGET = ProofLeanGolden.BUDGET;
+
+    /// <summary>The entries of each of the two packages the rates are held to: as a run cuts them.</summary>
+    private const int PACKAGE = 8;
+
+    /// <summary>
+    /// How far a rate may be from what the golden packages take, either way. They are other items than the benchmark's, with
+    /// exports of other sizes, on a hosted machine: a rate that leaves something of a package out is further off.
+    /// </summary>
+    private const double OFF = 2.5;
 
     /// <summary>A cancelled job ends within this, its processes with it.</summary>
     private static readonly TimeSpan SOON = TimeSpan.FromSeconds(15);
@@ -43,6 +53,9 @@ public sealed class ProofNodeGoldenTests
     private List<ProofChallengeRowData> m_challenges = null!;
     private List<ProofConfirmRowData> m_confirmed = null!;
     private ProofPreparationData m_prepared = null!;
+
+    /// <summary>The seconds of a confirmation in the package of them.</summary>
+    private double m_confirmations;
 
     #endregion
 
@@ -62,8 +75,10 @@ public sealed class ProofNodeGoldenTests
             challenges, entry => entry.Index);
 
         var confirmations = ProofNodeChain.Confirmations(m_items, m_rows, m_challenges);
+        var watch = Stopwatch.StartNew();
         m_confirmed = await RunAsync<ProofConfirmEntryData, ProofConfirmRowData>("Proof.ConfirmBatch", ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows, ProofResultWords.CONFIRM,
             confirmations, entry => entry.Index);
+        m_confirmations = watch.Elapsed.TotalSeconds / confirmations.Count;
     }
 
     [OneTimeTearDown]
@@ -189,23 +204,59 @@ public sealed class ProofNodeGoldenTests
 
     #region Benchmark Tests
 
+    /// <summary>
+    /// The machine judges the fixed sets as it must, and each rate is held to what the machine takes for an entry of
+    /// golden packages of the same work: of checks, half of them accepted and none that runs into its cap; of challenges;
+    /// and of the confirmations above.
+    /// </summary>
     [Test]
     public async Task TheMachineJudgesTheBenchmarksSetAsItMustTest()
     {
-        var watch = Stopwatch.StartNew();
-        var result = await m_engine.Node.RunBenchmark("Proof.CheckBatch");
-        TestContext.Out.WriteLine($"{ProofBenchmark.Describe((WitBenchmarkResult)result)}; {watch.Elapsed.TotalSeconds:F0} s");
+        var rows = m_rows.Where(row => row.Row.Execution == ProofResultWords.COMPLETED).ToList();
+        var accepted = rows.Where(row => row.Row.Verdict == ProofResultWords.ACCEPTED).Take(PACKAGE).Select(row => row.Row.Index);
+        var others = rows.Where(row => row.Row.Verdict != ProofResultWords.ACCEPTED).Take(PACKAGE).Select(row => row.Row.Index);
+        var items = accepted.Zip(others, (one, other) => new[] { m_items[one], m_items[other] }).SelectMany(pair => pair).ToList();
+        var challenges = ProofNodeChain.Challenges(m_items).Take(2 * PACKAGE).ToList();
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Iterations, Is.Positive, m_engine.Log.Text);
-            Assert.That(result.Rate, Is.Positive);
-        });
+        var check = await RateAsync("Proof.CheckBatch", () => ShareAsync("Proof.CheckBatch", ProofPackageKind.Items, ProofResultWords.RECHECK, items, item => item.Index));
+        var challenge = await RateAsync("Proof.ChallengeExport", () => ShareAsync("Proof.ChallengeExport", ProofPackageKind.Challenges, ProofResultWords.CHALLENGE_EXPORT, challenges, entry => entry.Index));
+        var confirm = await RateAsync("Proof.ConfirmBatch", () => Task.FromResult(m_confirmations));
+
+        Assert.That(new[] { check, challenge, confirm }, Is.All.InRange(1 / OFF, OFF), "the seconds an entry by the rate, over those of the packages");
     }
 
     #endregion
 
     #region Tools
+
+    /// <summary>Measures the node at an activity, and says the seconds an entry by its rate over those of packages.</summary>
+    private async Task<double> RateAsync(string activity, Func<Task<double>> packages)
+    {
+        var watch = Stopwatch.StartNew();
+        var lines = m_engine.Log.Lines.Count;
+        var result = (WitBenchmarkResult)await m_engine.Node.RunBenchmark(activity);
+        TestContext.Out.WriteLine($"{activity}: {ProofBenchmark.Describe(result)}; {watch.Elapsed.TotalSeconds:F0} s in all");
+        foreach (var line in m_engine.Log.Lines.Skip(lines).Select(line => line.Text).Where(line => line.StartsWith("Proof: ", StringComparison.Ordinal)))
+            TestContext.Out.WriteLine("    " + line);
+
+        Assert.That(result.Iterations, Is.Positive, m_engine.Log.Text);
+        var each = await packages();
+        TestContext.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{activity}: {1 / result.Rate:F2} s an entry by the benchmark, {each:F2} s in golden packages: {1 / result.Rate / each:F2}"));
+        return 1 / result.Rate / each;
+    }
+
+    /// <summary>The seconds an entry takes in two packages the node is given at once.</summary>
+    private async Task<double> ShareAsync<T>(string activity, ProofPackageKind kind, string verification, IReadOnlyList<T> entries, Func<T, int> index) where T : class
+    {
+        var packages = new List<ProofBatchData>();
+        foreach (var part in entries.Chunk(PACKAGE))
+            packages.Add(await PackageAsync(kind, verification, part, index));
+
+        var watch = Stopwatch.StartNew();
+        var answers = await Task.WhenAll(packages.Select(package => m_engine.HandAsync(activity, package)));
+        Assert.That(answers.Select(answer => answer.FaultCode), Is.All.Empty);
+        return watch.Elapsed.TotalSeconds / entries.Count;
+    }
 
     private static string Packed(string what, IReadOnlyList<ProofExportBlobData> exports)
     {

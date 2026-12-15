@@ -42,7 +42,7 @@ internal sealed class WitActivityAdapterProofCheckBatch : WitActivityAdapterProo
     /// <inheritdoc />
     protected override Task<WitBenchmarkResult> MeasureAsync(ProofNode node, string folder, CancellationToken token)
     {
-        return ProofBenchmarkCheck.MeasureAsync(node, folder, Logger, token);
+        return new ProofBenchmarkCheck(node, Logger).MeasureAsync(folder, token);
     }
 
     /// <inheritdoc />

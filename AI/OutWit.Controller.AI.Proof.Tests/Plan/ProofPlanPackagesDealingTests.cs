@@ -32,6 +32,13 @@ namespace OutWit.Controller.AI.Proof.Tests.Plan;
 /// bound is what no cut can beat: every machine holds one copy of a package at the most, so the machines together
 /// run the copies of every entry, and none runs more than one copy of each.
 /// </para>
+/// <para>
+/// A second pool is that of a later run of the same items, with the copied cut: four machines, of degrees 14, 7, 2 and
+/// 1, whose rates were 4.811, 0.946, 0.293 and 0.262. Its re-checks took 566 s and its challenges, of three copies,
+/// 937 s, and the model deals it what Grid dealt it. On either pool the challenges are dealt here in three copies, as
+/// they were, and in two, as they are; and on the second one by the rates it had and by those the benchmark gives such
+/// machines now (<see cref="Benchmark.ProofBenchmarkRateTests"/>).
+/// </para>
 /// </summary>
 [TestFixture]
 public sealed class ProofPlanPackagesDealingTests
@@ -60,6 +67,9 @@ public sealed class ProofPlanPackagesDealingTests
     /// <summary>What a package of challenges costs a machine beside its challenges, each of which runs a process of its own.</summary>
     private const double CHALLENGE_PACKAGE_SECONDS = HANDLING_SECONDS;
 
+    /// <summary>The copies of a challenge before two machines were asked first.</summary>
+    private const int CHALLENGE_COPIES_BEFORE = 3;
+
     private const double IMPORT_SECONDS = 9;
     private const double HANDLING_SECONDS = 1;
 
@@ -85,15 +95,47 @@ public sealed class ProofPlanPackagesDealingTests
     }
 
     [Test]
-    public void TheMeasuredPoolsChallengesCannotEndSoonerTest()
+    public void TheMeasuredPoolsChallengesEndInHalfTheTimeInTwoCopiesTest()
     {
-        var (old, cut, bound) = Walls("the measured pool, challenges", Measured(), CHALLENGES, ProofFanOut.CHALLENGES.Copies, Kind.Challenge);
+        var three = Walls("the measured pool, challenges in three copies", Measured(), CHALLENGES, CHALLENGE_COPIES_BEFORE, Kind.Challenge);
+        var two = Walls("the measured pool, challenges in two copies", Measured(), CHALLENGES, ProofFanOut.CHALLENGES.Copies, Kind.Challenge);
 
         Assert.Multiple(() =>
         {
-            Assert.That(old, Is.EqualTo(SLOW_2_CHALLENGES_SECONDS).Within(0.5), "the old cut's wall is the measured one: the slowest of three machines");
-            Assert.That(bound, Is.EqualTo(SLOW_2_CHALLENGES_SECONDS - CHALLENGE_PACKAGE_SECONDS).Within(1), "three copies on three machines: every machine exports every challenge");
-            Assert.That(cut, Is.LessThan(old * 1.01), "the new cut costs no more than its packages' own seconds");
+            Assert.That(three.Old, Is.EqualTo(SLOW_2_CHALLENGES_SECONDS).Within(0.5), "the old cut's wall is the measured one: the slowest of three machines");
+            Assert.That(three.Bound, Is.EqualTo(SLOW_2_CHALLENGES_SECONDS - CHALLENGE_PACKAGE_SECONDS).Within(1), "three copies on three machines: every machine exports every challenge, whatever the cut");
+            Assert.That(three.Cut, Is.LessThan(three.Old * 1.01), "the new cut costs no more than its packages' own seconds");
+            Assert.That(two.Cut, Is.LessThan(three.Cut / 2), "in two copies the slow machines share one of every challenge between them");
+            Assert.That(two.Cut, Is.LessThan(two.Bound * 1.15));
+        });
+    }
+
+    [Test]
+    public void TheSecondMeasuredPoolEndsItsChallengesInHalfTheTimeInTwoCopiesTest()
+    {
+        var three = Walls("the second measured pool, challenges in three copies", Second(), CHALLENGES, CHALLENGE_COPIES_BEFORE, Kind.Challenge);
+        var two = Walls("the second measured pool, challenges in two copies", Second(), CHALLENGES, ProofFanOut.CHALLENGES.Copies, Kind.Challenge);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(three.Cut, Is.EqualTo(937).Within(3), "what the run took");
+            Assert.That(two.Cut, Is.LessThan(three.Cut / 2));
+        });
+    }
+
+    [Test]
+    public void TheSecondMeasuredPoolIsDealtBetterByTheRatesTheBenchmarkGivesNowTest()
+    {
+        var rechecks = Walls("the second measured pool, re-checks", Second(), RECHECKS, ProofFanOut.RECHECKS.Copies, Kind.Check);
+        var dealt = Walls("the second measured pool, re-checks by the new rates", Second(Kind.Check), RECHECKS, ProofFanOut.RECHECKS.Copies, Kind.Check);
+        var challenges = Walls("the second measured pool, challenges in three copies", Second(), CHALLENGES, CHALLENGE_COPIES_BEFORE, Kind.Challenge);
+        var exported = Walls("the second measured pool, challenges in two copies by the new rates", Second(Kind.Challenge), CHALLENGES, ProofFanOut.CHALLENGES.Copies, Kind.Challenge);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rechecks.Cut, Is.EqualTo(566).Within(3), "what the run took");
+            Assert.That(dealt.Cut, Is.LessThan(rechecks.Cut), "the machine that ended last is given less");
+            Assert.That(exported.Cut, Is.LessThan(challenges.Cut / 2));
         });
     }
 
@@ -112,19 +154,19 @@ public sealed class ProofPlanPackagesDealingTests
         {
             Assert.That(rechecks, Is.LessThan(oldRechecks / 2), "six machines share what two did");
             Assert.That(rechecks, Is.LessThan(rechecksBound * 1.35));
-            Assert.That(challenges, Is.LessThan(oldChallenges * 0.65), "six machines share what three did");
-            Assert.That(challenges, Is.LessThan(challengesBound * 1.25));
+            Assert.That(challenges, Is.LessThan(oldChallenges * 0.65), "six machines share what two did");
+            Assert.That(challenges, Is.LessThan(challengesBound * 1.35));
         });
     }
 
     [Test]
     public void OneMachineACopyPaysOnlyThePackagesOwnCostTest()
     {
-        var slow = new[] { 1, 2, 3 }.Select(machine => Slow($"slow-{machine}", SLOW_1_RATE, SLOW_1_RECHECKS_SECONDS, SLOW_1_CHALLENGES_SECONDS)).ToList();
-        var fast = new[] { 1, 2, 3 }.Select(machine => Fast($"fast-{machine}")).ToList();
-        var rechecks = Walls("one slow machine a copy, re-checks", slow.Take(2).ToList(), RECHECKS, ProofFanOut.RECHECKS.Copies, Kind.Check);
+        var slow = new[] { 1, 2 }.Select(machine => Slow($"slow-{machine}", SLOW_1_RATE, SLOW_1_RECHECKS_SECONDS, SLOW_1_CHALLENGES_SECONDS)).ToList();
+        var fast = new[] { 1, 2 }.Select(machine => Fast($"fast-{machine}")).ToList();
+        var rechecks = Walls("one slow machine a copy, re-checks", slow, RECHECKS, ProofFanOut.RECHECKS.Copies, Kind.Check);
         var challenges = Walls("one slow machine a copy, challenges", slow, CHALLENGES, ProofFanOut.CHALLENGES.Copies, Kind.Challenge);
-        var fastRechecks = Walls("one fast machine a copy, re-checks", fast.Take(2).ToList(), RECHECKS, ProofFanOut.RECHECKS.Copies, Kind.Check);
+        var fastRechecks = Walls("one fast machine a copy, re-checks", fast, RECHECKS, ProofFanOut.RECHECKS.Copies, Kind.Check);
         var fastChallenges = Walls("one fast machine a copy, challenges", fast, CHALLENGES, ProofFanOut.CHALLENGES.Copies, Kind.Challenge);
         var packages = ProofPlanPackages.Of(RECHECKS, ProofFanOut.RECHECKS.Copies).Count;
 
@@ -148,7 +190,7 @@ public sealed class ProofPlanPackagesDealingTests
         Assert.Multiple(() =>
         {
             Assert.That(rechecks.Cut, Is.LessThan(rechecks.Bound * 1.2));
-            Assert.That(challenges.Cut, Is.LessThan(challenges.Bound * 1.2));
+            Assert.That(challenges.Cut, Is.LessThan(challenges.Bound * 1.6), "seven packages for five machines: two of them for some, and none is cut");
             Assert.That(rechecks.Cut, Is.LessThan(rechecks.Old / 4));
             Assert.That(challenges.Cut, Is.LessThan(challenges.Old / 2));
         });
@@ -164,6 +206,24 @@ public sealed class ProofPlanPackagesDealingTests
         var first = Slow("slow-1", SLOW_1_RATE, SLOW_1_RECHECKS_SECONDS, SLOW_1_CHALLENGES_SECONDS);
         var second = Slow("slow-2", SLOW_2_RATE, 0, SLOW_2_CHALLENGES_SECONDS) with { Check = first.Check * SLOW_1_RATE / SLOW_2_RATE };
         return [Fast("fast"), first, second];
+    }
+
+    /// <summary>
+    /// The four machines of the later run: its seconds an entry, less the packages' own, and the rates it dealt by; or the
+    /// rates the benchmark gives such machines now, one for each kind of work.
+    /// </summary>
+    private static List<Machine> Second(Kind? benchmark = null)
+    {
+        return
+        [
+            new Machine("fast", Rate(4.811, 0.76, 0.71), 14, 0.594, 1.364), new Machine("middle", Rate(0.946, 0.14, 0.14), 7, 5.496, 7.688),
+            new Machine("slow-1", Rate(0.293, 0.073, 0.052), 2, 14.808, 17.779), new Machine("slow-2", Rate(0.262, 0.043, 0.026), 1, 21.818, 37.364)
+        ];
+
+        double Rate(double then, double check, double challenge)
+        {
+            return benchmark switch { null => then, Kind.Check => check, _ => challenge };
+        }
     }
 
     private static Machine Fast(string name)

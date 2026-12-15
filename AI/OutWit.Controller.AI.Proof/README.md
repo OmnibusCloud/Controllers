@@ -2,7 +2,13 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.4, not on nuget.org yet, off by default.** 1.0.4 is 1.0.3 with a program of the toolchain that the
+**Status: 1.0.5, not on nuget.org yet, off by default.** 1.0.5 is 1.0.4 with a challenge exported by two machines, and
+by three more only where those two differ or one of them gave none, in a fan-out of its own, the ninth, where 1.0.4 had
+every challenge exported by three ([below](#a-challenges-export-two-machines-then-three)); and with a benchmark that works
+on packages of a fixed set as a machine works on a run's and times them by the clock on the wall, for the checks, the
+challenges' exports and the confirmations each ([below](#the-benchmark)), where 1.0.4 added up the seconds of some
+programs and gave the first two activities one rate. The scripts are 1.0.2 for the ninth fan-out.
+1.0.4 is 1.0.3 with a program of the toolchain that the
 machine ended rather than its input run once more (below, the export): on a Windows machine whose page files must grow
 for several processes of the profile at once, Lean could not read a compiled file of the profile and ended at once, and
 an accepted item lost its export, which no other machine could then repeat, so the item went to three more machines;
@@ -112,25 +118,45 @@ then the work ("51/256 proofs checked, 12/40 exported").
 
 ### The benchmark
 
-A client measures every activity of a controller it accepted. The unit is `proof-bench@v1`: entries
-of a fixed set a second, at the machine's own degree.
+A client measures every activity of a controller it accepted, when it installs the controller and at every new version
+of it. Grid deals a fan-out once, by these rates, and a fan-out ends with its last machine: a rate that is too good for
+its machine costs the whole run. So a machine is measured by what it will be given. The rate of an activity (unit
+`proof-bench@v1`) is the answered entries a second, by the clock on the wall, of packages of a fixed set that the host's
+code makes and the node's own task works on (`ProofBenchmarkShare`): two entries for each process the machine holds at once,
+in packages of eight, as a run's copied fan-outs are cut, all of them given to the node together, under a run's default options.
 
-- `Proof.CheckBatch` and `Proof.ChallengeExport`: twelve small proofs, two of which must be refused,
-  once for each process the machine holds, as a package goes: through the pool, and then two of the
-  accepted ones once more in a fresh process, and exported. Two activities, one measurement: the
-  second is given what the first came to a moment ago.
-- `Proof.ConfirmBatch`: a small pair of exports, made with the toolchain alone, confirmed several
-  times.
-- `Proof.Compare` and `Proof.Kernel`: the same measurement as `Proof.ConfirmBatch`. A package's work is
-  the bytes its program reads in that unit: the two exports for the comparator, the export for nanoda,
-  at the rate the kits were measured at against the benchmark's pair.
-- `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not measured: the engine's own result.
+| Activity | The fixed entries | What its rate holds beside the entries themselves |
+|---|---|---|
+| `Proof.CheckBatch` | packages of eight small proofs, four of them accepted, the others rejected, with a hole, or of another statement | the profile's import by every pooled process of a package; every accepted item run once more and exported |
+| `Proof.ChallengeExport` | the statements of those eight; one package of two, four or six on a machine of one, two or three processes | a fresh program and an exporter for each, with an import of the profile each |
+| `Proof.ConfirmBatch` | one pair of exports of the size of a run's, made with the toolchain alone: a theorem of Lean's own library and its proof | both exports unpacked, hashed and pre-checked, the proof replayed by Lean's kernel; needs no library |
 
-The machine is asked before anything is fetched. One that cannot hold a process of the profile
-fetches no library; one that cannot hold a comparator fetches nothing. A machine that was not
-measured, or judged the fixed set wrongly, gives the engine's unmeasured result with the reason:
-the planner ranks it last. What keeps an activity from a machine for good is the memory it requires
+In each are the path a package takes by its size and the machine's degree, the shares the admission really gives and
+the wait for them, what the machine's memory and commit do to programs that run beside each other, a program the machine
+ended and that ran once more, and the last entries of a package, which the other processes wait for. What is not in it:
+the network (the fixed packages' blobs lie on the machine's disk), and what a set's own items compute, which are
+seconds for most and the whole cap for some: a set whose items compute for a minute each weighs the machines by their processors more than the rate does.
+
+- **Its time.** The profile is made ready first and is no part of it. Then a machine of 16 GB that holds one process
+  takes about 4 to 5 minutes (the checks about 3, the challenges about 1, the confirmations under one), one that holds two about 3, a
+  machine of seven or fourteen processes 1 to 4. No measurement takes more than 10 minutes (`BUDGET`): a machine that
+  was not done by then has the rate of what it had finished, and one that had finished nothing has none.
+- **It fails where a package would.** A machine that cannot hold the work, has not the disk, or cannot have the profile
+  gives the engine's unmeasured result with the package's own reason, and the planner ranks it last. A wrong
+  verdict does too. An entry without an answer (a cap, a crash, an acceptance without its export) is none of those: a
+  run gives such an entry to another machine, so the rate counts the answered ones, as long as they are more than half.
+- **What else has a rate.** `Proof.ExportCompiled` and `Proof.ReplayModules`, which run the profile's programs on a project's
+  compiled files, are given the checks' rate, and `Proof.Compare`, `Proof.Kernel` and `Proof.Verify` the confirmations', each
+  without a measurement of its own. The work of a package of those three is the bytes its program reads: the two exports for
+  the comparator, the export for nanoda. `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not measured: the
+  engine's own result.
+
+The machine is asked before anything is fetched. One that cannot hold a process of the profile fetches no library; one
+that cannot hold a comparator fetches nothing. What keeps an activity from a machine for good is the memory it requires
 (the table above), so a machine of 5 GB is sent confirmations and no proofs.
+
+A rate is the machine's at the degree it had when it was measured. A machine whose free memory is another one when
+a run comes works at another degree, and its rate does not know.
 
 ## The profile on a node
 
@@ -801,12 +827,13 @@ reader, as a run reads it, and asks no machine.
   of 8 keeps a package's own cost, about ten seconds on a machine of one process, under a tenth of its time
   there, and two such packages keep a machine of sixteen processes busy. No cut does better than this: every
   machine runs at most one copy of each entry, so with one fast machine and two slow ones the slow ones run one
-  copy of every re-checked item between them, and three copies on three machines have each export every
-  challenge. Only more machines, or fewer entries checked twice, make that shorter.
+  copy of every re-checked item and of every challenge between them. Only more machines, or fewer entries checked twice,
+  make that shorter.
 - **What a run moves** (`ProofPlanTraffic`) is nearly all exports, and how many items will be accepted is
   not known before it. The figures are for a run in which every taken item is, made of typical sizes and
   marked as such: 44 MB an accepted item's export and 20 MB a challenge's, the medians over the golden
-  set, which travel as 6.8 and 3.2 MB. A node packs an export with zstd at level 5, which makes it 6.4 times
+  set, which travel as 6.8 and 3.2 MB. A challenge's export is reckoned three times, once more than the two machines that
+  make it, for the challenges that go out once more. A node packs an export with zstd at level 5, which makes it 6.4 times
   smaller: measured on forty golden items by the node's job of the workflow, on Linux and on Windows, which
   states the figures and holds the factor.
 
@@ -845,7 +872,7 @@ one machine from another.
 ## A run
 
 `ProofRun(Blob:items, ProofCheckOptions:opts)` checks a set and gives four documents: `results`, `report`,
-`integrity` and `provenance`, each a `Blob`. The script is eight fan-outs, one after another; one with nothing
+`integrity` and `provenance`, each a `Blob`. The script is nine fan-outs, one after another; one with nothing
 to send is empty and costs nothing.
 
 | | Fan-out | Sent | Machines each | What it holds |
@@ -854,10 +881,11 @@ to send is empty and costs nothing.
 | 2 | `repairs` | `Proof.CheckBatch` | 2 | the items without an answer: a package lost, a node's fault, a program that did not end by itself |
 | 3 | `rechecks` | `Proof.CheckBatch` | 2 | of the settled answers that rest on one machine, a sample of the acceptances and one of the others; and every acceptance whose export another item's settled answer has as well, unless they are one solution under one challenge key |
 | 4 | `disputes` | `Proof.CheckBatch` | 3 | the items whose copies of 2 or 3 differ or are too few, those a re-check accepts and the first answer did not or does not accept where the first answer did, and the other items on one machine's word of a package of 1 in which a re-check found a lie |
-| 5 | `challenges` | `Proof.ChallengeExport` | 3 | one for each challenge key with an accepted item to confirm |
-| 6 | `confirmations` | `Proof.ConfirmBatch` | 2 | one for each confirmation key: the items that returned one export for one challenge share it |
-| 7 | `reconfirmations` | `Proof.ConfirmBatch` | 3 | the confirmations of 6 whose copies differ or are too few |
-| 8 | `reviews` | `Proof.CheckBatch` | 3 | the accepted items whose export two machines refused at the pre-check of its confirmation, in 6 or 7; nothing in a run without such a refusal |
+| 5 | `challenges` | `Proof.ChallengeExport` | 2 | one for each challenge key with an accepted item to confirm |
+| 6 | `rechallenges` | `Proof.ChallengeExport` | 3 | the challenges of 5 whose copies differ or are too few; nothing in a run whose machines all gave one export |
+| 7 | `confirmations` | `Proof.ConfirmBatch` | 2 | one for each confirmation key: the items that returned one export for one challenge share it |
+| 8 | `reconfirmations` | `Proof.ConfirmBatch` | 3 | the confirmations of 7 whose copies differ or are too few |
+| 9 | `reviews` | `Proof.CheckBatch` | 3 | the accepted items whose export two machines refused at the pre-check of its confirmation, in 7 or 8; nothing in a run without such a refusal |
 
 The activities between them run on the host and are sent to no machine:
 
@@ -952,7 +980,7 @@ theorem not in the environment, with no error from Lean (`ProofCheckClassifier`)
 one row without the other. Neither is an acceptance.
 
 An accepted item is confirmed on the export its settled answer gave, against the export of its challenge that two
-of three machines made alike. Every acceptance is confirmed in the run's one fan-out of confirmations, also one that
+machines made alike (below). Every acceptance is confirmed in the run's one fan-out of confirmations, also one that
 a re-check found and three more machines settled: the package of the dispute round checks the item, and carries no
 confirmation of its own. Without two such exports of the challenge, or without an export of its own, its confirmation is
 `unavailable`, and so is that of every item whose proof rests on a native evaluation, which the comparator
@@ -964,7 +992,7 @@ item, and an item can fail it by a matter of its own. A refusal at the pre-check
 same pre-check over the same bytes before it returned them, so no honest checker returns an export it refuses. Where
 two machines of one round of the confirmations, each bound to its package, refused an export so and the confirmation
 settled as that refusal, every item that returned that export goes to three more machines once the confirmations are
-in: the eighth fan-out, the **reviews** (`ProofPlanReviews`). In a run without such a refusal it sends nothing. Their
+in: the last fan-out, the **reviews** (`ProofPlanReviews`). In a run without such a refusal it sends nothing. Their
 round settles the row as the round of three does, and is the row's last word, also over a round of three before it:
 two equal answers with no tie settle it, the answers against theirs are lies (the checker's acceptance among them,
 also where they accept the item with another export: the checker's was none an honest machine makes), and the
@@ -983,6 +1011,45 @@ Under `confirm: sample` the reviews send nothing: the documents hold the rows wh
 sample the run's seed draws of the accepted rows as the results state them, and a row the reviews settled to another
 verdict would leave the rows that sample was drawn from. There an acceptance whose export was refused at the pre-check
 stays refused and `unverified`, with its alarm.
+
+### A challenge's export: two machines, then three
+
+A challenge's export is the same bytes on every platform, so two equal digests of two machines settle it
+(`ProofChallengeRuling`). Two machines are asked. A challenge whose two exports differ, or that one machine or both gave
+none for, or that more answers came back for than were asked, goes out once more, to three, and two equal exports of those with
+no tie settle it. There is no round after that: what three machines leave open has no export, and the confirmations
+of its items are `unavailable`.
+
+The second round asks three machines and not one. A fan-out is dealt to machines of its own, which may be those of the
+fan-out before, and nothing says which they are. A single further copy could be the second one of the machine that
+lied, and its lie would then have two equal answers. Three copies of one fan-out are on three machines, so each round is
+settled by its own answers alone, as the items' and the confirmations' second rounds are.
+
+1.0.4 asked three machines at once. What that guaranteed holds, for the same reason: no export is settled without two
+machines that made it, each bound to its package. Case by case:
+
+| What the machines do | Three at once (1.0.4) | Two, then three where they leave it open (1.0.5) |
+|---|---|---|
+| all are honest | three equal exports settle it | two do |
+| one gives another export | outvoted two to one; the lie is counted, and `challenge_export_disagree` raised | where it is one of the two: the two differ, and it is outvoted among the three, or is none of them; every lie it told is counted and the alarm raised. Where it was not asked there is nothing to find |
+| one gives none | the two others settle it | three more are asked, and settle it |
+| one gives another and one gives none | one against one: nothing is settled, and the items stay unverified | three more are asked, and two honest ones settle it |
+| all give another | nothing is settled | the same, after the second round |
+| two give the same false export | it is settled, two to one, with the alarm, which an honest third machine's export raises | where the two asked are those two it is settled and nothing is said; where one of them is, the three are asked, and it ends as before, with the alarm |
+| more answers come than were asked for | none of them counts: nothing is settled | three more are asked; more again, and none counts |
+| the pool has two machines | their two exports settle it when they are equal | the same |
+| the pool has one | nothing is settled | the same, after a second round that cannot help |
+
+So the two differ in one case against the new shape: **two machines that lie together about one challenge**, and are the two that were
+asked, are believed in silence, where a third one would have raised an alarm over an export that was settled all the
+same. That is the trust the rest of a run has already (two that lie together in a re-check or in a confirmation are
+believed), and it wins them little: a false export of a challenge verifies no false proof by itself, since an item's
+export is compared with it by two machines more, and what it does to true proofs is said. Their confirmations are
+refused, with the alarm `accepted_confirmation_refused`. In two cases the new shape settles what the old one could not.
+
+A machine returns an export by its digest and a blob, and a blob can be broken where the digest is right. A
+confirmation that could not take its two blobs is asked with every other pair of the first two blobs of either export
+(`ProofPlanConfirmations.Pairs`), so one machine that returned a broken one of each spoils no confirmation.
 
 ### The documents
 
@@ -1077,7 +1144,8 @@ a node reads them, and the preflight of a set; the capabilities document against
 activities; the preparation of a profile made of small archives. The activities run through the engine's
 real plugin loader and a node of its own, with stand-ins for Lean: from items to confirmations, every
 refusal of a package, a cancel in the middle, a machine with no room, the benchmark, and what machines
-of three sizes are offered. The module is loaded, in a process of its own, by a host whose engine has the
+of three sizes are offered. The benchmark's rates are held to the seconds an entry of a measured run on four machines of
+degrees 14, 7, 2 and 1, with stand-ins that take what those machines' programs took. The module is loaded, in a process of its own, by a host whose engine has the
 cache storage and by one whose engine has not. On the build server, on Linux, Windows and macOS, the model, the
 controller and the scripts are packed from the build into a local feed, and a project that takes the controller and
 the scripts, as a server does, is built against it: its output holds the six scripts and one module, byte for byte
@@ -1126,7 +1194,7 @@ Beside these, the module as it is shipped runs in the engine on a profile it pre
 on Linux and Windows a package of 40 items of the golden set through `Proof.CheckBatch`, held to the
 list's verdicts and to the digests of the exports the parts above make; its challenges through
 `Proof.ChallengeExport`, held to theirs; every accepted item's export confirmed through
-`Proof.ConfirmBatch`; a package cancelled while Lean runs; the benchmark. On Linux nine of those items go
+`Proof.ConfirmBatch`; a package cancelled while Lean runs; the benchmark, each of its rates beside what packages of those items take. On Linux nine of those items go
 through `ProofRun` on three nodes of the machine, every ending of an item among them but a cap's, and the four
 documents, held to the same lists, are kept as the artifact `proof-run-documents`. On the first two and on macOS: a
 confirmation with nothing on the machine's path, the same one without the controller's `which`, the

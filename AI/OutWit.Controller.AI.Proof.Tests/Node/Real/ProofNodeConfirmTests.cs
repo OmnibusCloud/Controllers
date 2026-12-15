@@ -106,6 +106,8 @@ public sealed class ProofNodeConfirmTests
     {
         var result = await m_engine.Node.RunBenchmark("Proof.ConfirmBatch");
         TestContext.Out.WriteLine(ProofBenchmark.Describe((WitBenchmarkResult)result));
+        foreach (var line in m_engine.Log.Lines.Select(line => line.Text).Where(line => line.StartsWith("Proof: ", StringComparison.Ordinal)))
+            TestContext.Out.WriteLine("    " + line);
 
         Assert.Multiple(() =>
         {

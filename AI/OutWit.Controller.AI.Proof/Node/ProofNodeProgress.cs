@@ -245,4 +245,18 @@ internal sealed class ProofNodeProgress : IProofProfileProgress
     }
 
     #endregion
+
+    #region Properties
+
+    /// <summary>The entries nothing more is to be done for: those worked on, but for the ones whose export is still to come.</summary>
+    public int Finished
+    {
+        get
+        {
+            lock (m_lock)
+                return m_checked - (m_exports - m_exported);
+        }
+    }
+
+    #endregion
 }

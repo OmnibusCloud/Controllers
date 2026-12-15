@@ -120,7 +120,7 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
         try
         {
             using var folder = new ProofWorkFolder(Services, ProofAdapterTools.BENCHMARK_LABEL);
-            result = await ProofBenchmarkConfirm.MeasureAsync(ProofNode.Of(Services, Logger), folder.Path, Logger, cancellationToken).ConfigureAwait(false);
+            result = await new ProofBenchmarkConfirm(ProofNode.Of(Services, Logger), Logger).MeasureAsync(folder.Path, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
