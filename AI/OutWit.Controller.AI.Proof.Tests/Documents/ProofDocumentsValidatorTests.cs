@@ -264,7 +264,7 @@ public sealed class ProofDocumentsValidatorTests
     {
         // Row 3 rests on one machine after three more were short: the row says nothing of it but the integrity document does.
         var rows = ProofDocumentSamples.CheckRows();
-        rows[3].State.Recheck = new ProofRowAnswerData { Verdict = ProofResultWords.BUDGET, Execution = ProofResultWords.COMPLETED, Path = ProofResultWords.POOL, Copies = 1 };
+        rows[3].State.Recheck = new ProofRowAnswerData { Verdict = ProofResultWords.REJECTED, Execution = ProofResultWords.COMPLETED, Path = ProofResultWords.POOL, Copies = 1 };
         rows[3].State.Dispute = new ProofRowAnswerData { Dispute = ProofRunWords.TOO_FEW_COPIES };
         var ledger = ProofDocumentSamples.CheckLedger();
         ledger.Disputes = [new ProofDisputeData { Index = 3, Cause = ProofRunWords.COPIES_SHORT, Outcome = ProofRunWords.TOO_FEW_COPIES, Copies = 2 }];

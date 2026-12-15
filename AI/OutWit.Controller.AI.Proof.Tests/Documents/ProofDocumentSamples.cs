@@ -1,24 +1,26 @@
 using System.Security.Cryptography;
 using System.Text;
+using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Profile;
 using OutWit.Controller.AI.Proof.Model.Settlement;
 using OutWit.Controller.AI.Proof.Model.Writing;
+using OutWit.Controller.AI.Proof.Profile;
 
 namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
 /// The data of the documents' examples and of the writers' tests: a small check run (an accepted,
-/// confirmed item; a refused one; a rejection, a budget reached and an axiom refused, which the
+/// confirmed item; a refused one; two rejections and an axiom refused, which the
 /// re-checks agreed with), the check profile, and what the controller states for the capabilities. Values a kit
-/// or the profile pins in this repository are theirs (PFR's export, Lean's archive, Mathlib's
-/// commit); every other digest is the SHA-256 of a label, made for the example.
+/// or the profile pins in this repository are theirs (PFR's export, Lean's release archives, the check profile's
+/// asset, Mathlib's commit); every other digest is the SHA-256 of a label, made for the example.
 /// </summary>
 internal static class ProofDocumentSamples
 {
     #region Constants
 
-    public const string CONTROLLER = "1.0.0";
+    public const string CONTROLLER = "1.0.5";
     public const string MODEL = "1.0.0";
     public const string LEAN = "4.36.0";
     public const string LEAN_GITHASH = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
@@ -91,7 +93,7 @@ internal static class ProofDocumentSamples
                 Refusal = new ProofRefusalData
                 {
                     Row = 2, Id = "evil-eval", Field = ProofDocumentWords.FIELD_SOLUTION, Line = 1, Construct = "#eval", Code = "command_not_allowed",
-                    Reason = "#eval is not allowed in a solution"
+                    Reason = "This is a command of a hash sign, which runs while Lean reads the text. A text holds none."
                 }
             },
             new ProofResultsRowData
@@ -118,12 +120,12 @@ internal static class ProofDocumentSamples
                 State = new ProofRowStateData
                 {
                     Status = ProofRunWords.OK,
-                    First = Answer(ProofResultWords.BUDGET, ProofResultWords.POOL),
-                    Recheck = Answer(ProofResultWords.BUDGET, ProofResultWords.POOL, 2),
+                    First = Answer(ProofResultWords.REJECTED, ProofResultWords.POOL),
+                    Recheck = Answer(ProofResultWords.REJECTED, ProofResultWords.POOL, 2),
                     Expected = ProofRunWords.NONE,
                     Binding = ProofRunWords.BOUND
                 },
-                Answer = Row(3, "numina-11208", ProofResultWords.BUDGET, ProofResultWords.POOL, [], 200_000, null)
+                Answer = TooDeep()
             },
             new ProofResultsRowData
             {
@@ -162,23 +164,21 @@ internal static class ProofDocumentSamples
     /// <summary>The check run's samples and the bytes it moved.</summary>
     public static ProofCheckRunData CheckRun()
     {
-        return new ProofCheckRunData { SampleSeed = Digest("numina sample seed"), PackageBytes = 3_712, ResultBytes = 4_981, UploadedBytes = 16_400_000, DownloadedBytes = 20_000_000 };
+        return new ProofCheckRunData { SampleSeed = Digest("numina sample seed"), PackageBytes = 3_712, ResultBytes = 4_981, UploadedBytes = 26_800_000, DownloadedBytes = 20_000_000 };
     }
 
-    /// <summary>The check run's ledger: the items, the three re-checks, and the challenge's export and the confirmation of the accepted item, each answered by every machine that was asked.</summary>
+    /// <summary>The check run's ledger: the four taken items, their re-checks, and the challenge's export and the confirmation of the accepted item, each answered by every machine that was asked.</summary>
     public static ProofIntegrityData CheckLedger()
     {
         return new ProofIntegrityData
         {
-            CopiesMade = 15,
-            Compared = 5,
-            Agreements = 5,
-            ResultsBound = 8,
-            FanOuts =
-            [
-                FanOut(ProofRunWords.MAIN, 1, 1), FanOut(ProofRunWords.REPAIR, 2, 0), FanOut(ProofRunWords.MAIN, 2, 1), FanOut(ProofRunWords.DISPUTE, 3, 0),
-                FanOut(ProofRunWords.MAIN, 3, 1), FanOut(ProofRunWords.MAIN, 2, 1), FanOut(ProofRunWords.DISPUTE, 3, 0)
-            ]
+            CopiesMade = 16,
+            Compared = 6,
+            Agreements = 6,
+            ResultsBound = 7,
+
+            // Every fan-out of a run, as the controller goes through them: the first ones sent a package each, the second ones had nothing to send.
+            FanOuts = [.. ProofFanOut.ALL.Select(fanOut => FanOut(fanOut.Round, fanOut.Copies, fanOut.Round == ProofRunWords.MAIN ? 1 : 0))]
         };
     }
 
@@ -194,9 +194,7 @@ internal static class ProofDocumentSamples
                 Githash = LEAN_GITHASH,
                 Archives =
                 [
-                    Archive(ProofDocumentWords.WIN_X64, "lean-4.36.0-windows.tar.zst", Digest("lean-4.36.0-windows.tar.zst"), 412_602_115),
-                    Archive(ProofDocumentWords.LINUX_X64, "lean-4.36.0-linux.tar.zst", LEAN_LINUX_SHA256, 344_212_076),
-                    Archive(ProofDocumentWords.OSX_ARM64, "lean-4.36.0-darwin_aarch64.tar.zst", Digest("lean-4.36.0-darwin_aarch64.tar.zst"), 301_947_408)
+                    Archive(ProofDocumentWords.WIN_X64), Archive(ProofDocumentWords.LINUX_X64), Archive(ProofDocumentWords.OSX_ARM64)
                 ]
             },
             Mathlib = new ProofProfileMathlibData { Commit = MATHLIB, Tag = "v4.36.0" },
@@ -213,12 +211,7 @@ internal static class ProofDocumentSamples
                     new ProofProfileLtarData { Key = "8840017741256011220", Sha256 = Digest("ltar 3"), Bytes = 164_000 }
                 ]
             },
-            Asset = new ProofProfileAssetData
-            {
-                Url = "https://github.com/OmnibusCloud/Controllers/releases/download/proof-mathlib-v4.36.0-fc4f59e5/proof-mathlib-v4.36.0-fc4f59e5.tar.zst",
-                Sha256 = Digest("proof-mathlib-v4.36.0-fc4f59e5.tar.zst"),
-                Bytes = 460_999_207
-            },
+            Asset = new ProofProfileAssetData { Url = ProofProfilePins.Library.Archive.Url, Sha256 = ProofProfilePins.Library.Archive.Sha256, Bytes = ProofProfilePins.Library.Archive.Bytes },
             Environment = new ProofProfileEnvironmentData
             {
                 Files = 36_252,
@@ -311,15 +304,21 @@ internal static class ProofDocumentSamples
         return row;
     }
 
-    private static ProofProfileArchiveData Archive(string platform, string file, string sha256, long bytes)
+    /// <summary>The node's row of an item whose <c>decide</c> goes past Lean's recursion depth long before its budget: the verdict, the error and the heartbeats as a run on machines gave them.</summary>
+    private static ProofResultData TooDeep()
     {
-        return new ProofProfileArchiveData
-        {
-            Platform = platform,
-            Url = $"https://github.com/leanprover/lean4/releases/download/v{LEAN}/{file}",
-            Sha256 = sha256,
-            Bytes = bytes
-        };
+        var row = Row(3, "numina-11208", ProofResultWords.REJECTED, ProofResultWords.POOL, [], 115, null);
+        row.Error = new ProofErrorData { Line = 1, Column = 3, Message = "maximum recursion depth has been reached" };
+        row.ErrorKind = ProofResultWords.OTHER;
+        row.Errors = 1;
+        return row;
+    }
+
+    /// <summary>The official Lean release of a platform, as the controller pins it.</summary>
+    private static ProofProfileArchiveData Archive(string platform)
+    {
+        var archive = ProofProfilePins.Toolchain(platform)!.Archive;
+        return new ProofProfileArchiveData { Platform = platform, Url = archive.Url, Sha256 = archive.Sha256, Bytes = archive.Bytes };
     }
 
     #endregion

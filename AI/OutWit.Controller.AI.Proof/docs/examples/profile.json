@@ -7,18 +7,18 @@
     "archives": {
       "win-x64": {
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-windows.tar.zst",
-        "sha256": "c3c91e9a4cb4f67119be79cf55b09f1012ebf09411d44517f0931ae8c68c4484",
-        "bytes": 412602115
+        "sha256": "8b910f5395fe13b70f2f662831e3fdbd523686e4ec999919927b1c18b505b696",
+        "bytes": 615922273
       },
       "linux-x64": {
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst",
         "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb",
-        "bytes": 344212076
+        "bytes": 607649028
       },
       "osx-arm64": {
         "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-darwin_aarch64.tar.zst",
-        "sha256": "68870001f286f7fb876ebf3519e1f2d275a430ad2fded40cd00957ba175d146d",
-        "bytes": 301947408
+        "sha256": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd",
+        "bytes": 637952376
       }
     }
   },
@@ -50,9 +50,9 @@
     ]
   },
   "asset": {
-    "url": "https://github.com/OmnibusCloud/Controllers/releases/download/proof-mathlib-v4.36.0-fc4f59e5/proof-mathlib-v4.36.0-fc4f59e5.tar.zst",
-    "sha256": "ab0dcb0d57b2baa22187b7bf68f9f1ad448fa58a3bcc9a0b90f2c938a31464c7",
-    "bytes": 460999207
+    "url": "https://github.com/OmnibusCloud/Controllers/releases/download/proof-mathlib-v4.36.0-fc4f59e5/proof-mathlib-v4.36.0-fc4f59e5.tar",
+    "sha256": "e8cdabdc9cbedc4143a05a3f0fa89e0eac840cd5ab2f70cce60a4d1537bf24e5",
+    "bytes": 474778624
   },
   "environment": {
     "files": 36252,

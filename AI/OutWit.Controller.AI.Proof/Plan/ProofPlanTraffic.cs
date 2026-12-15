@@ -45,10 +45,10 @@ internal sealed class ProofPlanTraffic
     public const int CHALLENGE_PACKED_KILOBYTES = 3_200;
 
     /// <summary>
-    /// The exports of a challenge that are reckoned: those of the two machines that are asked first, and one for the
-    /// challenges that go out once more.
+    /// The exports of a challenge that are reckoned: those of the two machines that are asked. What goes out once more
+    /// adds to the figures, as the sentence about them says.
     /// </summary>
-    public const int CHALLENGE_COPIES = 3;
+    public const int CHALLENGE_COPIES = 2;
 
     /// <summary>The machines that confirm an accepted item.</summary>
     public const int CONFIRMATION_COPIES = 2;

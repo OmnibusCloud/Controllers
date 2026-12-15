@@ -10,9 +10,10 @@ namespace OutWit.Controller.AI.Proof.Tests.Documents;
 
 /// <summary>
 /// The pages a lab starts from, held to the code: every table that names a document, a type, an
-/// option, a limit, a list or an alarm is read from the page and each cell held to what it states,
-/// and every file a page links to beside it exists. A number moved in the code, or a word added to a
-/// list, fails here until the page says it.
+/// option, a limit, a list or an example file is read from the page and each cell held to what it
+/// states. A number moved in the code, or a word added to a list, fails here until the page says it.
+/// The links of the pages, the words they explain and their examples are held by the tests of
+/// <c>Docs/</c>.
 /// </summary>
 [TestFixture]
 public sealed class ProofDocsPagesTests
@@ -22,31 +23,36 @@ public sealed class ProofDocsPagesTests
     private const string APPLICATION = "AI/OutWit.Controller.AI.Proof/docs/application.md";
     private const string CAPABILITIES = "AI/OutWit.Controller.AI.Proof/docs/capabilities.md";
     private const string DOCS = "AI/OutWit.Controller.AI.Proof/docs";
-
-    /// <summary>A link of markdown, its target named.</summary>
-    private const string LINK = @"\]\((?<target>[^)\s]+)\)";
+    private const string REPOSITORY = "https://github.com/OmnibusCloud/Controllers/blob/main/";
 
     #endregion
 
     #region Application Tests
 
     [Test]
-    public void TheDocumentsTableNamesEverySchemaTest()
+    public void TheDocumentsTableNamesTheVariablesAndTheirSchemasTest()
     {
-        var rows = Table(Read(APPLICATION), "## 2. The documents");
+        var rows = Table(Read(APPLICATION), "### The documents");
+        var documents = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["results"] = ProofDocumentWords.RESULTS, ["report"] = ProofDocumentWords.REPORT, ["integrity"] = ProofDocumentWords.INTEGRITY, ["provenance"] = ProofDocumentWords.PROVENANCE
+        };
 
         Assert.Multiple(() =>
         {
-            Assert.That(rows.Select(row => Code(row[0])), Is.EqualTo(ProofDocumentRun.OUTPUTS.Keys));
+            Assert.That(rows.Select(row => Code(row[0])), Is.EqualTo(documents.Keys), "the variables of a check run");
             foreach (var row in rows)
-                Assert.That(row[1], Is.EqualTo($"[`{ProofDocumentRun.OUTPUTS[Code(row[0])]}`]({ProofDocumentRun.OUTPUTS[Code(row[0])]})"), Code(row[0]));
+            {
+                var schema = ProofDocumentRun.OUTPUTS[documents[Code(row[0])]];
+                Assert.That(row[2], Does.StartWith($"[`{schema}`]({REPOSITORY}{DOCS}/{schema})"), Code(row[0]));
+            }
         });
     }
 
     [Test]
     public void TheJobDocumentsTableIsWhatThePackagePublishesTest()
     {
-        var rows = Table(Read(APPLICATION), "## 6. The job documents");
+        var rows = Table(Read(APPLICATION), "### The request as a document");
         var published = typeof(ProofCheckOptionsData).Assembly.GetTypes()
             .SelectMany(type => type.GetCustomAttributesData()
                 .Where(attribute => attribute.AttributeType.FullName == "OutWit.Cloud.Documents.JobDocumentContractAttribute")
@@ -57,33 +63,16 @@ public sealed class ProofDocsPagesTests
     }
 
     [Test]
-    public void TheAlarmsTableIsTheListOfAlarmsTest()
-    {
-        var rows = Table(Read(APPLICATION), "## 5. When a run is alarming");
-
-        Assert.That(rows.SelectMany(row => Codes(row[0])), Is.EqualTo(ProofRunWords.ALARMS));
-    }
-
-    [Test]
     public void TheExamplesTableNamesTheExamplesTest()
     {
-        var rows = Table(Read(APPLICATION), "## 7. The examples");
+        var rows = Table(Read(APPLICATION), "### The example files");
         var files = Directory.GetFiles(Path.Combine(ProofTestPaths.SolutionRoot(), DOCS, "examples")).Select(Path.GetFileName).Order(StringComparer.Ordinal);
-
-        Assert.That(rows.Select(row => Code(row[0])).Order(StringComparer.Ordinal), Is.EqualTo(files));
-    }
-
-    [TestCase(APPLICATION)]
-    [TestCase(CAPABILITIES)]
-    public void EveryFileAPageLinksToBesideItExistsTest(string page)
-    {
-        var links = Regex.Matches(Read(page), LINK).Select(match => match.Groups["target"].Value).Where(target => !target.StartsWith("http", StringComparison.Ordinal)).ToList();
 
         Assert.Multiple(() =>
         {
-            Assert.That(links, Is.Not.Empty);
-            foreach (var link in links)
-                Assert.That(File.Exists(Path.Combine(ProofTestPaths.SolutionRoot(), DOCS, link)), Is.True, link);
+            Assert.That(rows.Select(row => Code(row[0])).Order(StringComparer.Ordinal), Is.EqualTo(files));
+            foreach (var row in rows)
+                Assert.That(row[0], Is.EqualTo($"[`{Code(row[0])}`]({REPOSITORY}{DOCS}/examples/{Code(row[0])})"), "each file by its address");
         });
     }
 
@@ -130,7 +119,7 @@ public sealed class ProofDocsPagesTests
     [Test]
     public void TheLimitsTableIsTheModelsConstantsTest()
     {
-        var limits = Table(Read(CAPABILITIES), "## 4. The limits").ToDictionary(row => row[0], row => row[1], StringComparer.Ordinal);
+        var limits = Table(Read(CAPABILITIES), "## 6. The limits").ToDictionary(row => row[0], row => row[1], StringComparer.Ordinal);
 
         Assert.That(limits, Is.EqualTo(new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -159,7 +148,7 @@ public sealed class ProofDocsPagesTests
     [Test]
     public void TheWordsTableNamesEveryListOnceInTheirOrderTest()
     {
-        var rows = Table(Read(CAPABILITIES), "## 6. The words");
+        var rows = Table(Read(CAPABILITIES), "## 8. The words");
 
         Assert.That(rows.SelectMany(row => Codes(row[0])), Is.EqualTo(ProofCapabilitiesWriter.WORDS.Select(list => list.Name)));
     }

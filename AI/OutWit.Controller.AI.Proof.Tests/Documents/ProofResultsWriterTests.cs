@@ -24,7 +24,7 @@ public sealed class ProofResultsWriterTests
 
     /// <summary>The contract's refused row.</summary>
     private const string REFUSED_ROW = """
-        {"index":1,"id":"evil-eval","status":"refused","code":"command_not_allowed","message":"#eval is not allowed in a solution","field":"solution","line":1,"verdict":"none","execution":"none","error":null,"error_kind":"","errors":0,"axioms":[],"heartbeats":null,"path":"none","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":null,"copies":0,"settled_by":"","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
+        {"index":1,"id":"evil-eval","status":"refused","code":"command_not_allowed","message":"This is a command of a hash sign, which runs while Lean reads the text. A text holds none.","field":"solution","line":1,"verdict":"none","execution":"none","error":null,"error_kind":"","errors":0,"axioms":[],"heartbeats":null,"path":"none","export_sha256":null,"confirmation":{"result":"none","scope":"artifact","code":"","copies":0,"machines":0,"settled_by":""},"counted":"none","recheck":null,"copies":0,"settled_by":"","assurance":"complete","expected":"none","expected_agreement":"n/a","tags":""}
         """;
 
     #endregion

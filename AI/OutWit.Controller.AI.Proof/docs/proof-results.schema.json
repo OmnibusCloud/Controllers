@@ -68,7 +68,7 @@
       "type": "array",
       "items": { "type": "string" },
       "uniqueItems": true,
-      "description": "The axioms the declaration uses, sorted; empty for a row that is not ok."
+      "description": "The axioms the declaration uses, sorted; empty for a row that is not ok. Only an accepted row's are to be shown as its proof's axioms: a rejected row can list sorryAx, Lean's stand-in for the proof that failed, which means nothing there, and an axioms_refused row lists what was refused."
     },
     "heartbeats": {
       "type": ["integer", "null"],

@@ -203,7 +203,7 @@
       "additionalProperties": false,
       "properties": {
         "nodes": { "$ref": "#/$defs/count" },
-        "with_profile": { "type": "object", "description": "The nodes by the profile they hold: those that measured themselves on it.", "additionalProperties": { "$ref": "#/$defs/count" } },
+        "with_profile": { "type": "object", "description": "By each profile, the nodes that measured themselves on it: not a count of the nodes that hold it. A node that has prepared the profile and was not measured is not counted, and one that was measured may have lost its files since.", "additionalProperties": { "$ref": "#/$defs/count" } },
         "with_cap_free": {
           "type": ["object", "null"],
           "description": "The nodes by the class of cap they have free; null when the server does not know how much of them is free.",
