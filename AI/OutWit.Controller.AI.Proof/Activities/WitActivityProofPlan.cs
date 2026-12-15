@@ -11,9 +11,10 @@ namespace OutWit.Controller.AI.Proof.Activities;
 /// Host-side: the packages of the run's next fan-out, as a collection of references to blobs, made of the run's
 /// ledger alone. The word names the fan-out: <c>repairs</c> (the items without an answer), <c>rechecks</c> (the
 /// sample of settled answers that rest on one machine), <c>disputes</c> (the items whose copies differ or are
-/// short), <c>challenges</c> (the challenges of the accepted items to confirm), <c>confirmations</c>, or
-/// <c>reconfirmations</c> (those whose copies differ or are short). There are none when there is nothing to send.
-/// The first fan-out is <c>Proof.Split</c>'s.
+/// short), <c>challenges</c> (the challenges of the accepted items to confirm), <c>rechallenges</c> (those whose
+/// copies differ or are short), <c>confirmations</c>, <c>reconfirmations</c> (those whose copies differ or are short),
+/// or <c>reviews</c> (the accepted items whose export the confirmations refused at the pre-check). There are none when
+/// there is nothing to send. The first fan-out is <c>Proof.Split</c>'s.
 /// </summary>
 [Activity("Proof.Plan")]
 [MemoryPackable]

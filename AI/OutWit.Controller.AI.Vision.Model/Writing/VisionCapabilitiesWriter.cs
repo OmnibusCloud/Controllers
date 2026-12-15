@@ -5,7 +5,7 @@ using OutWit.Controller.Render.Model;
 namespace OutWit.Controller.AI.Vision.Model.Writing;
 
 /// <summary>
-/// Writes what the controller can do, without a run (<c>vision-capabilities/1</c>): its version, the
+/// Writes what the controller can do, without a run (<c>vision-capabilities/2</c>): its version, the
 /// engines it renders with and the EXR reader its nodes run, the ceilings and the defaults of a run, and
 /// every closed list of words its documents and checks are written with. Everything but the version is
 /// this package's own constants, so a form can be built from it before any run.
@@ -89,6 +89,7 @@ public static class VisionCapabilitiesWriter
             ("rejected", VisionRunWords.REJECTED),
             ("repair_reasons", VisionRunWords.REPAIR_REASONS),
             ("rounds", VisionRunWords.ROUNDS),
+            ("recheck_reasons", VisionRunWords.RECHECK_REASONS),
             ("alarms", VisionRunWords.ALARMS),
             ("preflight_refusals", VisionPreflightWords.REFUSALS),
             ("preflight_warnings", VisionPreflightWords.WARNINGS),

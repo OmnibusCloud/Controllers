@@ -409,8 +409,19 @@ public sealed class BlenderRunner
     /// </summary>
     internal async Task<RenderDeviceDiagnostics> GetDeviceDiagnosticsAsync(CancellationToken cancellationToken = default)
     {
-        var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --python-exit-code 1 {BlenderRenderArgsBuilder.BuildPythonExecArgument(BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forcedDevice: null))}";
-        var (exitCode, stdout, stderr) = await m_process.RunAsync(args, cancellationToken);
+        var result = await RunDeviceProbeAsync(cancellationToken);
+        return BlenderInvocationParser.CreateDeviceDiagnostics(result);
+    }
+
+    /// <summary>
+    /// Runs the device probe (<see cref="BuildDeviceProbeArgs"/>) and reads its backend markers. A probe that
+    /// exits with a code other than zero is logged as a warning.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The probe's exit code, output and markers.</returns>
+    internal async Task<RenderBlenderInvocationResult> RunDeviceProbeAsync(CancellationToken cancellationToken = default)
+    {
+        var (exitCode, stdout, stderr) = await m_process.RunAsync(BuildDeviceProbeArgs(), cancellationToken);
         var result = BlenderInvocationParser.Parse(exitCode, stdout, stderr);
 
         if (result.ExitCode != 0)
@@ -421,7 +432,7 @@ public sealed class BlenderRunner
                 result.Stderr);
         }
 
-        return BlenderInvocationParser.CreateDeviceDiagnostics(result);
+        return result;
     }
 
     /// <summary>
@@ -440,6 +451,18 @@ public sealed class BlenderRunner
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// The command line of the device probe: Blender with no scene, and the Cycles device configuration
+    /// (<see cref="BlenderRenderArgsBuilder.BuildDeviceConfigurationPython"/>, auto-probe) as its only script,
+    /// which prints the backend markers. A failure of the script ends Blender with exit code 1.
+    /// </summary>
+    /// <returns>The command line.</returns>
+    internal static string BuildDeviceProbeArgs()
+    {
+        var python = BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forcedDevice: null);
+        return $"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --python-exit-code 1 {BlenderRenderArgsBuilder.BuildPythonExecArgument(python)}";
+    }
 
     internal static string BuildFrameArgs(
         string blendFilePath,

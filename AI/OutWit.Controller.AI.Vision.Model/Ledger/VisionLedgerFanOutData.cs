@@ -33,7 +33,8 @@ public sealed partial class VisionLedgerFanOutData : ModelBase
                && Copies.Is(other.Copies)
                && Selected.Is(other.Selected)
                && Complete.Is(other.Complete)
-               && Unanswered.Is(other.Unanswered);
+               && Unanswered.Is(other.Unanswered)
+               && Reason.Is(other.Reason);
     }
 
     /// <summary>Deep copy.</summary>
@@ -47,7 +48,8 @@ public sealed partial class VisionLedgerFanOutData : ModelBase
             Copies = Copies,
             Selected = Selected,
             Complete = Complete,
-            Unanswered = Unanswered
+            Unanswered = Unanswered,
+            Reason = Reason
         };
     }
 
@@ -84,6 +86,15 @@ public sealed partial class VisionLedgerFanOutData : ModelBase
     [ToString]
     [MemoryPackOrder(5)]
     public int Unanswered { get; set; }
+
+    /// <summary>
+    /// Why the round sent its chunks, for a round that says it: the recheck round's word of
+    /// <see cref="VisionRunWords.RECHECK_REASONS"/> when it sent any; null otherwise. Added in 1.0.1: a
+    /// ledger of 1.0.0 has none.
+    /// </summary>
+    [ToString]
+    [MemoryPackOrder(6)]
+    public string? Reason { get; set; }
 
     #endregion
 }

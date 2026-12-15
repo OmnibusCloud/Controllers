@@ -10,9 +10,13 @@ using OutWit.Controller.AI.Proof.Profile;
 namespace OutWit.Controller.AI.Proof.Benchmark;
 
 /// <summary>
-/// The two exports the confirmations of the benchmark judge: a small theorem stated with a hole, and its
-/// proof, over what Lean itself carries and no library. They are made with the toolchain alone, so a machine
-/// that can hold a comparator and not the profile measures itself with them, and nothing is fetched for it.
+/// The two exports the confirmations of the benchmark judge: a theorem stated with a hole, and its proof, over what
+/// Lean itself carries and no library. They are made with the toolchain alone, so a machine that can hold a comparator
+/// and not the profile measures itself with them, and nothing is fetched for it. The theorem says what Lean's own
+/// tree map gives for a key after an insertion, which rests on the proofs that a tree stays balanced and ordered: the
+/// exports are of 32 and 22 MB, as a run's are at the median (30 and 20), so what a confirmation costs (two exports
+/// unpacked and read, every declaration of the proof checked by Lean's kernel) is measured, and not the start of a
+/// program.
 /// </summary>
 internal sealed class ProofBenchmarkPair
 {
@@ -25,9 +29,10 @@ internal sealed class ProofBenchmarkPair
     public const string CHALLENGE = STATEMENT + "by sorry\n";
 
     /// <summary>The statement with its proof.</summary>
-    public const string SOLUTION = STATEMENT + "by omega\n";
+    public const string SOLUTION = STATEMENT + "Std.TreeMap.getElem?_insert\n";
 
-    private const string STATEMENT = "theorem " + THEOREM + " (a b c d : Nat) (h : a = b + 1) (g : b = 2 * c) (e : d = a + c) : 2 * d = 6 * c + 2 := ";
+    private const string STATEMENT = "import Std.Data.TreeMap\n\ntheorem " + THEOREM
+                                     + " (t : Std.TreeMap Nat Nat) (k a v : Nat) : (t.insert k v)[a]? = if compare k a = .eq then some v else t[a]? := ";
     private const string MODULE = "pair";
     private const string SOURCE = MODULE + ".lean";
     private const string COMPILED = MODULE + ".olean";

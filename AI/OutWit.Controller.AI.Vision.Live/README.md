@@ -114,12 +114,17 @@ vision-live check <folder> [--expected EXPECTED.json --run <name>] [--manifest <
 ```
 
 1. Each of the five documents and every shard's COCO file is held to its schema as the model package publishes it
-   (`samples.jsonl` row by row).
-2. The documents are held to each other, as the controller's writers keep them from one ledger: `samples.jsonl` is
+   (`samples.jsonl` row by row). The tool reads the names Vision 1.0.1 writes (`vision-integrity/2`,
+   `vision-provenance/2`, the others `/1`): a `/1` integrity document or provenance is said to be one of Vision 1.0.0's,
+   the folder does not hold (exit 1), and neither is held to anything but the rule that nothing of a machine is named.
+   Check such a run with the `vision-live` of its version.
+2. The documents are held to each other, as the controller's writers keep them from one ledger, by the model's
+   `VisionDocumentsValidator` (the shared rules, each with its word) and then by what needs the folder: `samples.jsonl` is
    one line a frame of the range, each `ok` in a shard or left out with its word; the report, `dataset.json`, the
    integrity document and the provenance count what it lists (frames by status and by assurance, frames without
    objects, structural failures by word, images and frames left out, the shards, the disputes and their outcomes,
-   the frames of the disputes that stand); the shards are positional, follow the frames, hold the frames that name
+   the frames of the disputes that stand, each dispute's frames beyond the tolerance among its frames that differ,
+   the recheck round's reason); the shards are positional, follow the frames, hold the frames that name
    them and are within 256 MiB; every COCO file is the one `dataset.json` names by SHA-256; the alarms follow from
    the counts; the provenance names the range, the options, and, given `--template`, `--manifest` or the folder's
    `run.json`, the inputs' SHA-256; the report's classes are the COCO files' sums (instances, frames, pixels, area
@@ -160,7 +165,7 @@ know is refused. A number is exact or `{"min": a, "max": b}`.
 | `integrity` | members of the integrity document's summary: a number, or a word (`binding`, `sampling`) |
 | `alarms` | the report's alarms, exactly |
 | `alarms_include`, `alarms_exclude` | alarms that must, or must not, be raised |
-| `frames_that_differ` | `{"modulus": m, "remainder": r}`: every frame a dispute lists as differing is r modulo m, and a dispute lists one |
+| `frames_that_differ` | `{"modulus": m, "remainder": r}`: every frame a dispute lists beyond the tolerance (`frames_beyond_tolerance`) is r modulo m, and a dispute lists one; an honest platform's one-pixel difference is not held to it |
 
 Exit 4 on any difference; else 1 when the documents, the COCO files or the archives do not hold; else 3 when
 something names a machine, or the run raises an alarm the kit does not state; else 0.

@@ -48,7 +48,8 @@ public sealed partial class VisionLedgerChunkData : ModelBase
                && ImagesBytes.Is(other.ImagesBytes)
                && AnnotationsBlobId.Is(other.AnnotationsBlobId)
                && AnnotationsSha256.Is(other.AnnotationsSha256)
-               && Frames.Is(other.Frames);
+               && Frames.Is(other.Frames)
+               && FramesBeyondTolerance.Is(other.FramesBeyondTolerance);
     }
 
     /// <summary>Deep copy.</summary>
@@ -73,7 +74,8 @@ public sealed partial class VisionLedgerChunkData : ModelBase
             ImagesBytes = ImagesBytes,
             AnnotationsBlobId = AnnotationsBlobId,
             AnnotationsSha256 = AnnotationsSha256,
-            Frames = [.. Frames.Select(item => item.Clone())]
+            Frames = [.. Frames.Select(item => item.Clone())],
+            FramesBeyondTolerance = FramesBeyondTolerance == null ? null : [.. FramesBeyondTolerance]
         };
     }
 
@@ -156,6 +158,14 @@ public sealed partial class VisionLedgerChunkData : ModelBase
     /// <summary>Its frames, in frame order.</summary>
     [MemoryPackOrder(16)]
     public List<VisionLedgerFrameData> Frames { get; set; } = [];
+
+    /// <summary>
+    /// Of <see cref="FramesThatDiffer"/>, the frames whose rows disagree beyond the tolerance rule between two of
+    /// its first copies, ascending: the frames a lie is in, without the honest one-pixel differences of two
+    /// platforms. Added in 1.0.1: a ledger of 1.0.0 has none (null).
+    /// </summary>
+    [MemoryPackOrder(17)]
+    public List<int>? FramesBeyondTolerance { get; set; }
 
     #endregion
 }

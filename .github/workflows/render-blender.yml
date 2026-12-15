@@ -18,6 +18,10 @@ run-name: "Render Blender check: ${{ github.event.pull_request.title || github.r
 #     runner;
 #   - check_render_metadata.py (the render-metadata workflow's checker) reads the same files byte for
 #     byte: no path, host name, user name or date of the runner in them.
+#   - the device probe of Render.RuntimeDiagnostics and the preflights runs through the controller's own
+#     command line (BlenderRunnerDeviceProbeTests): it must exit 0, print the backend markers and select the
+#     CPU, for no hosted runner has a GPU Cycles can use. The macOS one lists a virtual machine's
+#     paravirtual GPU, on which a render does not end: the probe must pass over it.
 #
 # - annotated: Render.FrameBatch.Annotated, run through the engine's host and a node
 #   (RenderAnnotatedBlenderTests), on a rig of 22 labelled objects (Annotations/make_annotated_rig.py, built
@@ -26,9 +30,13 @@ run-name: "Render Blender check: ${{ github.event.pull_request.title || github.r
 #   - check_annotated.py holds, without the controller, every result, row (each object's box, pixel count
 #     and RLE against pycocotools, the label digests recomputed), archive and PNG, that a chunk rendered
 #     twice gives the same digests and the same archive bytes, that the denoiser does not move the labels,
-#     that Grid's results are bound to their chunks, and that no blob and no line the activity logged names
-#     the runner;
+#     that Grid's results are bound to their chunks, that no blob and no line the activity logged names
+#     the runner, and that nothing but the log says which device rendered;
+#   - the activity's benchmark runs too, and then a chunk of the rig of the same size and samples: the
+#     summaries show the rate beside the measured throughput, runner by runner;
 #   - check_render_metadata.py reads the archives' PNGs byte for byte.
+#   The activity takes the node's GPU when it has one; here every chunk ends on the CPU. What a GPU writes is
+#   proven only on machines that have one.
 # - annotated-compare (when Windows or macOS ran too): every frame of every pair of operating systems has
 #   equal label digests, or agrees within the tolerance for copies rendered on different platforms
 #   (compare_annotated.py).
@@ -197,10 +205,10 @@ jobs:
       - name: Build
         run: dotnet build "$TESTS_PROJECT" -c Debug
 
-      # On macOS the controller's GPU probe finds the runner's paravirtual Metal device, which Cycles
-      # cannot use: there the rig renders through the controller's CPU command line, the rung its
-      # device fallback ends on. Linux and Windows runners have no GPU: the controller's own path ends
-      # on the CPU there by itself.
+      # The digests are held per operating system for the CPU. Linux and Windows runners have no GPU: the
+      # controller's own path ends on the CPU there by itself. On macOS the rig renders through the
+      # controller's CPU command line, the rung its device fallback ends on; that the controller's probe
+      # passes over the runner's paravirtual Metal device is held below and by the annotated job.
       - name: Render the rig through the controller
         env:
           OUTWIT_RENDER_INDEX_OUT: ${{ runner.temp }}/render-index
@@ -228,6 +236,18 @@ jobs:
             --files "$RUNNER_TEMP/render-index" \
             --summary "$GITHUB_STEP_SUMMARY" \
             --report "$RUNNER_TEMP/render-index/metadata-report.json"
+
+      # The probe Render.RuntimeDiagnostics and the preflights read the node's backends with: no scene, the
+      # Cycles device configuration as its only script. It must exit 0 and, on a hosted runner, select the CPU.
+      - name: The device probe through the controller
+        if: ${{ !cancelled() }}
+        env:
+          OUTWIT_RENDER_DEVICE_PROBE: '1'
+          OUTWIT_RENDER_DEVICE_PROBE_BACKEND: CPU
+        run: |
+          dotnet test "$TESTS_PROJECT" -c Debug --no-build \
+            --filter "FullyQualifiedName~BlenderRunnerDeviceProbeTests" \
+            --logger "console;verbosity=normal"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
@@ -377,7 +397,8 @@ jobs:
       - name: Python packages of the checks
         run: python -m pip install --disable-pip-version-check -q $PYTHON_PACKAGES
 
-      # The activity forces Cycles' CPU device itself, on every runner.
+      # The activity picks its device itself, on every runner: the probe, then the CPU (no runner has a GPU
+      # Cycles can use).
       - name: Render and label through the controller
         env:
           OUTWIT_RENDER_ANNOTATED_OUT: ${{ runner.temp }}/render-annotated
@@ -601,7 +622,8 @@ jobs:
       - name: Python packages of the checks
         run: python -m pip install --disable-pip-version-check -q $PYTHON_PACKAGES
 
-      # The activity forces Cycles' CPU device itself, on every runner.
+      # The activity picks its device itself, on every runner: the probe, then the CPU (no runner has a GPU
+      # Cycles can use).
       - name: Render the kit through Vision's bundled scripts
         env:
           OUTWIT_VISION_KIT_OUT: ${{ runner.temp }}/vision-kit-out

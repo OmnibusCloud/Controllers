@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model.Lang;
@@ -19,6 +20,7 @@ internal sealed class ProofExportFake : IDisposable
     private const string ARGUMENTS = "fake_export_args.json";
     private const string ENVIRONMENT = "fake_export_env.json";
     private const string PAYLOAD = "payload.ndjson";
+    private const string RUNS = "fake_export_runs.txt";
 
     #endregion
 
@@ -85,7 +87,19 @@ internal sealed class ProofExportFake : IDisposable
     /// <param name="stderr">What it writes on its standard error.</param>
     public void Orders(string payload, int exit, string stderr = "")
     {
-        File.WriteAllText(Path.Combine(ItemFolder, ORDERS), JsonSerializer.Serialize(new Dictionary<string, object> { ["payload"] = payload, ["exit"] = exit, ["stderr"] = stderr }));
+        File.WriteAllText(Path.Combine(ItemFolder, ORDERS), JsonSerializer.Serialize(Order(payload, exit, stderr)));
+    }
+
+    /// <summary>Tells the stand-in what to do on its first run, writing nothing, and on every run after it.</summary>
+    /// <param name="firstExit">The code its first run ends with.</param>
+    /// <param name="firstStderr">What its first run writes on its standard error.</param>
+    /// <param name="payload">The file whose bytes the runs after the first write; empty: none.</param>
+    /// <param name="exit">The code the runs after the first end with.</param>
+    public void OrdersAfterAFirstRun(int firstExit, string firstStderr, string payload, int exit)
+    {
+        var orders = Order(payload, exit, "");
+        orders["first"] = Order("", firstExit, firstStderr);
+        File.WriteAllText(Path.Combine(ItemFolder, ORDERS), JsonSerializer.Serialize(orders));
     }
 
     /// <summary>The arguments the stand-in was given behind its own script.</summary>
@@ -116,6 +130,15 @@ internal sealed class ProofExportFake : IDisposable
 
     #endregion
 
+    #region Tools
+
+    private static Dictionary<string, object> Order(string payload, int exit, string stderr)
+    {
+        return new Dictionary<string, object> { ["payload"] = payload, ["exit"] = exit, ["stderr"] = stderr };
+    }
+
+    #endregion
+
     #region Properties
 
     /// <summary>The fake's own folder.</summary>
@@ -129,6 +152,9 @@ internal sealed class ProofExportFake : IDisposable
 
     /// <summary>Whether the stand-in ran.</summary>
     public bool Ran => File.Exists(Path.Combine(ItemFolder, ARGUMENTS));
+
+    /// <summary>How many times the stand-in ran in the item's folder.</summary>
+    public int Runs => File.Exists(Path.Combine(ItemFolder, RUNS)) ? int.Parse(File.ReadAllText(Path.Combine(ItemFolder, RUNS)).Trim(), CultureInfo.InvariantCulture) : 0;
 
     #endregion
 }

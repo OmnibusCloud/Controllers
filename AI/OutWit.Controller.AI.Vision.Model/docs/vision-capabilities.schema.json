@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-capabilities.schema.json",
   "title": "Vision capabilities",
-  "description": "What the Vision controller can do, without a run (vision-capabilities/1): its version, the engines and the EXR reader, the ceilings and the defaults of a run, the tolerance rule, every closed list of words, the schemas of its documents.",
+  "description": "What the Vision controller can do, without a run (vision-capabilities/2): its version, the engines and the EXR reader, the ceilings and the defaults of a run, the tolerance rule, every closed list of words, the schemas of its documents.",
   "type": "object",
   "required": [
     "schema",
@@ -19,7 +19,7 @@
   "properties": {
     "schema": {
       "type": "string",
-      "const": "vision-capabilities/1"
+      "const": "vision-capabilities/2"
     },
     "controller_version": {
       "type": "string",
@@ -216,6 +216,7 @@
         "rejected",
         "repair_reasons",
         "rounds",
+        "recheck_reasons",
         "alarms",
         "preflight_refusals",
         "preflight_warnings",
@@ -368,15 +369,30 @@
         },
         "rounds": {
           "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
+          "minItems": 4,
+          "maxItems": 4,
           "uniqueItems": true,
           "items": {
             "type": "string",
             "enum": [
               "main",
               "repair",
+              "recheck",
               "dispute"
+            ]
+          }
+        },
+        "recheck_reasons": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "description": "Why the recheck round runs: the cause of the disputes the first answers sent.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "digests_differ",
+              "surplus"
             ]
           }
         },
@@ -588,9 +604,9 @@
           "vision-dataset/1",
           "vision-samples/1",
           "vision-report/1",
-          "vision-integrity/1",
-          "vision-provenance/1",
-          "vision-capabilities/1"
+          "vision-integrity/2",
+          "vision-provenance/2",
+          "vision-capabilities/2"
         ]
       }
     }

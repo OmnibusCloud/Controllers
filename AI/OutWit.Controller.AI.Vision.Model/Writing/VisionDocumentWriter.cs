@@ -148,7 +148,7 @@ public static class VisionDocumentWriter
         });
     }
 
-    /// <summary>Writes the integrity document (<c>vision-integrity/1</c>).</summary>
+    /// <summary>Writes the integrity document (<c>vision-integrity/2</c>).</summary>
     /// <param name="integrity">The document.</param>
     /// <returns>Its bytes.</returns>
     public static byte[] Integrity(VisionIntegrityData integrity)
@@ -196,6 +196,7 @@ public static class VisionDocumentWriter
                 json.WriteNumber("selected", fanOut.Selected);
                 json.WriteNumber("complete", fanOut.Complete);
                 json.WriteNumber("unanswered", fanOut.Unanswered);
+                WriteText(json, "reason", fanOut.Reason);
                 json.WriteEndObject();
             }
 
@@ -212,6 +213,10 @@ public static class VisionDocumentWriter
                 foreach (var frame in dispute.FramesThatDiffer)
                     json.WriteNumberValue(frame);
                 json.WriteEndArray();
+                json.WriteStartArray("frames_beyond_tolerance");
+                foreach (var frame in dispute.FramesBeyondTolerance)
+                    json.WriteNumberValue(frame);
+                json.WriteEndArray();
                 json.WriteNumber("first_copies", dispute.FirstCopies);
                 json.WriteNumber("copies", dispute.Copies);
                 json.WriteNumber("agreeing", dispute.Agreeing);
@@ -223,7 +228,7 @@ public static class VisionDocumentWriter
         });
     }
 
-    /// <summary>Writes the provenance (<c>vision-provenance/1</c>).</summary>
+    /// <summary>Writes the provenance (<c>vision-provenance/2</c>).</summary>
     /// <param name="provenance">The document.</param>
     /// <returns>Its bytes.</returns>
     public static byte[] Provenance(VisionProvenanceData provenance)

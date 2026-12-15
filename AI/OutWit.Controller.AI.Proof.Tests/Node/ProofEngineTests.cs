@@ -291,7 +291,8 @@ public sealed class ProofEngineTests
     [Test]
     public async Task EveryActivityHasAResultOfItsBenchmarkTest()
     {
-        m_node.Lean.Judge = index => ProofNodeLeanFake.Result(ProofBenchmarkItems.ALL[index % ProofBenchmarkItems.ALL.Count].Verdict);
+        m_node.Lean.Judge = index => ProofNodeLeanFake.Result(ProofBenchmarkItems.ALL[index].Verdict);
+        m_node.Lean.Challenged = _ => null;
 
         var results = new Dictionary<string, IWitBenchmarkResult>();
         foreach (var activity in m_engine.Node.RegisteredActivities.Where(name => name.StartsWith("Proof.", StringComparison.Ordinal)))
@@ -306,7 +307,9 @@ public sealed class ProofEngineTests
                 Assert.That(results[activity].Unit, Is.EqualTo(ProofBenchmark.UNIT), activity);
             }
 
-            Assert.That(results[EXPORT].Rate, Is.EqualTo(results[CHECK].Rate), "the two that run the profile share one measurement");
+            Assert.That(m_node.Lean.Checks, Has.Count.EqualTo(ProofBenchmarkItems.ALL.Count), "what runs the profile on a project's compiled files has the checks' measurement");
+            Assert.That(m_node.Lean.Challenges, Has.Count.EqualTo(ProofBenchmarkItems.ALL.Count), "the challenges' exports have their own");
+            Assert.That(m_node.Lean.Pairs, Is.EqualTo(1), "and a replay's verifications have the confirmations'");
             Assert.That(results[PREPARE].Iterations + results[DIAGNOSTICS].Iterations, Is.Zero, "nothing to measure: the engine's own result");
             Assert.That(m_engine.Temp.Left, Is.Empty);
         });

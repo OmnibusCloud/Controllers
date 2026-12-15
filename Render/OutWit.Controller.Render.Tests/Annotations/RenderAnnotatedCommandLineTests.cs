@@ -6,20 +6,28 @@ namespace OutWit.Controller.Render.Tests.Annotations;
 
 /// <summary>
 /// The command line of <c>Render.FrameBatch.Annotated</c> and the Python it carries: the persistent batch
-/// with the scene's Python off and every stamp off first; Cycles on the CPU; a multilayer EXR, half, ZIP,
-/// with the object index; the denoiser set either way; the dither 0; one rendered view layer; the PNG from
+/// with the scene's Python off and every stamp off first; Cycles, on the device every Cycles batch takes (the
+/// node's GPU when it has one, or what the fallback ladder asks for); a multilayer EXR, half, ZIP, with the
+/// object index; the denoiser set either way; the dither 0; one rendered view layer; the PNG from
 /// the compositor's File Output node, its item created first, no Group Output, 8-bit RGB; every pin checked
 /// before the render; and no path and no double quote in any line.
 /// </summary>
 [TestFixture]
 public sealed class RenderAnnotatedCommandLineTests
 {
+    #region Constants
+
+    // The longest command line Windows takes (CreateProcess), its terminator included.
+    private const int WINDOWS_COMMAND_LINE = 32767;
+
+    #endregion
+
     #region Command Line Tests
 
     [Test]
     public void TheCommandLineIsThePersistentBatchWithItsPinsTest()
     {
-        var args = RenderAnnotatedCommandLine.Build("/scenes/a.blend", 33, 64, "/work/exr/f_", Options(denoise: false));
+        var args = RenderAnnotatedCommandLine.Build("/scenes/a.blend", 33, 64, "/work/exr/f_", Options(denoise: false), forcedDevice: null);
         var stamps = BlenderRenderArgsBuilder.BuildPythonExecArgument(BlenderStampScript.BuildSuppressionPython());
 
         Assert.Multiple(() =>
@@ -31,6 +39,19 @@ public sealed class RenderAnnotatedCommandLineTests
                 Is.GreaterThan(args.IndexOf(stamps, StringComparison.Ordinal)), "in a script of their own, before the configuration");
             Assert.That(args, Does.Not.Contain("--python-exit-code").And.Not.Contain(" -y"), "no scene Python is let run");
         });
+    }
+
+    [Test]
+    public void TheCommandLineFitsInWindowsTest()
+    {
+        var folder = "C:\\" + new string('d', 240) + "\\";
+        var options = Options(denoise: true);
+        options.ResolutionX = options.ResolutionY = options.Samples = int.MaxValue;
+
+        var args = RenderAnnotatedCommandLine.Build(folder + "a.blend", 1_000_000_000, 1_000_000_063, folder + "f_", options, forcedDevice: null);
+
+        // Blender's own path goes before it.
+        Assert.That(args, Has.Length.LessThan(WINDOWS_COMMAND_LINE - 1024));
     }
 
     [Test]
@@ -57,14 +78,13 @@ public sealed class RenderAnnotatedCommandLineTests
     #region Python Tests
 
     [Test]
-    public void TheConfigurationPinsCyclesOnTheCpuAndTheMultilayerExrTest()
+    public void TheConfigurationPinsCyclesAndTheMultilayerExrTest()
     {
         var lines = Lines(denoise: false);
 
         Assert.Multiple(() =>
         {
             Assert.That(lines, Does.Contain("scene.render.engine = 'CYCLES'"));
-            Assert.That(lines, Does.Contain("scene.cycles.device = 'CPU'"));
             Assert.That(lines, Does.Contain("    _outwit_image.file_format = 'OPEN_EXR_MULTILAYER'"));
             Assert.That(lines, Does.Contain("    _outwit_image.exr_codec = 'ZIP'"));
             Assert.That(lines, Does.Contain("    scene.render.image_settings.color_depth = '16'"));
@@ -74,7 +94,41 @@ public sealed class RenderAnnotatedCommandLineTests
             Assert.That(lines, Does.Contain("scene.render.resolution_y = 128"));
             Assert.That(lines, Does.Contain("scene.render.resolution_percentage = 100"));
             Assert.That(lines, Does.Contain("scene.render.dither_intensity = 0.0"));
-            Assert.That(lines.Any(line => line.Contains("compute_device_type", StringComparison.Ordinal)), Is.False, "no GPU is probed");
+        });
+    }
+
+    [Test]
+    public void TheFirstAttemptProbesTheDeviceAsEveryCyclesBatchDoesTest()
+    {
+        var lines = Lines(denoise: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines, Has.Some.Contains("compute_device_type"), "the node's GPU backends are probed");
+            Assert.That(lines, Does.Contain("        scene.cycles.device = 'GPU'"), "and the one found is used");
+            Assert.That(lines, Has.None.Contains("Annotated frames render on the CPU"));
+        });
+    }
+
+    [Test]
+    public void TheDeviceLinesAreThoseOfTheOtherCyclesBatchesTest([Values(null, "CPU", "OPTIX", "CUDA", "HIP", "METAL")] string? device)
+    {
+        var forced = device == null ? (RenderDevice?)null : Enum.Parse<RenderDevice>(device);
+        var expected = BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forced);
+        var lines = Lines(denoise: false, forced);
+        var start = lines.IndexOf("scene.render.engine = 'CYCLES'") - 2;
+        var batch = BlenderFrameCommandLine.BuildFrameRangeArgs("a.blend", 1, 2, "f_", RenderAnnotatedCommandLine.PinOptions(Options(denoise: false)), forced);
+        var inBatch = string.Join("\\n", expected.Select(line => line.Replace("'", "\\'")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines.Skip(start).Take(expected.Count), Is.EqualTo(expected), "the device configuration, whole and in order");
+            Assert.That(batch, Does.Contain(inBatch), "Render.FrameBatch carries the same lines");
+            Assert.That(lines.Skip(start + expected.Count), Has.None.Contains("cycles.device = "), "nothing after it sets the device");
+            Assert.That(lines[start + expected.Count], Is.EqualTo(forced == RenderDevice.CPU
+                ? "_outwit_device = 'CPU'"
+                : "_outwit_device = 'CPU' if selected_backend == 'CPU' else 'GPU'"));
+            Assert.That(lines, Does.Contain("    ('device', scene.cycles.device == _outwit_device),"), "the scene holds the device that was selected");
         });
     }
 
@@ -150,9 +204,9 @@ public sealed class RenderAnnotatedCommandLineTests
         return new RenderOptionsData { Samples = 4, ResolutionX = 256, ResolutionY = 128, Denoise = denoise };
     }
 
-    private static List<string> Lines(bool denoise)
+    private static List<string> Lines(bool denoise, RenderDevice? forcedDevice = null)
     {
-        return RenderAnnotatedCommandLine.BuildConfigurationPython(RenderAnnotatedCommandLine.PinOptions(Options(denoise))).ToList();
+        return RenderAnnotatedCommandLine.BuildConfigurationPython(RenderAnnotatedCommandLine.PinOptions(Options(denoise)), forcedDevice).ToList();
     }
 
     #endregion

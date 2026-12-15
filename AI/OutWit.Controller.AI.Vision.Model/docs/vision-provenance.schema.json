@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-provenance.schema.json",
   "title": "Vision provenance",
-  "description": "The provenance of a run (vision-provenance/1): the versions the server loaded, the Blender versions and EXR readers the results named (sets: one value of each is expected, and more than one Blender version is an alarm), the template's and the manifest's SHA-256, the frame range, the options and the Render options as resolved, and the schema of every document.",
+  "description": "The provenance of a run (vision-provenance/2): the versions the server loaded, the Blender versions and EXR readers the results named (sets: one value of each is expected, and more than one Blender version is an alarm), the template's and the manifest's SHA-256, the frame range, the options and the Render options as resolved, and the schema of every document.",
   "type": "object",
   "required": [
     "schema",
@@ -20,7 +20,7 @@
   "properties": {
     "schema": {
       "type": "string",
-      "const": "vision-provenance/1"
+      "const": "vision-provenance/2"
     },
     "versions": {
       "type": "object",
@@ -259,9 +259,9 @@
           "vision-dataset/1",
           "vision-samples/1",
           "vision-report/1",
-          "vision-integrity/1",
-          "vision-provenance/1",
-          "vision-capabilities/1"
+          "vision-integrity/2",
+          "vision-provenance/2",
+          "vision-capabilities/2"
         ]
       }
     }

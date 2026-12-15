@@ -2,6 +2,8 @@
 
 Distributed rendering controller for OmnibusCloud. Current scope is a frame-based `.blend` rendering flow using Blender CLI across multiple compute nodes, with first-release engine-family support for `Cycles`, `Eevee` / `Eevee Next`, and `Grease Pencil`.
 
+**Status: 1.25.0 (Render.Model 1.9.0), not on nuget.org yet.** 1.25.0 renders `Render.FrameBatch.Annotated` on the node's GPU when it has one (1.24 forced the CPU), with the device selection and the fallback of the other Cycles batches, and gives the activity a benchmark of its own ([below](#the-device-and-the-benchmark)). It also passes over the paravirtual GPU macOS gives a virtual machine, for every Cycles render: Cycles lists it as a Metal device, and a render on it does not end. 1.24.1 is 1.24.0 with the device probe fixed: the probe `Render.RuntimeDiagnostics` and the preflights read a node's render backends with now binds the scene its script configures. Before, it ended with `NameError: name 'scene' is not defined` on every node, and their diagnostics named no backend.
+
 The upstream neutral DCC scene import/build boundary now lives in the separate host-only `OutWit.Controller.Render.Dcc` controller so this controller can remain focused on prepared `.blend` validation, preflight, rendering, collection, and encoding.
 
 ## Benchmark assets
@@ -24,7 +26,7 @@ Those scripts are only for regenerating the canonical committed assets. Runtime 
 | `Render.Split` | Host | Generates `RenderTaskCollection` for a frame range. |
 | `Render.SplitTiles` | Host | Generates tile-oriented `RenderTaskCollection` for a still frame. |
 | `Render.Frame` | Node | Renders one `RenderTask`. Downloads `.blend` from blob storage, materializes any scene attachments next to a working copy, runs Blender CLI, uploads result. |
-| `Render.FrameBatch.Annotated` | Node | Renders a chunk of frames in Cycles on the CPU in one Blender process and labels it from the object index of its own multilayer EXR: returns the archive of the beauty PNGs and the `render-annotations/1` rows (each object's box, pixel count and COCO RLE mask) as two blobs, with the chunk's label digest. The EXR never leaves the node (see [Render.FrameBatch.Annotated](#renderframebatchannotated-labels-from-the-object-index)). ≥ 1.24.0 |
+| `Render.FrameBatch.Annotated` | Node | Renders a chunk of frames in Cycles in one Blender process, on the node's GPU when it has one (≥ 1.25.0; 1.24 forced the CPU), and labels it from the object index of its own multilayer EXR: returns the archive of the beauty PNGs and the `render-annotations/1` rows (each object's box, pixel count and COCO RLE mask) as two blobs, with the chunk's label digest. The EXR never leaves the node (see [Render.FrameBatch.Annotated](#renderframebatchannotated-labels-from-the-object-index)). ≥ 1.24.0 |
 | `Render.Collect` | Host | Sorts `RenderResultCollection` and returns ordered frame blobs. For `EXRMultiLayer` it first reads the first bytes of the first result and refuses it when it is not a multipart OpenEXR (see [Multilayer EXR and the object index pass](#multilayer-exr-and-the-object-index-pass)). |
 | `Render.CollectStill` | Host | Validates a single still-frame result and returns one final image blob for the public still script surface. Holds an `EXRMultiLayer` result to its first bytes as `Render.Collect` does. |
 | `Render.CollectTiles` | Host | Validates complete rectangular tile coverage and tile dimensions, then stitches tile render results into one final still image using ffmpeg. |
@@ -452,13 +454,13 @@ Job:LabelledFrames(Blob:scene, Int:first, Int:last, RenderOptions:opts)
 
 - **Input:** a `RenderTaskBatch` of `Render.SplitBatched`, as `Render.FrameBatch` takes it (full frames of one scene; a tile is refused). The task's options give the resolution (or the scene's), the samples, `Denoise` and `BatchSize`; the rest is pinned below.
 - **Output:** a `RenderAnnotatedBatch` (`RenderAnnotatedBatchData`, `render.annotatedBatch@1`): the scene, the first and last frame, the first task's index, the two blobs by id and SHA-256, the chunk's label digest, the rows written, a fault word (empty when none), the Blender version (`Blender 5.1.0`) and the reader's (`TinyEXR.NET 1.3.0`).
-- **Allocation:** by the Cycles frame benchmark, as `Render.FrameBatch.Cycles`: labelling adds tens of milliseconds a frame to seconds of render.
+- **Allocation:** by a benchmark of its own, a whole chunk rendered and labelled ([below](#the-device-and-the-benchmark)).
 
 ### On the node
 
 1. The scene and its attachments are downloaded, as for `Render.FrameBatch`.
 2. The chunk renders in **one** Blender process, with the persistent-batch command line of `Render.FrameBatch` (`--disable-autoexec`, every stamp off first, `-s/-e/-a`), and a configuration script that pins:
-   - **Cycles, on the CPU device.** Whether a GPU writes the same object index as the CPU has not been measured yet; until it is, the activity renders on the CPU whatever the node has, so that copies of a chunk rendered on two machines are comparable;
+   - **Cycles, on the node's GPU when it has one, else on the CPU** ([below](#the-device-and-the-benchmark)). The labels agree across devices within the tolerance for copies;
    - a multilayer EXR, half float, ZIP, with the object index pass on;
    - Cycles' denoiser set **explicitly** to the task's `Denoise`, either way (the object index is not denoised: the labels do not depend on it);
    - the dither 0, so the PNG holds the render's own values;
@@ -474,11 +476,29 @@ Job:LabelledFrames(Blob:scene, Int:first, Int:last, RenderOptions:opts)
    - the row is written, the PNG of an `ok` row goes into the archive, and the EXR is deleted.
 4. Both blobs are uploaded (`images.zip`, `annotations.jsonl`) and the result names them.
 
-Nothing the activity logs carries a path, a message of Blender or of an exception, or a time: the chunk's frames, counts, fault words and exit codes only.
+Nothing the activity logs of a chunk carries a path, a message of Blender or of an exception, or a time: the chunk's frames, counts, fault words, exit codes and the render backend's word (`OPTIX`, `CUDA`, `HIP`, `METAL`, `CPU`) only. The log is the node's own; nothing the node sends says what rendered a chunk.
+
+### The device and the benchmark
+
+Render ≥ 1.25.0. The activity picks its device as every Cycles render of the controller does:
+
+1. The node's known-good GPU backend, or the first of OptiX, CUDA, HIP and Metal that has a device, or the CPU.
+2. A GPU that fails hands the chunk to the next backend the node has, and the last rung is the CPU. A GPU out of memory goes straight to the CPU. For this activity a GPU also fails when Blender exits with 0 and a frame's EXR or PNG is missing.
+3. Each attempt renders into a folder of its own, so no file of a failed one becomes a row. Only when the CPU fails too does the chunk end in `blender_failed`. A scene the configuration refuses (`index_missing`) is not tried again: no device changes it.
+
+Every check below runs on every frame, whatever rendered it.
+
+**The labels agree across devices.** Measured on the object index of 128 frames of 512x512 at 4 samples, which the controller's device selection rendered twice on two machines with a GPU, an NVIDIA RTX 3080 Ti (Windows) and an Apple M5 Pro (macOS), against CPU renders of the same frames on Windows, macOS and Linux: 112 to 114 of the 128 frames are the same bit for bit, depending on the system compared with, and each of the others differs by one pixel (one frame by two, against the macOS CPU), every object's pixel count by at most one, no box at all. The two runs on those machines are the same bit for bit. That is what the CPUs of two operating systems differ by, and it is inside the [tolerance](#what-a-caller-must-check): a copy rendered on a GPU agrees with one rendered on a CPU. An AMD GPU (HIP) has not been measured. The images differ between devices, as they do between operating systems: compare labels, never images.
+
+**The benchmark** (`benchmark-annotated-chunk@v1`) is the activity's own code on a scene of solid objects built in code: 32 frames of 320x240 at 32 samples in one Blender process, on the device the activity takes, with the same fallback. Timed, from Blender's start to the last byte of the two files: the scene's load, the render, the EXRs and PNGs written, the EXRs read and checked, the boxes and masks, the PNGs filtered, the archive and the rows. Not timed: building the scene, a one-frame chunk before it (a GPU compiles its kernels at its first render), and the transfers (the scene's download, the blobs' upload), which depend on the node's network. The rate is in pixel-samples a second, the unit of the work estimate.
+
+1.24 took the rate of `Render.FrameBatch.Cycles`, which times the render alone at 512x512 and 128 samples. A chunk of annotated frames is small frames of few samples, and a part of its time does not depend on the samples: Blender's start, the scene's sync, the files and the labels. On the runners of the `render-blender` workflow, which render on the CPU, that part is about 1.5 to 5 s of a 32-frame chunk that takes 33 to 58 s; on a GPU that renders the chunk in a few seconds it is a large share, and no GPU makes it shorter. The render's rate alone would give a GPU node more frames than it can label in the time.
+
+The workflow runs the benchmark and then a chunk of another scene of the same size and samples. A chunk of that lighter scene goes faster than the rate says, by much the same factor on each: over two runs the rate was 0.62 to 0.63 of the chunk's throughput on Linux, 0.59 to 0.65 on macOS and 0.66 on Windows, so the rates divide the work between the three much as their throughput does. Whether they do so between a GPU and a CPU can be measured only on such machines. One rate still stands for every chunk: frames of many more samples favour a GPU more than it says, frames of fewer samples less.
 
 ### The images archive
 
-A zip of **stored** entries (PNG is already compressed) named `images/frame_<frame, 9 digits>.png`, one for each `ok` row, in frame order. Every entry's time is 1980-01-01 00:00; there are no extra fields, no comments, no data descriptors and no 64-bit extensions; at most 256 MiB. The same images give the same bytes. The PNGs are what the platform's Blender writes: their pixels and bytes differ between operating systems, so a reader compares labels, never images.
+A zip of **stored** entries (PNG is already compressed) named `images/frame_<frame, 9 digits>.png`, one for each `ok` row, in frame order. Every entry's time is 1980-01-01 00:00; there are no extra fields, no comments, no data descriptors and no 64-bit extensions; at most 256 MiB. The same images give the same bytes. The PNGs are what the platform's Blender writes: their pixels and bytes differ between operating systems and between devices, so a reader compares labels, never images.
 
 ### render-annotations/1
 
@@ -538,7 +558,7 @@ A fault ends the chunk with its word, no blobs and no rows: the chunk has no ans
 
 | Limit | Value |
 |---|---|
-| Engine and device | Cycles, CPU |
+| Engine and device | Cycles; OptiX, CUDA, HIP, Metal or the CPU |
 | Rendered view layers | 1 |
 | EXR read | at most W·H·64 B + 1 MiB, 8 parts, 16 channels a part, the ZIP codec, the task's windows |
 | Objects a frame | 4,096 |
@@ -557,11 +577,11 @@ The rows are the node's word. A host that takes them (Vision does) checks each r
 - **each frame's label digest and the chunk's, recomputed from the rows**: a result whose claimed digest is not the one its rows give is refused;
 - the archive as described above: its entries, their order, each PNG's bytes against the row's `image_sha256`, its chunks.
 
-Two copies of a chunk rendered on one machine give the same digests bit for bit. **Rendered on different platforms, they may not:** Cycles' intersection differs between the platforms' Blender builds by a pixel or two on object boundaries. Equal digests are agreement; otherwise copies agree when every frame has the same objects, at most max(4, boundary pixels / 1000) differing pixels, each on a boundary in both copies, pixel counts within 2 and boxes within 1.
+Two copies of a chunk rendered on one machine and one device give the same digests bit for bit. **Rendered on different platforms or devices, they may not:** Cycles' intersection differs between the platforms' Blender builds, and between a GPU and a CPU, by a pixel or two on object boundaries. Equal digests are agreement; otherwise copies agree when every frame has the same objects, at most max(4, boundary pixels / 1000) differing pixels, each on a boundary in both copies, pixel counts within 2 and boxes within 1.
 
 **Which chunk a result answers.** `RenderAnnotatedBatchCollection` asks Grid (1.4.0 and later) which item each value it keeps was returned for (`OnGridAnswer`), and `RenderAnnotatedBatchBindings.ChunkOf(result)` gives it back on the host: the very `RenderTaskBatchData` the task was made of, or null for a result an older Grid told nothing of (such a result counts as unbound), or one told for two chunks. Nothing of it travels: a node cannot say it of itself.
 
-The `render-blender` workflow runs the activity through the engine on a rig of 22 labelled objects and holds all of the above without the controller (`Render.Tests/Annotations/check_annotated.py`, pycocotools for the masks): the rows, the digests, the archives and PNGs, a chunk rendered twice (the same digests and the same archive bytes), the denoiser on and off (the same labels), Grid's bindings, and that nothing names the runner; when started by hand on Windows and macOS too, it compares every frame across the operating systems (`compare_annotated.py`).
+The `render-blender` workflow runs the activity through the engine on a rig of 22 labelled objects and holds all of the above without the controller (`Render.Tests/Annotations/check_annotated.py`, pycocotools for the masks): the rows, the digests, the archives and PNGs, a chunk rendered twice (the same digests and the same archive bytes), the denoiser on and off (the same labels), Grid's bindings, the benchmark, and that nothing names the runner; when started by hand on Windows and macOS too, it compares every frame across the operating systems (`compare_annotated.py`). The hosted runners have no GPU Cycles can use: there the activity's own device selection ends on the CPU. The fallback is held without Blender (`RenderAnnotatedDeviceTests`), and what a GPU writes is proven only on machines that have one.
 
 The module carries TinyEXR.NET 1.3.0 (MIT, with the BSD-3-Clause notice of tinyexr), its terms in `THIRD-PARTY-NOTICES.txt` beside it.
 

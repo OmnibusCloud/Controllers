@@ -42,6 +42,7 @@ public sealed class WitControllerVisionModule : WitPluginBase, IWitControllerHos
         services.AddActivityAdapter<WitActivityVisionLastFrame, WitActivityAdapterVisionLastFrame>();
         services.AddActivityAdapter<WitActivityVisionSamplingRate, WitActivityAdapterVisionSamplingRate>();
         services.AddActivityAdapter<WitActivityVisionRepairs, WitActivityAdapterVisionRepairs>();
+        services.AddActivityAdapter<WitActivityVisionRechecks, WitActivityAdapterVisionRechecks>();
         services.AddActivityAdapter<WitActivityVisionDisputes, WitActivityAdapterVisionDisputes>();
         services.AddActivityAdapter<WitActivityVisionSettle, WitActivityAdapterVisionSettle>();
         services.AddActivityAdapter<WitActivityVisionAssemble, WitActivityAdapterVisionAssemble>();

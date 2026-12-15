@@ -78,7 +78,7 @@ What it is not for, in this version:
 | Output | `proof-results/1` (a row an item), `proof-report/1`, `proof-integrity/1`, `proof-provenance/1` | `proof-certificate/1`, `proof-report/1`, `proof-integrity/1`, `proof-provenance/1` |
 | Profile | the pinned check profile | the revision's, made on two machines |
 | Kernels | Lean's, in the elaboration and in the comparator that confirms | Lean's in `compare`, nanoda in `kernel` |
-| Settled by | one copy, a confirmation of two, a re-check of two (sampled, or for an export two rows share), a dispute round of three | two copies a verification, a dispute round of three |
+| Settled by | one copy, a re-check of two (sampled, or for an export two rows share), a challenge's export of two, a confirmation of two, a dispute round of three for each | two copies a verification, a dispute round of three |
 | Platforms | `win-x64`, `linux-x64`, `osx-arm64` | the same |
 
 ## 3. The machines it needs
@@ -96,7 +96,9 @@ activities), and what it holds on disk:
 
 A machine keeps the check profile and at most two replay profiles, in the client's own folders. A
 machine that cannot hold a package's memory now refuses it (`memory_insufficient`) before it fetches
-anything, and the package goes to another; a cap or a refusal is never a verdict.
+anything, and the package goes to another; a cap or a refusal is never a verdict. A program of the
+toolchain that the machine ended, for want of memory while Windows grows its page file say, is run
+once more.
 
 **The degree of a check.** A machine runs as many Lean processes of the profile at once as its
 figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `cores`, `cap`,
@@ -146,11 +148,21 @@ lies.
 | A reader's re-check of the shorter RH/GRH formalization | 66 min and the download | a hosted build runner |
 
 A fan-out whose packages go to two or three machines ends when its slowest copy ends, and a package's
-copies run on different machines. Cut small, as Proof 1.0.3 cuts them, the copies spread over the
-machines by their benchmark rates, and the honest run took 35 minutes where one package a fan-out
-took 83. Still the slowest machine given a copy ends each such fan-out: the benchmark's rates
-under-rate the gap between a fast machine and a slow one, so the slow ones are given more than their
-share.
+copies run on different machines. Cut small, as Proof cuts them from 1.0.3 on, the copies spread over
+the machines by their benchmark rates, and the honest run took 35 minutes where one package a fan-out
+took 83. In that run the slowest machine given a copy still ended each such fan-out: the benchmark's
+rates of 1.0.3 under-rated the gap between a fast machine and a slow one, so the slow ones were given
+more than their share.
+
+Two things have changed since, and no figures of a fleet are here for them yet. A challenge's export
+is made by two machines, and by three more only where those two leave it open, where the runs above
+had every challenge exported by three. And the benchmark measures a machine by what it will be given:
+checking items, exporting challenges and confirming have a rate each, the answered entries a second
+by the clock on the wall of packages of a fixed set, cut as a run's copied fan-outs are and worked on
+by the machine's own code for a run's packages. It runs when a machine installs the controller and at
+every new version, after the profile is ready, and none of the three measurements takes more than
+10 minutes. A rate leaves out the network and what a set's own items compute, and it is the machine's
+at the degree it had when it was measured.
 
 ## 5. The options
 

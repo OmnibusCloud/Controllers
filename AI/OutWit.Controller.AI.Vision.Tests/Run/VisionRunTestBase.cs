@@ -20,7 +20,7 @@ namespace OutWit.Controller.AI.Vision.Tests.Run;
 /// (<see cref="VisionRenderNodeModule"/>), and a blob store of files shared by the host and the nodes. When a job ends,
 /// every variable of it is held to being kept by a server as it is (<see cref="VisionJobSnapshot"/>), every document
 /// it wrote to its closed schema and to naming nothing of a machine, and its COCO files and archives are written for
-/// the build server's Python step.
+/// the build server's Python step. The documents are held together by the Model's validator as well.
 /// </summary>
 [NonParallelizable]
 public abstract class VisionRunTestBase
@@ -33,6 +33,12 @@ public abstract class VisionRunTestBase
     private const string SCRIPTS = "AI/OutWit.Controller.AI.Vision/Scripts";
 
     private const string TEMPLATE = "the template of the rig: its nodes render from fixtures";
+
+    /// <summary>The line of a script that asks for the template's inventory.</summary>
+    private const string VALIDATE = "String:inventory = Render.ValidateBlend(blend);";
+
+    /// <summary>A Vision run's signature, as the bundled scripts declare it.</summary>
+    private const string SIGNATURE = "VisionOptions:opts)";
 
     #endregion
 
@@ -129,10 +135,19 @@ public abstract class VisionRunTestBase
         var manifest = await Blobs.UploadBytesAsync(VisionManifestWriter.Write(VisionRigFrames.Manifest()), "manifest.json");
         var template = await Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(TEMPLATE), "template.blend");
 
+        // Render.ValidateBlend opens the template in Blender, and the SDK host runs a top-level activity in-process: the
+        // rig hands the inventory in as the run's fourth argument, as the preflight's tests do.
+        var inventory = script.Contains(VALIDATE, StringComparison.Ordinal);
+        if (inventory)
+            script = script.Replace(VALIDATE, "", StringComparison.Ordinal).Replace(SIGNATURE, "VisionOptions:opts, String:inventory)", StringComparison.Ordinal);
+
         var job = Engine.Compile(script);
-        var status = await Engine.ScheduleAndWaitAsync(job, new RenderSceneRefData { BlendBlobId = template }, manifest, options);
+        var scene = new RenderSceneRefData { BlendBlobId = template };
+        var status = inventory
+            ? await Engine.ScheduleAndWaitAsync(job, scene, manifest, options, scenario.Inventory)
+            : await Engine.ScheduleAndWaitAsync(job, scene, manifest, options);
         VisionJobSnapshot.AssertKept(job.Variables);
-        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.ToString());
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), $"{status}; {string.Join(" | ", Log.Problems())}");
 
         var run = VisionRigRun.Read(job, Blobs, scenario, Log.Reads());
         TestContext.Out.WriteLine($"rig {TestContext.CurrentContext.Test.MethodName}: {run.Describe()}");
@@ -181,6 +196,12 @@ public abstract class VisionRunTestBase
             }
 
             using var dataset = JsonDocument.Parse(run.Dataset);
+            using var report = JsonDocument.Parse(run.Report);
+            using var integrity = JsonDocument.Parse(run.Integrity);
+            using var provenance = JsonDocument.Parse(run.Provenance);
+            var violations = VisionDocumentsValidator.Check(dataset.RootElement, run.SampleLines(), report.RootElement, integrity.RootElement, provenance.RootElement);
+            Assert.That(violations.Select(violation => $"{violation.Rule}: {violation.Detail}"), Is.Empty, "the documents hold together (the Model's validator)");
+
             var shards = dataset.RootElement.GetProperty("shards").EnumerateArray().ToList();
             Assert.That(shards, Has.Count.EqualTo(run.Shards.Count), "a shard is an archive and a COCO file");
             for (var i = 0; i < shards.Count && i < run.Shards.Count; i++)
@@ -200,7 +221,8 @@ public abstract class VisionRunTestBase
     {
         Assert.Multiple(() =>
         {
-            Assert.That(run.Reads.Select(read => read.Activity), Is.EqualTo(new[] { "Vision.Repairs", "Vision.Disputes", "Vision.Settle" }),
+            Assert.That(run.Reads.Select(read => read.Activity), Is.AnyOf(new[] { "Vision.Repairs", "Vision.Disputes", "Vision.Settle" },
+                    new[] { "Vision.Repairs", "Vision.Rechecks", "Vision.Disputes", "Vision.Settle" }),
                 "every activity that reads the fan-outs logged what it read");
             Assert.That(run.Reads.Where(read => read.Activity == "Vision.Settle").Sum(read => read.Archives), Is.GreaterThan(0), "Vision.Settle read the archives");
             foreach (var read in run.Reads)

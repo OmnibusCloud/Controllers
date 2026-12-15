@@ -2,7 +2,7 @@
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.3",
+    "controller": "1.0.5",
     "model": "1.0.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
@@ -158,7 +158,7 @@
     "bytes_moved": {
       "packages": 3712,
       "results": 4981,
-      "exports_uploaded": 16400000,
+      "exports_uploaded": 26800000,
       "exports_downloaded": 20000000
     }
   },

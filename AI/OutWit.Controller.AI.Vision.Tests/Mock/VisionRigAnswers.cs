@@ -88,6 +88,8 @@ internal static class VisionRigAnswers
             var labels = labelsOf(frame, platform);
             if (behaviour == VisionRigBehaviours.SHIFTED)
                 labels = VisionRigFrames.Shifted(frame, labels);
+            else if (behaviour == VisionRigBehaviours.EMPTY)
+                labels = new int[labels.Length];
 
             var png = VisionRigFrames.Png(frame, platform);
             var row = VisionRigFrames.Row(frame, labels, png);

@@ -9,7 +9,9 @@ namespace OutWit.Controller.Render.Annotations;
 /// renders a chunk with (the scene loaded once, <c>-s/-e/-a</c>, <c>--disable-autoexec</c>, every stamp off
 /// in a script of its own first), with what the labels need pinned in its configuration script:
 /// <list type="bullet">
-/// <item>Cycles, on the CPU (whether a GPU writes the same object index has not been measured);</item>
+/// <item>Cycles, on the device every Cycles batch of the controller takes
+/// (<see cref="BlenderRenderArgsBuilder.BuildDeviceConfigurationPython"/>): the node's GPU when it has one, else
+/// the CPU, or the device the fallback ladder asks for;</item>
 /// <item>a multilayer EXR, half float, ZIP, with the object index pass on every view layer;</item>
 /// <item>Cycles' denoiser set explicitly to the task's <see cref="RenderOptionsData.Denoise"/>, either way;</item>
 /// <item>the dither 0, so the PNG holds the render's own values;</item>
@@ -34,6 +36,12 @@ internal static class RenderAnnotatedCommandLine
     /// The refusal of a scene that renders more than one view layer, or none.
     /// </summary>
     public const string REFUSED_LAYERS = "layers";
+
+    /// <summary>
+    /// The refusal of a scene whose Cycles device is not the one the script selected: the device's failure, not
+    /// the scene's.
+    /// </summary>
+    public const string REFUSED_DEVICE = "device";
 
     /// <summary>
     /// Printed before the render: the resolution of the frames, <c>&lt;width&gt;x&lt;height&gt;</c>.
@@ -88,8 +96,10 @@ internal static class RenderAnnotatedCommandLine
     /// <param name="endFrame">The last frame.</param>
     /// <param name="outputBase">The <c>-o</c> base of the EXRs; the PNGs go to <see cref="PNG_FOLDER"/> beside it.</param>
     /// <param name="options">The task's options; <see cref="PinOptions"/> is applied.</param>
+    /// <param name="forcedDevice">The device the fallback ladder asks for; null to probe, as the first attempt does.</param>
     /// <returns>The command line.</returns>
-    public static string Build(string blendFilePath, int startFrame, int endFrame, string outputBase, RenderOptionsData options)
+    public static string Build(
+        string blendFilePath, int startFrame, int endFrame, string outputBase, RenderOptionsData options, RenderDevice? forcedDevice)
     {
         var pinned = PinOptions(options);
         var args = new StringBuilder();
@@ -99,7 +109,7 @@ internal static class RenderAnnotatedCommandLine
         args.Append($" -F {BlenderRenderArgsBuilder.FormatToBlenderArg(RenderFormat.EXRMultiLayer)}");
         BlenderFrameCommandLine.AppendStampSuppression(args);
         args.Append(' ');
-        args.Append(BlenderRenderArgsBuilder.BuildPythonExecArgument(BuildConfigurationPython(pinned)));
+        args.Append(BlenderRenderArgsBuilder.BuildPythonExecArgument(BuildConfigurationPython(pinned, forcedDevice)));
 
         // -s/-e/-a after the configuration, so the range renders the configured scene.
         args.Append($" -s {startFrame} -e {endFrame} -a");
@@ -110,21 +120,23 @@ internal static class RenderAnnotatedCommandLine
     /// The configuration script, run after the stamp suppression and before the render.
     /// </summary>
     /// <param name="options">The options, pinned (<see cref="PinOptions"/>).</param>
+    /// <param name="forcedDevice">The Cycles device to force; null to probe.</param>
     /// <returns>The script's lines: no double quote and no path in any.</returns>
-    public static IReadOnlyList<string> BuildConfigurationPython(RenderOptionsData options)
+    public static IReadOnlyList<string> BuildConfigurationPython(RenderOptionsData options, RenderDevice? forcedDevice)
     {
         var denoise = options.Denoise ? "True" : "False";
         var lines = new List<string>
         {
             "import bpy, os, sys",
             "scene = bpy.context.scene",
-            "_outwit_refused = []",
-            "scene.render.engine = 'CYCLES'",
-            "scene.cycles.device = 'CPU'",
-            "print('OUTWIT_RENDER_AVAILABLE=')",
-            "print('OUTWIT_RENDER_BACKEND=CPU')",
-            "print('OUTWIT_RENDER_MESSAGE=Annotated frames render on the CPU')"
+            "_outwit_refused = []"
         };
+
+        // The device of every Cycles batch: the same probe, the same markers. A forced CPU selects no backend.
+        lines.AddRange(BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forcedDevice));
+        lines.Add(forcedDevice == RenderDevice.CPU
+            ? "_outwit_device = 'CPU'"
+            : "_outwit_device = 'CPU' if selected_backend == 'CPU' else 'GPU'");
 
         lines.AddRange(BlenderRenderArgsBuilder.BuildImageOutputConfigurationPython(options));
         lines.AddRange(BlenderRenderArgsBuilder.BuildViewLayerRecoveryPython());
@@ -164,7 +176,7 @@ internal static class RenderAnnotatedCommandLine
             "_outwit_settings = scene.render.image_settings",
             "_outwit_checks = [",
             "    ('engine', scene.render.engine == 'CYCLES'),",
-            "    ('device', scene.cycles.device == 'CPU'),",
+            $"    ('{REFUSED_DEVICE}', scene.cycles.device == _outwit_device),",
             $"    ('format', _outwit_settings.file_format == '{BlenderRenderArgsBuilder.MULTI_LAYER_FILE_FORMAT}'),",
             $"    ('codec', _outwit_settings.exr_codec == '{BlenderRenderArgsBuilder.MULTI_LAYER_CODEC}'),",
             "    ('depth', _outwit_settings.color_depth == '16'),",

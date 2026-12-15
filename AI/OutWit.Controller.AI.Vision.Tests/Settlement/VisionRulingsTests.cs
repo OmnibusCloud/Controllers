@@ -166,6 +166,22 @@ public sealed class VisionRulingsTests
             Assert.That(liar.Answer.Lie && lieAgain.Answer.Lie, Is.True, "a taken answer that does not agree with the settled one, in every round");
             Assert.That(chunk.Answers.Count(answer => answer.Lie), Is.EqualTo(2));
             Assert.That(chunk.FramesThatDiffer, Is.EqualTo(new[] { 1 }), "frame 1 is the one moved");
+            Assert.That(chunk.FramesBeyondTolerance, Is.EqualTo(new[] { 1 }), "and it is moved beyond the tolerance");
+        });
+    }
+
+    [Test]
+    public void FramesBeyondToleranceLeaveOutAnHonestPlatformsDifferenceTest()
+    {
+        // The liar moves frame 3's object; its copy of frame 1 is another platform's, one boundary pixel apart.
+        var (chunk, _) = Settle(Case([Copy(A), Copy(NOISY_SHIFTED)],
+            [Copy(A, VisionRunWords.DISPUTE), Copy(A, VisionRunWords.DISPUTE), Copy(NOISY_SHIFTED, VisionRunWords.DISPUTE)]));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(chunk.DisputeOutcome, Is.EqualTo(VisionRunWords.RESOLVED));
+            Assert.That(chunk.FramesThatDiffer, Is.EqualTo(new[] { 1, 3 }), "every digest that differs");
+            Assert.That(chunk.FramesBeyondTolerance, Is.EqualTo(new[] { 3 }), "only the frame the lie is in");
         });
     }
 

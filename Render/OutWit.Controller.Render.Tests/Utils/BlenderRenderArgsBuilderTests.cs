@@ -4,9 +4,9 @@ using OutWit.Controller.Render.Utils;
 namespace OutWit.Controller.Render.Tests.Utils;
 
 /// <summary>
-/// The generated Python of the multilayer EXR (<see cref="RenderFormat.EXRMultiLayer"/>) and the object
-/// index pass (<see cref="RenderOptionsData.PassObjectIndex"/>), line by line. What Blender makes of it is
-/// held by the render-blender workflow.
+/// The generated Python of the multilayer EXR (<see cref="RenderFormat.EXRMultiLayer"/>), the object
+/// index pass (<see cref="RenderOptionsData.PassObjectIndex"/>) and the device selection, line by line. What
+/// Blender makes of it is held by the render-blender workflow.
 /// </summary>
 [TestFixture]
 public sealed class BlenderRenderArgsBuilderTests
@@ -171,6 +171,26 @@ public sealed class BlenderRenderArgsBuilderTests
             Assert.That(engine, Does.Contain("scene.cycles.use_denoising = True"));
         else
             Assert.That(engine, Has.None.Contains("use_denoising"));
+    }
+
+    #endregion
+
+    #region Device Tests
+
+    [Test]
+    public void AVirtualMachinesGpuIsNeitherReportedNorSelectedTest()
+    {
+        var lines = BlenderRenderArgsBuilder.BuildDeviceConfigurationPython(RenderEngine.Cycles, forcedDevice: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines, Does.Contain(
+                "    return getattr(device, 'type', 'CPU') != 'CPU' and 'paravirtual' not in str(getattr(device, 'name', '')).lower()"));
+            Assert.That(lines.Count(line => line.Trim() == "gpu_devices = [device for device in devices if _outwit_is_gpu(device)]"), Is.EqualTo(2),
+                "the report and the selection read the devices alike");
+            Assert.That(lines, Does.Contain("            device.use = _outwit_is_gpu(device)"));
+            Assert.That(lines.Count(line => line.Contains("'type'", StringComparison.Ordinal)), Is.EqualTo(1), "no other line tells a GPU");
+        });
     }
 
     #endregion

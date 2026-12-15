@@ -16,7 +16,7 @@ namespace OutWit.Controller.AI.Proof.Plan;
 /// one. It is asked with the blobs of the first of them and of the first of the machines that agreed on the
 /// challenge's export; a challenge without an agreed export has none.</item>
 /// <item><b>Once more</b>, the keys two machines did not settle. Where a machine could not take the two blobs, others
-/// of the same two exports are sent, up to <see cref="MAX_PAIRS"/> pairs in all; else the same two again.</item>
+/// of the same two exports are sent (<see cref="Pairs"/>); else the same two again.</item>
 /// </list>
 /// The entries of one challenge stand together in the packages, which are cut as small as the copies of a package ask
 /// (<see cref="ProofPlanGroups"/>). An entry's index is its place in the plan.
@@ -25,8 +25,11 @@ internal sealed class ProofPlanConfirmations : IDisposable
 {
     #region Constants
 
-    /// <summary>The most pairs of blobs a confirmation is asked with, the first one included: as many as the machines that agreed on a challenge's export.</summary>
-    public const int MAX_PAIRS = 3;
+    /// <summary>
+    /// The blobs of either export a confirmation is asked with, at the most: a machine that returned the export gave one of
+    /// them, so one machine's broken blob leaves another.
+    /// </summary>
+    public const int MAX_BLOBS = 2;
 
     #endregion
 
@@ -83,17 +86,17 @@ internal sealed class ProofPlanConfirmations : IDisposable
 
     #region Tools
 
-    /// <summary>The challenges with an agreed export: their records lie in a file, their places by the key in memory.</summary>
+    /// <summary>The challenges with an agreed export: the copies that made it lie in a file, their places by the key in memory.</summary>
     private async Task ChallengesAsync()
     {
-        using var records = await m_ledger.ReadAsync(ProofFanOut.CHALLENGES).ConfigureAwait(false);
-        while (records.Next() is { } record)
+        using var rulings = await ProofChallengeRulings.OpenAsync(m_ledger).ConfigureAwait(false);
+        while (rulings.Next() is var (index, ruling))
         {
-            if (ProofChallengeRuling.Of(record).Exports.Count == 0)
+            if (ruling.Agreed.Count == 0)
                 continue;
 
-            m_places.Add(ProofKeyBytes.Of(record.Key), m_challenges.Count);
-            m_challenges.Append(record);
+            m_places.Add(ProofKeyBytes.Of(ruling.Key), m_challenges.Count);
+            m_challenges.Append(new ProofLedgerRecordData { Index = index, Key = ruling.Key, Copies = [.. ruling.Agreed] });
         }
     }
 
@@ -142,7 +145,7 @@ internal sealed class ProofPlanConfirmations : IDisposable
         await ProofAskedRows.ReadAsync(m_ledger, m_call.Blobs, m_call.Cancellation, (row, exports) =>
         {
             if (others.TryGetValue(ProofKeyBytes.Of(m_policy.ConfirmationKey(row.Key!, exports[0].Sha256)), out var key))
-                key.Solutions.AddRange(exports.Where(export => key.Solutions.TrueForAll(other => other.BlobId != export.BlobId)).Take(MAX_PAIRS - key.Solutions.Count));
+                key.Solutions.AddRange(exports.Where(export => key.Solutions.TrueForAll(other => other.BlobId != export.BlobId)).Take(MAX_BLOBS - key.Solutions.Count));
         }).ConfigureAwait(false);
 
         foreach (var (asked, solutions) in others.Values)
@@ -158,16 +161,17 @@ internal sealed class ProofPlanConfirmations : IDisposable
     }
 
     /// <summary>
-    /// The pairs of blobs a confirmation is asked with once the first pair could not be taken: each the next of
-    /// either list, so that one broken blob is in one pair; the first pair again when there is no other blob.
+    /// The pairs of blobs a confirmation is asked with once the first pair could not be taken: every other pair of the
+    /// first two blobs of either export, so that whichever one of each is broken, and one machine can have returned one of
+    /// each, a pair of sound ones is asked; the first pair again when there is no other blob.
     /// </summary>
     /// <param name="solutions">The blobs of the item's export, the one asked with first.</param>
     /// <param name="challenges">The blobs of the challenge's export, the one asked with first.</param>
     /// <returns>The pairs.</returns>
     internal static IReadOnlyList<(ProofExportBlobData Solution, ProofExportBlobData Challenge)> Pairs(IReadOnlyList<ProofExportBlobData> solutions, IReadOnlyList<ProofExportBlobData> challenges)
     {
-        var pairs = Math.Min(MAX_PAIRS, Math.Max(solutions.Count, challenges.Count));
-        return pairs == 1 ? [(solutions[0], challenges[0])] : [.. Enumerable.Range(1, pairs - 1).Select(pair => (solutions[pair % solutions.Count], challenges[pair % challenges.Count]))];
+        var pairs = solutions.Take(MAX_BLOBS).SelectMany(_ => challenges.Take(MAX_BLOBS), (solution, challenge) => (solution, challenge)).ToList();
+        return pairs.Count == 1 ? pairs : [.. pairs.Skip(1).Reverse()];
     }
 
     private void Add(int place, ProofConfirmEntryData entry)
@@ -205,7 +209,7 @@ internal sealed class ProofPlanConfirmations : IDisposable
 
     private IReadOnlyList<ProofExportBlobData> ExportsOf(int place)
     {
-        return ProofChallengeRuling.Of(m_challenges.Read(place)).Exports;
+        return [.. m_challenges.Read(place).Copies.Select(copy => copy.Challenge!.Export!)];
     }
 
     /// <summary>The theorem of a taken item: its challenge declares exactly one.</summary>

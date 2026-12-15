@@ -13,7 +13,7 @@ the schemas beside it are the contract of the documents; the model package's
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
-Written for **Proof 1.0.3** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.1). Every JSON example
+Written for **Proof 1.0.5** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
 on this page is written or read by the controller's own code in a test, which holds the page to
 what the code writes.
 
@@ -96,8 +96,9 @@ claimant's manifest as it is.
 A machine's answer is a claim. Every answer is held to its package (the ticket, the digests, the
 entries); copies are compared; what two copies do not settle goes to three more machines; a
 completed copy against the settled answer is a lie, counted in the integrity document and raising
-the alarm `lies`. A cap or a crash is never counted as a lie nor as a rejection. Run on machines
-of the group with a machine that lies on purpose, in each way below, the documents said this:
+the alarm `lies`. A cap or a crash is never counted as a lie nor as a rejection. This is what
+becomes of a machine that lies, by what it does, as a real group with a machine that lied on purpose
+or the controller's own tests showed it:
 
 | A machine | Caught? |
 |---|---|
@@ -107,12 +108,21 @@ of the group with a machine that lies on purpose, in each way below, the documen
 | accepts a false item, returning the export of a valid proof of the same statement that no other row has | only where the sample of the accepted rows takes the row; at `recheck_rate` 0 never |
 | rejects a true proof | where a re-check takes the row: outvoted two to one, and the rest of that machine's package goes to three more machines; at `recheck_rate` 0 never, and with no alarm |
 | rejects an item the honest machines cannot decide (their programs run out of time) | no, at any rate: their timeouts are no answer, so its rejection stands on one copy (`one_copy`, `partial`), where the row would say `undetermined` |
+| gives another export of a challenge than the statement's | yes, where it is one of the two that are asked: the two differ, three more are asked and outvote it, its lie is counted and the alarm `challenge_export_disagree` raised |
 | flips a confirmation | yes: the confirmations whose copies differ go to three more machines |
 | answers a package with an answer it gave for another, or with nothing | yes: refused when taken in (`unknown_ticket`), or no answer; the honest machines' answers settle it |
 | answers a `compare` or `kernel` copy against the honest copies | yes: a dispute of three, the lie counted in the integrity document and in the certificate's `execution_integrity.lies` |
 
-Two machines given one confirmation that lie together are believed. On a group with only two
-machines that can check, a lie can end `disputed`, never outvoted. Once the reviews settle an item,
+**Two machines that lie together are believed.** A run rests on this: no two machines given one
+package lie together. Two that were given one confirmation and both give the same false answer are
+believed, with no alarm. So are the two that were asked for one challenge's export, when both return
+the export of another statement: no third machine is asked, and nothing says that they lied. By
+itself that costs true proofs their verification, since honest machines then refuse those proofs'
+confirmations (`accepted_confirmation_refused`). With a lie about an item beside it, it verifies a
+false proof: one of the two accepts the item with a proof of another statement, both return that
+statement as the challenge's, and the row says `verified` unless a re-check takes the item.
+
+On a group with only two machines that can check, a lie can end `disputed`, never outvoted. Once the reviews settle an item,
 the documents keep no word of the confirmation that refused its export: the row says what the
 reviews settled, and the integrity document lists its dispute with the cause `precheck_differs`. A machine that lies can write
 its own name into the messages it returns: the messages' normalisation cuts paths, not names a
@@ -415,12 +425,12 @@ theorems (`solution_module`).
 ### Progress
 
 A job's progress (0 to 1) is the platform's number. It moves with the statements of the script
-(eight fan-outs of a check run, five steps of a replay, each with its second round of three) and,
+(nine fan-outs of a check run; five steps of a replay, each with its second round of three) and,
 inside each fan-out, with what the machines report of their share. The platform also carries the
 text of the activity that reported last, for people and never to be parsed: on a machine the
 preparation of the profile, in bytes, then the work ("51/256 proofs checked, 12/40 exported"); on
-the server the step and what was sent ("step 3 of 8, checking a sample of the items again: 126
-items in 1 package, to 2 machines each"), how many have an answer, and at the end what the run
+the server the step and what was sent ("step 3 of 9, checking a sample of the items again: 126
+items in 15 packages, to 2 machines each"), how many have an answer, and at the end what the run
 came to and its alarms ("settled 128 rows: 65 accepted, 65 of them verified, 63 with another
 verdict; no alarm"). A fan-out with nothing to send passes at once. A copied package takes as long as its slowest machine,
 so the number can stand still for minutes while one machine works. It is no estimate of the time
@@ -556,7 +566,7 @@ platform carries it:
     "nominalCheckBoundSeconds": 720,
     "packages": 1,
     "itemsPerPackage": 4,
-    "messages": ["The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.", "If every taken item were accepted, the run would move about 120 MB of exports to the server, which keeps them until the job's files expire, and about 80 MB from it to the machines that confirm. How many items are accepted is not known before the run.", "The sizes are typical figures and not a bound: an accepted item's export is 44 MB at the median (the largest measured 255 MB) and travels as 6.8 MB, a challenge's is 20 MB and travels as 3.2 MB; work that is sent again adds to them."]
+    "messages": ["The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.", "If every taken item were accepted, the run would move about 107 MB of exports to the server, which keeps them until the job's files expire, and about 80 MB from it to the machines that confirm. How many items are accepted is not known before the run.", "The sizes are typical figures and not a bound: an accepted item's export is 44 MB at the median (the largest measured 255 MB) and travels as 6.8 MB, a challenge's is 20 MB and travels as 3.2 MB; work that is sent again adds to them."]
   }
 }
 ```
@@ -654,7 +664,7 @@ built from it meets no word it does not list. The document of this version, with
 ```json
 {
   "schema": "proof-capabilities/1",
-  "controller": "1.0.3",
+  "controller": "1.0.5",
   "model": "1.0.0",
   "trusted_machines": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code.",
   "profiles": {
@@ -910,8 +920,13 @@ machine's word, accepted or not.
 ### The confirmations
 
 Every acceptance is confirmed in the run's one fan-out of confirmations, against the export of its
-challenge that two of three machines made alike; a confirmation whose two copies differ goes to
-three more machines. Without two such exports of the challenge, or without an export of its own,
+challenge that two machines made alike. A challenge's export is the same bytes on every platform, so
+two machines are asked for it, and two equal exports settle it. Where the two differ, where one or
+both gave none, or where more answers came back than were asked for, three more machines are asked,
+in a fan-out of its own, and two equal exports of those three settle it; there is no round after
+that. Each round is settled by its own answers alone, since a machine of the second may be one of
+the first. A confirmation goes the same way: to two machines, and to three more where the two differ
+or are too few. Without two such exports of the challenge, or without an export of its own,
 its confirmation is `unavailable`, and so is that of every item whose proof rests on a native
 evaluation (`allow_native`), which no kernel checks: such a row is never `verified`, no machine is
 asked, and the report says so in its `messages`.
@@ -952,6 +967,14 @@ is never counted as a disagreement.
 
 **`bytes_moved`** is what the run moved, as the server knows it: its packages, the machines'
 answers, and the exports of accepted items, which are most of it.
+
+**A program the machine ended is run once more.** Where Lean or its exporter ended because of the
+machine and not of its input (a compiled file of the profile it could not read while memory was
+short, an exit or a signal nothing in the text explains), the machine reads its memory again and runs
+the program a second time, and that ending is the answer. A verdict, a cap, a refusal of the
+pre-check and a cancel are never run again. An item accepted in the pool is run once more to write
+its export, under the pool's own bounds: the profile's import has 10 minutes, the item its
+`hard_cap_s`, so a slow machine's import does not cost an accepted item its export.
 
 **A set cut at a limit** ends with the refused row that crossed it, and no row follows it; the report
 says `truncated`, and `bytes_read` and the provenance's digest cover the bytes read.
@@ -1062,7 +1085,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.3",
+    "controller": "1.0.5",
     "model": "1.0.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
@@ -1154,7 +1177,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
     "bytes_moved": {
       "packages": 3712,
       "results": 4981,
-      "exports_uploaded": 16400000,
+      "exports_uploaded": 26800000,
       "exports_downloaded": 20000000
     }
   },
@@ -1172,9 +1195,9 @@ budget reached and an axiom refused, which their re-checks agreed with.
 {
   "schema": "proof-integrity/1",
   "summary": {
-    "copies_made": 15,
-    "compared": 5,
-    "agreements": 5,
+    "copies_made": 16,
+    "compared": 6,
+    "agreements": 6,
     "disagreements": 0,
     "one_copy": 0,
     "disputes": 0,
@@ -1278,7 +1301,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
       "upload_failed": 0
     },
     "binding": "bound",
-    "results_bound": 8,
+    "results_bound": 7,
     "results_unbound": 0
   },
   "replay": null,
@@ -1287,8 +1310,10 @@ budget reached and an axiom refused, which their re-checks agreed with.
     {"round": "repair", "packages": 0, "copies": 2, "selected": 0, "complete": 0, "unanswered": 0},
     {"round": "main", "packages": 1, "copies": 2, "selected": 1, "complete": 1, "unanswered": 0},
     {"round": "dispute", "packages": 0, "copies": 3, "selected": 0, "complete": 0, "unanswered": 0},
-    {"round": "main", "packages": 1, "copies": 3, "selected": 1, "complete": 1, "unanswered": 0},
     {"round": "main", "packages": 1, "copies": 2, "selected": 1, "complete": 1, "unanswered": 0},
+    {"round": "dispute", "packages": 0, "copies": 3, "selected": 0, "complete": 0, "unanswered": 0},
+    {"round": "main", "packages": 1, "copies": 2, "selected": 1, "complete": 1, "unanswered": 0},
+    {"round": "dispute", "packages": 0, "copies": 3, "selected": 0, "complete": 0, "unanswered": 0},
     {"round": "dispute", "packages": 0, "copies": 3, "selected": 0, "complete": 0, "unanswered": 0}
   ],
   "disputes": [],
@@ -1304,7 +1329,7 @@ budget reached and an axiom refused, which their re-checks agreed with.
 ```json
 {
   "schema": "proof-provenance/1",
-  "controller": "1.0.3",
+  "controller": "1.0.5",
   "model": "1.0.0",
   "profile": {
     "id": "lean-4.36.0-mathlib-fc4f59e5",
@@ -1548,7 +1573,7 @@ application shows each loudly:
 | `disputed` | a dispute stands | the disputed rows or the certificate have no answer: run them again, and report it if it repeats |
 | `kernels_disagree` | two kernels disagree on an export that passed the pre-check | report it, with the certificate: a kernel bug, or an input the pre-check should refuse; the outcome is `undetermined`, neither an acceptance nor a rejection |
 | `stages_disagree` | the fast stage and the full stage settled opposite answers | report it; the full stage's rejection stands, an acceptance beside a fast rejection is `undetermined`; run `stages: full` |
-| `profile_disagree`, `challenge_export_disagree` | two machines made a profile, or a challenge's export, that differ | run again; report it if it repeats: machines of the group do not compute alike |
+| `profile_disagree`, `challenge_export_disagree` | two machines made a profile, or a challenge's export, that differ | read `lies` beside it: a check whose three more machines settled the challenge counts the other export as a lie, and its rows stand; where nothing settled it, the rows of that challenge are `unverified`, or the certificate is `undetermined`: run again, and report it if it repeats, since honest machines make the same bytes |
 | `cap_on_passed_export` | a verification hit a cap or crashed on an export that passed the pre-check | raise `memory_cap_mb` or `wall_cap_min` within their ceilings, or accept Proof on machines with more memory; report a crash |
 | `machines_below_two` | a required verification settled on fewer than two machines | accept Proof on more machines of the group, so that two can take each package, and run again; nothing it settled stands on two machines |
 | `not_bound` | the platform did not say which package each result came back for | the server's Grid is older than 1.4.0: nothing rests on two machines; ask the server's admin, and never show such a run as verified |

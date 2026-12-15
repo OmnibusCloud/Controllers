@@ -4,7 +4,7 @@ using OutWit.Controller.AI.Proof.Model;
 namespace OutWit.Controller.AI.Proof.Ledger;
 
 /// <summary>
-/// One of the eight sends of a <c>check</c> run: its word in the script, its round in the documents, how many
+/// One of the nine sends of a <c>check</c> run: its word in the script, its round in the documents, how many
 /// answers a package is asked for, what its packages and their answers hold, and its name for a person. The
 /// run goes through them in the order of <see cref="ALL"/>, each once; one that has nothing to send is taken
 /// in all the same, empty.
@@ -28,16 +28,24 @@ internal sealed class ProofFanOut
     public static readonly ProofFanOut DISPUTES = new(3, "disputes", ProofRunWords.DISPUTE, 3, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.RECHECK,
         "asking three more machines about the items whose answers differ or whose machine was found lying");
 
-    /// <summary>The challenges of the accepted items, exported by three machines.</summary>
-    public static readonly ProofFanOut CHALLENGES = new(4, "challenges", ProofRunWords.MAIN, 3, ProofPackageKind.Challenges, ProofPackageKind.ChallengeRows,
+    /// <summary>The challenges of the accepted items, exported by two machines.</summary>
+    public static readonly ProofFanOut CHALLENGES = new(4, "challenges", ProofRunWords.MAIN, 2, ProofPackageKind.Challenges, ProofPackageKind.ChallengeRows,
         ProofResultWords.CHALLENGE_EXPORT, "exporting the challenges of the accepted items");
 
+    /// <summary>
+    /// The challenges whose copies differ or are short, exported by three machines. Three and not one: a fan-out is dealt
+    /// to machines of its own choosing, which may be those of the one before, so a single further copy could be the second
+    /// of a machine that gave one already. Three copies of one fan-out are three machines.
+    /// </summary>
+    public static readonly ProofFanOut RECHALLENGES = new(5, "rechallenges", ProofRunWords.DISPUTE, 3, ProofPackageKind.Challenges, ProofPackageKind.ChallengeRows,
+        ProofResultWords.CHALLENGE_EXPORT, "asking three more machines about the challenges whose exports differ or are too few");
+
     /// <summary>The confirmations of the accepted items, by two machines.</summary>
-    public static readonly ProofFanOut CONFIRMATIONS = new(5, "confirmations", ProofRunWords.MAIN, 2, ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows,
+    public static readonly ProofFanOut CONFIRMATIONS = new(6, "confirmations", ProofRunWords.MAIN, 2, ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows,
         ProofResultWords.CONFIRM, "confirming the accepted items");
 
     /// <summary>The confirmations whose copies differ or are short, by three machines.</summary>
-    public static readonly ProofFanOut RECONFIRMATIONS = new(6, "reconfirmations", ProofRunWords.DISPUTE, 3, ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows,
+    public static readonly ProofFanOut RECONFIRMATIONS = new(7, "reconfirmations", ProofRunWords.DISPUTE, 3, ProofPackageKind.Confirmations, ProofPackageKind.ConfirmationRows,
         ProofResultWords.CONFIRM, "asking three more machines about the confirmations that differ");
 
     /// <summary>
@@ -45,11 +53,11 @@ internal sealed class ProofFanOut
     /// export no honest checker returns, so the item is checked anew and their answer settles it. In a run without such
     /// a refusal it sends nothing.
     /// </summary>
-    public static readonly ProofFanOut REVIEWS = new(7, "reviews", ProofRunWords.DISPUTE, 3, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.RECHECK,
+    public static readonly ProofFanOut REVIEWS = new(8, "reviews", ProofRunWords.DISPUTE, 3, ProofPackageKind.Items, ProofPackageKind.Rows, ProofResultWords.RECHECK,
         "asking three more machines about the accepted items whose export the confirmations refused at the pre-check");
 
     /// <summary>The sends of a run, in their order.</summary>
-    public static readonly IReadOnlyList<ProofFanOut> ALL = [ITEMS, REPAIRS, RECHECKS, DISPUTES, CHALLENGES, CONFIRMATIONS, RECONFIRMATIONS, REVIEWS];
+    public static readonly IReadOnlyList<ProofFanOut> ALL = [ITEMS, REPAIRS, RECHECKS, DISPUTES, CHALLENGES, RECHALLENGES, CONFIRMATIONS, RECONFIRMATIONS, REVIEWS];
 
     #endregion
 
@@ -118,10 +126,9 @@ internal sealed class ProofFanOut
     /// <summary>
     /// Whether answers more than were asked for are kept. Which of them is the answer cannot be told. While
     /// three more machines can still be asked they are kept, and those machines are asked; in the last round of
-    /// the items and of the confirmations, in the reviews, and for the challenges, which have one round, none of them
-    /// counts.
+    /// the items, of the challenges and of the confirmations, and in the reviews, none of them counts.
     /// </summary>
-    public bool KeepsSurplus => this != DISPUTES && this != CHALLENGES && this != RECONFIRMATIONS && this != REVIEWS;
+    public bool KeepsSurplus => this != DISPUTES && this != RECHALLENGES && this != RECONFIRMATIONS && this != REVIEWS;
 
     #endregion
 }

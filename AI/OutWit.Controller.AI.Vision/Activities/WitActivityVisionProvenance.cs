@@ -8,7 +8,7 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.AI.Vision.Activities;
 
 /// <summary>
-/// Host-side: <c>provenance.json</c> (<c>vision-provenance/1</c>): the versions, the digests of the template and
+/// Host-side: <c>provenance.json</c> (<c>vision-provenance/2</c>): the versions, the digests of the template and
 /// the manifest, the options and the Render options as resolved.
 /// </summary>
 [Activity("Vision.Provenance")]

@@ -24,6 +24,21 @@ of its rows and faults) and never ships a copy of it in a module: on a host it i
 No type and no document names a machine, a user, a folder, a ticket or a time of a machine. Machines are
 counts.
 
+**1.0.1** (1.0.0 is on GitHub Packages only) writes three documents under their next names
+([The documents' names](#the-documents-names)) and adds:
+
+- the recheck round: the word `recheck` among the rounds (`VisionRunWords.RECHECK`, between `repair` and
+  `dispute`), and a fan-out's `reason` (`VisionLedgerFanOutData.Reason`, `RECHECK_REASONS`): why the recheck
+  round ran, null for the other rounds;
+- a dispute's `frames_beyond_tolerance` (`VisionLedgerChunkData.FramesBeyondTolerance`,
+  `VisionRowComparison.FramesBeyondTolerance`): of the frames whose digests differ, those beyond the
+  tolerance rule;
+- the resolution a run's frames were rendered at and the samples the scene sets, in the report's and the
+  provenance's options and the provenance's Render options, where the options leave them to the scene
+  (`VisionDocuments.ResolvedOptions`, `ResolvedRenderOptions`; the samples from the template's inventory,
+  `VisionLedgerData.SceneSamples`);
+- the cross-document validator (`VisionDocumentsValidator`, below).
+
 ## The manifest
 
 A JSON blob uploaded with the template (`vision-manifest/1`): the dataset's name, its classes, and the
@@ -286,7 +301,7 @@ server loads every COCO file the tests write in pycocotools and round-trips ever
     "url": "",
     "version": "1",
     "year": 2026,
-    "contributor": "OutWit.Controller.AI.Vision 1.0.0",
+    "contributor": "OutWit.Controller.AI.Vision 1.0.1",
     "date_created": "2026-12-11"
   },
   "licenses": [
@@ -408,11 +423,33 @@ held to this package's lists.
 | `dataset.json` | `vision-dataset/1` | the shards (per shard the node-made images archive and the host-made COCO file), the frames held by assurance and left out by status |
 | `samples.jsonl` | `vision-samples/1` | one line a frame of the range, excluded frames too |
 | `report.json` | `vision-report/1` | counts and distributions, the options, the sampling, the alarms |
-| `integrity.json` | `vision-integrity/1` | copies, disputes, lies, refusals, faults, binding (Smt's `smt-integrity/1` with packages as chunks) |
-| `provenance.json` | `vision-provenance/1` | versions, digests, the options and the Render options as resolved |
-| (capabilities) | `vision-capabilities/1` | engines, ceilings, defaults, the tolerance rule, every word, the reader |
+| `integrity.json` | `vision-integrity/2` | copies, disputes, lies, refusals, faults, binding (Smt's `smt-integrity/1` with packages as chunks) |
+| `provenance.json` | `vision-provenance/2` | versions, digests, the options and the Render options as resolved (the resolution the frames were rendered at and the samples the scene sets, where the options leave them to the scene) |
+| (capabilities) | `vision-capabilities/2` | engines, ceilings, defaults, the tolerance rule, every word, the reader |
 | `shard-NNNNN.json` | `vision-coco.schema.json` | a shard's COCO file |
 | (manifest) | `vision-manifest/1` | what a template ships with |
+
+### The documents' names
+
+A document names its format in its `schema` field (a line of `samples.jsonl` is the format of the report it came
+with). Under one name nothing is added, removed or renamed, and no word is added to a list: a document that changes
+any of them is written under the next name, and a schema's descriptions alone may be made clearer under the same
+one. A controller writes one name of each document, and the files under `docs/` are the schemas of those names; a
+schema's `$id` is a name of its file, not an address, and stays. An application reads `schema` first and says plainly
+when it meets a name it does not know.
+
+| Document | Vision 1.0.0 | Vision 1.0.1 | What changed |
+|---|---|---|---|
+| `integrity.json` | `/1` | **`/2`** | a fan-out's `round` may be `recheck`, and every run lists that round; every fan-out has `reason`; every dispute has `frames_beyond_tolerance` |
+| `provenance.json` | `/1` | **`/2`** | `schemas`, a closed list of the documents' names, has the names of this table; nothing else |
+| (capabilities) | `/1` | **`/2`** | `rounds` has `recheck`; a new list, `recheck_reasons`; `schemas` has the names of this table |
+| `dataset.json`, `samples.jsonl`, `report.json`, the manifest | `/1` | `/1` | nothing |
+
+`VisionDocumentWords.SCHEMAS` are the names written, `PREVIOUS_SCHEMAS` the three that 1.0.0 wrote and 1.0.1 does
+not. Nothing in this repository reads the three old ones: the validator and `vision-live check` say which document is
+one and hold it to nothing else. Their schemas are in the packages of 1.0.0.
+
+### What they say
 
 A frame is in the dataset when its status is `ok`; its labels are `agreed` (two bound copies on two
 machines, one digest or within the tolerance), `resolved` (a dispute's majority), `one_copy` (not sampled,
@@ -443,7 +480,7 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
       "images_sha256": "bda82852f26a53d17f1f77ffadf5e831d8714a290973fe1dfc1575e7554a7c83",
       "images_bytes": 40032,
       "annotations_file": "shard-00000.json",
-      "annotations_sha256": "a8393b2074116531e711266f719c1bf9dbce85fd5c0bceb88b2d2e713961ee71"
+      "annotations_sha256": "278340d1de83fb631a9ee318f4eb875cdb57454f01a101d34d10e815586b7e28"
     },
     {
       "name": "shard-00001",
@@ -454,7 +491,7 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
       "images_sha256": "bb100c91009d85a274af5b59af8bafebc6a606004320a5d9cdb76cb7e42bbc2e",
       "images_bytes": 41032,
       "annotations_file": "shard-00001.json",
-      "annotations_sha256": "a3a9cf8a0a658754b6054252e1d6a3679de693e42f36cb13a2b70f85ed904aed"
+      "annotations_sha256": "3d5f8eb0b7078c1efcd3e2528c6416f03ea2955b615c2378f30125315af3faac"
     }
   ],
   "excluded": {"structural": 0, "disputed": 0, "no_result": 0},
@@ -540,20 +577,24 @@ does not count the frames of the range). Percentiles are by nearest rank.
 
 The integrity document of a run whose sampled chunk went to a dispute: one of its first two copies
 shifted an object on eight frames; three more machines settled it, and both of the liar's answers are
-counted as lies.
+counted as lies. The disagreement sent the other chunk, which rested on one answer, once more to two
+machines in the recheck round (`fan_outs`, `reason: "digests_differ"`), and its three answers agree.
+A dispute lists `frames_that_differ` (every frame whose digests differ between two first answers, an
+honest platform's one-pixel difference included) and `frames_beyond_tolerance` (those of them beyond
+the tolerance rule: where the lie is).
 
 <!-- example: integrity -->
 ```json
 {
-  "schema": "vision-integrity/1",
+  "schema": "vision-integrity/2",
   "summary": {
     "chunks": 2,
-    "copies_made": 6,
-    "compared": 1,
-    "agreements": 0,
+    "copies_made": 8,
+    "compared": 2,
+    "agreements": 1,
     "agreements_within_tolerance": 0,
     "disagreements": 1,
-    "one_copy": 1,
+    "one_copy": 0,
     "disputes": 1,
     "disputes_resolved": 1,
     "disputed": 0,
@@ -594,13 +635,46 @@ counted as lies.
     "sampling_rate": 0.05,
     "sampling": "as_asked",
     "binding": "bound",
-    "results_bound": 6,
+    "results_bound": 8,
     "results_unbound": 0
   },
   "fan_outs": [
-    {"round": "main", "chunks": 2, "copies": 2, "selected": 1, "complete": 1, "unanswered": 0},
-    {"round": "repair", "chunks": 0, "copies": 2, "selected": 0, "complete": 0, "unanswered": 0},
-    {"round": "dispute", "chunks": 1, "copies": 3, "selected": 1, "complete": 1, "unanswered": 0}
+    {
+      "round": "main",
+      "chunks": 2,
+      "copies": 2,
+      "selected": 1,
+      "complete": 1,
+      "unanswered": 0,
+      "reason": null
+    },
+    {
+      "round": "repair",
+      "chunks": 0,
+      "copies": 2,
+      "selected": 0,
+      "complete": 0,
+      "unanswered": 0,
+      "reason": null
+    },
+    {
+      "round": "recheck",
+      "chunks": 1,
+      "copies": 2,
+      "selected": 1,
+      "complete": 1,
+      "unanswered": 0,
+      "reason": "digests_differ"
+    },
+    {
+      "round": "dispute",
+      "chunks": 1,
+      "copies": 3,
+      "selected": 1,
+      "complete": 1,
+      "unanswered": 0,
+      "reason": null
+    }
   ],
   "disputes": [
     {
@@ -609,6 +683,7 @@ counted as lies.
       "last_frame": 32,
       "cause": "digests_differ",
       "frames_that_differ": [1, 5, 9, 13, 17, 21, 25, 29],
+      "frames_beyond_tolerance": [1, 5, 9, 13, 17, 21, 25, 29],
       "first_copies": 2,
       "copies": 3,
       "agreeing": 2,
@@ -621,10 +696,10 @@ counted as lies.
 <!-- example: provenance -->
 ```json
 {
-  "schema": "vision-provenance/1",
+  "schema": "vision-provenance/2",
   "versions": {
-    "vision": "1.0.0",
-    "vision_model": "1.0.0",
+    "vision": "1.0.1",
+    "vision_model": "1.0.1",
     "render": "1.24.0",
     "render_model": "1.9.0",
     "grid": "1.4.0"
@@ -659,15 +734,15 @@ counted as lies.
     "batchSize": 32,
     "passObjectIndex": true
   },
-  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/1", "vision-provenance/1", "vision-capabilities/1"]
+  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/2", "vision-provenance/2", "vision-capabilities/2"]
 }
 ```
 
 <!-- example: capabilities -->
 ```json
 {
-  "schema": "vision-capabilities/1",
-  "controller_version": "1.0.0",
+  "schema": "vision-capabilities/2",
+  "controller_version": "1.0.1",
   "engines": ["cycles"],
   "reader": "TinyEXR.NET 1.3.0",
   "ceilings": {
@@ -703,7 +778,8 @@ counted as lies.
     "dispute_outcomes": ["resolved", "no_majority", "too_few_copies", "surplus_copies"],
     "rejected": ["unknown_ticket", "duplicate", "unreadable", "content", "surplus", "other_package"],
     "repair_reasons": ["no_answer", "node_fault", "refused", "copies_short"],
-    "rounds": ["main", "repair", "dispute"],
+    "rounds": ["main", "repair", "recheck", "dispute"],
+    "recheck_reasons": ["digests_differ", "surplus"],
     "alarms": ["lies", "disputed", "not_bound", "sampling_short", "structural_over_limit", "category_absent", "category_rare", "blender_versions", "count_mismatch"],
     "preflight_refusals": ["engine_not_cycles", "view_layers", "scripted_driver", "manifest_invalid", "index_unmapped", "category_unused", "frames", "resolution", "samples", "sampling_rate", "batch_size"],
     "preflight_warnings": ["index_shared", "frames_outside_scene"],
@@ -715,13 +791,27 @@ counted as lies.
     "row_statuses": ["ok", "size_mismatch", "index_not_integral", "index_out_of_range", "image_invalid", "labels_too_large"],
     "node_faults": ["download_failed", "blender_failed", "index_missing", "exr_unreadable", "archive_too_large", "annotations_too_large", "upload_failed"]
   },
-  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/1", "vision-provenance/1", "vision-capabilities/1"]
+  "schemas": ["vision-dataset/1", "vision-samples/1", "vision-report/1", "vision-integrity/2", "vision-provenance/2", "vision-capabilities/2"]
 }
 ```
 
 The golden documents of six fixture runs (clean, a dispute resolved, a dispute with no majority, refusals
 and a node's fault, structural failures, a Grid that does not bind) are held byte for byte by the tests,
 and every golden document is searched for anything of a machine.
+
+### The validator
+
+`VisionDocumentsValidator.Check` holds the five documents of a run to what a JSON Schema cannot say: that they
+agree with each other, as the writers write them from one ledger. A document of another name than this package
+writes is said to be one (`schema`), and nothing else is held. `samples.jsonl` is every frame of the range
+once, each `ok` in a shard or left out with its word; the report, `dataset.json`, the integrity document and the
+provenance count what it lists; the shards are positional, in the frames' order, within 256 MiB, and hold the
+frames that name them; the alarms follow from the counts; the disputes are the ones the counts name, a dispute's
+frames beyond the tolerance are frames that differ, and the recheck round says why it ran; the provenance names
+the range and the options, and the template's and the manifest's SHA-256 when the caller knows them. A member
+that is missing or of another kind breaks the rule that reads it, never with an exception. Each violation
+(`VisionViolationData`) names its rule by one of the fixed words of `VisionDocumentsValidator.RULES`. What needs
+the files of a run's folder (each shard's COCO file and archive) is the caller's: `vision-live check` adds it.
 
 ### The job documents
 
@@ -736,4 +826,8 @@ a file that is not what they give.
 
 Every wire type is a `ModelBase` (comparison by value through `Is`, a deep `Clone`) and a MemoryPack type
 whose members carry explicit orders. A test holds every wire type to a committed baseline, member by
-member (order, name, type, default), with the member count of its first layout frozen.
+member (order, name, type, default), with the member count of its first layout frozen. 1.0.1 appends three
+members, each starting at its type's default (a reference one declared nullable):
+`VisionLedgerFanOutData.Reason` (order 6), `VisionLedgerChunkData.FramesBeyondTolerance` (order 17) and
+`VisionLedgerData.SceneSamples` (order 16). The ledger is written and read by
+the host within one job, so no reader of the 1.0.0 layout is handed it.

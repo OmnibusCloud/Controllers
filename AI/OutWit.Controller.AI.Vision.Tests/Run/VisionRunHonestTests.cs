@@ -48,14 +48,50 @@ public sealed class VisionRunHonestTests : VisionRunTestBase
             Assert.That(run.Ledger.Chunks.Single(chunk => chunk.Assurance == VisionRunWords.AGREED).Agreement, Is.EqualTo(VisionRowComparison.DIGEST));
             Assert.That(run.Shards, Has.Count.EqualTo(2));
 
-            Assert.That(versions.GetProperty("vision").GetString(), Is.EqualTo("1.0.0"));
-            Assert.That(versions.GetProperty("vision_model").GetString(), Is.EqualTo("1.0.0"));
-            Assert.That(versions.GetProperty("render").GetString(), Is.EqualTo("1.24.0"));
+            Assert.That(versions.GetProperty("vision").GetString(), Is.EqualTo("1.0.1"));
+            Assert.That(versions.GetProperty("vision_model").GetString(), Is.EqualTo("1.0.1"));
+            Assert.That(versions.GetProperty("render").GetString(), Is.EqualTo("1.25.0"));
             Assert.That(versions.GetProperty("render_model").GetString(), Is.EqualTo("1.9.0"));
             Assert.That(versions.GetProperty("grid").GetString(), Is.EqualTo("1.4.0"));
             Assert.That(provenance.RootElement.GetProperty("blender").GetProperty("asset_release").GetString(), Does.StartWith("render-v"), "the release Render's module names");
             Assert.That(provenance.RootElement.GetProperty("blender").GetProperty("versions").EnumerateArray().Select(item => item.GetString()),
                 Is.EqualTo(new[] { VisionRigFrames.BLENDER }));
+        });
+    }
+
+    [Test]
+    public async Task ARunThatLeavesTheResolutionAndTheSamplesToTheSceneSaysWhatItUsedTest()
+    {
+        var options = Options(1, 64);
+        options.ResolutionX = options.ResolutionY = options.Samples = 0;
+
+        var run = await RunAsync(Script("VisionDataset"), VisionRigScenario.Honest(0, 0, 0), options);
+        using var report = JsonDocument.Parse(run.Report);
+        using var provenance = JsonDocument.Parse(run.Provenance);
+        (long, long, long) Of(JsonElement element) => (element.GetProperty("resolutionX").GetInt64(), element.GetProperty("resolutionY").GetInt64(), element.GetProperty("samples").GetInt64());
+        var used = ((long)VisionRigFrames.SIDE, (long)VisionRigFrames.SIDE, (long)VisionRigFrames.SCENE_SAMPLES);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Ledger.Options.Samples, Is.Zero, "the ledger keeps the options as asked");
+            Assert.That(run.Ledger.SceneSamples, Is.EqualTo(VisionRigFrames.SCENE_SAMPLES), "the samples the inventory says the scene sets");
+            Assert.That(Of(report.RootElement.GetProperty("options")), Is.EqualTo(used), "the report says the resolution its frames have and the scene's samples");
+            Assert.That(Of(provenance.RootElement.GetProperty("options")), Is.EqualTo(used));
+            Assert.That(Of(provenance.RootElement.GetProperty("render_options")), Is.EqualTo(used));
+        });
+    }
+
+    [Test]
+    public async Task SamplesTheOptionsSetAreTheOnesTheDocumentsSayTest()
+    {
+        var run = await RunAsync(Script("VisionDataset"), VisionRigScenario.Honest(0, 0, 0), Options(1, 64));
+        using var provenance = JsonDocument.Parse(run.Provenance);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Ledger.SceneSamples, Is.Zero, "the options set the samples: the scene's are not the run's");
+            Assert.That(provenance.RootElement.GetProperty("options").GetProperty("samples").GetInt32(), Is.EqualTo(16));
+            Assert.That(provenance.RootElement.GetProperty("render_options").GetProperty("samples").GetInt32(), Is.EqualTo(16));
         });
     }
 

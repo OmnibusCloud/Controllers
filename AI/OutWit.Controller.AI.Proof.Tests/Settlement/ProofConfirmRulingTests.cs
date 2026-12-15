@@ -80,25 +80,34 @@ public sealed class ProofConfirmRulingTests
 
     #region Challenge Tests
 
-    // Three machines: what is settled, how many blobs of it there are, whether two machines differ, lies.
-    [TestCase("e1 e1 e1", "e1 3 False 0")]
-    [TestCase("e1 e1", "e1 2 False 0", TestName = "{m}(one lost costs nothing)")]
-    [TestCase("e1 e1 e2", "e1 2 True 1", TestName = "{m}(one wrong raises the alarm and costs nothing)")]
-    [TestCase("e1 e1 t", "e1 2 False 0")]
-    [TestCase("e1 e1 e-", "e1 2 False 0")]
-    [TestCase("e1 e2 e3", "nothing 0 True 0")]
-    [TestCase("e1 e2", "nothing 0 True 0")]
-    [TestCase("e1", "nothing 0 False 0", TestName = "{m}(one alone settles nothing)")]
-    [TestCase("e1? e1? e1?", "nothing 0 False 0", TestName = "{m}(nor do answers without a package)")]
-    [TestCase("e1 e1?", "nothing 0 False 0")]
-    [TestCase("c c c", "error 0 False 0")]
-    [TestCase("c c e1", "error 0 True 1")]
-    [TestCase("e1 e1 c", "e1 2 True 1")]
-    [TestCase("e- e- e-", "nothing 0 False 0")]
-    [TestCase("", "nothing 0 False 0")]
-    public void AChallengeSettlesFromItsAnswersTest(string answers, string expected)
+    // Two machines, then three: whether the first two leave it open, then what is settled, how many blobs of it there are, whether two answers differ, lies.
+    [TestCase("e1 e1", null, "settled e1 2 False 0")]
+    [TestCase("c c", null, "settled error 0 False 0", TestName = "{m}(a challenge both find an error in has no export)")]
+    [TestCase("e1? e1?", null, "settled nothing 0 False 0", TestName = "{m}(two answers without a package may be one machine's, and three more would be no better)")]
+    [TestCase("e1 e1?", null, "settled nothing 0 False 0")]
+    [TestCase("e1", null, "open nothing 0 False 0", TestName = "{m}(one machine is never enough)")]
+    [TestCase("e1", "e1", "open nothing 0 False 0", TestName = "{m}(nor the same one asked again)")]
+    [TestCase("e1", "e1 e1 e1", "open e1 4 False 0", TestName = "{m}(one lost costs another round and nothing else)")]
+    [TestCase("e1 t", "e1 e1 e1", "open e1 4 False 0")]
+    [TestCase("e1 e-", "e1 e1 e1", "open e1 4 False 0", TestName = "{m}(an export that could not be made is no answer)")]
+    [TestCase("e1 e2", null, "open nothing 0 True 0")]
+    [TestCase("e1 e2", "e1 e1 e2", "open e1 3 True 2", TestName = "{m}(one wrong in both rounds is outvoted, and each is counted)")]
+    [TestCase("e1 e2", "e1 e1 e1", "open e1 4 True 1", TestName = "{m}(one wrong in the first is counted and costs nothing)")]
+    [TestCase("e1 e2", "e2 e1 t", "open nothing 0 True 0", TestName = "{m}(two rounds' one each are not two machines)")]
+    [TestCase("e1 e2", "e2", "open nothing 0 True 0", TestName = "{m}(a lie told again by the one machine that answers settles nothing)")]
+    [TestCase("e1 e2", "e1 e2", "open nothing 0 True 0")]
+    [TestCase("e1 e2", "e1 e2 e3", "open nothing 0 True 0")]
+    [TestCase("e1 e2", "e1? e1? e1?", "open nothing 0 True 0")]
+    [TestCase("e1 c", "e1 e1 c", "open e1 3 True 2")]
+    [TestCase("e1 e1 e1 +", "e1 e1 e1", "open e1 6 False 0", TestName = "{m}(more than were asked for are asked again)")]
+    [TestCase("e2 e2 e2 +", "e1 e1 e1", "open e1 3 True 3", TestName = "{m}(however much alike they are)")]
+    [TestCase("e1 e1 e1 +", "!surplus", "open nothing 0 False 0", TestName = "{m}(and more again are no answer)")]
+    [TestCase("e- e-", "e- e- e-", "open nothing 0 False 0")]
+    [TestCase("", "e1 e1 t", "open e1 2 False 0")]
+    [TestCase("", "", "open nothing 0 False 0")]
+    public void AChallengeSettlesFromItsAnswersTest(string first, string? again, string expected)
     {
-        var ruling = ProofChallengeRuling.Of(ProofRunRecords.Challenge(answers));
+        var ruling = ProofChallengeRuling.Of(ProofRunRecords.Challenge(first), again == null ? null : ProofRunRecords.Challenge(again));
         var settled = ruling.Settled switch
         {
             null => "nothing",
@@ -106,8 +115,8 @@ public sealed class ProofConfirmRulingTests
             _ => new[] { "e1", "e2", "e3" }.Single(word => ProofRunRows.Digest($"challenge {word[1..]}") == ruling.Settled)
         };
 
-        Assert.That($"{settled} {ruling.Exports.Count} {ruling.IsDisagreed} {ruling.Lies}", Is.EqualTo(expected));
-        Assert.That(ruling.Exports, Has.All.Property("Sha256").EqualTo(ruling.Settled));
+        Assert.That($"{(ruling.IsOpen ? "open" : "settled")} {settled} {ruling.Agreed.Count} {ruling.IsDisagreed} {ruling.Lies}", Is.EqualTo(expected));
+        Assert.That(ruling.Agreed.Select(copy => copy.Challenge!.Export!.Sha256), Is.All.EqualTo(ruling.Settled));
     }
 
     #endregion

@@ -28,19 +28,19 @@ internal static class VisionLiveDocuments
     public const string COCO_SCHEMA = "vision-coco.schema.json";
 
     /// <summary><c>dataset.json</c>: the shards and the frames held and left out.</summary>
-    public static readonly VisionLiveDocument DATASET = new(DATASET_VARIABLE, VisionDocumentWords.DATASET_FILE, "vision-dataset.schema.json", false);
+    public static readonly VisionLiveDocument DATASET = new(DATASET_VARIABLE, VisionDocumentWords.DATASET_FILE, "vision-dataset.schema.json", false, VisionDocumentWords.DATASET);
 
     /// <summary><c>samples.jsonl</c>: one line a frame of the range.</summary>
-    public static readonly VisionLiveDocument SAMPLES = new("samples", VisionDocumentWords.SAMPLES_FILE, "vision-samples.schema.json", true);
+    public static readonly VisionLiveDocument SAMPLES = new("samples", VisionDocumentWords.SAMPLES_FILE, "vision-samples.schema.json", true, VisionDocumentWords.SAMPLES);
 
     /// <summary><c>report.json</c>.</summary>
-    public static readonly VisionLiveDocument REPORT = new("report", VisionDocumentWords.REPORT_FILE, "vision-report.schema.json", false);
+    public static readonly VisionLiveDocument REPORT = new("report", VisionDocumentWords.REPORT_FILE, "vision-report.schema.json", false, VisionDocumentWords.REPORT);
 
     /// <summary><c>integrity.json</c>.</summary>
-    public static readonly VisionLiveDocument INTEGRITY = new("integrity", VisionDocumentWords.INTEGRITY_FILE, "vision-integrity.schema.json", false);
+    public static readonly VisionLiveDocument INTEGRITY = new("integrity", VisionDocumentWords.INTEGRITY_FILE, "vision-integrity.schema.json", false, VisionDocumentWords.INTEGRITY);
 
     /// <summary><c>provenance.json</c>.</summary>
-    public static readonly VisionLiveDocument PROVENANCE = new("provenance", VisionDocumentWords.PROVENANCE_FILE, "vision-provenance.schema.json", false);
+    public static readonly VisionLiveDocument PROVENANCE = new("provenance", VisionDocumentWords.PROVENANCE_FILE, "vision-provenance.schema.json", false, VisionDocumentWords.PROVENANCE);
 
     /// <summary>The documents a run hands out as single blobs, in the order they are downloaded (the dataset aside).</summary>
     public static readonly IReadOnlyList<VisionLiveDocument> SINGLE = [SAMPLES, REPORT, INTEGRITY, PROVENANCE];

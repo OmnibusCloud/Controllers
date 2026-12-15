@@ -10,8 +10,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Plan;
 
 /// <summary>
 /// What each fan-out after the first sends, made of the ledger and the set as the activity makes it: the items that
-/// have no answer, the sample, the third opinions, the challenges of what is to be confirmed, the confirmations and
-/// those that go out once more, and in each case what does not go out.
+/// have no answer, the sample, the third opinions, the challenges of what is to be confirmed, the confirmations, those
+/// of either that go out once more, and in each case what does not go out.
 /// </summary>
 [TestFixture]
 public sealed class ProofPlanTests
@@ -49,8 +49,8 @@ public sealed class ProofPlanTests
         // Ten accepted items are fewer than the least the sample of the accepted takes: every one is checked again.
         await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(10)));
 
-        Assert.That(ProofFanOut.ALL.Select(fanOut => m_run.Sections[fanOut].Entries), Is.EqualTo(new[] { 10, 0, 10, 0, 10, 10, 0, 0 }));
-        Assert.That(ProofFanOut.ALL.Skip(1).Select(fanOut => m_run.Sent[fanOut].Count), Is.EqualTo(new[] { 0, 1, 0, 1, 1, 0, 0 }), "nothing to send is no package");
+        Assert.That(ProofFanOut.ALL.Select(fanOut => m_run.Sections[fanOut].Entries), Is.EqualTo(new[] { 10, 0, 10, 0, 10, 0, 10, 0, 0 }));
+        Assert.That(ProofFanOut.ALL.Skip(1).Select(fanOut => m_run.Sent[fanOut].Count), Is.EqualTo(new[] { 0, 1, 0, 1, 0, 1, 0, 0 }), "nothing to send is no package");
     }
 
     [Test]
@@ -239,11 +239,50 @@ public sealed class ProofPlanTests
     [Test]
     public async Task AChallengeWithoutAnAgreedExportConfirmsNothingTest()
     {
-        // Three different ones for the first challenge, one alone for the second; the third has two equal of three.
-        m_run.Challenge = (entry, copy) => entry.Index switch { 0 => $"e{copy}", 1 when copy > 0 => "t", 2 when copy == 0 => "e bad", _ => null };
+        // In either round another one of every machine for the first challenge, and one alone for the second; two equal of the second round's three for the third.
+        m_run.Challenge = (_, entry, copy) => entry.Index switch { 0 => $"e{copy}", 1 when copy > 0 => "t", 2 when copy == 0 => "e bad", _ => null };
         await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(3)));
 
         Assert.That(m_run.Entries<ProofConfirmEntryData>(ProofFanOut.CONFIRMATIONS).Single().Select(entry => entry.Theorem), Is.EqualTo(new[] { "t2" }));
+    }
+
+    [Test]
+    public async Task WhatTwoExportersDidNotSettleGoesToThreeTest()
+    {
+        // What the two machines say of each challenge, by its number; the last one's items are all rejected. The three of the second round are honest.
+        string?[][] answers = [[null, null], [null, "e bad"], ["t", null], ["e-", null], ["c", "c"], ["e bad", "e bad"], ["t", "t"], [null, null]];
+        m_run.Item = (_, index, _) => index == 7 ? "r" : null;
+        m_run.Challenge = (fanOut, entry, copy) => fanOut == ProofFanOut.CHALLENGES ? answers[entry.Index][copy] : null;
+        await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(8)));
+
+        var first = m_run.Entries<ProofChallengeEntryData>(ProofFanOut.CHALLENGES).Single();
+        var again = m_run.Entries<ProofChallengeEntryData>(ProofFanOut.RECHALLENGES).Single();
+        var asked = m_run.Entries<ProofConfirmEntryData>(ProofFanOut.CONFIRMATIONS).Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Has.Count.EqualTo(7));
+            Assert.That(again.Select(entry => entry.Index), Is.EqualTo(new[] { 1, 2, 3, 6 }), "two equal answers have settled it, an error two machines find or a digest alike");
+            Assert.That(again.Select(entry => (entry.Key, entry.Challenge)), Is.EqualTo(again.Select(entry => (first[entry.Index].Key, first[entry.Index].Challenge))), "each as it was sent first");
+            Assert.That(asked.Select(entry => entry.Theorem), Is.EqualTo(new[] { "t0", "t1", "t2", "t3", "t5", "t6" }));
+            Assert.That(asked.Where(entry => entry.Theorem != "t5").Select(entry => entry.Challenge.Sha256), Is.EqualTo(asked.Where(entry => entry.Theorem != "t5").Select(entry => ProofRunRows.Digest($"challenge  of {entry.ChallengeKey}"))), "the honest export");
+        });
+    }
+
+    [Test]
+    public async Task MoreExportsThanWereAskedForAreAskedForAgainTest()
+    {
+        // Three answers for a package of two copies, all alike: which of them is a machine's second cannot be told.
+        m_run.More = (fanOut, _) => fanOut == ProofFanOut.CHALLENGES ? 1 : 0;
+        await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(3)));
+        Assert.That(m_run.Sections[ProofFanOut.RECHALLENGES].Entries, Is.EqualTo(3));
+        Assert.That(m_run.Sections[ProofFanOut.CONFIRMATIONS].Entries, Is.EqualTo(3), "three more machines settled them");
+
+        // And more again in the round that settles it: none of them counts.
+        Use(null);
+        m_run.More = (fanOut, _) => fanOut == ProofFanOut.CHALLENGES || fanOut == ProofFanOut.RECHALLENGES ? 1 : 0;
+        await m_run.RunAsync(await m_run.SetAsync(ProofRunDrive.Lines(3)));
+        Assert.That(m_run.Sections[ProofFanOut.RECHALLENGES].Rows, Is.Zero);
+        Assert.That(m_run.Sections[ProofFanOut.CONFIRMATIONS].Entries, Is.Zero, "no round follows it");
     }
 
     [Test]
@@ -290,11 +329,18 @@ public sealed class ProofPlanTests
         var again = m_run.Entries<ProofConfirmEntryData>(ProofFanOut.RECONFIRMATIONS).Single();
         Assert.Multiple(() =>
         {
-            Assert.That(again, Has.Count.EqualTo(2), "three machines returned the challenge's export: two pairs more");
             Assert.That(again.Select(entry => entry.Key), Is.All.EqualTo(first.Key));
-            Assert.That(again.Select(entry => entry.Solution.Sha256), Is.All.EqualTo(first.Solution.Sha256));
-            Assert.That(again[0].Solution.BlobId, Is.Not.EqualTo(first.Solution.BlobId));
-            Assert.That(again.Select(entry => entry.Challenge.BlobId).Append(first.Challenge.BlobId), Is.Unique);
+            Assert.That(again.Select(entry => (entry.Solution.Sha256, entry.Challenge.Sha256)), Is.All.EqualTo((first.Solution.Sha256, first.Challenge.Sha256)));
+            Assert.That((again[0].Solution.BlobId != first.Solution.BlobId, again[0].Challenge.BlobId != first.Challenge.BlobId), Is.EqualTo((true, true)), "neither of the two that were not taken comes first");
+
+            // One machine can have returned one of the item's blobs and one of the challenge's, whichever those are: a pair without either was asked.
+            var pairs = again.Append(first).Select(entry => (Solution: entry.Solution.BlobId, Challenge: entry.Challenge.BlobId)).ToList();
+            Assert.That(pairs, Is.Unique);
+            foreach (var solution in pairs.Select(pair => pair.Solution).Distinct())
+            {
+                foreach (var challenge in pairs.Select(pair => pair.Challenge).Distinct())
+                    Assert.That(pairs.Any(pair => pair.Solution != solution && pair.Challenge != challenge), Is.True, "with both of these broken");
+            }
         });
     }
 
@@ -315,6 +361,7 @@ public sealed class ProofPlanTests
     {
         // Something to send in every fan-out.
         m_run.Item = (fanOut, index, copy) => index % 4 == 0 ? null : fanOut == ProofFanOut.ITEMS ? index % 4 == 1 ? "t" : "r" : fanOut == ProofFanOut.RECHECKS && copy == 1 ? "i" : "r";
+        m_run.Challenge = (fanOut, entry, copy) => fanOut == ProofFanOut.CHALLENGES && copy == 1 && entry.Index % 3 == 0 ? "e bad" : null;
         m_run.Confirm = (fanOut, entry, copy) => fanOut != ProofFanOut.CONFIRMATIONS ? null : entry.Theorem == "t8" ? "j" : copy == 1 ? "s" : null;
         var items = await m_run.SetAsync(ProofRunDrive.Lines(200));
         foreach (var fanOut in ProofPlan.PLANNED)

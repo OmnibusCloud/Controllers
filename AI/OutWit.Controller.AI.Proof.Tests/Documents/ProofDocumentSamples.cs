@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Profile;
 using OutWit.Controller.AI.Proof.Model.Settlement;
@@ -19,7 +20,7 @@ internal static class ProofDocumentSamples
 {
     #region Constants
 
-    public const string CONTROLLER = "1.0.3";
+    public const string CONTROLLER = "1.0.5";
     public const string MODEL = "1.0.0";
     public const string LEAN = "4.36.0";
     public const string LEAN_GITHASH = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
@@ -163,23 +164,21 @@ internal static class ProofDocumentSamples
     /// <summary>The check run's samples and the bytes it moved.</summary>
     public static ProofCheckRunData CheckRun()
     {
-        return new ProofCheckRunData { SampleSeed = Digest("numina sample seed"), PackageBytes = 3_712, ResultBytes = 4_981, UploadedBytes = 16_400_000, DownloadedBytes = 20_000_000 };
+        return new ProofCheckRunData { SampleSeed = Digest("numina sample seed"), PackageBytes = 3_712, ResultBytes = 4_981, UploadedBytes = 26_800_000, DownloadedBytes = 20_000_000 };
     }
 
-    /// <summary>The check run's ledger: the items, the three re-checks, and the challenge's export and the confirmation of the accepted item, each answered by every machine that was asked.</summary>
+    /// <summary>The check run's ledger: the four taken items, their re-checks, and the challenge's export and the confirmation of the accepted item, each answered by every machine that was asked.</summary>
     public static ProofIntegrityData CheckLedger()
     {
         return new ProofIntegrityData
         {
-            CopiesMade = 15,
-            Compared = 5,
-            Agreements = 5,
-            ResultsBound = 8,
-            FanOuts =
-            [
-                FanOut(ProofRunWords.MAIN, 1, 1), FanOut(ProofRunWords.REPAIR, 2, 0), FanOut(ProofRunWords.MAIN, 2, 1), FanOut(ProofRunWords.DISPUTE, 3, 0),
-                FanOut(ProofRunWords.MAIN, 3, 1), FanOut(ProofRunWords.MAIN, 2, 1), FanOut(ProofRunWords.DISPUTE, 3, 0)
-            ]
+            CopiesMade = 16,
+            Compared = 6,
+            Agreements = 6,
+            ResultsBound = 7,
+
+            // Every fan-out of a run, as the controller goes through them: the first ones sent a package each, the second ones had nothing to send.
+            FanOuts = [.. ProofFanOut.ALL.Select(fanOut => FanOut(fanOut.Round, fanOut.Copies, fanOut.Round == ProofRunWords.MAIN ? 1 : 0))]
         };
     }
 

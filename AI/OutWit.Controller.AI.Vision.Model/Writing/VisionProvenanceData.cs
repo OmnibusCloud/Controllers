@@ -7,7 +7,7 @@ using OutWit.Controller.Render.Model;
 namespace OutWit.Controller.AI.Vision.Model.Writing;
 
 /// <summary>
-/// The provenance of a run (<c>vision-provenance/1</c>): the versions the server loaded, the Blender
+/// The provenance of a run (<c>vision-provenance/2</c>): the versions the server loaded, the Blender
 /// version strings and the EXR readers the results named (sets: one value of each expected), the
 /// template's and the manifest's SHA-256, the frame range, the options and the Render options as
 /// resolved, and the schemas of every document. A host-side value: it never travels.

@@ -29,6 +29,9 @@ internal static class VisionSettleCases
 
     public const string SHIFTED = "shifted";
 
+    /// <summary>Frame 1 as <see cref="B"/> (within the tolerance of <see cref="A"/>), and frame 3's object of pass index 1 moved one pixel (beyond it).</summary>
+    public const string NOISY_SHIFTED = "noisy_shifted";
+
     /// <summary>The chunk's frames.</summary>
     public static readonly IReadOnlyList<int> FRAMES = [1, 2, 3, 4];
 
@@ -90,12 +93,13 @@ internal static class VisionSettleCases
     {
         var main = first.Where(copy => copy.Round == VisionRunWords.MAIN).ToList();
         var repair = first.Where(copy => copy.Round == VisionRunWords.REPAIR).ToList();
+        var recheck = first.Where(copy => copy.Round == VisionRunWords.RECHECK).ToList();
         return new VisionChunkCase
         {
             Index = 0,
             Frames = FRAMES,
             First = first,
-            TwoMachines = main.Count(copy => copy.Bound) >= 2 || repair.Count(copy => copy.Bound) >= 2,
+            TwoMachines = main.Count(copy => copy.Bound) >= 2 || repair.Count(copy => copy.Bound) >= 2 || recheck.Count(copy => copy.Bound) >= 2,
             Surplus = surplus,
             Votes = votes,
             Borrowable = borrowable,
@@ -136,6 +140,9 @@ internal static class VisionSettleCases
         var labels = VisionRigFrames.Labels(frame, 0);
         if (variant == SHIFTED)
             return VisionRigFrames.Shifted(frame, labels);
+
+        if (variant == NOISY_SHIFTED)
+            return frame == 3 ? VisionRigFrames.Shifted(1, labels) : Labels(frame, B);
 
         if (frame != 1)
             return labels;

@@ -51,7 +51,7 @@ internal sealed class ProofNode
     private readonly Func<string, long>? m_free;
     private readonly ProofProfilePreparation m_preparation;
     private readonly SemaphoreSlim m_turns = new(TURNS, TURNS);
-    private Tuple<WitBenchmarkResult, long>? m_measured;
+    private readonly ConcurrentDictionary<ProofNodeWork, Tuple<WitBenchmarkResult, long>> m_measured = new();
 
     #endregion
 
@@ -156,21 +156,22 @@ internal sealed class ProofNode
     /// <summary>
     /// Keeps what the machine was measured at for the next activity of the same work.
     /// </summary>
+    /// <param name="work">The work.</param>
     /// <param name="result">The rate.</param>
-    internal void Remember(WitBenchmarkResult result)
+    internal void Remember(ProofNodeWork work, WitBenchmarkResult result)
     {
-        Volatile.Write(ref m_measured, Tuple.Create(result, Stopwatch.GetTimestamp()));
+        m_measured[work] = Tuple.Create(result, Stopwatch.GetTimestamp());
     }
 
     /// <summary>
     /// What the machine was measured at, when that is not long ago.
     /// </summary>
+    /// <param name="work">The work.</param>
     /// <param name="within">How long ago at most.</param>
     /// <returns>The rate; null: it was not measured, or too long ago.</returns>
-    internal WitBenchmarkResult? Measured(TimeSpan within)
+    internal WitBenchmarkResult? Measured(ProofNodeWork work, TimeSpan within)
     {
-        var measured = Volatile.Read(ref m_measured);
-        return measured != null && Stopwatch.GetElapsedTime(measured.Item2) <= within ? measured.Item1 : null;
+        return m_measured.TryGetValue(work, out var measured) && Stopwatch.GetElapsedTime(measured.Item2) <= within ? measured.Item1 : null;
     }
 
     /// <summary>

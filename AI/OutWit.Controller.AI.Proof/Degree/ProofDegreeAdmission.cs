@@ -260,6 +260,9 @@ internal sealed class ProofDegreeAdmission
     /// <summary>The admission of the process: every program the controller runs on a package's work takes its share here.</summary>
     public static ProofDegreeAdmission Shared { get; } = new(ProofDegreeMachine.Current);
 
+    /// <summary>How long a waiting request waits before the figures are read again.</summary>
+    public TimeSpan Reread => m_reread;
+
     /// <summary>How many shares are out now, of either kind.</summary>
     public int Held
     {

@@ -56,9 +56,11 @@ public sealed class ProofSettleTests
     [TestCase("a0; confirmations k k", "ok accepted copies/3 refused:kernel_rejected unverified partial")]
     [TestCase("a0; confirmations y s; reconfirmations y s t", "ok accepted copies/3 disputed unverified disputed")]
     [TestCase("a0; confirmations t t; reconfirmations t t y", "ok accepted copies/3 unavailable unverified partial")]
-    [TestCase("a0; challenges e1 e2 e3", "ok accepted copies/3 unavailable unverified partial")]
-    [TestCase("a0; challenges e1 e1 e3", "ok accepted copies/3 confirmed verified complete")]
-    [TestCase("a0; challenges c c c", "ok accepted copies/3 unavailable unverified partial")]
+    [TestCase("a0; challenges e1 e2; rechallenges e1 e2 e3", "ok accepted copies/3 unavailable unverified partial")]
+    [TestCase("a0; challenges e1 e2; rechallenges e1 e1 e2", "ok accepted copies/3 confirmed verified complete")]
+    [TestCase("a0; challenges e1 t; rechallenges e1 e1 e1", "ok accepted copies/3 confirmed verified complete")]
+    [TestCase("a0; challenges t t; rechallenges e1 t t", "ok accepted copies/3 unavailable unverified partial")]
+    [TestCase("a0; challenges c c", "ok accepted copies/3 unavailable unverified partial")]
     [TestCase("a0; rechecks r r; disputes r r r", "ok rejected dispute/3 none none complete")]
     [TestCase("a0; rechecks a1 a1; disputes a0 a0 a0", "ok accepted dispute/3 confirmed verified complete")]
     [TestCase("a0; rechecks r r; disputes a0 a0 a0", "ok accepted dispute/3 confirmed verified complete")]
@@ -167,7 +169,7 @@ public sealed class ProofSettleTests
     public async Task TheIntegrityDocumentCountsWhatHappenedTest()
     {
         var run = await PlayAsync("a0", "r", "r; rechecks r i; disputes r r r", "r; rechecks i i", "t; repairs t a4; disputes a4 a4 a4", "u; repairs u u", "b; rechecks r r", "a7; confirmations y s; reconfirmations y y y",
-            "a8; challenges e1 e1 e9", "r; rechecks r i; disputes r i s");
+            "a8; challenges e1 e9; rechallenges e1 e1 e1", "r; rechecks r i; disputes r i s");
 
         Assert.Multiple(() =>
         {
@@ -194,7 +196,7 @@ public sealed class ProofSettleTests
         var run = await PlayAsync("a0", "a1");
         Assert.That(run.Integrity.GetProperty("fan_outs").EnumerateArray().Select(fanOut =>
                 $"{fanOut.GetProperty("round").GetString()} {fanOut.GetProperty("packages").GetInt32()} {fanOut.GetProperty("copies").GetInt32()} {fanOut.GetProperty("complete").GetInt32()}"),
-            Is.EqualTo(new[] { "main 1 1 1", "repair 0 2 0", "main 1 2 1", "dispute 0 3 0", "main 1 3 1", "main 1 2 1", "dispute 0 3 0", "dispute 0 3 0" }));
+            Is.EqualTo(new[] { "main 1 1 1", "repair 0 2 0", "main 1 2 1", "dispute 0 3 0", "main 1 2 1", "dispute 0 3 0", "main 1 2 1", "dispute 0 3 0", "dispute 0 3 0" }));
     }
 
     [Test]
@@ -291,7 +293,7 @@ public sealed class ProofSettleTests
     {
         var script = new ProofRunScript(
         [
-            "a0", "r", "r; rechecks r i; disputes r r i", "t; repairs a3 a-; disputes a3 a3 a-", "b; rechecks r b; disputes r r b", "a5; confirmations y s; reconfirmations y s y", "a6; challenges e1 e2 e1",
+            "a0", "r", "r; rechecks r i; disputes r r i", "t; repairs a3 a-; disputes a3 a3 a-", "b; rechecks r b; disputes r r b", "a5; confirmations y s; reconfirmations y s y", "a6; challenges e1 e2; rechallenges e1 e2 e1",
             "i; rechecks i I; disputes i I I", "t; repairs t m", "a9; confirmations d y; reconfirmations y d y"
         ]);
         var items = await m_run.SetAsync(ProofRunDrive.Lines(script.Items, refused: [2]));

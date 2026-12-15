@@ -1,147 +1,97 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Check;
-using OutWit.Controller.AI.Proof.Confirm;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
-using OutWit.Controller.AI.Proof.Pool;
 using OutWit.Controller.AI.Proof.Profile;
-using OutWit.Engine.Data.Benchmark;
+using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Benchmark;
 
 /// <summary>
-/// Measures checks: the fixed set of items (<see cref="ProofBenchmarkItems"/>) once for each process the
-/// machine holds, all of them at once, as a package goes: through pooled processes, and then those of the
-/// set that are exported once more, each in a fresh process that writes its module, and exported from it.
-/// The two weigh otherwise from machine to machine (a fresh process reads the library anew, a pooled one
-/// computes), and a package has both. Every verdict must be the set's own. The machine is asked first, and
-/// one that cannot hold a process of the profile fetches nothing.
-/// <para>
-/// The client measures the activities of a controller one after another, and two of them run the profile:
-/// the second is given what the first was measured at a moment ago.
-/// </para>
+/// Measures checks: packages of the fixed items (<see cref="ProofBenchmarkItems"/>), never fewer than a whole one, since
+/// the profile's import is the package's and not an item's. The rate serves the activities of a project's compiled form
+/// too, which run the same profile's programs.
 /// </summary>
-internal static class ProofBenchmarkCheck
+internal sealed class ProofBenchmarkCheck : ProofBenchmarkShare<ProofItemData, ProofCheckRowData>
 {
-    #region Constants
+    #region Constructors
 
-    /// <summary>How long a measurement serves another activity of the same work.</summary>
-    public static readonly TimeSpan SHARED_FOR = TimeSpan.FromMinutes(10);
-
-    private const int HARD_CAP_SECONDS = 120;
+    /// <summary>Makes the measurement of a node.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="logger">The node's log.</param>
+    /// <param name="budget">The most time it takes; null: a measurement's own.</param>
+    public ProofBenchmarkCheck(ProofNode node, ILogger logger, TimeSpan? budget = null)
+        : base(node, logger, budget)
+    {
+    }
 
     #endregion
 
     #region Functions
 
-    /// <summary>
-    /// Measures a node, or gives what it was measured at a moment ago.
-    /// </summary>
-    /// <param name="node">The node.</param>
-    /// <param name="folder">A folder for the measurement.</param>
-    /// <param name="logger">The node's log.</param>
-    /// <param name="token">Cancels it.</param>
-    /// <returns>The rate, or the unmeasured result with why.</returns>
-    /// <exception cref="OperationCanceledException">It was cancelled; nothing of it runs any more.</exception>
-    public static async Task<WitBenchmarkResult> MeasureAsync(ProofNode node, string folder, ILogger logger, CancellationToken token)
+    /// <inheritdoc />
+    protected override Task<IReadOnlyList<ProofItemData>> EntriesAsync(ProofLeanSetup setup, IWitBlobService blobs, string folder, CancellationToken token)
     {
-        ArgumentNullException.ThrowIfNull(node);
-        ArgumentNullException.ThrowIfNull(folder);
-        ArgumentNullException.ThrowIfNull(logger);
-
-        if (node.Measured(SHARED_FOR) is { } measured)
-            return measured;
-
-        var asked = node.Admission.Ask();
-        if (asked.Degree == 0)
-            return ProofBenchmark.Unmeasured(asked.Reason);
-
-        var watch = Stopwatch.StartNew();
-        using (await node.TurnAsync(token).ConfigureAwait(false))
+        return Task.FromResult<IReadOnlyList<ProofItemData>>([.. ProofBenchmarkItems.ALL.Select((item, index) => new ProofItemData
         {
-            using var profile = await node.PrepareAsync(ProofProfileUse.Check, null, logger, token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            if (!profile.IsReady)
-                return ProofBenchmark.Unmeasured(ProofNodeFaults.Of(profile, ProofProfileUse.Check).Message);
+            Index = index,
+            Id = item.Id,
+            Challenge = item.Challenge,
+            Solution = item.Solution
+        })]);
+    }
 
-            var result = await Task.Factory.StartNew(() => Measure(node, profile.Setup!, folder, watch, logger, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
-                .ConfigureAwait(false);
-            if (result.Iterations > 0)
-                node.Remember(result);
+    /// <inheritdoc />
+    protected override ProofPackageTask<ProofItemData> TaskOf(IWitBlobService blobs)
+    {
+        return new ProofPackageTaskCheck(Node, blobs, Logger);
+    }
 
-            return result;
-        }
+    /// <inheritdoc />
+    protected override int IndexOf(ProofItemData entry)
+    {
+        return entry.Index;
+    }
+
+    /// <inheritdoc />
+    protected override (ProofBenchmarkJudgement Judgement, string Said) Judge(ProofItemData entry, ProofCheckRowData row)
+    {
+        var expected = ProofCheckWords.Of(ProofBenchmarkItems.ALL[entry.Index].Verdict);
+        var said = $"{entry.Id} came to {row.Row.Verdict}, {row.Row.Execution}, {(row.Export == null ? "without" : "with")} an export: {row.Row.Error?.Message}";
+        if (row.Row.Execution != ProofResultWords.COMPLETED)
+            return (ProofBenchmarkJudgement.None, said);
+
+        return row.Row.Verdict != expected ? (ProofBenchmarkJudgement.Wrong, said)
+            : expected == ProofResultWords.ACCEPTED && row.Export == null ? (ProofBenchmarkJudgement.None, said)
+            : (ProofBenchmarkJudgement.Right, said);
     }
 
     #endregion
 
-    #region Tools
+    #region Properties
 
-    private static WitBenchmarkResult Measure(ProofNode node, ProofLeanSetup setup, string folder, Stopwatch watch, ILogger logger, CancellationToken token)
-    {
-        // Asked again: the preparation may have taken minutes.
-        var degree = Math.Max(1, node.Admission.Ask().Degree);
-        var set = ProofBenchmarkItems.ALL;
+    /// <inheritdoc />
+    protected override ProofNodeWork Work => ProofNodeWork.Check;
 
-        // The pool's cap holds for its items: one with a cap of its own would run in a fresh process.
-        var items = Items(folder, degree, 0);
-        var options = new ProofPoolOptions { Degree = degree, Folder = Path.Combine(folder, "pool"), MemoryCap = ProofPackageTaskCheck.MEMORY_CAP };
-        var rows = node.Lean.Pool(setup, items, options, token).Rows.OrderBy(row => row.Index).ToList();
-        token.ThrowIfCancellationRequested();
-        ProofNodeFolders.Remove(options.Folder);
+    /// <inheritdoc />
+    protected override ProofProfileUse Use => ProofProfileUse.Check;
 
-        foreach (var row in rows)
-        {
-            var expected = set[row.Index % set.Count];
-            var result = row.Result;
-            if (result.Verdict == expected.Verdict)
-                continue;
+    /// <inheritdoc />
+    protected override string Verification => ProofResultWords.CHECK;
 
-            logger.LogWarning("Proof: the benchmark's item {Item} came to {Verdict}, {Execution}: {Error}", expected.Id, ProofCheckWords.Of(result.Verdict),
-                ProofCheckWords.Of(result.Execution), ProofCheckMessages.Cut(result.FirstError));
-            return ProofBenchmark.Unmeasured(result.Execution == ProofCheckExecution.Completed ? ProofBenchmark.WRONG : ProofBenchmark.FAILED);
-        }
+    /// <inheritdoc />
+    protected override ProofPackageKind Entries => ProofPackageKind.Items;
 
-        return Exports(node, setup, folder, degree, logger, token) is { } exports
-            ? ProofBenchmark.Rate(rows.Count, rows.Sum(row => row.Result.Seconds) + exports, degree, watch.Elapsed)
-            : ProofBenchmark.Unmeasured(ProofBenchmark.FAILED);
-    }
+    /// <inheritdoc />
+    protected override ProofPackageKind Rows => ProofPackageKind.Rows;
 
-    /// <summary>The seconds the set's exports took, each with the fresh run that writes its module; null when one was not made.</summary>
-    private static double? Exports(ProofNode node, ProofLeanSetup setup, string folder, int degree, ILogger logger, CancellationToken token)
-    {
-        var set = ProofBenchmarkItems.ALL;
-        IReadOnlyList<ProofLeanItem> items = [.. Items(folder, degree, ProofPackageTaskCheck.MEMORY_CAP).Where((_, index) => set[index % set.Count].IsExported)];
-        var seconds = new double[items.Count];
-        var failed = 0;
-        ProofNodePlaces.Run(items.Count, degree, (at, ending) =>
-        {
-            var export = node.Lean.Again(setup, items[at], ending);
-            ending.ThrowIfCancellationRequested();
-            ProofNodeFolders.Remove(items[at].Folder);
-            seconds[at] = export.Seconds + (export.Check?.Seconds ?? 0);
-            if (export.IsExported)
-                return;
+    /// <inheritdoc />
+    protected override long Share => 0;
 
-            Interlocked.Increment(ref failed);
-            logger.LogWarning("Proof: an item of the benchmark has no export: {Outcome}: {Reason}", export.Outcome, export.Reason);
-        }, token);
-        return failed > 0 ? null : seconds.Sum();
-    }
-
-    private static IReadOnlyList<ProofLeanItem> Items(string folder, int rounds, long memoryCap)
-    {
-        var set = ProofBenchmarkItems.ALL;
-        var options = ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData { HardCapSeconds = HARD_CAP_SECONDS });
-        return [.. Enumerable.Range(0, set.Count * rounds).Select(index =>
-        {
-            var item = set[index % set.Count];
-            var entry = new ProofItemData { Index = index, Id = item.Id, Challenge = item.Challenge, Solution = item.Solution };
-            return ProofCheckItem.Of(entry, options.MaxHeartbeats).Lean(folder, options, ProofConfirmPolicy.STANDARD.Set, memoryCap);
-        })];
-    }
+    /// <inheritdoc />
+    protected override int Least => ProofBenchmarkCut.PACKAGE;
 
     #endregion
 }

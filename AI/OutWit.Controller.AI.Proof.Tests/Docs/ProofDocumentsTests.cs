@@ -1,13 +1,16 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using MemoryPack;
+using OutWit.Controller.AI.Proof.Benchmark;
 using OutWit.Controller.AI.Proof.Certify;
 using OutWit.Controller.AI.Proof.Diagnostics;
 using OutWit.Controller.AI.Proof.Ledger;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Plan;
+using OutWit.Controller.AI.Proof.Pool;
 using OutWit.Controller.AI.Proof.Settlement;
+using OutWit.Controller.AI.Proof.Tests.Documents;
 
 namespace OutWit.Controller.AI.Proof.Tests.Docs;
 
@@ -36,6 +39,7 @@ public sealed class ProofDocumentsTests
     private const string MODEL_README = "AI/OutWit.Controller.AI.Proof.Model/README.md";
     private const string SCRIPTS_README = "AI/OutWit.Controller.AI.Proof.Scripts/README.md";
     private const string ROOT_README = "README.md";
+    private const string INTEGRITY_SCHEMA = "AI/OutWit.Controller.AI.Proof/docs/proof-integrity.schema.json";
     private const string RUN_FAULTS = "AI/OutWit.Controller.AI.Proof/Settlement/ProofRunFaults.cs";
 
     private const long MIB = 1L << 20;
@@ -290,6 +294,28 @@ public sealed class ProofDocumentsTests
 
             // The rule as the pages state it: 126 items once a package are one package; 126 entries copied twice, fifteen.
             Assert.That((ProofPlanPackages.Of(126).Count, ProofPlanPackages.Of(126, 2).Count), Is.EqualTo((1, 126 / ProofPlanPackages.LEAST_COPIED)));
+        });
+    }
+
+    [Test]
+    public void TheFanOutsOfTheDocumentsAreTheRunsTest()
+    {
+        var page = ProofMarkdown.Read(APPLICATION);
+        var application = ProofMarkdown.Flat(page);
+        var example = ProofDocumentRun.Parse(ProofMarkdown.Block(page, "integrity")).GetProperty("fan_outs").EnumerateArray()
+            .Select(fanOut => (fanOut.GetProperty("round").GetString()!, fanOut.GetProperty("copies").GetInt32()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofFanOut.ALL, Has.Count.EqualTo(9), "the number the pages spell out");
+            Assert.That(application, Does.Contain("(nine fan-outs of a check run;"));
+            Assert.That(ProofMarkdown.Read(INTEGRITY_SCHEMA), Does.Contain("Those of a check run are always the same nine,"));
+            Assert.That(ProofMarkdown.Flat(ProofMarkdown.Read(SCRIPTS_README)), Does.Contain("Nine fan-outs follow one another"));
+            Assert.That(example, Is.EqualTo(ProofFanOut.ALL.Select(fanOut => (fanOut.Round, fanOut.Copies))), "the example's integrity document lists a run's fan-outs, in their order");
+            Assert.That(application, Does.Contain($"(\"{ProofRunProgress.Sent(ProofFanOut.RECHECKS, 126, ProofPlanPackages.Of(126, ProofFanOut.RECHECKS.Copies).Count)}\")"), "the progress the page quotes");
+            Assert.That((ProofFanOut.CHALLENGES.Copies, ProofFanOut.RECHALLENGES.Copies), Is.EqualTo((2, 3)), "a challenge's export is asked of two machines, then of three");
+            Assert.That(application, Does.Contain($"the profile's import has {ProofPoolOptions.DEFAULT_IMPORT_CAP.TotalMinutes} minutes"));
+            Assert.That(ProofMarkdown.Flat(ProofMarkdown.Read(CAPABILITIES)), Does.Contain($"none of the three measurements takes more than {ProofBenchmarkShare.BUDGET.TotalMinutes} minutes"));
         });
     }
 
