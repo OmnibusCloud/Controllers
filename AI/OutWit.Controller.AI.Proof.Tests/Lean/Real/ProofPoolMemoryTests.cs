@@ -23,6 +23,7 @@ namespace OutWit.Controller.AI.Proof.Tests.Lean.Real;
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
 [Category(ProofLeanGoldenTests.MEMORY)]
+[Order(1)]
 [NonParallelizable]
 public sealed class ProofPoolMemoryTests
 {

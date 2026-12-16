@@ -82,6 +82,12 @@
     <None Update="Lean\fake_export.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The tests of an item's fresh process without Lean run a stand-in of lean with the machine's Python
+       (Lean/fake_item.py). -->
+  <ItemGroup>
+    <None Update="Lean\fake_item.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The tests of a replay challenge's export without Lean run a stand-in of lean with the machine's Python
        (Challenge/fake_lean.py), and the stand-in of the exporter beside it. -->
   <ItemGroup>

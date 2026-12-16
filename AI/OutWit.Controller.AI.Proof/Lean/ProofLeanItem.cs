@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Proof.Model.Lang;
+using OutWit.Controller.AI.Proof.Pool;
 
 namespace OutWit.Controller.AI.Proof.Lean;
 
@@ -13,7 +14,7 @@ internal sealed class ProofLeanItem
     /// <summary>The name of the file the text is written to, in the item's folder.</summary>
     public const string FILE_NAME = "item.lean";
 
-    /// <summary>What the wall-clock cap adds to the item's hard cap.</summary>
+    /// <summary>What the wall-clock cap of an item adds to its hard cap.</summary>
     public static readonly TimeSpan GRACE = TimeSpan.FromSeconds(5);
 
     /// <summary>The hard cap of an item when none is given: the default of the <c>check</c> mode.</summary>
@@ -38,16 +39,19 @@ internal sealed class ProofLeanItem
     /// </summary>
     public required int ImportLines { get; init; }
 
-    /// <summary>The item's hard cap; the wall-clock cap is this, <see cref="ImportCap"/> and <see cref="GRACE"/>.</summary>
+    /// <summary>The item's hard cap: the seconds its text may take once the profile is imported, on either path.</summary>
     public TimeSpan HardCap { get; init; } = DEFAULT_HARD_CAP;
 
     /// <summary>
-    /// What the wall-clock cap gives the profile's import beside the hard cap. None on the fresh path, whose hard cap
-    /// holds the import as it holds the item. The run that writes the module of an item a pooled process accepted has
-    /// the pool's import cap: the pooled process imported the profile under it, and the item then ran under its hard
-    /// cap alone (<see cref="Check.ProofCheckExports.ModuleRun"/>).
+    /// The cap of the profile's import in a fresh process of the item, before its hard cap begins to count: the pool's own.
+    /// What an import takes is the machine's, not the item's: a machine that starts several at once took a minute for each,
+    /// and under one cap for both a good item ended as one that ran out of its time. An import that passes this cap is a
+    /// profile that did not load.
     /// </summary>
-    public TimeSpan ImportCap { get; init; }
+    public TimeSpan ImportCap { get; init; } = ProofPoolOptions.DEFAULT_IMPORT_CAP;
+
+    /// <summary>The wall-clock cap of the item once the profile is imported, on either path: its hard cap and <see cref="GRACE"/>.</summary>
+    public TimeSpan WallCap => HardCap + GRACE;
 
     /// <summary>The memory cap of Lean's process tree, in bytes; 0: none.</summary>
     public long MemoryCap { get; init; }

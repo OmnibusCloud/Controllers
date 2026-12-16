@@ -1,0 +1,6 @@
+{"messages":
+ [{"severity": "error",
+   "pos": {"line": 1, "column": 0},
+   "endPos": null,
+   "data": "expected token"}],
+ "env": 1}

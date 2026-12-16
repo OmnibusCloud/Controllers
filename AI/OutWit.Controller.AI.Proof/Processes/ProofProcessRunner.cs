@@ -8,7 +8,8 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// and stall the program), the wall-clock cap and the memory cap watched, the whole process tree
 /// ended on a cap or a cancel and again when the program has ended (so nothing it started runs
 /// on), the peak memory of the tree kept. A cap that acted is recorded by the runner itself:
-/// the program's exit code never decides it.
+/// the program's exit code never decides it. A request with a silence cap has its wall-clock cap
+/// counted from the program's first output, and that output awaited under the silence cap.
 /// </summary>
 internal static class ProofProcessRunner
 {
@@ -69,7 +70,7 @@ internal static class ProofProcessRunner
             var output = Task.Factory.StartNew(() => pump.Pump(tree.Output), TaskCreationOptions.LongRunning);
             var errors = Task.Factory.StartNew(() => tail.Pump(tree.Errors), TaskCreationOptions.LongRunning);
 
-            var ours = Watch(tree, request, watch, token, out var sampled);
+            var ours = Watch(tree, request, pump, watch, token, out var sampled, out var spokeAt);
             var seconds = watch.Elapsed.TotalSeconds;
 
             // The program has ended: the platform's last record of its caps is read while it is
@@ -91,6 +92,7 @@ internal static class ProofProcessRunner
                 ExitCode = tree.ExitCode,
                 Signal = tree.Signal,
                 Seconds = seconds,
+                SpokeAfter = spokeAt?.TotalSeconds,
                 PeakMemory = Math.Max(Math.Max(sampled, tree.PeakMemory), request.Meter?.Peak ?? 0),
                 OutputBytes = pump.Bytes,
                 OutputDropped = pump.Dropped,
@@ -109,27 +111,42 @@ internal static class ProofProcessRunner
     /// memory cap and the wall cap decides (<see cref="ProofProcessStops"/>).
     /// </summary>
     /// <returns>The cap or the cancel that ended the tree; null when the program ended by itself.</returns>
-    private static ProofProcessEnding? Watch(ProofProcessTree tree, ProofProcessRequest request, Stopwatch watch, CancellationToken token, out long peak)
+    private static ProofProcessEnding? Watch(ProofProcessTree tree, ProofProcessRequest request, IProofProcessPump pump, Stopwatch watch, CancellationToken token, out long peak, out TimeSpan? spokeAt)
     {
         ProofProcessEnding? ours = null;
         var killedAt = TimeSpan.Zero;
         var nextSample = TimeSpan.Zero;
         peak = 0;
+        spokeAt = null;
         while (!tree.HasExited())
         {
             var now = watch.Elapsed;
             if (ours == null)
             {
+                if (spokeAt == null && pump.Bytes > 0)
+                {
+                    spokeAt = now;
+                    request.Watcher?.Spoke();
+                }
+
                 var over = false;
                 if (now >= nextSample)
                 {
                     nextSample = now + request.SampleEvery;
                     var memory = request.Meter?.Sample(tree) ?? tree.SampleMemory();
                     peak = Math.Max(peak, memory);
+                    request.Watcher?.Sampled(memory);
                     over = request.MemoryCap > 0 && memory > request.MemoryCap;
                 }
 
-                ours = ProofProcessStops.First(token.IsCancellationRequested, over || tree.MemoryCapActed || request.Meter?.CapActed == true, now >= request.WallCap);
+                // Under a silence cap the wall-clock cap counts from the first output, and until that output the silence cap holds.
+                var silent = request.SilenceCap != null && spokeAt == null;
+                var since = request.SilenceCap != null ? spokeAt ?? TimeSpan.Zero : TimeSpan.Zero;
+                var late = now - since >= (silent ? request.SilenceCap!.Value : request.WallCap);
+                ours = ProofProcessStops.First(token.IsCancellationRequested, over || tree.MemoryCapActed || request.Meter?.CapActed == true, late);
+                if (ours == ProofProcessEnding.TimedOut && silent)
+                    ours = ProofProcessEnding.Silent;
+
                 if (ours != null)
                 {
                     killedAt = now;

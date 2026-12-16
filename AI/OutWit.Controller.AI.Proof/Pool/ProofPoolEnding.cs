@@ -25,7 +25,7 @@ internal enum ProofPoolEnding
     /// <summary>The pooled program answered with an error of its own instead of Lean's messages.</summary>
     Refused,
 
-    /// <summary>The answer was read and gave no result: no report, a report that is not the item's, two at its place.</summary>
+    /// <summary>The answer was read and gave no result: no report, a report that is not the item's, two at its place. Of an import: the process did not show what the header gives.</summary>
     Undetermined,
 
     /// <summary>The item's nonce or its command could not be written to the pooled process.</summary>

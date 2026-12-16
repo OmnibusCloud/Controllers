@@ -78,6 +78,7 @@ public sealed class ProofPoolReplRealTests
             live[ProofPoolFixtures.IMPORT] = Ask(tree, answers, ProofPoolReplProtocol.Import(ProofPoolReplProtocol.Header(accepted)));
             live[ProofPoolFixtures.ACCEPTED] = Ask(tree, answers, ProofPoolReplProtocol.Command(ProofPoolReplProtocol.Body(accepted), 0));
             live[ProofPoolFixtures.REJECTED] = Ask(tree, answers, ProofPoolReplProtocol.Command(ProofPoolReplProtocol.Body(rejected), 0));
+            live[ProofPoolFixtures.SHOWN] = Ask(tree, answers, ProofPoolReplProtocol.Command(ProofLeanProbe.Question(), 0));
             live[ProofPoolFixtures.REFUSED] = Ask(tree, answers, ProofPoolReplProtocol.Command(ProofPoolReplProtocol.Body(accepted), ProofPoolFixtures.MISSING_ENV));
             tree.Kill();
         }

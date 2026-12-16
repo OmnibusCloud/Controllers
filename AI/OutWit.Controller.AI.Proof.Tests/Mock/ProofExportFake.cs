@@ -9,13 +9,15 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// The export without Lean: a folder of its own with an empty toolchain, an item's folder that
 /// holds a compiled module (an empty file: the stand-in does not read it) and what the stand-in of
 /// the exporter writes (<c>Lean/fake_export.py</c>, run by the machine's Python in the exporter's
-/// place), which it is told by a file of orders; what the stand-in was given is read back.
+/// place), which it is told by a file of orders; what the stand-in was given is read back. A run of
+/// the item itself is the stand-in of <c>lean</c>'s (<see cref="ProofPoolFake"/>).
 /// </summary>
 internal sealed class ProofExportFake : IDisposable
 {
     #region Constants
 
     private const string SCRIPT = "fake_export.py";
+    private const string ITEM_SCRIPT = "fake_item.py";
     private const string ORDERS = "fake_export.json";
     private const string ARGUMENTS = "fake_export_args.json";
     private const string ENVIRONMENT = "fake_export_env.json";
@@ -52,6 +54,8 @@ internal sealed class ProofExportFake : IDisposable
         {
             Root = root,
             SearchPath = [Path.Combine(Folder, "library")],
+            Elaborator = python!,
+            ElaboratorArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Lean", ITEM_SCRIPT)],
             Exporter = python!,
             ExporterArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Lean", SCRIPT)]
         };
@@ -63,13 +67,15 @@ internal sealed class ProofExportFake : IDisposable
 
     /// <summary>An item of a challenge of the given theorem, in the item's folder.</summary>
     /// <param name="theorem">The theorem's name.</param>
+    /// <param name="words">The words of the stand-in of <c>lean</c>; empty: it accepts the item.</param>
+    /// <param name="hardCap">The item's hard cap; null: the default.</param>
     /// <returns>The item.</returns>
-    public ProofLeanItem Item(string theorem)
+    public ProofLeanItem Item(string theorem, string words = "", TimeSpan? hardCap = null)
     {
         var challenge = ProofLangSanitizer.Challenge($"theorem {theorem} : 1 + 1 = 2 := by sorry").Value!;
-        var solution = ProofLangSanitizer.Solution(challenge, "by\n  norm_num").Value!;
+        var solution = ProofLangSanitizer.Solution(challenge, words.Length == 0 ? "by\n  norm_num" : $"by\n  -- fake:{words}\n  norm_num").Value!;
         var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = 200_000 };
-        return new ProofLeanItem { Folder = ItemFolder, Assembly = ProofLangAssembler.Assemble(header, solution), ImportLines = 2 };
+        return new ProofLeanItem { Folder = ItemFolder, Assembly = ProofLangAssembler.Assemble(header, solution), ImportLines = 2, HardCap = hardCap ?? ProofLeanItem.DEFAULT_HARD_CAP };
     }
 
     /// <summary>Writes the bytes the stand-in writes, a well-formed export of the theorems <c>sum_true</c>, <c>sum_other</c>, <c>sum_slow</c> unless others are given.</summary>

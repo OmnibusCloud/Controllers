@@ -21,7 +21,7 @@ internal sealed class ProofPackageRun<TEntry> where TEntry : class
     /// <summary>The package's entries, in its blob's order.</summary>
     public required IReadOnlyList<TEntry> Entries { get; init; }
 
-    /// <summary>The Lean the entries run with.</summary>
+    /// <summary>The Lean the entries run with, and whether the package may begin another import (<see cref="ProofLeanSetup.ForPackage"/>).</summary>
     public required ProofLeanSetup Setup { get; init; }
 
     /// <summary>How many processes the machine holds at once now; at least 1.</summary>

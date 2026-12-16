@@ -5,7 +5,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 
 /// <summary>
 /// Answers of the read-eval-print loop as it writes them, kept as files (<c>Pool/Fixtures</c>), for
-/// the tests that read them without Lean: the answer to the import of the fixed item's header;
+/// the tests that read them without Lean: the answer to the import of the fixed item's header; the
+/// answers to the pool's question in an environment the import filled and in the one a failed import
+/// leaves, with the same nonce;
 /// the answer to the fixed item of <see cref="ProofLeanFixtures"/> (accepted) and to the same
 /// challenge with a proof that does not fit it (rejected), each run in the import's environment
 /// with the nonce <see cref="ProofLeanFixtures.NONCE"/>; and the loop's own error for an
@@ -19,6 +21,12 @@ internal static class ProofPoolFixtures
 
     /// <summary>The answer to the import.</summary>
     public const string IMPORT = "import.txt";
+
+    /// <summary>The answer to the question (<see cref="ProofLeanProbe.Question"/>) of a process that imported the profile.</summary>
+    public const string SHOWN = "shown.txt";
+
+    /// <summary>The answer to the question of a process whose import failed.</summary>
+    public const string NOT_SHOWN = "not-shown.txt";
 
     /// <summary>The answer to the fixed item.</summary>
     public const string ACCEPTED = "accepted.txt";

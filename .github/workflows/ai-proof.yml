@@ -43,7 +43,8 @@ run-name: "AI Proof: ${{ github.event.pull_request.title || github.ref_name }}"
 # verdicts of the committed list, every accepted item exported by the toolchain's exporter and
 # its export held to the pre-check; beside them, items written for the report's form, and a
 # message that names the machine's folders kept without them. The pool part: first what one, two
-# and three pooled processes hold of the runner, measured before any other Lean work there; then
+# and three pooled processes hold of the runner, measured before any other Lean work there, and what
+# it costs that imports of the profile begin only as the commit free then holds them; then
 # the same items through the controller's pool of long-lived Lean processes (Lean's community
 # read-eval-print loop, built from its pinned sources by the toolchain's lake and kept under the
 # hash of its pins), as many at once as the runner's figures give, each held to the list, and the
@@ -256,7 +257,7 @@ jobs:
         run: |
           log=proof-tests.log
           [ -s "$log" ] || { echo "::error::the test step left no log"; exit 1; }
-          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest TheReaderSaysOfEveryGoldenItemWhatTheLanguageLayerSaysTest ThePreflightOfTheGoldenItemsIsWhatARunWouldMakeOfThemTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheAxiomsOfTheProfileAreThePinnedOnesTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest TenThousandItemsGoThroughTheScriptTest TheLargestSetIsSettledTest; do
+          for test in TheExportOfPfrIsAcceptedWithItsCountsTest TheLargeExportIsAcceptedInBoundedTimeAndMemoryTest AllOfMathlibIsWithinTheBoundsTest EveryGoldenItemIsSanitizedAndAssembledTest TheReaderSaysOfEveryGoldenItemWhatTheLanguageLayerSaysTest ThePreflightOfTheGoldenItemsIsWhatARunWouldMakeOfThemTest AllOfMathlibsSourcesAreReadTest TheTableOfHashCommandsIsWhatTheSourcesDeclareTest EveryGoldenItemHasTheVerdictOfTheListTest EveryAcceptedItemIsExportedAndPassesThePrecheckTest NoKeptMessageNamesTheMachineTest AnImportThatFailsNamesNoFolderOfTheMachineTest AnAcceptedItemsReportIsReadMemberForMemberTest EveryGoldenItemHasTheVerdictOfTheListOnThePoolTest TheMemoryOfOneTwoAndThreePooledProcessesIsMeasuredTest WhatImportsThatBeginTogetherCostIsMeasuredTest TheLoopAnswersAnImportThatFailedAsOneThatDidNotTest EveryChallengeKeyIsExportedOnceTest TheLoopAnswersAsTheFixturesSayTest AnItemSeesNothingAnEarlierItemDeclaredTest EveryAcceptedGoldenItemIsConfirmedTest TheComparatorEndsTheDrillAsItsFixtureSaysTest AProofOfAnotherTypeIsRefusedAsKernelRejectedTest TheAxiomsOfTheProfileAreThePinnedOnesTest TheVerdictsAreTheListsTest TheComparatorJudgesWithNoProgramOfTheMachinesTest TenThousandItemsGoThroughTheScriptTest TheLargestSetIsSettledTest; do
             if grep -q "$test" "$log"; then echo "::error::$test ran in the three-platform job: the filter was not held"; exit 1; fi
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
@@ -626,7 +627,8 @@ jobs:
       - name: Build
         run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
 
-      # Before any other Lean work on the runner: what one, two and three pooled processes hold of it.
+      # Before any other Lean work on the runner: what one, two and three pooled processes hold of it, and the wall
+      # time of processes asked for at once, under the admission's rule of imports and under the one before it.
       - name: Measure the memory of pooled processes
         if: matrix.part == 'pool'
         run: |
@@ -635,8 +637,8 @@ jobs:
           dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanMemory" --logger "console;verbosity=detailed" | tee "$log"
           total="$(sed -n 's/^ *Total tests: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
-          if [ "${total:-0}" -ne 1 ] || [ "${passed:-0}" != "$total" ]; then
-            echo "::error::the filter Category=LeanMemory ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the one, and run it"
+          if [ "${total:-0}" -ne 2 ] || [ "${passed:-0}" != "$total" ]; then
+            echo "::error::the filter Category=LeanMemory ran ${total:-no} test(s), ${passed:-none} of them passed: it must select the two, and run both"
             exit 1
           fi
 

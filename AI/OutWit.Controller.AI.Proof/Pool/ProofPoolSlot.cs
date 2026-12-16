@@ -19,7 +19,9 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// queue. An item that carries its own memory cap runs in a fresh process, and the place's pooled
 /// process ends first, since a place holds one share of the machine at a time; so does every item
 /// of a place whose pooled processes failed to import as many times in a row as the options
-/// allow. A place waits for its share before it starts a process (<see cref="ProofPoolOptions.Admission"/>).
+/// allow. A process has imported only when it has shown that it has (<see cref="ProofPoolRepl.Import"/>).
+/// A place waits for its share before it starts a process (<see cref="ProofPoolOptions.Admission"/>). A fresh
+/// process the machine ended is run once more (<see cref="ProofLeanRetry"/>), as every fresh run of an item is.
 /// </para>
 /// </summary>
 internal sealed class ProofPoolSlot
@@ -69,14 +71,16 @@ internal sealed class ProofPoolSlot
 
     /// <summary>
     /// Takes items until the queue is empty or the run is cancelled; an item taken always gets
-    /// its row. The pooled process, when there is one, is ended at the end.
+    /// its row. Once the package begins no import any more (<see cref="ProofLeanImports"/>), a place
+    /// without a process takes no item: those left are for the places that have imported. The pooled
+    /// process, when there is one, is ended at the end.
     /// </summary>
     /// <param name="token">Cancels the run.</param>
     public void Run(CancellationToken token)
     {
         try
         {
-            while (!token.IsCancellationRequested && m_queue.TryDequeue(out var index))
+            while (!token.IsCancellationRequested && (m_repl != null || !IsGivenUp) && m_queue.TryDequeue(out var index))
                 Take(index, token);
         }
         finally
@@ -141,7 +145,7 @@ internal sealed class ProofPoolSlot
     /// <summary>Starts a pooled process and imports the header; false when none could, and after too many failures in a row every further item runs fresh.</summary>
     private bool Open(string header, CancellationToken token)
     {
-        if (m_failedImports >= Math.Max(1, m_options.ImportAttempts) || token.IsCancellationRequested)
+        if (m_failedImports >= Math.Max(1, m_options.ImportAttempts) || IsGivenUp || token.IsCancellationRequested)
             return false;
 
         var folder = Path.Combine(m_options.Folder, $"pool-{m_slot}-{++m_generation}");
@@ -161,6 +165,9 @@ internal sealed class ProofPoolSlot
         m_stats.Started(import);
         if (import.Ending != ProofPoolEnding.Answered)
         {
+            if (import.Ending == ProofPoolEnding.TimedOut)
+                m_setup.Imports?.GiveUp();
+
             repl.Dispose();
             if (import.Ending != ProofPoolEnding.Cancelled)
                 m_failedImports++;
@@ -188,7 +195,9 @@ internal sealed class ProofPoolSlot
             var fresh = item.MemoryCap > 0 || m_options.MemoryCap <= 0 ? item : WithCap(item, m_options.MemoryCap);
             try
             {
-                result = m_options.Fresh != null ? m_options.Fresh(fresh, token) : ProofLeanRun.Check(m_setup, fresh, token, admission: m_options.Admission);
+                result = m_options.Fresh != null
+                    ? m_options.Fresh(fresh, token)
+                    : ProofLeanRetry.Run(() => ProofLeanRun.Check(m_setup, fresh, token, admission: m_options.Admission), ProofLeanRetry.IsEndedByMachine, m_options.Admission, token);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -232,6 +241,12 @@ internal sealed class ProofPoolSlot
             AllowNative = item.AllowNative
         };
     }
+
+    #endregion
+
+    #region Properties
+
+    private bool IsGivenUp => m_setup.Imports?.IsGivenUp == true;
 
     #endregion
 }

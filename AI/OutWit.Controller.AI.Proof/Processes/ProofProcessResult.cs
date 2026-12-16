@@ -23,6 +23,9 @@ internal sealed class ProofProcessResult
     /// <summary>The wall-clock seconds from the start to the end of the tree.</summary>
     public double Seconds { get; init; }
 
+    /// <summary>The seconds from the start to the program's first output, as the runner saw it; null when it ended before any was seen.</summary>
+    public double? SpokeAfter { get; init; }
+
     /// <summary>
     /// The peak memory of the tree, in bytes: on Windows the peak commit of its Job Object (which
     /// counts a charge the cap refused); on Linux the largest sample of the resident memory of the

@@ -12,8 +12,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Pool;
 /// a crash, the watchdog, the memory cap, an answer that cannot be read, an error of the loop's
 /// own, an answer without a result, an end from outside: the item the process held runs again
 /// once in a fresh process (under the pool's memory cap), the process is replaced, the run goes
-/// on, and every item has exactly one row. A failed import sends the items to the fresh path; a
-/// cancel ends every process and leaves no item without a row.
+/// on, and every item has exactly one row. A failed import sends the items to the fresh path, also one
+/// the loop says nothing of; a cancel ends every process and leaves no item without a row.
 /// </summary>
 [TestFixture]
 public sealed class ProofPoolFaultTests
@@ -107,6 +107,30 @@ public sealed class ProofPoolFaultTests
     }
 
     [Test]
+    public void AnImportThatOutlastsTheHardCapOfTheItemsIsNotTheirsTest()
+    {
+        // The import takes eight seconds, the items have one and the five: what it took is counted to neither of them.
+        var hardCap = TimeSpan.FromSeconds(1);
+        var items = new[]
+        {
+            ProofPoolFake.Item("wit_fault_slow_quick", "", m_folder, ["FakeSlow"], hardCap),
+            ProofPoolFake.Item("wit_fault_slow_hang", "hang", m_folder, ["FakeSlow"], hardCap)
+        };
+        var watch = Stopwatch.StartNew();
+
+        var run = Run(items);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Stats.ImportSeconds.Single(), Is.GreaterThan(items[0].WallCap.TotalSeconds));
+            Assert.That((run.Rows[0].Path, run.Rows[0].Result.Verdict), Is.EqualTo((ProofPoolPath.Pool, ProofCheckVerdict.Accepted)), "the first item has its verdict from the process");
+            Assert.That(run.Rows[0].Result.Seconds, Is.LessThan(items[0].WallCap.TotalSeconds), "and its own seconds");
+            Assert.That(run.Rows[1].Ending, Is.EqualTo(ProofPoolEnding.TimedOut), "the second is ended by its own cap");
+            Assert.That(watch.Elapsed, Is.GreaterThan(TimeSpan.FromSeconds(8) + items[1].WallCap).And.LessThan(TimeSpan.FromSeconds(60)), "counted from when it was asked");
+        });
+    }
+
+    [Test]
     public void TheMemoryCapEndsAProcessAndHoldsTheFreshRunTest()
     {
         var run = Run([ProofPoolFake.Item("wit_fault_hold", "hold 600", m_folder), ProofPoolFake.Item("wit_fault_light", "", m_folder)], memoryCap: MEMORY_CAP);
@@ -176,6 +200,60 @@ public sealed class ProofPoolFaultTests
     }
 
     [Test]
+    public void AProcessThatDidNotImportAndDoesNotSayItJudgesNoItemTest()
+    {
+        var items = new[]
+        {
+            ProofPoolFake.Item("wit_fault_empty_right", "", m_folder, ["FakeEmpty"]),
+            ProofPoolFake.Item("wit_fault_empty_wrong", "reject", m_folder, ["FakeEmpty"]),
+            ProofPoolFake.Item("wit_fault_empty_last", "", m_folder, ["FakeEmpty"])
+        };
+
+        // The fresh path is the stand-in of lean's here, so that the items have verdicts of their own.
+        var run = Run(items, real: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows.Select(row => row.Result.Verdict), Is.EqualTo(new[] { ProofCheckVerdict.Accepted, ProofCheckVerdict.Rejected, ProofCheckVerdict.Accepted }),
+                "no challenge of them is said not to elaborate");
+            Assert.That(run.Rows.Select(row => (row.Path, row.Ending)), Is.All.EqualTo((ProofPoolPath.Fresh, ProofPoolEnding.NotImported)));
+            Assert.That(run.Stats.ImportsFailed, Is.EqualTo(ProofPoolOptions.DEFAULT_IMPORT_ATTEMPTS));
+            Assert.That(run.Stats.Describe(), Does.Contain("(2 could not import)").And.Contain("did not show the profile: expected token"), "the log says what it answered");
+        });
+    }
+
+    [Test]
+    public void AProcessThatImportsAfterOneThatDidNotServesThePlaceTest()
+    {
+        var items = Enumerable.Range(0, 4).Select(index => ProofPoolFake.Item($"wit_fault_once_{index}", "", m_folder, ["FakeEmptyOnce"])).ToList();
+
+        var run = Run(items);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows.Select(row => row.Path), Is.EqualTo(new[] { ProofPoolPath.Fresh, ProofPoolPath.Pool, ProofPoolPath.Pool, ProofPoolPath.Pool }));
+            Assert.That(run.Rows.Select(row => row.Result.Verdict), Is.All.EqualTo(ProofCheckVerdict.Accepted));
+            Assert.That(run.Stats.ImportsFailed, Is.EqualTo(1));
+            Assert.That(run.Stats.Processes, Is.EqualTo(2));
+            Assert.That(run.Stats.ImportSeconds, Has.Count.EqualTo(1), "an import that failed is none of those that succeeded");
+        });
+    }
+
+    [Test]
+    public void AFreshRunOfThePoolTheMachineEndedIsRunOnceMoreTest()
+    {
+        var item = ProofPoolFake.Item("wit_fault_again", "broken", m_folder, ["FakeEmpty"]);
+
+        var run = Run([item], real: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows[0].Result.Cause, Is.EqualTo(ProofCheckCause.ProfileNotLoaded));
+            Assert.That(File.ReadAllText(Path.Combine(item.Folder, "fake_item_runs.txt")), Is.EqualTo("2"));
+        });
+    }
+
+    [Test]
     public void ACancelEndsEveryProcessAndLeavesNoItemWithoutARowTest()
     {
         var items = Enumerable.Range(0, 5).Select(index => ProofPoolFake.Item($"wit_fault_cancel_{index}", "hang", m_folder)).ToList();
@@ -201,14 +279,14 @@ public sealed class ProofPoolFaultTests
 
     #region Tools
 
-    private ProofPoolRun Run(IReadOnlyList<ProofLeanItem> items, int degree = 1, long memoryCap = 0, IProofPoolProgress? progress = null, CancellationToken token = default)
+    private ProofPoolRun Run(IReadOnlyList<ProofLeanItem> items, int degree = 1, long memoryCap = 0, IProofPoolProgress? progress = null, bool real = false, CancellationToken token = default)
     {
         var run = ProofPool.Run(m_setup, items, new ProofPoolOptions
         {
             Degree = degree,
             Folder = Path.Combine(m_folder, "pool"),
             MemoryCap = memoryCap,
-            Fresh = ProofPoolFake.Fresh(m_fresh),
+            Fresh = real ? null : ProofPoolFake.Fresh(m_fresh),
             Progress = progress,
             Admission = ProofDegreeFake.Roomy()
         }, token);
