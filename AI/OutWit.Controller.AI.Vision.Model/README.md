@@ -119,8 +119,10 @@ does) makes the options of a preview of a run, the first 32 frames of the range 
 sampling rate of 0 (no copies), and sets the flag. `Check` holds a preview's options to that shape (1 to
 32 frames, `batchSize` 8, `samplingRate` 0) and a dataset's to a dataset's, which never take the
 preview's chunks of 8.
-Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles on the CPU, a
-multilayer EXR of half floats with ZIP, the object index, every stamp off, 8-bit RGB PNG.
+Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles, on the node's
+GPU when it has one and else on its CPU (Render 1.25.0; the labels agree across devices within the
+tolerance for copies), a multilayer EXR of half floats with ZIP, the object index, every stamp off,
+8-bit RGB PNG.
 
 ## The preflight
 
