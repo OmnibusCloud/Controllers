@@ -446,13 +446,14 @@ been charged; one that has all but 1 GiB of its 8.5 counts as charged. So where 
 grow, it grows for one process at a time.
 
 A process is charged early: on the 16 GB build runner it had nine tenths of its commit 2-2.5 s into an
-import of 6-8 s. So the next begins while the one before still imports, and the rule costs little. That
-runner's page file goes back to its 2.9 GiB within seconds of its processes' end and grows again for the
-next, which is as bad as it gets: there, with three processes at once, 15 short items in fresh processes
-took 44-47 s where they took 40-41 s without the rule, and 15 challenges with their exports 77-80 s
-against 69-71 s. Waiting for each import to end took 90-92 s and 144-145 s. Where the commit holds the
-processes nobody waits. A replay's programs take their shares as before. On Linux and macOS nothing is
-charged.
+import of 6-8 s, the profile's files being in memory. So the next begins while the one before still
+imports. The rule costs time where the page file must grow: that runner's goes back to its 2.9 GiB
+within seconds of its processes' end and grows again for the next. There, in one run with and without
+the rule and three processes at once, 15 short items in fresh processes took 44-47 s against 40-41 s,
+and 15 challenges with their exports 77-80 s against 69-71 s. Waiting for each import to end took,
+in another run, 90-92 s and 144-145 s. On a machine that maps the files slowly the processes begin as
+much further apart; how far was not measured. Where the commit holds the processes nobody waits. A replay's programs
+take their shares as before. On Linux and macOS nothing is charged.
 
 ## The exports
 

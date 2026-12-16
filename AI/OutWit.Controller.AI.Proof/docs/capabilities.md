@@ -121,7 +121,7 @@ figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `co
   two or more processes make Windows grow it by about 8.5 GiB a process. Windows grows it only when the
   commit runs out, and may deny memory meanwhile, so no more processes begin their import of the
   profile at once than the commit free then holds, and always one: on a machine whose page file must
-  grow for a package, the processes begin one after another, 2-3 s apart.
+  grow for a package, the processes begin one after another, 2-3 s apart on the hosted build runner.
 - **macOS**: from 15 GiB of memory, by its cores and the memory beside the files (4.7 GiB) at
   1.8 GiB a process; an Apple silicon laptop with 48 GiB ran 15 one day and 14 another.
 
