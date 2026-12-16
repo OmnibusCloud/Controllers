@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Delivery;
+using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Engine.Interfaces;
@@ -148,14 +149,22 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
                 // The host resolved them; one that did not must not give Lean a budget of 0, which is none.
                 Options = ProofCheckOptionsRules.Resolve(package.Options!),
                 Entries = entries,
-                Setup = profile.Setup!,
+                Setup = profile.Setup!.ForPackage(),
                 Degree = Math.Max(1, Math.Min(degree.Degree, entries.Count)),
                 Folder = folder,
                 Progress = progress
             };
 
-            // On a thread of its own: it waits for programs.
-            await Task.Factory.StartNew(() => Work(run, rows, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
+            try
+            {
+                // On a thread of its own: it waits for programs.
+                await Task.Factory.StartNew(() => Work(run, rows, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (run.Setup.Imports!.IsGivenUp)
+                    Logger.LogWarning("Proof: {Reason}: what it had not begun has no answer from here", ProofLeanImports.GIVEN_UP);
+            }
         }
 
         var sha256 = ProofPackageCodec.HashFile(rows);

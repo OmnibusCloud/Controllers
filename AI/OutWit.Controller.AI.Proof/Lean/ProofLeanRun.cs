@@ -14,6 +14,13 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// read, and the verdict made of them. The process takes its share of the machine from the
 /// admission before it starts, and gives it back when its tree has ended.
 /// <para>
+/// The process imports the profile before the item, and the two have caps of their own: the text is
+/// written with a sign behind its import lines (<see cref="ProofLeanProbe.Signed"/>), which Lean answers
+/// the moment the import has ended. Until then the import cap holds, and from then the item's hard cap
+/// with its five seconds. An import that passes its cap leaves the item without a verdict for want of
+/// the profile, never as one that ran out of its time.
+/// </para>
+/// <para>
 /// Asked to, Lean also writes the text's compiled module beside it (<c>-o</c>), from which the
 /// toolchain's exporter exports an accepted declaration (<see cref="ProofCheckExports"/>). The
 /// module is named after the file (<see cref="MODULE"/>), as Lean names the module of every text it
@@ -51,6 +58,7 @@ internal static class ProofLeanRun
     /// <param name="admission">The admission the process takes its share from; null: <see cref="ProofDegreeAdmission.Shared"/>.</param>
     /// <returns>The verdict and the execution.</returns>
     /// <exception cref="ArgumentNullException">The setup or the item is null.</exception>
+    /// <exception cref="ArgumentException">The item's text has no import lines.</exception>
     /// <exception cref="IOException">The item's text could not be written to its folder.</exception>
     public static ProofCheckResult Check(ProofLeanSetup setup, ProofLeanItem item, CancellationToken token = default, bool module = false, ProofDegreeAdmission? admission = null)
     {
@@ -58,11 +66,11 @@ internal static class ProofLeanRun
         ArgumentNullException.ThrowIfNull(item);
 
         Directory.CreateDirectory(item.Folder);
-        File.WriteAllText(Path.Combine(item.Folder, ProofLeanItem.FILE_NAME), item.Assembly.Text, UTF8);
+        File.WriteAllText(Path.Combine(item.Folder, ProofLeanItem.FILE_NAME), ProofLeanProbe.Signed(item.Assembly.Text, item.ImportLines), UTF8);
         if (module)
             File.Delete(Path.Combine(item.Folder, COMPILED));
 
-        using var share = (admission ?? ProofDegreeAdmission.Shared).Enter(token);
+        using var share = setup.EnterImport(admission ?? ProofDegreeAdmission.Shared, token);
         if (!share.IsAdmitted)
             return NotAdmitted(share);
 
@@ -71,30 +79,26 @@ internal static class ProofLeanRun
         var arguments = module ? new[] { JSON, SINGLE_THREAD, OUTPUT, COMPILED, ProofLeanItem.FILE_NAME } : [JSON, SINGLE_THREAD, ProofLeanItem.FILE_NAME];
         var process = ProofProcessRunner.Run(new ProofProcessRequest
         {
-            Program = setup.Lean,
-            Arguments = arguments,
+            Program = setup.Elaborator.Length > 0 ? setup.Elaborator : setup.Lean,
+            Arguments = [.. setup.ElaboratorArguments, .. arguments],
             Folder = item.Folder,
             Environment = ProofLeanEnvironment.For(setup, item.Folder, nonce),
-            WallCap = WallCap(item),
-            MemoryCap = item.MemoryCap
+            SilenceCap = item.ImportCap,
+            WallCap = item.WallCap,
+            MemoryCap = item.MemoryCap,
+            Watcher = share
         }, output, token);
+        if (process.Ending == ProofProcessEnding.Silent)
+            setup.Imports?.GiveUp();
 
         return ProofCheckClassifier.Classify(item, process, output, nonce);
     }
 
-    /// <summary>The wall-clock cap of an item's process, from its start: its hard cap, what it gives the profile's import, and the grace.</summary>
-    /// <param name="item">The item.</param>
-    /// <returns>The cap.</returns>
-    /// <exception cref="ArgumentNullException">The item is null.</exception>
-    public static TimeSpan WallCap(ProofLeanItem item)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        return item.HardCap + item.ImportCap + ProofLeanItem.GRACE;
-    }
-
     /// <summary>
-    /// The result of a run that never started: cancelled while it waited for its share, or
-    /// refused one because the machine can never hold a Lean process of the profile.
+    /// The result of a run that never started: cancelled while it waited for its share, refused one
+    /// because the machine can never hold a Lean process of the profile, or one of a package that begins
+    /// no import any more. The last reads as an import that passed its cap: it is the same want of the
+    /// machine's, and is not run again.
     /// </summary>
     /// <param name="share">What the admission answered.</param>
     /// <returns>The result: no verdict.</returns>
@@ -102,9 +106,13 @@ internal static class ProofLeanRun
     {
         ArgumentNullException.ThrowIfNull(share);
 
-        return share.Outcome == ProofDegreeShareOutcome.Cancelled
-            ? new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Cancelled }
-            : new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Crashed, Cause = ProofCheckCause.NotAdmitted };
+        var (execution, cause) = share.Outcome switch
+        {
+            ProofDegreeShareOutcome.Cancelled => (ProofCheckExecution.Cancelled, ProofCheckCause.None),
+            ProofDegreeShareOutcome.GivenUp => (ProofCheckExecution.Timeout, ProofCheckCause.ProfileNotLoaded),
+            _ => (ProofCheckExecution.Crashed, ProofCheckCause.NotAdmitted)
+        };
+        return new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = execution, Cause = cause };
     }
 
     #endregion

@@ -26,6 +26,7 @@ public sealed class ProofLeanRetryTests
     [TestCase(nameof(ProofCheckExecution.Crashed), nameof(ProofCheckCause.OutputUnreadable), false)]
     [TestCase(nameof(ProofCheckExecution.Crashed), nameof(ProofCheckCause.ReportMissing), false)]
     [TestCase(nameof(ProofCheckExecution.Timeout), nameof(ProofCheckCause.None), false)]
+    [TestCase(nameof(ProofCheckExecution.Timeout), nameof(ProofCheckCause.ProfileNotLoaded), false)]
     [TestCase(nameof(ProofCheckExecution.MemoryCap), nameof(ProofCheckCause.None), false)]
     [TestCase(nameof(ProofCheckExecution.Cancelled), nameof(ProofCheckCause.None), false)]
     [TestCase(nameof(ProofCheckExecution.Completed), nameof(ProofCheckCause.None), false)]

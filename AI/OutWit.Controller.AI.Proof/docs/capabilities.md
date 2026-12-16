@@ -100,7 +100,9 @@ anything, and the package goes to another; a cap or a refusal is never a verdict
 replay profile refuses that (`disk_insufficient`) before it fetches anything, and so does one without a `git` or a `curl`
 (`profile_unavailable`). A program of the
 toolchain that the machine ended, for want of memory while Windows grows its page file say, is run
-once more.
+once more. A process of the pool that could not import the profile never judges an item: each is asked,
+after its import, for what only the profile and the controller's own module give, and one that does
+not show it is ended.
 
 On Windows Lean's programs open no path past 255 to 259 characters, so the folder profiles are kept
 in may have up to 98: the client's default place has that many for a user's name of 32. A machine with
@@ -118,7 +120,10 @@ figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `co
   page files may still grow by) and its memory (3.4 GiB held once, 1.6 GiB a process). **On a 16 GB
   Windows machine expect one or two at a time**: two 16 GB Windows mini-PCs came out at 1 each one
   day and at 2 and 1 another; a 64 GB Windows desktop came out at 7. Where the page file may grow,
-  two or more processes make Windows grow it by about 8.5 GiB a process.
+  two or more processes make Windows grow it by about 8.5 GiB a process. Windows grows it only when the
+  commit runs out, and may deny memory meanwhile, so no more processes begin their import of the
+  profile at once than the commit free then holds, and always one: on a machine whose page file must
+  grow for a package, the processes begin one after another, 2-3 s apart on the hosted build runner.
 - **macOS**: from 15 GiB of memory, by its cores and the memory beside the files (4.7 GiB) at
   1.8 GiB a process; an Apple silicon laptop with 48 GiB ran 15 one day and 14 another.
 
@@ -195,6 +200,10 @@ at the degree it had when it was measured.
 | `AllowNative` | `allow_native` | | false | |
 | `MemoryCapMb` | `memory_cap_mb` | 0 | 0 | 24,576 |
 | `WallCapMinutes` | `wall_cap_min` | 0 | 0 | 480 |
+
+`hard_cap_s` is the item's own time, on every machine: it counts from the moment its process has
+imported the profile. The import has a cap of its own, 10 minutes (the slowest seen on a sound machine
+took 314 s), and one that passes it is the machine's want, never a `timeout` of the item.
 
 An empty list of permitted axioms permits none; `sorryAx` is refused whatever the list names, and
 a native-evaluation axiom is permitted only by `allow_native`. A share of 0 is a value of its own:

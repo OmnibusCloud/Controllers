@@ -56,6 +56,14 @@ internal static class ProofDegree
     /// <summary>Windows: what a process holds in memory of its own beside the files' pages: 0.6 GiB.</summary>
     public static readonly long WINDOWS_PROCESS_OWN = Gibibytes(0.6);
 
+    /// <summary>
+    /// Windows: what a process may still have to be charged of <see cref="WINDOWS_PROCESS"/> and count as charged: 1 GiB. By
+    /// then it has mapped the profile's files, which is what asks for commit by the gibibyte: on the 16 GiB build runner a
+    /// process was charged nine tenths of its 8.0-8.5 GiB in the first 2-2.5 s of an import of 6-8 s. The rest it takes as it
+    /// works, as every process does that has imported.
+    /// </summary>
+    public static readonly long WINDOWS_IMPORT_REST = Gibibytes(1);
+
     /// <summary>macOS: the profile's compiled files, held once: 4.7 GiB.</summary>
     public static readonly long MACOS_MAPPED = Gibibytes(4.7);
 
@@ -148,6 +156,39 @@ internal static class ProofDegree
         return fit < 1
             ? Zero(limit, "this machine cannot run it now: " + figures)
             : Bound(Math.Max(1, machine.Cores), fit, limit, figures);
+    }
+
+    /// <summary>
+    /// Whether a Windows machine holds one more import of the profile beside those that run, by the commit free now: the
+    /// limit less the charge, and not what the page files may still grow by. A process is charged the whole mapping of the
+    /// profile's files as it begins its import, and one that asks for commit while Windows grows a page file may be denied
+    /// it, so those that are being charged together must fit into what is there. Each import that runs is counted with what
+    /// it has still to be charged: what it has been charged already the figures show. Where none is being charged any more
+    /// (<see cref="IsCharged"/>) the next begins whatever is free, and the page file grows for it alone. On the other systems
+    /// nothing is charged.
+    /// </summary>
+    /// <param name="machine">The machine's figures now.</param>
+    /// <param name="charged">The commit each process inside its import has been charged so far, in bytes.</param>
+    /// <returns>True when it holds one more; always when none is being charged.</returns>
+    /// <exception cref="ArgumentNullException">The machine or the charges are null.</exception>
+    public static bool HoldsImport(ProofDegreeMachine machine, IReadOnlyCollection<long> charged)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(charged);
+
+        if (machine.Platform != ProofDegreePlatform.Windows || charged.All(IsCharged))
+            return true;
+
+        var owed = charged.Sum(bytes => Math.Max(0, WINDOWS_PROCESS - bytes));
+        return owed + WINDOWS_PROCESS <= machine.CommitLimit - machine.CommitCharge;
+    }
+
+    /// <summary>Whether a Windows process of the profile has been charged for the profile's files: all it will be but <see cref="WINDOWS_IMPORT_REST"/>.</summary>
+    /// <param name="bytes">The commit it has been charged, in bytes.</param>
+    /// <returns>True when it has.</returns>
+    public static bool IsCharged(long bytes)
+    {
+        return bytes >= WINDOWS_PROCESS - WINDOWS_IMPORT_REST;
     }
 
     #endregion

@@ -2,7 +2,8 @@ namespace OutWit.Controller.AI.Proof.Check;
 
 /// <summary>
 /// Why an item has no verdict although its process ended by itself, or could not run: what the
-/// diagnostics say beside <see cref="ProofCheckExecution.Crashed"/>.
+/// diagnostics say beside <see cref="ProofCheckExecution.Crashed"/>, and beside
+/// <see cref="ProofCheckExecution.Timeout"/> when the cap that passed was not the item's.
 /// </summary>
 internal enum ProofCheckCause
 {
@@ -24,7 +25,7 @@ internal enum ProofCheckCause
     /// <summary>A line of Lean's output could not be read: it opened a JSON object and was no message, or it was past a bound.</summary>
     OutputUnreadable,
 
-    /// <summary>The profile's modules or the controller's own did not load.</summary>
+    /// <summary>The profile's modules or the controller's own did not load, or their import did not end within its own cap.</summary>
     ProfileNotLoaded,
 
     /// <summary>The report did not come, and nothing else Lean said tells the verdict.</summary>

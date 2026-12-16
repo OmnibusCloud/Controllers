@@ -26,7 +26,7 @@ internal static class ProofPreflightReport
 
     /// <summary>The sentence of the nominal bound.</summary>
     public const string BOUND = "The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. "
-                                + "It leaves out making the profile ready, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.";
+                                + "It leaves out making the profile ready, its import by each process, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.";
 
     /// <summary>The sentence of a policy that names <c>sorryAx</c>.</summary>
     public const string SORRY = "'permitted_axioms' names 'sorryAx', which no policy permits: an item that rests on it is refused all the same.";

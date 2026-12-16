@@ -179,6 +179,7 @@ public sealed class ProofCheckClassifierTests
     #region Execution Tests
 
     [TestCase(nameof(ProofProcessEnding.TimedOut), nameof(ProofCheckExecution.Timeout))]
+    [TestCase(nameof(ProofProcessEnding.Silent), nameof(ProofCheckExecution.Timeout))]
     [TestCase(nameof(ProofProcessEnding.MemoryCapped), nameof(ProofCheckExecution.MemoryCap))]
     [TestCase(nameof(ProofProcessEnding.Cancelled), nameof(ProofCheckExecution.Cancelled))]
     [TestCase(nameof(ProofProcessEnding.Signaled), nameof(ProofCheckExecution.Crashed))]
@@ -237,6 +238,13 @@ public sealed class ProofCheckClassifierTests
         var result = Classify(Exited(0), "something a proof printed", Report());
 
         Assert.That(result.Verdict, Is.EqualTo(ProofCheckVerdict.Accepted));
+    }
+
+    [TestCase(nameof(ProofProcessEnding.TimedOut), nameof(ProofCheckCause.None))]
+    [TestCase(nameof(ProofProcessEnding.Silent), nameof(ProofCheckCause.ProfileNotLoaded))]
+    public void ACapThatPassedBeforeTheImportEndedIsTheMachinesTest(string ending, string cause)
+    {
+        Assert.That(Classify(Ended(Enum.Parse<ProofProcessEnding>(ending))).Cause, Is.EqualTo(Enum.Parse<ProofCheckCause>(cause)));
     }
 
     [Test]

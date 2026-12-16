@@ -16,7 +16,7 @@ internal sealed class ProofCheckResult
     /// <summary>How the process ended.</summary>
     public required ProofCheckExecution Execution { get; init; }
 
-    /// <summary>Why there is no verdict, when the process ended by itself or could not run.</summary>
+    /// <summary>Why there is no verdict, when the process ended by itself, could not run, or did not import the profile within the import's cap.</summary>
     public ProofCheckCause Cause { get; init; }
 
     /// <summary>The class of the refused axioms, for <see cref="ProofCheckVerdict.AxiomsRefused"/>.</summary>

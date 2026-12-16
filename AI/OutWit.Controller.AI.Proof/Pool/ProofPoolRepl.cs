@@ -11,12 +11,13 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// <summary>
 /// One pooled process: the read-eval-print loop started in a process tree of its own (a Job
 /// Object on Windows, a process group on Linux and macOS, below normal priority), in a folder of
-/// its own that is its home and holds the file of the nonce; the profile imported once; then one
-/// item after another. Each item is given a nonce of its own, written to that file before the
-/// item's command (the process reads it at the item's report), and is watched until its answer
-/// under the item's hard cap and five seconds, the pool's memory cap and a cancel. It holds a
-/// share of the machine (<see cref="ProofDegreeAdmission"/>) from before it starts until it has
-/// ended. Ended, its whole tree ends, its folder is removed and its share is given back.
+/// its own that is its home and holds the file of the nonce; the profile imported once, and the
+/// process held to show that it was (<see cref="ProofLeanProbe"/>); then one item after another.
+/// Each item is given a nonce of its own, written to that file before the item's command (the
+/// process reads it at the item's report), and is watched until its answer under the item's hard
+/// cap and five seconds, the pool's memory cap and a cancel. It holds a share of the machine
+/// (<see cref="ProofDegreeAdmission"/>) from before it starts until it has ended. Ended, its whole
+/// tree ends, its folder is removed and its share is given back.
 /// </summary>
 internal sealed class ProofPoolRepl : IDisposable
 {
@@ -24,6 +25,8 @@ internal sealed class ProofPoolRepl : IDisposable
 
     /// <summary>The name of the file the nonce of each item is written to, in the process's folder.</summary>
     public const string NONCE_FILE = "nonce";
+
+    private const string NOT_SHOWN = "after its import the process did not show the profile: ";
 
     private static readonly TimeSpan POLL = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan SAMPLE = TimeSpan.FromMilliseconds(250);
@@ -80,13 +83,13 @@ internal sealed class ProofPoolRepl : IDisposable
     /// <param name="admission">The admission the process takes its share from.</param>
     /// <param name="token">Cancels the wait for a share.</param>
     /// <returns>The process, which has imported nothing yet.</returns>
-    /// <exception cref="ProofProcessStartException">No share was given (the machine can never hold one, or the wait was cancelled), or the program could not be started.</exception>
+    /// <exception cref="ProofProcessStartException">No share was given (the machine can never hold one, the package begins no import any more, or the wait was cancelled), or the program could not be started.</exception>
     /// <exception cref="IOException">The folder could not be made.</exception>
     public static ProofPoolRepl Start(ProofLeanSetup setup, string folder, long memoryCap, ProofDegreeAdmission admission, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(admission);
 
-        var share = admission.Enter(token);
+        var share = setup.EnterImport(admission, token);
         if (!share.IsAdmitted)
             throw new ProofProcessStartException("No share of the machine was given: " + share.Reason);
 
@@ -124,15 +127,20 @@ internal sealed class ProofPoolRepl : IDisposable
     }
 
     /// <summary>
-    /// Imports a header into the process's first environment, which every item then runs in.
+    /// Imports a header into the process's first environment, which every item then runs in, and
+    /// asks the process there for what only the profile and the controller's own module give: the
+    /// loop answers an import that failed as it answers one that did not (<see cref="ProofLeanProbe"/>).
     /// </summary>
     /// <param name="header">The import lines.</param>
-    /// <param name="cap">The wall-clock cap of the import.</param>
+    /// <param name="cap">The wall-clock cap of the import, with the question after it.</param>
     /// <param name="token">Cancels the import.</param>
-    /// <returns>How the import ended: <see cref="ProofPoolEnding.Answered"/> when the header was imported without an error.</returns>
+    /// <returns>How the import ended: <see cref="ProofPoolEnding.Answered"/> when the process has shown the profile and the module.</returns>
     public ProofPoolAttempt Import(string header, TimeSpan cap, CancellationToken token)
     {
         Header = header;
+        if (!GiveNonce(out var nonce, out var problem))
+            return new ProofPoolAttempt { Ending = ProofPoolEnding.NotSent, Said = problem };
+
         var watch = Stopwatch.StartNew();
         var ending = Exchange(ProofPoolReplProtocol.Import(header), cap, token, null, out var text);
         if (ending != ProofPoolEnding.Answered)
@@ -150,7 +158,19 @@ internal sealed class ProofPoolRepl : IDisposable
         if (output.Errors > 0)
             return new ProofPoolAttempt { Ending = ProofPoolEnding.Undetermined, Seconds = seconds, Said = output.ErrorMessages.FirstOrDefault()?.Text ?? "" };
 
+        var left = cap - watch.Elapsed;
+        ending = Exchange(ProofPoolReplProtocol.Command(ProofLeanProbe.Question(), answer.Env), left > ProofLeanItem.GRACE ? left : ProofLeanItem.GRACE, token, null, out text);
+        seconds = watch.Elapsed.TotalSeconds;
+        if (ending != ProofPoolEnding.Answered)
+            return new ProofPoolAttempt { Ending = ending, Seconds = seconds, Said = m_tail.Text };
+
+        var shown = new ProofLeanOutput(ProofLeanProbe.QUESTION_LINE, m_roots);
+        var said = ProofPoolReplProtocol.Read(text, 0, shown);
+        if (said.Kind != ProofPoolReplKind.Answer || !ProofLeanProbe.IsShown(shown, nonce))
+            return new ProofPoolAttempt { Ending = ProofPoolEnding.Undetermined, Seconds = seconds, Said = NOT_SHOWN + (shown.ErrorMessages.FirstOrDefault()?.Text ?? said.Said) };
+
         m_env = answer.Env;
+        m_share.Imported();
         PrivateAfterImport = SamplePrivate();
         return new ProofPoolAttempt { Ending = ProofPoolEnding.Answered, Seconds = seconds, Private = PrivateAfterImport };
     }
@@ -169,19 +189,12 @@ internal sealed class ProofPoolRepl : IDisposable
         if (m_env < 0)
             throw new InvalidOperationException("The pooled process has imported nothing.");
 
-        var nonce = RandomNumberGenerator.GetHexString(32, lowercase: true);
-        try
-        {
-            File.WriteAllText(m_nonceFile, nonce, UTF8);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return new ProofPoolAttempt { Ending = ProofPoolEnding.NotSent, Said = exception.Message };
-        }
+        if (!GiveNonce(out var nonce, out var problem))
+            return new ProofPoolAttempt { Ending = ProofPoolEnding.NotSent, Said = problem };
 
         var watch = Stopwatch.StartNew();
         var command = ProofPoolReplProtocol.Command(ProofPoolReplProtocol.Body(item), m_env);
-        var ending = Exchange(command, item.HardCap + ProofLeanItem.GRACE, token, sent, out var text);
+        var ending = Exchange(command, item.WallCap, token, sent, out var text);
         var seconds = watch.Elapsed.TotalSeconds;
         if (ending != ProofPoolEnding.Answered)
             return new ProofPoolAttempt { Ending = ending, Seconds = seconds, Said = ending == ProofPoolEnding.Exited ? m_tail.Text : "" };
@@ -240,10 +253,28 @@ internal sealed class ProofPoolRepl : IDisposable
 
     #region Tools
 
+    /// <summary>Writes a fresh nonce to the file the process reads it from; false, with why, when it could not be written.</summary>
+    private bool GiveNonce(out string nonce, out string problem)
+    {
+        nonce = RandomNumberGenerator.GetHexString(32, lowercase: true);
+        problem = "";
+        try
+        {
+            File.WriteAllText(m_nonceFile, nonce, UTF8);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problem = exception.Message;
+            return false;
+        }
+    }
+
     /// <summary>
     /// Writes a command and waits for its answer: until the answer, the end of the process, the
     /// memory cap, a cancel or the wall-clock cap, whichever comes first. The command is written
-    /// on a thread of its own, so that a process that does not read cannot hold the watch.
+    /// on a thread of its own, so that a process that does not read cannot hold the watch. The share
+    /// is told at every sample what the process holds: while it imports, other imports wait for that.
     /// </summary>
     private ProofPoolEnding Exchange(string command, TimeSpan cap, CancellationToken token, Action? sent, out string text)
     {
@@ -288,10 +319,12 @@ internal sealed class ProofPoolRepl : IDisposable
                 return ProofPoolEnding.Cancelled;
 
             var now = watch.Elapsed;
-            if (m_memoryCap > 0 && now >= nextSample)
+            if (now >= nextSample && (m_memoryCap > 0 || m_env < 0))
             {
                 nextSample = now + SAMPLE;
-                if (m_tree.MemoryCapActed || m_tree.SampleMemory() > m_memoryCap)
+                var memory = m_tree.SampleMemory();
+                m_share.Sampled(memory);
+                if (m_memoryCap > 0 && (m_tree.MemoryCapActed || memory > m_memoryCap))
                     return ProofPoolEnding.MemoryCapped;
             }
 

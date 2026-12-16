@@ -8,7 +8,8 @@ namespace OutWit.Controller.AI.Proof.Check;
 /// <para>
 /// First how the process ended: a cap or a cancel that acted (the runner's own record) is the
 /// execution, and there is no verdict; so is a crash, an exit code Lean does not give for a text,
-/// an exit code that does not fit Lean's errors, and output that cannot be read.
+/// an exit code that does not fit Lean's errors, and output that cannot be read. A cap that passed
+/// while the process still imported the profile is the machine's, and says so in the cause.
 /// </para>
 /// <para>
 /// Then the report. It is the one information message at the place of the report command (the
@@ -156,6 +157,8 @@ internal static class ProofCheckClassifier
                 return (ProofCheckExecution.Cancelled, ProofCheckCause.None);
             case ProofProcessEnding.TimedOut:
                 return (ProofCheckExecution.Timeout, ProofCheckCause.None);
+            case ProofProcessEnding.Silent:
+                return (ProofCheckExecution.Timeout, ProofCheckCause.ProfileNotLoaded);
             case ProofProcessEnding.MemoryCapped:
                 return (ProofCheckExecution.MemoryCap, ProofCheckCause.None);
             case ProofProcessEnding.Signaled:

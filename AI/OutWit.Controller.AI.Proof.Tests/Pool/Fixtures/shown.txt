@@ -1,0 +1,7 @@
+{"messages":
+ [{"severity": "info",
+   "pos": {"line": 1, "column": 0},
+   "endPos": {"line": 1, "column": 59},
+   "data":
+   "{\"axioms\":[],\"challenge\":null,\"challenge_kind\":\"theorem\",\"challenge_type_hash\":1764105307,\"format\":\"witproof-report/1\",\"kind\":\"definition\",\"lean\":\"4.36.0\",\"name\":\"WitProof.reportFormat\",\"native_axioms\":[],\"nonce\":\"0123456789abcdef0123456789abcdef\",\"same_type\":false,\"solution\":null,\"type_hash\":3265150928,\"value_hash\":747138979}"}],
+ "env": 3}

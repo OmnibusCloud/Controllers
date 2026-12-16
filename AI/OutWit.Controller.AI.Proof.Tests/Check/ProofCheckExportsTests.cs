@@ -9,9 +9,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Check;
 /// What an accepted declaration's export is asked for, in the comparator's order: the quotient's
 /// four when <c>Quot.sound</c> is permitted, the theorem, the standard axioms in their order and
 /// then the other permitted ones by name, the kernel's primitives; and that only an accepted run
-/// that named its theorem is exported, with the item's own run or a run again, and is exported when
-/// its exporter could not read the profile on its first run (the stand-in of the exporter of
-/// <see cref="ProofExportFake"/>).
+/// that named its theorem is exported, with the item's own run or a run again, also one whose import
+/// took longer than the item may, and is exported when its exporter could not read the profile on its
+/// first run (the stand-ins of <see cref="ProofExportFake"/>).
 /// </summary>
 [TestFixture]
 public sealed class ProofCheckExportsTests
@@ -93,17 +93,21 @@ public sealed class ProofCheckExportsTests
     }
 
     [Test]
-    public void TheRunAgainHasThePoolsImportCapBesideTheHardCapTest()
+    public void ARunAgainWhoseImportOutlastsTheHardCapIsExportedTest()
     {
         using var fake = new ProofExportFake();
-        var item = fake.Item("sum_true");
+        fake.Orders(fake.Payload(), exit: 0);
+        File.Delete(Path.Combine(fake.ItemFolder, ProofLeanRun.COMPILED));
+        var item = fake.Item("sum_true", "import 7000", hardCap: TimeSpan.FromSeconds(1));
+
+        var export = ProofCheckExports.Again(fake.Setup, item, ProofDegreeFake.Roomy());
 
         Assert.Multiple(() =>
         {
-            Assert.That(ProofLeanRun.WallCap(item), Is.EqualTo(item.HardCap + ProofLeanItem.GRACE), "the fresh path's hard cap holds the import");
-            Assert.That(ProofLeanRun.WallCap(ProofCheckExports.ModuleRun(item)), Is.EqualTo(item.HardCap + ProofPoolOptions.DEFAULT_IMPORT_CAP + ProofLeanItem.GRACE),
-                "the run that writes a pooled acceptance's module imports the profile under the pool's import cap, as the pooled process did");
-            Assert.That(ProofCheckExports.ModuleRun(item).HardCap, Is.EqualTo(item.HardCap), "and the item under its own hard cap");
+            Assert.That(export.Outcome, Is.EqualTo(ProofLeanExportOutcome.Exported), export.Reason);
+            Assert.That(export.Check?.Verdict, Is.EqualTo(ProofCheckVerdict.Accepted));
+            Assert.That(export.Check?.Seconds, Is.GreaterThan(item.WallCap.TotalSeconds), "the import is under a cap of its own, as a pooled process's is");
+            Assert.That(item.ImportCap, Is.EqualTo(ProofPoolOptions.DEFAULT_IMPORT_CAP));
         });
     }
 

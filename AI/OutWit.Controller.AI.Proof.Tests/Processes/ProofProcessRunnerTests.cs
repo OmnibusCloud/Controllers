@@ -9,8 +9,9 @@ namespace OutWit.Controller.AI.Proof.Tests.Processes;
 /// The runner on the platform the tests run on, with the platform's own programs: what a program
 /// says is read line by line on both streams without stalling it, within bounds; only the given
 /// environment reaches it; the caps and a cancel end the whole process tree, and so does the end
-/// of the program, so that nothing it started runs on or holds a pipe open; the peak memory and
-/// the program's own ending are kept.
+/// of the program, so that nothing it started runs on or holds a pipe open; under a silence cap the
+/// wall-clock cap counts from the program's first output; the peak memory and the program's own
+/// ending are kept.
 /// </summary>
 [TestFixture]
 public sealed class ProofProcessRunnerTests
@@ -195,6 +196,53 @@ public sealed class ProofProcessRunnerTests
     }
 
     [Test]
+    public void AProgramThatSaysNothingIsEndedByTheSilenceCapTest()
+    {
+        var watch = Stopwatch.StartNew();
+        var watcher = new ProofProcessWatcherLog();
+        var (result, _) = Run(With(Shell("ping -n 120 127.0.0.1 >nul", "sleep 120", CAP), silenceCap: TimeSpan.FromSeconds(2), watcher: watcher));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Ending, Is.EqualTo(ProofProcessEnding.Silent));
+            Assert.That(result.SpokeAfter, Is.Null);
+            Assert.That(watcher.Spoken, Is.Zero);
+            Assert.That(watch.Elapsed, Is.LessThan(QUICK));
+        });
+    }
+
+    [Test]
+    public void TheWallCapCountsFromTheFirstOutputTest()
+    {
+        // It says its word after four seconds, past the wall cap of three, and runs on for far longer than that cap.
+        var watcher = new ProofProcessWatcherLog();
+        var (result, sink) = Run(With(Shell("ping -n 5 127.0.0.1 >nul& echo here& ping -n 120 127.0.0.1 >nul", "sleep 4; echo here; sleep 120", TimeSpan.FromSeconds(3)),
+            silenceCap: CAP, watcher: watcher));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Ending, Is.EqualTo(ProofProcessEnding.TimedOut));
+            Assert.That(sink.Lines, Is.EqualTo(new[] { "here" }));
+            Assert.That(result.SpokeAfter, Is.GreaterThan(3));
+            Assert.That(result.Seconds - result.SpokeAfter!.Value, Is.InRange(2.9, QUICK.TotalSeconds));
+            Assert.That(watcher.Spoken, Is.EqualTo(1));
+            Assert.That(watcher.Samples, Is.GreaterThan(0));
+        });
+    }
+
+    [Test]
+    public void AProgramThatEndsBeforeItsCapsEndsByItselfTest()
+    {
+        var (result, sink) = Run(With(Shell("ping -n 4 127.0.0.1 >nul& echo here", "sleep 3; echo here", TimeSpan.FromSeconds(1)), silenceCap: CAP));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Ending, Is.EqualTo(ProofProcessEnding.Exited), "the wall cap had not begun to count");
+            Assert.That(sink.Lines, Is.EqualTo(new[] { "here" }));
+        });
+    }
+
+    [Test]
     public void WhatTheProgramLeftRunningIsEndedWithItTest()
     {
         var watch = Stopwatch.StartNew();
@@ -306,7 +354,8 @@ public sealed class ProofProcessRunnerTests
         return (result, sink);
     }
 
-    private static ProofProcessRequest With(ProofProcessRequest request, int? lineCap = null, long? outputCap = null, long? memoryCap = null)
+    private static ProofProcessRequest With(ProofProcessRequest request, int? lineCap = null, long? outputCap = null, long? memoryCap = null, TimeSpan? silenceCap = null,
+        IProofProcessWatcher? watcher = null)
     {
         return new ProofProcessRequest
         {
@@ -317,7 +366,9 @@ public sealed class ProofProcessRunnerTests
             WallCap = request.WallCap,
             LineCap = lineCap ?? request.LineCap,
             OutputCap = outputCap ?? request.OutputCap,
-            MemoryCap = memoryCap ?? request.MemoryCap
+            MemoryCap = memoryCap ?? request.MemoryCap,
+            SilenceCap = silenceCap,
+            Watcher = watcher
         };
     }
 

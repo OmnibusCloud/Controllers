@@ -36,8 +36,16 @@ internal sealed class ProofProcessRequest
     /// </summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>The wall-clock cap: when it passes, the whole process tree is ended.</summary>
+    /// <summary>The wall-clock cap: when it passes, the whole process tree is ended. From the start, or with a <see cref="SilenceCap"/> from the first output.</summary>
     public required TimeSpan WallCap { get; init; }
+
+    /// <summary>
+    /// The cap of the program's silence, for a program that says when it begins what <see cref="WallCap"/> is for: until
+    /// its first output this cap holds in place of that one, which then counts from that output. A program that has
+    /// written nothing when it passes is ended with its tree (<see cref="ProofProcessEnding.Silent"/>). Null: the wall-clock
+    /// cap counts from the start.
+    /// </summary>
+    public TimeSpan? SilenceCap { get; init; }
 
     /// <summary>
     /// The memory cap of the whole process tree, in bytes; 0: none. On Windows it is the commit
@@ -70,6 +78,9 @@ internal sealed class ProofProcessRequest
     /// platform's (a systemd scope, the machine's free commit); null: the tree measures itself.
     /// </summary>
     public IProofProcessMeter? Meter { get; init; }
+
+    /// <summary>What hears the samples of the tree's memory and the program's first output while it runs; null: nothing.</summary>
+    public IProofProcessWatcher? Watcher { get; init; }
 
     #endregion
 }
