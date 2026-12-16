@@ -46,7 +46,7 @@ internal static class ProofProfileMathlib
 
     /// <summary>
     /// The disk the tool's run takes below the job's folder, at the most: the checkout, the packages <c>lake</c> fetches, the
-    /// tool's own build and the revision's packed files, 0.8 GB together for a revision for Lean 4.35.0.
+    /// tool's own build and the revision's packed files, 0.8 GB together for a revision of Lean 4.36.0-rc1.
     /// </summary>
     public const long DISK = 1L << 30;
 

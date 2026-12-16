@@ -226,9 +226,10 @@ jobs:
             started=$(date +%s); code=0
             /usr/bin/git version || code=$?
             echo "the stub: exit $code after $(( $(date +%s) - started )) s"
-            for _ in 1 2 3 4 5 6 7 8 9 10; do if window; then break; fi; sleep 1; done
-            screencapture -x "$RUNNER_TEMP/out/stub.png" || true
+            seen=0
+            for _ in 1 2 3 4 5 6 7 8 9 10; do if window; then seen=1; break; fi; sleep 1; done
             sudo pkill -f 'Install Command Line Developer Tools' || true
+            [ "$seen" = 1 ] || { echo "::error::the stub's window was not seen, so that none was opened before says nothing"; exit 1; }
           fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -237,7 +238,6 @@ jobs:
           name: proof-compiled-probe-${{ matrix.platform }}
           path: |
             ${{ runner.temp }}/out/*.json
-            ${{ runner.temp }}/out/*.png
           retention-days: 30
 
   # Carleson's revision's replay profile, made by Proof.MakeProfile with Mathlib's own tool on two machines of

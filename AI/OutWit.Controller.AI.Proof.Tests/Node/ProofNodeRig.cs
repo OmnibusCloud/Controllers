@@ -19,6 +19,13 @@ namespace OutWit.Controller.AI.Proof.Tests.Node;
 /// </summary>
 internal sealed class ProofNodeRig : IDisposable
 {
+    #region Constants
+
+    /// <summary>What the server is asked for when a Lean release is to be described.</summary>
+    public const string RELEASE = "release.json";
+
+    #endregion
+
     #region Fields
 
     private static readonly ProofProfileSample SAMPLE = new(filler: 1 << 12);
@@ -27,9 +34,6 @@ internal sealed class ProofNodeRig : IDisposable
 
     /// <summary>What the rig's machine puts around a verification: no sandbox and no scope, with why.</summary>
     public static readonly ProofReplayMeans MEANS = new() { BwrapProblem = ProofReplayMeans.LINUX_ONLY, ScopeProblem = ProofReplayMeans.PROCESS_GROUP };
-
-    /// <summary>What the server is asked for when a Lean release is to be described.</summary>
-    public const string RELEASE = "release.json";
 
     private readonly ProofProfileFolder m_folder = new();
     private int m_works;
