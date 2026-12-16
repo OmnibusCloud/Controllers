@@ -3,8 +3,8 @@
     fake_item.py --json -DElab.async=false [-o <item.olean>] <item.lean>
 
 Like lean it says nothing while it imports, elaborates the text's commands in their order, and writes a message as
-JSON on a line of its own when the command it is about has ended: the sign behind the import lines, then the report
-at the end, with the nonce of its environment. Like lean it leaves a message to the buffer before its pipe and
+JSON on a line of its own when the command it is about has ended: the string printed behind the last import line, then
+the report at the end, with the nonce of its environment. Like lean it leaves a message to the buffer before its pipe and
 flushes nothing until it ends. Words in the item's text ("fake:<word> [number]", in a comment) make it end otherwise:
 
     import <ms>    the import takes this long
@@ -26,6 +26,7 @@ import sys
 import time
 
 REPORT = "#wit_proof_report "
+PRINT = ' #print "'
 WORD = re.compile(r"fake:([a-z]+)(?: (\d+))?")
 RUNS = "fake_item_runs.txt"
 
@@ -36,10 +37,10 @@ def say(severity: str, line: int, column: int, data: str) -> None:
     sys.stdout.buffer.write((json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
-def report(name: str, kind: str) -> str:
+def report(name: str) -> str:
     return json.dumps({
-        "format": "witproof-report/1", "nonce": os.environ.get("WIT_PROOF_NONCE", ""), "lean": "4.36.0", "name": name, "kind": kind,
-        "challenge_kind": "theorem", "same_type": kind == "theorem", "axioms": [], "native_axioms": [],
+        "format": "witproof-report/1", "nonce": os.environ.get("WIT_PROOF_NONCE", ""), "lean": "4.36.0", "name": name, "kind": "theorem",
+        "challenge_kind": "theorem", "same_type": True, "axioms": [], "native_axioms": [],
         "type_hash": 1, "value_hash": 2, "challenge_type_hash": 1,
         "challenge": {"heartbeats": 10, "nanos": 20}, "solution": {"heartbeats": 30, "nanos": 40}},
         separators=(",", ":"))
@@ -65,15 +66,15 @@ def main() -> int:
         return 1
 
     last = lines[imports - 1]
-    sign = last.find(" " + REPORT)
+    sign = last.find(PRINT)
     if sign >= 0:
-        say("information", imports, sign + 1, report(last[sign + 1 + len(REPORT):].split(" ")[0], "missing"))
+        say("information", imports, sign + 1, last[sign + len(PRINT):].rstrip('"'))
 
     time.sleep(3600 if "hang" in words else words.get("work", 0) / 1000.0)
     place = next(index + 1 for index, line in enumerate(lines) if line.startswith(REPORT))
     if "reject" in words:
         say("error", place - 1, 2, "unsolved goals")
-    say("information", place, 0, report(lines[place - 1][len(REPORT):].split(" ")[0], "theorem"))
+    say("information", place, 0, report(lines[place - 1][len(REPORT):].split(" ")[0]))
     if "reject" in words:
         return 1
     if "-o" in arguments:

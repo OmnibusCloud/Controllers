@@ -1,28 +1,27 @@
 using OutWit.Controller.AI.Proof.Model.Lang;
-using OutWit.Controller.AI.Proof.Pool;
 
 namespace OutWit.Controller.AI.Proof.Lean;
 
 /// <summary>
-/// How a Lean process shows that it has imported the profile: the report command of the controller's own module, asked
-/// about names of its own. It serves both paths.
+/// How a Lean process shows that it has imported the profile, on either path: a pooled one by its answer to a
+/// question, a fresh one by a sign it gives when the import ends.
 /// <para>
-/// To a pooled process it is a question (<see cref="Question"/>). The read-eval-print loop does not say that an import
-/// failed: Lean gives an empty environment and an error, and the loop answers with the number of that environment and
-/// drops the error. Every text run there fails at its first word, and reads as an item whose challenge does not
-/// elaborate: a verdict, and a false one. So the process is asked, in the environment its import left, for a constant of
-/// the controller's module and a theorem of the library, and is taken for imported only when its answer is the one an
-/// environment with both gives, with the nonce of the question (<see cref="IsShown"/>). Lean imports every module of a
-/// header or none, and a module of a name that is there once is the module: the two names stand for the header.
+/// The question (<see cref="Question"/>). The read-eval-print loop does not say that an import failed: Lean gives an
+/// empty environment and an error, and the loop answers with the number of that environment and drops the error.
+/// Every text run there fails at its first word, and reads as an item whose challenge does not elaborate: a verdict,
+/// and a false one. So the process is asked, in the environment its import left, for the report of the controller's own
+/// module about one of its constants and a theorem of the library, and is taken for imported only when its answer is
+/// the one an environment with both gives, with the nonce of the question (<see cref="IsShown"/>). Lean imports every
+/// module of a header or none of them, so the two stand for the whole header.
 /// </para>
 /// <para>
-/// To a fresh process it is a sign (<see cref="Signed"/>): the command stands behind the last import line, so it is the
-/// first thing Lean elaborates once the import has ended, and what it says is the first thing Lean writes. The process
-/// runner counts the item's cap from it (<see cref="Processes.ProofProcessRequest.SilenceCap"/>). Lean writes a message as soon
-/// as its command has ended, but through the C library, which keeps what goes into a pipe until its buffer is full; so
-/// the sign names a constant of a name longer than any such buffer, and the message, which repeats the name, passes
-/// through. A failed import stops Lean before the sign. The sign adds no line, no declaration and no message at the
-/// report's place, and every command of the item stands where it stood.
+/// The sign (<see cref="Signed"/>). A fresh process is given its text with one command more, behind the last import line
+/// and on it: Lean's own <c>#print</c> of a string. It is the first thing Lean elaborates once the import has ended, and what it
+/// says is the first thing Lean writes; the process runner counts the text's cap from it
+/// (<see cref="Processes.ProofProcessRequest.SilenceCap"/>). Lean writes a message as soon as its command has ended, but
+/// through the C library, which keeps what goes into a pipe until its buffer is full; so the string is longer than any
+/// such buffer, and passes through. A failed import stops Lean before the sign. The sign adds no line and no
+/// declaration, and every command of the text stands where it stood.
 /// </para>
 /// </summary>
 internal static class ProofLeanProbe
@@ -35,7 +34,7 @@ internal static class ProofLeanProbe
     /// <summary>A theorem of the library, in one of the first modules Mathlib is built of (<c>Mathlib.Logic.Relator</c>), so that the import of a small part of it has it too.</summary>
     public const string LIBRARY = "Relator.bi_total_eq";
 
-    /// <summary>The length of the name in the sign, in characters: a C library's buffer before a pipe is of a few KiB, and of 64 KiB at the most.</summary>
+    /// <summary>The length of the sign's string, in characters: a C library's buffer before a pipe is of a few KiB, and of 64 KiB at the most.</summary>
     public const int SIGN_LENGTH = 128 << 10;
 
     /// <summary>The line of the question the report stands on.</summary>
@@ -43,7 +42,8 @@ internal static class ProofLeanProbe
 
     private const char SPACE = ' ';
     private const char LINE_FEED = '\n';
-    private const string SIGN_NAME = "wit_proof_imported_";
+    private const string PRINT = " #print \"imported ";
+    private const string PRINT_END = "\"";
 
     #endregion
 
@@ -55,7 +55,7 @@ internal static class ProofLeanProbe
     /// <returns>The text: one command on one line.</returns>
     public static string Question()
     {
-        return Report(OWN, LIBRARY) + LINE_FEED;
+        return ProofLangPrelude.REPORT + SPACE + OWN + SPACE + LIBRARY + LINE_FEED;
     }
 
     /// <summary>
@@ -77,31 +77,25 @@ internal static class ProofLeanProbe
     }
 
     /// <summary>
-    /// An item's text with the sign behind its last import line, as a fresh process is given it: the same lines, every
-    /// part of the item on its own.
+    /// A text with the sign behind its last import line, as a fresh process is given it: the same lines, and every one
+    /// but that the same.
     /// </summary>
-    /// <param name="item">The item.</param>
+    /// <param name="text">The text, its lines ended by line feeds.</param>
+    /// <param name="importLines">How many of its first lines import modules; at least one.</param>
     /// <returns>The text.</returns>
-    /// <exception cref="ArgumentNullException">The item is null.</exception>
-    /// <exception cref="ArgumentException">The item's text has no import line.</exception>
-    public static string Signed(ProofLeanItem item)
+    /// <exception cref="ArgumentNullException">The text is null.</exception>
+    /// <exception cref="ArgumentException">The text has not that many lines, or none that imports.</exception>
+    public static string Signed(string text, int importLines)
     {
-        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(text);
 
-        var imports = ProofPoolReplProtocol.Header(item).TrimEnd(LINE_FEED);
-        if (imports.Length == 0)
-            throw new ArgumentException("The item's text imports nothing.", nameof(item));
+        var end = -1;
+        for (var line = 0; line < importLines && (line == 0 || end >= 0); line++)
+            end = text.IndexOf(LINE_FEED, end + 1);
 
-        return imports + SPACE + Report(SIGN_NAME + new string('o', SIGN_LENGTH), OWN) + LINE_FEED + ProofPoolReplProtocol.Body(item);
-    }
-
-    #endregion
-
-    #region Tools
-
-    private static string Report(string name, string challenge)
-    {
-        return ProofLangPrelude.REPORT + SPACE + name + SPACE + challenge;
+        return importLines > 0 && end > 0
+            ? text.Insert(end, PRINT + new string('o', SIGN_LENGTH) + PRINT_END)
+            : throw new ArgumentException("The text has no import lines, or fewer than it was said to have.", nameof(importLines));
     }
 
     #endregion

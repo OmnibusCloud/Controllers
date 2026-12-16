@@ -14,7 +14,8 @@ namespace OutWit.Controller.AI.Proof.Challenge;
 /// <see cref="ProofKeys.Challenge"/>, <see cref="Key"/>) and axiom policy, and serving every
 /// confirmation of the items of that key under that policy: the challenge elaborated alone
 /// (<see cref="ProofChallengeText"/>) by a fresh <c>lean</c> under the profile's budget, writing its
-/// compiled module, and exported by the toolchain's exporter with the constants a solution's export
+/// compiled module, its text given with the sign of the import's end as an item's is
+/// (<see cref="ProofLeanProbe.Signed"/>), and exported by the toolchain's exporter with the constants a solution's export
 /// carries (<see cref="ProofCheckExports.Targets"/>: the policy's axioms among them, since the
 /// comparator compares every permitted axiom in both exports), then held to the structural
 /// pre-check. Two policies are two exports of one challenge, each reused by its own key
@@ -80,7 +81,7 @@ internal static class ProofChallengeExport
 
         var text = ProofChallengeText.Assemble(request.Header, request.Challenge, request.Open, out var importLines);
         Directory.CreateDirectory(request.Folder);
-        File.WriteAllText(Path.Combine(request.Folder, FILE_NAME), text, UTF8);
+        File.WriteAllText(Path.Combine(request.Folder, FILE_NAME), ProofLeanProbe.Signed(text, importLines), UTF8);
 
         var gate = admission ?? ProofDegreeAdmission.Shared;
         var elaborated = ProofLeanRetry.Run(() =>
@@ -173,6 +174,7 @@ internal static class ProofChallengeExport
             Arguments = [JSON, SINGLE_THREAD, OUTPUT, MODULE + ".olean", FILE_NAME],
             Folder = request.Folder,
             Environment = ProofLeanEnvironment.For(setup, request.Folder, ""),
+            SilenceCap = request.ImportCap,
             WallCap = request.HardCap,
             MemoryCap = request.MemoryCap,
             Watcher = share
@@ -195,8 +197,8 @@ internal static class ProofChallengeExport
 
     /// <summary>
     /// The verdict of a challenge's elaboration: a cap, a cancel, a crash, an exit that does not fit
-    /// the errors or output that cannot be read leave it without one; an error on an import line
-    /// means the profile did not load; any other error is a <c>challenge_error</c>; none, with the
+    /// the errors or output that cannot be read leave it without one; an error on an import line, or
+    /// an import that passed its cap, means the profile did not load; any other error is a <c>challenge_error</c>; none, with the
     /// module written, is accepted.
     /// </summary>
     private static (ProofCheckVerdict Verdict, ProofCheckExecution Execution, ProofCheckCause Cause) Classify(ProofProcessResult process, ProofLeanOutput output, int importLines, bool written)
@@ -210,6 +212,8 @@ internal static class ProofChallengeExport
                 return (undetermined, ProofCheckExecution.Cancelled, ProofCheckCause.None);
             case ProofProcessEnding.TimedOut:
                 return (undetermined, ProofCheckExecution.Timeout, ProofCheckCause.None);
+            case ProofProcessEnding.Silent:
+                return (undetermined, ProofCheckExecution.Timeout, ProofCheckCause.ProfileNotLoaded);
             case ProofProcessEnding.MemoryCapped:
                 return (undetermined, ProofCheckExecution.MemoryCap, ProofCheckCause.None);
             case ProofProcessEnding.Signaled:

@@ -1,5 +1,6 @@
 using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Model.Lang;
+using OutWit.Controller.AI.Proof.Pool;
 
 namespace OutWit.Controller.AI.Proof.Challenge;
 
@@ -13,8 +14,8 @@ internal sealed class ProofChallengeRequest
     #region Constants
 
     /// <summary>
-    /// The wall-clock cap of a challenge's elaboration: far above what a statement takes under the
-    /// profile's budget of 200,000 heartbeats with the import of the profile before it.
+    /// The wall-clock cap of a challenge's elaboration once the profile is imported: far above what a
+    /// statement takes under the profile's budget of 200,000 heartbeats.
     /// </summary>
     public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromMinutes(5);
 
@@ -37,8 +38,11 @@ internal sealed class ProofChallengeRequest
     /// <summary>The folder the challenge's text, its compiled module and its export are written to: its own.</summary>
     public required string Folder { get; init; }
 
-    /// <summary>The wall-clock cap of the elaboration (the exporter has its own).</summary>
+    /// <summary>The wall-clock cap of the elaboration, from the end of the profile's import (the exporter has its own).</summary>
     public TimeSpan HardCap { get; init; } = DEFAULT_HARD_CAP;
+
+    /// <summary>The cap of the profile's import before the elaboration: the one an item's process has (<see cref="Lean.ProofLeanItem.ImportCap"/>).</summary>
+    public TimeSpan ImportCap { get; init; } = ProofPoolOptions.DEFAULT_IMPORT_CAP;
 
     /// <summary>The memory cap of each process's tree, in bytes; 0: none.</summary>
     public long MemoryCap { get; init; }

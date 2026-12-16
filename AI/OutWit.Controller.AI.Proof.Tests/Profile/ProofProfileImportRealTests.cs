@@ -96,6 +96,7 @@ public sealed class ProofProfileImportRealTests
             Assert.That(Verdict(item, broken.Item), Is.EqualTo(ProofCheckVerdict.ChallengeError), "an honest item reads as one whose challenge does not elaborate");
             Assert.That(IsShown(good.Question), Is.True, "the question tells the two apart");
             Assert.That(IsShown(broken.Question), Is.False);
+            Assert.That(broken.Question, Is.EqualTo(ProofPoolFixtures.Answer(ProofPoolFixtures.NOT_SHOWN)), "the committed answer is the loop's");
         });
     }
 

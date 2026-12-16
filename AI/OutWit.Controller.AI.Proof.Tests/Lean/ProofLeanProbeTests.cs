@@ -36,6 +36,20 @@ public sealed class ProofLeanProbeTests
         Assert.That(ProofLeanProbe.IsShown(Said(_ => { }), NONCE), Is.True);
     }
 
+    [TestCase(ProofPoolFixtures.SHOWN, true)]
+    [TestCase(ProofPoolFixtures.NOT_SHOWN, false)]
+    public void TheLoopsOwnAnswersAreToldApartTest(string name, bool shown)
+    {
+        var output = new ProofLeanOutput(ProofLeanProbe.QUESTION_LINE);
+        var answer = ProofPoolReplProtocol.Read(ProofPoolFixtures.Answer(name), 0, output);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Kind, Is.EqualTo(ProofPoolReplKind.Answer));
+            Assert.That(ProofLeanProbe.IsShown(output, NONCE), Is.EqualTo(shown));
+        });
+    }
+
     [TestCase("kind", "missing")]
     [TestCase("kind", "theorem")]
     [TestCase("challenge_kind", "missing")]
@@ -88,14 +102,14 @@ public sealed class ProofLeanProbeTests
     {
         var item = ProofLeanFixtures.Item();
 
-        var lines = ProofLeanProbe.Signed(item).Split('\n');
+        var lines = ProofLeanProbe.Signed(item.Assembly.Text, item.ImportLines).Split('\n');
         var own = item.Assembly.Text.Split('\n');
 
         Assert.Multiple(() =>
         {
             Assert.That(lines, Has.Length.EqualTo(own.Length), "no line more");
             Assert.That(lines.Where((_, index) => index != item.ImportLines - 1), Is.EqualTo(own.Where((_, index) => index != item.ImportLines - 1)));
-            Assert.That(lines[item.ImportLines - 1], Does.StartWith("import " + ProofLangPrelude.MODULE + " " + ProofLangPrelude.REPORT + " wit_proof_imported_"));
+            Assert.That(lines[item.ImportLines - 1], Does.StartWith("import " + ProofLangPrelude.MODULE + " #print \"imported oo").And.EndWith("o\""));
             Assert.That(lines[item.ImportLines - 1], Has.Length.GreaterThan(ProofLeanProbe.SIGN_LENGTH), "longer than a buffer before a pipe");
             Assert.That(ProofPoolReplProtocol.Header(item) + ProofPoolReplProtocol.Body(item), Is.EqualTo(item.Assembly.Text), "a pooled process is asked the text without it");
         });
@@ -105,11 +119,7 @@ public sealed class ProofLeanProbeTests
     public void WhatTheSignSaysIsNoReportOfTheItemTest()
     {
         var item = ProofLeanFixtures.Item();
-        var sign = ProofLeanFixtures.Message("information", item.ImportLines, 16, ProofLeanFixtures.ReportText(members =>
-        {
-            members["name"] = new string('o', ProofLeanProbe.SIGN_LENGTH);
-            members["kind"] = "missing";
-        }));
+        var sign = ProofLeanFixtures.Message("information", item.ImportLines, 16, "imported " + new string('o', ProofLeanProbe.SIGN_LENGTH));
 
         var output = ProofLeanFixtures.Read(sign, ProofLeanFixtures.SorryWarning(), ProofLeanFixtures.Report());
         var result = ProofCheckClassifier.Classify(item, ProofLeanFixtures.Exited(0), output, NONCE);
@@ -119,6 +129,21 @@ public sealed class ProofLeanProbeTests
             Assert.That(output.Candidates, Is.EqualTo(1), "the item's report alone stands at its place");
             Assert.That(result.Verdict, Is.EqualTo(ProofCheckVerdict.Accepted));
         });
+    }
+
+    [TestCase("import A\nx\n", 1, "import A #print")]
+    [TestCase("import A\nimport B\nx\n", 2, "import A\nimport B #print")]
+    public void TheSignFollowsTheImportLinesTheTextWasSaidToHaveTest(string text, int importLines, string start)
+    {
+        Assert.That(ProofLeanProbe.Signed(text, importLines), Does.StartWith(start).And.EndWith("\"\nx\n"));
+    }
+
+    [TestCase("import A\nx\n", 0)]
+    [TestCase("import A\nx\n", 3)]
+    [TestCase("\nx\n", 1)]
+    public void ATextWithoutItsImportLinesIsRefusedTest(string text, int importLines)
+    {
+        Assert.That(() => ProofLeanProbe.Signed(text, importLines), Throws.ArgumentException);
     }
 
     #endregion

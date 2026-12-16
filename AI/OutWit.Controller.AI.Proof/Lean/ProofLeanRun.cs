@@ -58,7 +58,7 @@ internal static class ProofLeanRun
     /// <param name="admission">The admission the process takes its share from; null: <see cref="ProofDegreeAdmission.Shared"/>.</param>
     /// <returns>The verdict and the execution.</returns>
     /// <exception cref="ArgumentNullException">The setup or the item is null.</exception>
-    /// <exception cref="ArgumentException">The item's text imports nothing.</exception>
+    /// <exception cref="ArgumentException">The item's text has no import lines.</exception>
     /// <exception cref="IOException">The item's text could not be written to its folder.</exception>
     public static ProofCheckResult Check(ProofLeanSetup setup, ProofLeanItem item, CancellationToken token = default, bool module = false, ProofDegreeAdmission? admission = null)
     {
@@ -66,7 +66,7 @@ internal static class ProofLeanRun
         ArgumentNullException.ThrowIfNull(item);
 
         Directory.CreateDirectory(item.Folder);
-        File.WriteAllText(Path.Combine(item.Folder, ProofLeanItem.FILE_NAME), ProofLeanProbe.Signed(item), UTF8);
+        File.WriteAllText(Path.Combine(item.Folder, ProofLeanItem.FILE_NAME), ProofLeanProbe.Signed(item.Assembly.Text, item.ImportLines), UTF8);
         if (module)
             File.Delete(Path.Combine(item.Folder, COMPILED));
 

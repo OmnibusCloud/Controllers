@@ -278,13 +278,13 @@ elaborate within it does not elaborate on the profile, and one that does is neve
   does the end of the program, so that nothing it started runs on. A cap that acted is the
   runner's own record, never read from an exit code.
 - **The import's end** (`ProofLeanProbe`): the text Lean is given has one command more than the
-  assembled one, behind the last import line and on it: the controller's own report command, about a
-  constant that is not there. It is the first thing Lean elaborates, so what it says is the first
-  thing Lean writes, and the process runner arms the item's cap at that first output
-  (`ProofProcessRequest.SilenceCap`). Lean writes a message when its command has ended, but the C
-  library keeps it until its buffer before the pipe is full, so the constant has a name of 128 KiB,
-  which the message repeats and no buffer holds. The command declares nothing, reports nothing at the
-  report's place and takes no line, so the item's lines, its module and its export are what they were.
+  assembled one, behind the last import line and on it: Lean's own `#print` of a string. It is the
+  first thing Lean elaborates, so what it says is the first thing Lean writes, and the process runner
+  arms the item's cap at that first output (`ProofProcessRequest.SilenceCap`). Lean writes a message
+  when its command has ended, but the C library keeps it until its buffer before the pipe is full, so
+  the string is of 128 KiB, which no such buffer holds. The command declares nothing and takes no line,
+  so the item's lines, its module and its export are what they were. A challenge elaborated alone is
+  given the same sign.
 - **The output**: standard output read line by line while Lean runs, standard error alongside;
   a line over 4 MiB is counted and not read, and past 64 MiB everything is drained and counted.
 - **The peak memory** of the tree: on Windows the Job Object's peak commit; on Linux the largest
