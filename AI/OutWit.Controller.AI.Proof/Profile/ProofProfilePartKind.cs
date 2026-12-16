@@ -1,8 +1,8 @@
 namespace OutWit.Controller.AI.Proof.Profile;
 
 /// <summary>
-/// The parts a profile is made of on a node, in the order they are made: each needs the ones before
-/// it.
+/// The parts of a node's store, those of a profile in the order they are made: each needs the ones before
+/// it. A part's record keeps its number, so a new one comes last.
 /// </summary>
 internal enum ProofProfilePartKind
 {
@@ -28,5 +28,8 @@ internal enum ProofProfilePartKind
     Release,
 
     /// <summary>A replay profile's compiled files of Mathlib, fetched by key from Mathlib's cache and unpacked with the revision's own toolchain.</summary>
-    Cache
+    Cache,
+
+    /// <summary>The portable git of Windows, which a machine without a git runs Mathlib's own tool with.</summary>
+    Git
 }

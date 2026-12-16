@@ -59,6 +59,9 @@ internal sealed class ProofProfileAnswer : IDisposable
     /// </summary>
     public ProofLeanSetup? Checker { get; init; }
 
+    /// <summary>For the making of a replay profile on a machine without a git: the portable one's program; null for any other use, and where the machine's own is run.</summary>
+    public string? Git { get; init; }
+
     /// <summary>What the preparation did.</summary>
     public required ProofProfileReport Report { get; init; }
 

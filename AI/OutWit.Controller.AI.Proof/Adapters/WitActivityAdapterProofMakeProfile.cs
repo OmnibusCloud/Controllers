@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
+using OutWit.Controller.AI.Proof.Benchmark;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.ActivityAdapters;
+using OutWit.Engine.Data.Benchmark;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Interfaces;
@@ -69,6 +71,38 @@ internal sealed class WitActivityAdapterProofMakeProfile : WitActivityAdapterFun
 
         if (!pool.TrySetValue(activity.ReturnReference, made))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
+    }
+
+    /// <summary>
+    /// Says whether this node can make a profile, and how fast it is. One that cannot (no git to be had, too little disk, a
+    /// folder too deep) gives the unmeasured result with why, which the planner ranks behind every measured one; one
+    /// that can has the rate of the confirmations, which need the toolchain alone as this work does. Nothing is fetched
+    /// to find out. It never throws but for a cancel.
+    /// </summary>
+    /// <param name="options">The engine's benchmark options.</param>
+    /// <param name="cancellationToken">Cancels the measurement.</param>
+    /// <returns>The rate, or the unmeasured result.</returns>
+    public override async Task<IWitBenchmarkResult> RunBenchmark(IWitBenchmarkOptions? options, CancellationToken cancellationToken)
+    {
+        WitBenchmarkResult result;
+        try
+        {
+            // The job's own label: its folder is as deep as a job's.
+            using var folder = new ProofWorkFolder(Services, WORK_LABEL);
+            var node = ProofNode.Of(Services, Logger);
+            result = ProofProfileMakeMeans.Lack(node, folder.Path, Logger, cancellationToken) is { } lack
+                ? ProofBenchmark.Unmeasured(lack)
+                : await new ProofBenchmarkConfirm(node, Logger).MeasureAsync(folder.Path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Logger.LogWarning(exception, "Proof: the benchmark failed");
+            result = ProofBenchmark.Unmeasured(ProofBenchmark.FAILED);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Logger.LogInformation("{Activity}: benchmark: {Result}", nameof(WitActivityProofMakeProfile), ProofBenchmark.Describe(result));
+        return result;
     }
 
     #endregion

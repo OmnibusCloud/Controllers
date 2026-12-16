@@ -46,13 +46,13 @@ internal sealed class ProofProfileException : Exception
         return error is IOException or UnauthorizedAccessException;
     }
 
-    #endregion
-
-    #region Tools
-
-    /// <summary>Whether the error says that the volume is full: ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL (Windows), ENOSPC, EDQUOT (Linux, macOS).</summary>
-    private static bool IsDiskFull(Exception error)
+    /// <summary>Whether an error of the file system says that the volume is full: ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL (Windows), ENOSPC, EDQUOT (Linux, macOS).</summary>
+    /// <param name="error">The error.</param>
+    /// <returns>True when it does.</returns>
+    public static bool IsDiskFull(Exception error)
     {
+        ArgumentNullException.ThrowIfNull(error);
+
         const int DISK_FULL = unchecked((int)0x80070070);
         const int HANDLE_DISK_FULL = unchecked((int)0x80070027);
         const int NO_SPACE = 28;

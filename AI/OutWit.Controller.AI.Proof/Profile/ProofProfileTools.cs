@@ -50,7 +50,10 @@ internal sealed class ProofProfileTools : IProofProfileTools
     {
         var build = ProofLeanPrelude.Build(toolchain, folder, token);
         token.ThrowIfCancellationRequested();
-        return new ProofProfileToolRun { Failure = build.Built ? "" : Fit(build.Said, toolchain, folder), Seconds = build.Seconds, PeakMemory = build.PeakMemory };
+        return new ProofProfileToolRun
+        {
+            Failure = build.Built ? "" : Fit(build.Said, toolchain, folder), IsDiskFull = !build.Built && ProofProfileDisk.IsFull(build.Said), Seconds = build.Seconds, PeakMemory = build.PeakMemory
+        };
     }
 
     /// <inheritdoc />
@@ -125,7 +128,10 @@ internal sealed class ProofProfileTools : IProofProfileTools
             ProofProcessEnding.MemoryCapped => $"{program} took more than {memory >> 30} GiB of memory",
             _ => $"{program} could not be started"
         };
-        return new ProofProfileToolRun { Failure = failure, Seconds = process.Seconds, PeakMemory = process.PeakMemory };
+        return new ProofProfileToolRun
+        {
+            Failure = failure, IsDiskFull = failure.Length > 0 && ProofProfileDisk.IsFull(lines.Text + process.ErrorTail), Seconds = process.Seconds, PeakMemory = process.PeakMemory
+        };
     }
 
     /// <summary>The toolchain alone: none of these programs is to find a module of the profile.</summary>

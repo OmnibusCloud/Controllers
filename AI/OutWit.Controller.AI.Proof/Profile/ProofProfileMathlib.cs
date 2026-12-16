@@ -13,7 +13,9 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// (<c>lake exe cache get-</c>: fetched, not unpacked). It is the revision's own code, which runs on trusted machines
 /// only; its home, its caches and its temporary folder are the job's own folder, since an older tool writes under the
 /// home folder whatever its settings say. Its environment holds nothing of the machine's but the folders of
-/// <c>git</c> and <c>curl</c>, which it runs, and on Windows the system's folder.
+/// <c>git</c> and <c>curl</c>, which it runs, and on Windows the system's folder. Git reads no settings of the machine's
+/// nor of its user's, whichever git it is: the checkout has the same bytes on every machine, and nothing of a
+/// person's (a proxy, a helper that asks for a password) has a part in it.
 /// </summary>
 internal static class ProofProfileMathlib
 {
@@ -41,6 +43,12 @@ internal static class ProofProfileMathlib
     /// </summary>
     public const int LONGEST = 113;
 
+    /// <summary>
+    /// The disk the tool's run takes below the job's folder: the checkout, the packages <c>lake</c> fetches, the tool's own
+    /// build and the revision's packed files.
+    /// </summary>
+    public const long DISK = 2L << 30;
+
     private const string HOME = "home";
     private const string TEMPORARY = "temp";
     private const int SAID = 1024;
@@ -53,23 +61,25 @@ internal static class ProofProfileMathlib
     /// Fetches the revision and runs its cache tool.
     /// </summary>
     /// <param name="toolchain">The revision's toolchain.</param>
+    /// <param name="programs">The git and the curl the tool runs.</param>
     /// <param name="folder">The job's folder.</param>
     /// <param name="version">The revision's Lean version, which its <c>lean-toolchain</c> must name.</param>
     /// <param name="commit">Mathlib's full commit.</param>
     /// <param name="steps">Hears each step's name, seconds and peak.</param>
     /// <param name="token">Ends every program.</param>
     /// <returns>The folders the packed files may be in, the one the tool was told first.</returns>
-    /// <exception cref="ProofProfileException">A program failed, or the revision is not of the release.</exception>
+    /// <exception cref="ProofProfileException">A program failed, the disk is full, or the revision is not of the release.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
-    public static IReadOnlyList<string> Run(ProofLeanSetup toolchain, string folder, string version, string commit, Action<string, ProofProcessResult> steps, CancellationToken token)
+    public static IReadOnlyList<string> Run(ProofLeanSetup toolchain, ProofProfilePrograms programs, string folder, string version, string commit, Action<string, ProofProcessResult> steps,
+        CancellationToken token)
     {
+        var git = programs.Git ?? throw new InvalidOperationException("The tool is run with a git.");
         var checkout = Path.Combine(folder, CHECKOUT);
         Directory.CreateDirectory(checkout);
         foreach (var name in new[] { HOME, TEMPORARY, CACHE })
             Directory.CreateDirectory(Path.Combine(folder, name));
 
-        var environment = Environment(toolchain, folder);
-        var git = Which("git") ?? throw new ProofProfileException(ProofProfileFault.Program, "git is not on this machine: a profile is made with Mathlib's own tool, which needs it");
+        var environment = Environment(toolchain, programs, folder);
         string[][] fetch = [["init", "-q"], ["remote", "add", "origin", REPOSITORY], ["fetch", "-q", "--depth", "1", "origin", commit], ["checkout", "-q", "FETCH_HEAD"]];
         foreach (var arguments in fetch)
             Run(git, arguments, checkout, environment, "git " + arguments[0], steps, token);
@@ -91,50 +101,24 @@ internal static class ProofProfileMathlib
         return [Path.Combine(folder, CACHE), Path.Combine(folder, HOME, ".cache", "mathlib"), Path.Combine(folder, HOME, ".cache", "mathlib", "f")];
     }
 
-    #endregion
-
-    #region Tools
-
-    private static void Run(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, string step,
-        Action<string, ProofProcessResult> steps, CancellationToken token, ProofLeanPreludeLines? lines = null)
-    {
-        var said = lines ?? new ProofLeanPreludeLines();
-        var process = Start(program, arguments, folder, environment, said, token);
-        steps(step, process);
-        token.ThrowIfCancellationRequested();
-        if (process.Ending != ProofProcessEnding.Exited || process.ExitCode != 0)
-            throw new ProofProfileException(ProofProfileFault.Program, $"{step} ended {Ending(process)}: {Fit(said.Text + process.ErrorTail, folder)}");
-    }
-
-    private static bool TryRun(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, string step,
-        Action<string, ProofProcessResult> steps, CancellationToken token)
-    {
-        var process = Start(program, arguments, folder, environment, new ProofLeanPreludeLines(), token);
-        steps(step, process);
-        token.ThrowIfCancellationRequested();
-        return process.Ending == ProofProcessEnding.Exited && process.ExitCode == 0;
-    }
-
-    private static ProofProcessResult Start(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, IProofProcessSink sink,
-        CancellationToken token)
-    {
-        return ProofProcessRunner.Run(new ProofProcessRequest
-        {
-            Program = program, Arguments = arguments, Folder = folder, Environment = environment, WallCap = WALL_CAP, MemoryCap = MEMORY_CAP,
-            ErrorTail = ProofCompiledReplay.ERROR_TAIL
-        }, sink, token);
-    }
-
-    /// <summary>The tool's environment: the toolchain's and the job's folders, and the folders of <c>git</c> and <c>curl</c>.</summary>
-    private static IReadOnlyDictionary<string, string> Environment(ProofLeanSetup toolchain, string folder)
+    /// <summary>
+    /// The tool's environment: the toolchain's folder and those of <c>git</c> and <c>curl</c> on its path, so that
+    /// <c>lake</c> and the cache tool, which start the two by their bare names, find the ones given; the job's folders;
+    /// and no settings of git's but its own.
+    /// </summary>
+    /// <param name="toolchain">The revision's toolchain.</param>
+    /// <param name="programs">The git and the curl the tool runs.</param>
+    /// <param name="folder">The job's folder.</param>
+    /// <returns>The variables, and nothing else.</returns>
+    internal static IReadOnlyDictionary<string, string> Environment(ProofLeanSetup toolchain, ProofProfilePrograms programs, string folder)
     {
         var home = Path.Combine(folder, HOME);
         var temporary = Path.Combine(folder, TEMPORARY);
         var path = new List<string> { toolchain.Bin };
-        foreach (var program in new[] { "git", "curl" })
+        foreach (var program in new[] { programs.Git, programs.Curl })
         {
-            if (Which(program) is { } found && !path.Contains(Path.GetDirectoryName(found)!))
-                path.Add(Path.GetDirectoryName(found)!);
+            if (Path.GetDirectoryName(program) is { Length: > 0 } place && !path.Contains(place))
+                path.Add(place);
         }
 
         var variables = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -142,6 +126,8 @@ internal static class ProofProfileMathlib
             ["HOME"] = home,
             ["XDG_CACHE_HOME"] = Path.Combine(home, ".cache"),
             ["MATHLIB_CACHE_DIR"] = Path.Combine(folder, CACHE),
+            ["GIT_CONFIG_NOSYSTEM"] = "1",
+            ["GIT_CONFIG_GLOBAL"] = Path.Combine(home, ".gitconfig"),
             ["GIT_TERMINAL_PROMPT"] = "0",
             ["LEAN_ABORT_ON_PANIC"] = "1"
         };
@@ -166,21 +152,61 @@ internal static class ProofProfileMathlib
         return variables;
     }
 
-    /// <summary>A program on the machine's path, by its name; null when there is none.</summary>
-    private static string? Which(string program)
+    /// <summary>
+    /// The failure of a program of the tool: the disk's when it said that the volume is full, or when the volume is
+    /// (<c>curl</c> says of a file it cannot write that it cannot write it, and no more); the program's own otherwise.
+    /// </summary>
+    /// <param name="step">The program, in words.</param>
+    /// <param name="process">How it ended.</param>
+    /// <param name="said">What it wrote to its standard output.</param>
+    /// <param name="folder">The job's folder, which the sentence does not name.</param>
+    /// <param name="free">The free bytes of the folder's volume now; below 0 when the system does not say.</param>
+    /// <returns>The exception, to be thrown.</returns>
+    internal static ProofProfileException Failure(string step, ProofProcessResult process, string said, string folder, long free)
     {
-        var names = OperatingSystem.IsWindows() ? new[] { program + ".exe", program + ".cmd" } : [program];
-        foreach (var folder in (System.Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            foreach (var name in names)
-            {
-                var path = Path.Combine(folder, name);
-                if (File.Exists(path))
-                    return path;
-            }
-        }
+        var words = said + process.ErrorTail;
+        var full = ProofProfileDisk.IsFull(words) || free is >= 0 and < ProofProfileDisk.SPENT;
+        return new ProofProfileException(full ? ProofProfileFault.Disk : ProofProfileFault.Program, $"{step} ended {Ending(process)}: {Fit(words, folder)}");
+    }
 
-        return null;
+    #endregion
+
+    #region Tools
+
+    private static void Run(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, string step,
+        Action<string, ProofProcessResult> steps, CancellationToken token, ProofLeanPreludeLines? lines = null)
+    {
+        var said = lines ?? new ProofLeanPreludeLines();
+        var process = Start(program, arguments, folder, environment, said, token);
+        steps(step, process);
+        token.ThrowIfCancellationRequested();
+        if (process.Ending != ProofProcessEnding.Exited || process.ExitCode != 0)
+            throw Failure(step, process, said.Text, folder, ProofProfileDisk.Free(folder));
+    }
+
+    /// <summary>Runs a program that may fail, and be followed by another; a full disk is no failure another one helps.</summary>
+    private static bool TryRun(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, string step,
+        Action<string, ProofProcessResult> steps, CancellationToken token)
+    {
+        var said = new ProofLeanPreludeLines();
+        var process = Start(program, arguments, folder, environment, said, token);
+        steps(step, process);
+        token.ThrowIfCancellationRequested();
+        if (process.Ending == ProofProcessEnding.Exited && process.ExitCode == 0)
+            return true;
+
+        var failure = Failure(step, process, said.Text, folder, ProofProfileDisk.Free(folder));
+        return failure.Fault == ProofProfileFault.Disk ? throw failure : false;
+    }
+
+    private static ProofProcessResult Start(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, IProofProcessSink sink,
+        CancellationToken token)
+    {
+        return ProofProcessRunner.Run(new ProofProcessRequest
+        {
+            Program = program, Arguments = arguments, Folder = folder, Environment = environment, WallCap = WALL_CAP, MemoryCap = MEMORY_CAP,
+            ErrorTail = ProofCompiledReplay.ERROR_TAIL
+        }, sink, token);
     }
 
     private static string Ending(ProofProcessResult process)

@@ -23,6 +23,7 @@ internal sealed class ProofProfilePreparation
     private readonly ProofProfileFetcher m_fetcher;
     private readonly IProofProfileTools m_tools;
     private readonly Func<string, long> m_free;
+    private readonly ProofProfileWork? m_work;
 
     #endregion
 
@@ -36,8 +37,10 @@ internal sealed class ProofProfilePreparation
     /// <param name="fetcher">What archives are fetched with.</param>
     /// <param name="tools">The toolchain's programs; null: the toolchain's own.</param>
     /// <param name="free">The free disk of the volume of a folder, in bytes, -1 when unknown; null: the system's word.</param>
+    /// <param name="work">What the profile's programs will write outside the store; null: nothing that counts.</param>
     /// <exception cref="ArgumentNullException">The store or the fetcher is null.</exception>
-    public ProofProfilePreparation(ProofProfileSet? set, ProofProfileStore store, ProofProfileFetcher fetcher, IProofProfileTools? tools = null, Func<string, long>? free = null)
+    public ProofProfilePreparation(ProofProfileSet? set, ProofProfileStore store, ProofProfileFetcher fetcher, IProofProfileTools? tools = null, Func<string, long>? free = null,
+        ProofProfileWork? work = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(fetcher);
@@ -47,6 +50,7 @@ internal sealed class ProofProfilePreparation
         m_fetcher = fetcher;
         m_tools = tools ?? new ProofProfileTools();
         m_free = free ?? ProofProfileDisk.Free;
+        m_work = work;
     }
 
     #endregion
@@ -120,7 +124,7 @@ internal sealed class ProofProfilePreparation
         // What this use has no need of and another one may have is left as it is.
         var others = m_set.Pinned().Where(part => parts.All(needed => needed.Kind != part.Kind)).ToList();
         m_store.Tidy(missing.Concat(others).Select(part => part.Archive).OfType<ProofProfileArchive>());
-        var planned = Room(missing, held.Values, report);
+        var planned = Room(missing, m_set.Made(use), held.Values, report);
         progress?.Planned(planned);
         foreach (var part in missing)
         {
@@ -138,7 +142,11 @@ internal sealed class ProofProfilePreparation
         return use switch
         {
             ProofProfileUse.Compiled => new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Revision(held), Checker = Checker(held), Report = report },
-            ProofProfileUse.Make => new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = new ProofLeanSetup { Root = Toolchain(held).Files }, Report = report },
+            ProofProfileUse.Make => new ProofProfileAnswer(holds)
+            {
+                Fault = ProofProfileFault.None, Setup = new ProofLeanSetup { Root = Toolchain(held).Files }, Report = report,
+                Git = held.TryGetValue(ProofProfilePartKind.Git, out var git) ? ProofProfilePaths.Of(git.Files, ProofProfilePartGit.PROGRAM) : null
+            },
             _ => new ProofProfileAnswer(holds) { Fault = ProofProfileFault.None, Setup = Setup(held), Report = report }
         };
     }
@@ -167,13 +175,22 @@ internal sealed class ProofProfilePreparation
     }
 
     /// <summary>
-    /// Holds the volume's free disk to what the missing parts need; replay parts nobody holds give their disk first,
-    /// the one used the longest ago first. Gives the bytes that are to be fetched.
+    /// Holds the volume's free disk to what the missing parts need, with what is put into the store and written beside
+    /// it once they are ready: a machine that could not finish the work does not begin it. Replay parts nobody holds
+    /// give their disk first, the one used the longest ago first. Gives the bytes that are to be fetched.
     /// </summary>
-    private long Room(List<ProofProfilePart> missing, IEnumerable<ProofProfileHeld> held, ProofProfileReport report)
+    private long Room(List<ProofProfilePart> missing, IReadOnlyList<ProofProfilePart> made, IEnumerable<ProofProfileHeld> held, ProofProfileReport report)
     {
-        var needs = missing.Select(part => part.Need(There)).ToList();
-        var needed = ProofProfileNeed.Of(needs);
+        var fetched = missing.Select(part => part.Need(There)).ToList();
+        IReadOnlyList<ProofProfileNeed> needs = [.. fetched, .. made.Select(part => part.Need(There))];
+        var work = m_work is { IsBeside: true } ? m_work.Bytes : 0;
+        if (m_work is { IsBeside: false } && m_free(m_work.Folder) is >= 0 and var there && there < m_work.Bytes + ProofProfileNeed.MARGIN)
+        {
+            throw new ProofProfileException(ProofProfileFault.Disk,
+                $"the volume of the programs' own folder has {there} bytes free, and their work needs {m_work.Bytes}, with {ProofProfileNeed.MARGIN} left free");
+        }
+
+        var needed = ProofProfileNeed.Of(needs) + work;
         var free = m_free(m_store.Folder);
         if (free >= 0 && free < needed)
         {
@@ -185,10 +202,11 @@ internal sealed class ProofProfilePreparation
         {
             throw new ProofProfileException(ProofProfileFault.Disk,
                 $"the store's volume has {free} bytes free, and the profile needs {needed}: {needs.Sum(need => need.Fetch)} to fetch, {needs.Sum(need => need.Held)} to hold, "
+                + (work > 0 ? $"{work} for the programs' own folder, " : "")
                 + $"the rest while it is unpacked and built, with {ProofProfileNeed.MARGIN} left free");
         }
 
-        return needs.Sum(need => need.Fetch);
+        return fetched.Sum(need => need.Fetch);
     }
 
     private long There(ProofProfileArchive archive)

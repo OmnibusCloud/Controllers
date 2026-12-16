@@ -4,7 +4,8 @@ namespace OutWit.Controller.AI.Proof.Profile;
 
 /// <summary>
 /// The <c>check</c> profile, pinned: the official Lean release of each platform, Mathlib's compiled
-/// files in the controller's own release, and the controller's compiled module. The figures are what
+/// files in the controller's own release, and the controller's compiled module; and the portable git a Windows node
+/// without one makes a replay profile with. The figures are what
 /// the recipe of the asset states (<c>OutWit.Controller.AI.Proof.Assets/mathlib/pins.env</c>) and the
 /// build server holds its builds to; a test holds the two together.
 /// </summary>
@@ -62,7 +63,11 @@ internal static class ProofProfilePins
     /// <summary>The release of the asset.</summary>
     public const string ASSET_RELEASE = "proof-mathlib-v4.36.0-fc4f59e5";
 
+    /// <summary>The version of Git for Windows whose portable build is pinned.</summary>
+    public const string GIT_VERSION = "2.56.1.windows.2";
+
     private const string LEAN_RELEASE = "https://github.com/leanprover/lean4/releases/download/v" + LEAN_VERSION + "/";
+    private const string GIT_RELEASE = "https://github.com/git-for-windows/git/releases/download/v" + GIT_VERSION + "/";
     private const string ASSET_URL = "https://github.com/OmnibusCloud/Controllers/releases/download/" + ASSET_RELEASE + "/" + ASSET_RELEASE + ".tar";
 
     #endregion
@@ -86,6 +91,28 @@ internal static class ProofProfilePins
                 18_224, 3_200_967_097, 96, "4dc26005d8f75355d81c8f1e6c107aed460e6616c6b2cd344734735c3d41e7f3"),
             _ => null
         };
+    }
+
+    /// <summary>
+    /// The portable git of a platform: MinGit, the build of Git for Windows its publisher makes for other programs to
+    /// carry, fetched from the publisher's own release and not passed on by anybody here. The release's notes list
+    /// the same SHA-256 as GitHub states for the file.
+    /// </summary>
+    /// <param name="platform">The platform, as a runtime identifier.</param>
+    /// <returns>The release; null where none is pinned: on Linux and macOS git is the machine's or there is none.</returns>
+    public static ProofProfileToolchain? Git(string platform)
+    {
+        return platform != ProofProfilePlatforms.WIN_X64
+            ? null
+            : new ProofProfileToolchain
+            {
+                Version = GIT_VERSION,
+                Archive = new ProofProfileArchive
+                {
+                    Url = GIT_RELEASE + "MinGit-2.56.1.2-64-bit.zip", Sha256 = "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28", Bytes = 52_686_313
+                },
+                Tree = new ProofProfileTree { Files = 332, Bytes = 128_228_921, Longest = 63, Sha256 = "ffb7495622b9777a0099b94a1210501e0e53fdebd9b7f4047ab4e57ee4b3cb60" }
+            };
     }
 
     #endregion

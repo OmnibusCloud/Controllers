@@ -6,6 +6,7 @@ using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Tests.Mock;
+using OutWit.Controller.Grid.Model;
 using OutWit.Engine.Data.Capabilities;
 using OutWit.Engine.Interfaces;
 
@@ -28,10 +29,11 @@ public sealed class ProofEngineTests
     private const string CONFIRM = "Proof.ConfirmBatch";
     private const string PREPARE = "Proof.PrepareProfile";
     private const string DIAGNOSTICS = "Proof.RuntimeDiagnostics";
+    private const string MAKE = "Proof.MakeProfile";
 
     /// <summary>The activities of a node.</summary>
     private static readonly string[] NODE =
-        [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, "Proof.Compare", "Proof.Kernel", "Proof.MakeProfile", "Proof.ExportCompiled", "Proof.ReplayModules", "Proof.Verify"];
+        [CHECK, EXPORT, CONFIRM, PREPARE, DIAGNOSTICS, MAKE, "Proof.Compare", "Proof.Kernel", "Proof.ExportCompiled", "Proof.ReplayModules", "Proof.Verify"];
 
     /// <summary>The activities of the host, which no node is given.</summary>
     private static readonly string[] HOST =
@@ -310,6 +312,7 @@ public sealed class ProofEngineTests
             Assert.That(m_node.Lean.Checks, Has.Count.EqualTo(ProofBenchmarkItems.ALL.Count), "what runs the profile on a project's compiled files has the checks' measurement");
             Assert.That(m_node.Lean.Challenges, Has.Count.EqualTo(ProofBenchmarkItems.ALL.Count), "the challenges' exports have their own");
             Assert.That(m_node.Lean.Pairs, Is.EqualTo(1), "and a replay's verifications have the confirmations'");
+            Assert.That((results[MAKE].Iterations, results[MAKE].Rate), Is.EqualTo((results[CONFIRM].Iterations, results[CONFIRM].Rate)), "as the making of a replay profile has");
             Assert.That(results[PREPARE].Iterations + results[DIAGNOSTICS].Iterations, Is.Zero, "nothing to measure: the engine's own result");
             Assert.That(m_engine.Temp.Left, Is.Empty);
         });
@@ -333,6 +336,33 @@ public sealed class ProofEngineTests
             Assert.That(requests, Is.Zero, "the degree is asked before anything is fetched");
             Assert.That(confirm.Iterations, Is.Positive);
             Assert.That(m_node.Server.Requests, Has.All.Contains("toolchain"));
+        });
+    }
+
+    [TestCase("git", ProofNodeFaults.NO_GIT)]
+    [TestCase("curl", ProofNodeFaults.NO_CURL)]
+    [TestCase("disk", ProofNodeFaults.DISK)]
+    public async Task AMachineThatCannotMakeAReplayProfileIsRankedBehindThoseThatCanTest(string lacking, string reason)
+    {
+        var able = await m_engine.Node.RunBenchmark(MAKE);
+        Start(new ProofNodeRig());
+        if (lacking == "disk")
+            m_node.Free = ProofProfileMathlib.DISK;
+        else
+            m_node.Programs = () => new ProofProfilePrograms { Git = lacking == "git" ? null : "git", Curl = lacking == "curl" ? null : "curl" };
+
+        var lacks = await m_engine.Node.RunBenchmark(MAKE);
+
+        // By Grid's own order, in which the machine that cannot comes first when neither says what it can.
+        var nodes = new[] { new ProofTestActivityNode(lacks), new ProofTestActivityNode(able) };
+        Assert.Multiple(() =>
+        {
+            Assert.That(able.Iterations, Is.Positive);
+            Assert.That(lacks.Iterations, Is.Zero);
+            Assert.That(lacks.Custom?[ProofBenchmark.REASON], Is.EqualTo(reason));
+            Assert.That(m_node.Server.Requests, Is.Empty, "nothing is fetched to find out");
+            Assert.That(WitGridTaskAllocator.Rank(nodes).Select(ranked => ranked.Node), Is.EqualTo(new[] { nodes[1], nodes[0] }));
+            Assert.That(m_engine.Temp.Left, Is.Empty);
         });
     }
 

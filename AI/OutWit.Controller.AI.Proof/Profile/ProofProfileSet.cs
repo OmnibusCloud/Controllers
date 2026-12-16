@@ -4,7 +4,8 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// What one profile is made of on one platform, pinned: the toolchain, the library, and the
 /// controller's compiled module; the read-eval-print loop, the program the comparator asks and the program of
 /// the statement check are built from the sources the assembly carries. A replay profile of another revision may
-/// stand beside it: its release and its library, from the profile's document.
+/// stand beside it: its release and its library, from the profile's document; and on Windows the portable git a
+/// machine without one makes such a profile with.
 /// </summary>
 internal sealed class ProofProfileSet
 {
@@ -18,7 +19,11 @@ internal sealed class ProofProfileSet
     public static ProofProfileSet? Check(string platform)
     {
         return ProofProfilePins.Toolchain(platform) is { } toolchain
-            ? new ProofProfileSet { Toolchain = toolchain, Library = ProofProfilePins.Library, ModuleSha256 = ProofProfilePins.MODULE_SHA256, ModuleBytes = ProofProfilePins.MODULE_BYTES }
+            ? new ProofProfileSet
+            {
+                Toolchain = toolchain, Library = ProofProfilePins.Library, ModuleSha256 = ProofProfilePins.MODULE_SHA256, ModuleBytes = ProofProfilePins.MODULE_BYTES,
+                Git = ProofProfilePins.Git(platform)
+            }
             : null;
     }
 
@@ -27,10 +32,14 @@ internal sealed class ProofProfileSet
     /// replayed with.
     /// </summary>
     /// <param name="replay">The replay profile; null: the revision is the <c>check</c> profile's.</param>
+    /// <param name="needsGit">Whether a replay profile is to be made on a machine without a git: the portable one is then a part of it.</param>
     /// <returns>The set.</returns>
-    public ProofProfileSet With(ProofProfileReplay? replay)
+    public ProofProfileSet With(ProofProfileReplay? replay, bool needsGit = false)
     {
-        return new ProofProfileSet { Toolchain = Toolchain, Library = Library, ModuleSha256 = ModuleSha256, ModuleBytes = ModuleBytes, Replay = replay };
+        return new ProofProfileSet
+        {
+            Toolchain = Toolchain, Library = Library, ModuleSha256 = ModuleSha256, ModuleBytes = ModuleBytes, Git = Git, Replay = replay, NeedsGit = needsGit
+        };
     }
 
     /// <summary>The parts, in the order they are made.</summary>
@@ -42,7 +51,8 @@ internal sealed class ProofProfileSet
         {
             ProofProfileUse.Confirm => [new ProofProfilePartToolchain(Toolchain), new ProofProfilePartWhich(Toolchain)],
             ProofProfileUse.Compiled => [new ProofProfilePartToolchain(Toolchain), new ProofProfilePartStatementCheck(Toolchain), .. Revision()],
-            ProofProfileUse.Make => [Release()],
+            // The small one first: a machine that cannot have it has fetched nothing else.
+            ProofProfileUse.Make => NeedsGit && Git != null ? [new ProofProfilePartGit(Git), Release()] : [Release()],
             _ =>
             [
                 new ProofProfilePartToolchain(Toolchain),
@@ -59,14 +69,15 @@ internal sealed class ProofProfileSet
     /// <returns>The parts, which have no key yet.</returns>
     public IReadOnlyList<ProofProfilePart> Made(ProofProfileUse use)
     {
-        return use == ProofProfileUse.Make && Replay != null ? [new ProofProfilePartCache(Replay, ProofProfilePartKind.Release)] : [];
+        return use == ProofProfileUse.Make && Replay != null ? [new ProofProfilePartCache(Replay, ProofProfilePartKind.Release, Library)] : [];
     }
 
-    /// <summary>Every part of the pinned profile, whatever it is needed for: what a preparation of one use leaves to the others.</summary>
+    /// <summary>Every part that is pinned, whatever it is needed for: what a preparation of one use leaves to the others.</summary>
     /// <returns>The parts.</returns>
     public IReadOnlyList<ProofProfilePart> Pinned()
     {
-        return [.. Parts(), new ProofProfilePartStatementCheck(Toolchain)];
+        IReadOnlyList<ProofProfilePart> profile = [.. Parts(), new ProofProfilePartStatementCheck(Toolchain)];
+        return Git == null ? profile : [.. profile, new ProofProfilePartGit(Git)];
     }
 
     #endregion
@@ -121,6 +132,12 @@ internal sealed class ProofProfileSet
 
     /// <summary>The size of the compiled module.</summary>
     public required long ModuleBytes { get; init; }
+
+    /// <summary>The portable git of the platform; null where none is pinned.</summary>
+    public ProofProfileToolchain? Git { get; init; }
+
+    /// <summary>Whether a replay profile is made with the portable git: the machine has none of its own.</summary>
+    public bool NeedsGit { get; init; }
 
     /// <summary>The replay profile beside the pinned one; null when there is none.</summary>
     public ProofProfileReplay? Replay { get; init; }

@@ -188,26 +188,72 @@ jobs:
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           [ "${passed:-0}" = 5 ] || { echo "::error::the filter LeanCompiledProbe passed ${passed:-no} test(s), not 5"; exit 1; }
 
+      # A machine that cannot make a replay profile. Without a git: on Linux it is put away; on macOS Apple's developer
+      # tools are, so that /usr/bin/git is the stub alone, which offers to install them in a window when it is started.
+      # The controller must not start it. What the stub does when somebody does is shown after it: the window's program
+      # is seen then, and was not before. On Linux a volume of 4.2 GB stands for a machine with too little disk.
+      - name: A machine that cannot make a replay profile says so at once (Linux, macOS)
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        run: |
+          set -o pipefail
+          export PROOF_COMPILED_GIT=none expected=1
+          own="$(dirname "$(command -v dotnet)")"
+          if [ "$RUNNER_OS" = macOS ]; then
+            back() { for tools in /Applications/Xcode*.app.away /Library/Developer/CommandLineTools.away; do [ -e "$tools" ] && sudo mv "$tools" "${tools%.away}"; done; true; }
+            trap back EXIT
+            selected="$(xcode-select -p)"; echo "the developer tools: $selected"
+            for tools in /Applications/Xcode*.app /Library/Developer/CommandLineTools; do if [ -e "$tools" ]; then sudo mv "$tools" "$tools.away"; fi; done
+            sudo rm -f /var/db/xcode_select_link
+            code=0; xcode-select -p || code=$?
+            echo "xcode-select -p without them: exit $code"
+            [ "$code" != 0 ]
+          else
+            back() { sudo mv /usr/bin/git.away /usr/bin/git; }
+            trap back EXIT
+            sudo mv /usr/bin/git /usr/bin/git.away
+            export PROOF_COMPILED_SMALL="$RUNNER_TEMP/small" expected=2
+            mkdir -p "$PROOF_COMPILED_SMALL"
+            sudo mount -t tmpfs -o size=4200m,mode=777 tmpfs "$PROOF_COMPILED_SMALL"
+          fi
+          log="$RUNNER_TEMP/refused.log"
+          PATH="$own:/usr/bin:/bin:/usr/sbin:/sbin" dotnet test "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release --no-build --filter "Category=LeanProfileRefused" --logger "console;verbosity=detailed" | tee "$log"
+          passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
+          [ "${passed:-0}" = "$expected" ] || { echo "::error::the filter LeanProfileRefused passed ${passed:-no} test(s), not $expected"; exit 1; }
+          if [ "$RUNNER_OS" = macOS ]; then
+            window() { pgrep -fl 'Install Command Line Developer Tools'; }
+            if window; then echo "::error::a window that offers the developer tools was opened"; exit 1; fi
+            echo "no window was opened; now the stub itself"
+            started=$(date +%s); code=0
+            /usr/bin/git version || code=$?
+            echo "the stub: exit $code after $(( $(date +%s) - started )) s"
+            for _ in 1 2 3 4 5 6 7 8 9 10; do if window; then break; fi; sleep 1; done
+            screencapture -x "$RUNNER_TEMP/out/stub.png" || true
+            sudo pkill -f 'Install Command Line Developer Tools' || true
+          fi
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: proof-compiled-probe-${{ matrix.platform }}
           path: |
             ${{ runner.temp }}/out/*.json
+            ${{ runner.temp }}/out/*.png
           retention-days: 30
 
   # Carleson's revision's replay profile, made by Proof.MakeProfile with Mathlib's own tool on two machines of
   # two platforms: the release by GitHub's digest, the tool at the revision with its home and caches in the
-  # job's folder, the files unpacked by the release's leantar into the node's store.
+  # job's folder, the files unpacked by the release's leantar into the node's store. A third machine is a Windows
+  # one without a git, which fetches the pinned portable one from its publisher.
   make:
-    name: make (${{ matrix.platform }})
+    name: make (${{ matrix.name }})
     if: github.event_name != 'workflow_dispatch' || !inputs.large_only
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, platform: linux-x64 }
-          - { os: windows-2022, platform: win-x64 }
+          - { name: linux-x64, os: ubuntu-24.04 }
+          - { name: win-x64, os: windows-2022 }
+          - { name: win-x64-without-git, os: windows-2022, without_git: true }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -239,8 +285,11 @@ jobs:
           curl -fsSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/leanprover/lean4/releases/tags/v$lean" -o "$RUNNER_TEMP/release.json"
 
       - name: Make the profile
+        env:
+          WITHOUT_GIT: ${{ matrix.without_git || false }}
         run: |
           set -o pipefail
+          if [ "$WITHOUT_GIT" = true ]; then . "$KITS/without-git.sh"; fi
           native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
           export PROOF_COMPILED_STORE="$(native "$RUNNER_TEMP")/s" PROOF_COMPILED_OUT="$(native "$RUNNER_TEMP")/out" PROOF_COMPILED_MAKE=carleson
           export PROOF_COMPILED_RELEASE="$(native "$RUNNER_TEMP")/release.json"
@@ -252,11 +301,11 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: proof-compiled-made-${{ matrix.platform }}
+          name: proof-compiled-made-${{ matrix.name }}
           path: ${{ runner.temp }}/out
           retention-days: 14
 
-  # The two documents must be the same bytes: the same files from Mathlib's cache, the same release.
+  # The documents must be the same bytes: the same files from Mathlib's cache, the same release, whichever git.
   settle:
     needs: make
     runs-on: ubuntu-24.04
@@ -267,11 +316,13 @@ jobs:
           pattern: proof-compiled-made-*
           path: made
 
-      - name: The two documents are the same bytes
+      - name: The documents are the same bytes
         run: |
           ls -l made/*
-          cmp made/proof-compiled-made-linux-x64/profile.bin made/proof-compiled-made-win-x64/profile.bin
-          cmp made/proof-compiled-made-linux-x64/profile.json made/proof-compiled-made-win-x64/profile.json
+          for other in win-x64 win-x64-without-git; do
+            cmp made/proof-compiled-made-linux-x64/profile.bin "made/proof-compiled-made-$other/profile.bin"
+            cmp made/proof-compiled-made-linux-x64/profile.json "made/proof-compiled-made-$other/profile.json"
+          done
           python3 -I -c "import json,sys; p=json.load(open(sys.argv[1])); print(p['id'], p['environment']['manifest_sha256'], p['environment']['files'], p['environment']['bytes'], p['cache']['files'], p['cache']['bytes'])" made/proof-compiled-made-linux-x64/profile.json
           mkdir -p settled && cp made/proof-compiled-made-linux-x64/profile.bin made/proof-compiled-made-linux-x64/profile.json settled/
 

@@ -70,6 +70,19 @@ public sealed class ProofNoticesTests
     }
 
     [Test]
+    public void TheNoticesNameTheGitANodeFetchesFromItsPublisherTest()
+    {
+        var url = ProofProfilePins.Git(ProofProfilePlatforms.WIN_X64)!.Archive.Url;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Notices(), Does.Contain($"https://github.com/git-for-windows/git/releases/tag/v{ProofProfilePins.GIT_VERSION}, GPL-2.0"));
+            Assert.That(url, Does.StartWith($"https://github.com/git-for-windows/git/releases/download/v{ProofProfilePins.GIT_VERSION}/"));
+            Assert.That(Notices(), Does.Contain(Path.GetFileName(url).Split('-')[0] + " " + Path.GetFileName(url).Split('-')[1] + ","), "MinGit and its version");
+        });
+    }
+
+    [Test]
     public void TheNoticesNameTheZstdLibraryAtTheReferencedVersionTest()
     {
         var model = Project("OutWit.Controller.AI.Proof.Model");

@@ -39,7 +39,7 @@ machines whose owner would let them run the team's own Lean code.
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
 | `Proof.Compare(package)` | a `ProofVerificationPackage`, `compare`: the blobs of an export and of its challenge's export, their sizes and digests, the main theorems, the axiom policy, the caps | a `ProofVerificationResult`, inline: the node's pre-check, the digests it read, how the comparator ended, its time, the tree's peak, the caps, the sandbox | 4,096 MiB, and its cap free now |
 | `Proof.Kernel(package)` | a `ProofVerificationPackage`, `kernel`: the same, without the challenge | a `ProofVerificationResult`: the same, of nanoda | the same |
-| `Proof.MakeProfile(request)` | a `ProofProfileRequest`: a Lean version, its commit and a Mathlib commit | a `ProofProfileMade`: the revision's `proof-profile/1` document, a blob of its own, with the counts, the bytes fetched, the seconds and the steps; or the fault | 4,096 MiB |
+| `Proof.MakeProfile(request)` | a `ProofProfileRequest`: a Lean version, its commit and a Mathlib commit | a `ProofProfileMade`: the revision's `proof-profile/1` document, a blob of its own, with the counts, the bytes fetched, the seconds and the steps; or the fault | 4,096 MiB, `curl`, a `git` (a Windows machine without one fetches a portable one), and about 15 GB of free disk |
 | `Proof.ExportCompiled(package)` | a `ProofCompiledPackage`, `export_compiled`: the blobs of the compiled form's archive, of the manifest's modules and of the challenge's export, the solution module, the theorems and the policy, the replay profile's document when the revision is not the `check` profile's | a `ProofCompiledExport`: the export, a blob of its own, its digests, the pre-check's verdict, the statement check's outcome, message and `axioms_used`, each step's seconds and peak | 15,360 MiB |
 | `Proof.ReplayModules(package)` | a `ProofCompiledPackage`, `fast`: the same blobs and a batch of the manifest's modules | a `ProofReplayModules`: a blob of rows, one a module, and the batch's aggregate | 15,360 MiB |
 
@@ -71,8 +71,8 @@ sentence of fixed words and no blob:
 | `package_invalid`, `ticket_invalid`, `package_too_large` | the reference is not one a node takes |
 | `package_hash_mismatch`, `package_unreadable`, `package_mismatch` | the blob is not the one the reference names, cannot be read, or holds other entries than it says; `package_unreadable` also where a project's files have paths too long for the job's folder on this machine (Windows) |
 | `memory_insufficient` | the machine can never hold a process of the work, or has had no room for one for ten minutes while nothing of the controller's ran. A machine that can never is asked first: nothing is fetched |
-| `disk_insufficient` | the volume has not the free disk |
-| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, the store's or the job's folder is too deep on this machine (Windows), or the package is for another profile than the controller's |
+| `disk_insufficient` | the volume has not the free disk, asked for before anything is fetched, or was full in the middle of the work. The making of a replay profile asks for the disk of the whole work at once. The figures are in the node's log alone |
+| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, the store's or the job's folder is too deep on this machine (Windows), the machine has no `git` (Linux, macOS) or no `curl` to make a replay profile with, or the package is for another profile than the controller's |
 | `download_failed`, `upload_failed` | a blob could not be moved, retries included |
 
 An item that fails on its own is a row with its execution, never a fault. An item Lean could not be
@@ -128,8 +128,11 @@ processors more than the rate does.
 - **What else has a rate.** `Proof.ExportCompiled` and `Proof.ReplayModules`, which run the profile's programs on a project's
   compiled files, are given the checks' rate, and `Proof.Compare`, `Proof.Kernel` and `Proof.Verify` the confirmations', each
   without a measurement of its own. The work of a package of those three is the bytes its program reads: the two exports for
-  the comparator, the export for nanoda. `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not measured: the
-  engine's own result.
+  the comparator, the export for nanoda. `Proof.MakeProfile` is given the confirmations' rate on a machine that can make a
+  replay profile, and the unmeasured result with why on one that cannot (`ProofProfileMakeMeans`: no `git` and no portable one
+  for its platform, no `curl`, too little free disk, folders too deep), so a machine that could only refuse the work is asked
+  last. It says what the machine had when it was measured. `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not
+  measured: the engine's own result.
 
 The machine is asked before anything is fetched. One that cannot hold a process of the profile fetches no library; one
 that cannot hold a comparator fetches nothing. What keeps an activity from a machine for good is the memory it requires
@@ -155,6 +158,7 @@ what is whole and makes what is not.
 | the statement check | `Profile/StatementCheck/ProofStatementCheck.lean`, in the assembly | a compiled form's export |
 | a revision's release | Lean's own release of the revision, by the SHA-256 GitHub states for it | a revision other than the `check` profile's |
 | a revision's library | Mathlib's cache of the revision, file by file by key, by a replay profile's document | a revision other than the `check` profile's |
+| the portable git (Windows) | MinGit, from the release of Git for Windows, 53 MB; 128 MB on the disk | making a replay profile on a machine that has no git |
 
 The store is in the host's cache storage, which outlives the client's process, where the host has one
 (`ProofProfileRootCache`: the engine's `IWitCacheStorage`, looked up by its name, so the controller
@@ -764,6 +768,25 @@ takes the document (`Proof.PrepareProfile` with a `ProofProfileRef`) and fetches
 to the manifest; the fetch shows its progress in bytes. A document is held to the rules a fetch depends on before
 anything is fetched (`Profile/ProofProfileReplay.cs`).
 
+Mathlib's tool needs `git`, with which `lake` fetches the revision's packages, and `curl`, with which it fetches the
+files. A machine's own are taken when it has them, the first of its path that work (`Profile/ProofProfileProgramSearch.cs`).
+A Windows machine without a git, as most at home are, fetches MinGit, the portable build of Git for Windows
+(`Profile/ProofProfilePartGit.cs`): from its publisher's release, held to the pinned SHA-256, size and list of files,
+into the store, where it stays. Nothing is installed and no path of the machine's is changed; the tool's own environment
+names its folder. One is pinned for `win-x64` alone, the one Windows platform the controller has a toolchain for. On Linux
+and macOS git is the machine's or there is none. macOS has a
+`/usr/bin/git` in either case, a stub that opens a window which offers Apple's developer tools where they are not installed:
+it is never started before `xcode-select -p` has named a folder of them that holds a git. Whichever git it is reads no
+settings of the machine's or its user's (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL`), so a proxy that is set there alone is
+not used.
+
+A machine that cannot make a profile says so before it fetches anything but the release's description, some tens of
+kilobytes (`Node/ProofProfileMakeMeans.cs`): the folders' depth, `git` and `curl`, and then the disk of the whole work
+at once, since the description says how large the release is: the toolchain and the portable git, the tool's own folder
+(2 GiB: the checkout, its packages, the tool's build, the packed files), and the library unpacked, by the `check` profile's
+figures, about 15 GB where one volume holds it all. It is asked for once more when the packed files are there and their size is
+known, and a program that finds the volume full ends the work with the same `disk_insufficient`.
+
 ## The host before a run
 
 | Activity | Given | Returns |
@@ -1189,14 +1212,19 @@ documents, held to the same lists, are kept as the artifact `proof-run-documents
 confirmation with nothing on the machine's path, the same one without the controller's `which`, the
 confirmations' rate, and a machine too small for the library.
 
-The compiled form is held without Lean by the archive's rules, each with its refusal; the endings of the exporter,
+The making of a replay profile is held without Lean by what is asked of a machine before it, and in which order: each
+lack with its word, and what the server was asked for until then; which git is taken, Apple's stub never started where it
+would open a window; the portable git as a part of the store, its archive taken as a stranger's; and the full disk, in the
+words of each program. The compiled form is held without Lean by the archive's rules, each with its refusal; the endings of the exporter,
 of `leanchecker` and of the statement check; a replay with a stand-in of `leanchecker` (`Compiled/fake_checker.py`)
 that replays a module's whole prefix as the real one does, every module still once; the store's keeping of replay
 profiles; a replay profile's document and a Lean release's description; and the rules of a compiled form's package.
 With Lean, the workflow `ai-proof-compiled.yml` builds two public projects from their pinned commits, their
 compiled forms and their challenges' exports kept in the workflow's cache by their pins: one on the `check`
-profile's revision, the other on another, whose replay profile `Proof.MakeProfile` makes on Linux and on Windows
-(the two documents must be equal) and every other job takes by that document. On Linux, Windows and macOS each
+profile's revision, the other on another, whose replay profile `Proof.MakeProfile` makes on Linux, on Windows and on
+Windows with every git hidden (the three documents must be equal) and every other job takes by that document. A
+making is watched for the disk it takes, which must be within what is asked for. A Linux machine whose git is put away, a
+macOS one without Apple's developer tools, and a volume of 4.2 GB refuse it in moments. On Linux, Windows and macOS each
 project goes through `Proof.ExportCompiled` and `Proof.ReplayModules`: the export's bytes the pinned ones, the same
 on the three platforms, the statement check `passed` with the standard axioms, every module accepted, once.
 Doctored copies of the projects (a statement's wording, a shadowing constant, a changed definition, an axiom outside

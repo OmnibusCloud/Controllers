@@ -83,6 +83,7 @@ internal static class ProofNodeProgressSteps
             ProofProfilePartKind.StatementCheck => "the program of the statement check",
             ProofProfilePartKind.Release => "the revision's Lean",
             ProofProfilePartKind.Cache => "the revision's Mathlib",
+            ProofProfilePartKind.Git => "git",
             _ => "the program a confirmation asks"
         };
     }

@@ -151,7 +151,7 @@ internal sealed class ProofProfilePartLibrary : ProofProfilePart
         var toolchain = making.Toolchain ?? throw new InvalidOperationException("The library is unpacked with a toolchain.");
         var run = making.Tools.Unpack(toolchain, making.Files, batch.Select(name => $"../{APART}/{name}").ToList(), token);
         if (!run.Succeeded)
-            throw new ProofProfileException(ProofProfileFault.Program, "the library could not be unpacked: " + run.Failure);
+            throw run.Fault("the library could not be unpacked");
 
         foreach (var name in batch)
             File.Delete(ProofProfilePaths.Of(apart, name));
