@@ -15,6 +15,9 @@ never does. An import of one named FakeEmpty fails as the loop's imports do: the
 environment and says nothing, the environment is empty, and every command there gives the errors
 Lean gives. FakeEmptyOnce is such a module for the first process of the pool's folder alone. An
 import of one named FakeSlow takes eight seconds, and is whole.
+
+An argument "--imports=ok,mute" says how the imports of the processes of one folder go, whatever they
+import: the first ends, the second never does, and every one after it goes as the last word says.
 """
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ import time
 
 REPORT = "#wit_proof_report "
 OWN = "WitProof."
+IMPORTS = "--imports="
 WORD = re.compile(r"fake:([a-z]+)(?: (\d+))?")
 
 
@@ -64,6 +68,18 @@ def is_empty(command: str) -> bool:
         return False
 
 
+def turn() -> str:
+    given = next((argument for argument in sys.argv[1:] if argument.startswith(IMPORTS)), IMPORTS + "ok")
+    words = given[len(IMPORTS):].split(",")
+    for index, word in enumerate(words):
+        try:
+            os.mkdir(os.path.join("..", f"fake-import-{index}"))
+            return word
+        except FileExistsError:
+            continue
+    return words[-1]
+
+
 def report(nonce: str, name: str) -> str:
     return json.dumps({
         "format": "witproof-report/1", "nonce": nonce, "lean": "fake", "name": name,
@@ -96,6 +112,8 @@ def main() -> int:
             if "import FakeFails" in command:
                 write(stdout, {"env": environments, "messages": [message("error", 1, 0, "unknown module prefix 'FakeFails'")]})
             else:
+                if turn() == "mute":
+                    time.sleep(3600)
                 if "import FakeSlow" in command:
                     time.sleep(8)
                 imported = environments

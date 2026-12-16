@@ -83,13 +83,13 @@ internal sealed class ProofPoolRepl : IDisposable
     /// <param name="admission">The admission the process takes its share from.</param>
     /// <param name="token">Cancels the wait for a share.</param>
     /// <returns>The process, which has imported nothing yet.</returns>
-    /// <exception cref="ProofProcessStartException">No share was given (the machine can never hold one, or the wait was cancelled), or the program could not be started.</exception>
+    /// <exception cref="ProofProcessStartException">No share was given (the machine can never hold one, the package begins no import any more, or the wait was cancelled), or the program could not be started.</exception>
     /// <exception cref="IOException">The folder could not be made.</exception>
     public static ProofPoolRepl Start(ProofLeanSetup setup, string folder, long memoryCap, ProofDegreeAdmission admission, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(admission);
 
-        var share = admission.EnterImport(token);
+        var share = setup.EnterImport(admission, token);
         if (!share.IsAdmitted)
             throw new ProofProcessStartException("No share of the machine was given: " + share.Reason);
 

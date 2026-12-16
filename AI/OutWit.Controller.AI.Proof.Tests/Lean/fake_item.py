@@ -1,6 +1,6 @@
-"""A stand-in of lean for the tests of one item's fresh process without Lean, run by the machine's Python.
+"""A stand-in of lean for the tests of one item's or one challenge's fresh process without Lean, run by the machine's Python.
 
-    fake_item.py --json -DElab.async=false [-o <item.olean>] <item.lean>
+    fake_item.py [--imports=mute] --json -DElab.async=false [-o <item.olean>] <item.lean>
 
 Like lean it says nothing while it imports, elaborates the text's commands in their order, and writes a message as
 JSON on a line of its own when the command it is about has ended: the string printed behind the last import line, then
@@ -14,7 +14,7 @@ flushes nothing until it ends. Words in the item's text ("fake:<word> [number]",
     hang           the proof never ends
     reject         the proof is wrong
 
-It writes the compiled module where it was asked to, when it gave no error, and counts its runs in `fake_item_runs.txt`
+With --imports=mute no import ends, whatever the text says. A challenge's text has no report. It writes the compiled module where it was asked to, when it gave no error, and counts its runs in `fake_item_runs.txt`
 in its folder.
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ def main() -> int:
     lines = text.split("\n")
     words = {match.group(1): int(match.group(2) or 0) for match in WORD.finditer(text)}
     imports = sum(1 for line in lines if line.startswith("import "))
-    time.sleep(3600 if "mute" in words else words.get("import", 0) / 1000.0)
+    time.sleep(3600 if "mute" in words or "--imports=mute" in arguments else words.get("import", 0) / 1000.0)
     if "broken" in words:
         say("error", 1, 0, "failed to read file '/profile/Mathlib/Order/Basic.olean'")
         return 1
@@ -71,10 +71,11 @@ def main() -> int:
         say("information", imports, sign + 1, last[sign + len(PRINT):].rstrip('"'))
 
     time.sleep(3600 if "hang" in words else words.get("work", 0) / 1000.0)
-    place = next(index + 1 for index, line in enumerate(lines) if line.startswith(REPORT))
+    place = next((index + 1 for index, line in enumerate(lines) if line.startswith(REPORT)), 0)
     if "reject" in words:
         say("error", place - 1, 2, "unsolved goals")
-    say("information", place, 0, report(lines[place - 1][len(REPORT):].split(" ")[0]))
+    if place > 0:
+        say("information", place, 0, report(lines[place - 1][len(REPORT):].split(" ")[0]))
     if "reject" in words:
         return 1
     if "-o" in arguments:

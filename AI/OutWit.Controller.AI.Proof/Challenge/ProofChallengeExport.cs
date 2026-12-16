@@ -160,7 +160,7 @@ internal static class ProofChallengeExport
     /// <summary>The challenge's elaboration alone, its module written: whether it elaborated, by Lean's ending and errors.</summary>
     private static ProofChallengeResult Elaborate(ProofLeanSetup setup, ProofChallengeRequest request, int importLines, ProofDegreeAdmission admission, CancellationToken token)
     {
-        using var share = admission.EnterImport(token);
+        using var share = setup.EnterImport(admission, token);
         if (!share.IsAdmitted)
         {
             var refused = ProofLeanRun.NotAdmitted(share);
@@ -170,8 +170,8 @@ internal static class ProofChallengeExport
         var output = new ProofLeanOutput(0, ProofCheckRoots.For(setup, request.Folder, request.Folder));
         var process = ProofProcessRunner.Run(new ProofProcessRequest
         {
-            Program = setup.Lean,
-            Arguments = [JSON, SINGLE_THREAD, OUTPUT, MODULE + ".olean", FILE_NAME],
+            Program = setup.Elaborator.Length > 0 ? setup.Elaborator : setup.Lean,
+            Arguments = [.. setup.ElaboratorArguments, JSON, SINGLE_THREAD, OUTPUT, MODULE + ".olean", FILE_NAME],
             Folder = request.Folder,
             Environment = ProofLeanEnvironment.For(setup, request.Folder, ""),
             SilenceCap = request.ImportCap,
@@ -179,6 +179,8 @@ internal static class ProofChallengeExport
             MemoryCap = request.MemoryCap,
             Watcher = share
         }, output, token);
+        if (process.Ending == ProofProcessEnding.Silent)
+            setup.Imports?.GiveUp();
 
         var (verdict, execution, cause) = Classify(process, output, importLines, File.Exists(Path.Combine(request.Folder, MODULE + ".olean")));
         var first = verdict == ProofCheckVerdict.Accepted ? null : output.ErrorMessages.FirstOrDefault();

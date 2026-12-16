@@ -57,6 +57,14 @@ internal sealed class ProofDegreeShare : IDisposable, IProofProcessWatcher
         return new ProofDegreeShare(null, 0, ProofDegreeShareOutcome.Refused, reason);
     }
 
+    /// <summary>No share: the package asked for begins no import of the profile any more (<see cref="Lean.ProofLeanImports"/>).</summary>
+    /// <param name="reason">Why, in words.</param>
+    /// <returns>The answer.</returns>
+    public static ProofDegreeShare GivenUp(string reason)
+    {
+        return new ProofDegreeShare(null, 0, ProofDegreeShareOutcome.GivenUp, reason);
+    }
+
     /// <summary>No share: the request was cancelled while it waited.</summary>
     /// <param name="reason">What it was waiting for, in words.</param>
     /// <returns>The answer.</returns>
@@ -130,5 +138,8 @@ internal enum ProofDegreeShareOutcome
     Refused,
 
     /// <summary>The request was cancelled while it waited for a share.</summary>
-    Cancelled
+    Cancelled,
+
+    /// <summary>The package begins no import of the profile any more on this machine: one did not end within its cap.</summary>
+    GivenUp
 }

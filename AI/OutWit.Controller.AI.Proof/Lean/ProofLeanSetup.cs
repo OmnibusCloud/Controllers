@@ -1,3 +1,5 @@
+using OutWit.Controller.AI.Proof.Degree;
+
 namespace OutWit.Controller.AI.Proof.Lean;
 
 /// <summary>
@@ -28,14 +30,34 @@ internal sealed class ProofLeanSetup
         return Copy([.. folders, .. SearchPath]);
     }
 
+    /// <summary>The same setup for one package, whose imports are counted together (<see cref="ProofLeanImports"/>).</summary>
+    /// <returns>The setup.</returns>
+    public ProofLeanSetup ForPackage()
+    {
+        return Copy(SearchPath, new ProofLeanImports());
+    }
+
+    /// <summary>
+    /// Takes a share of the machine for a process of the profile, which begins with its import: the one way in for every
+    /// program that runs on this setup. Outside a package it is the admission's own.
+    /// </summary>
+    /// <param name="admission">The admission.</param>
+    /// <param name="token">Cancels the wait.</param>
+    /// <returns>The share, or why there is none.</returns>
+    public ProofDegreeShare EnterImport(ProofDegreeAdmission admission, CancellationToken token)
+    {
+        return Imports == null ? admission.EnterImport(token) : Imports.Enter(admission, token);
+    }
+
     #endregion
 
     #region Tools
 
-    private ProofLeanSetup Copy(IReadOnlyList<string> searchPath)
+    private ProofLeanSetup Copy(IReadOnlyList<string> searchPath, ProofLeanImports? imports = null)
     {
         return new ProofLeanSetup
         {
+            Imports = imports ?? Imports,
             Root = Root,
             SearchPath = searchPath,
             Profile = Profile,
@@ -57,6 +79,9 @@ internal sealed class ProofLeanSetup
 
     #region Properties
 
+    /// <summary>The imports of the package the setup is for (<see cref="ForPackage"/>); null: it is for none, and an import that passed its cap stops no other.</summary>
+    public ProofLeanImports? Imports { get; init; }
+
     /// <summary>The toolchain's root folder: <c>bin/lean</c> is under it.</summary>
     public required string Root { get; init; }
 
@@ -71,7 +96,7 @@ internal sealed class ProofLeanSetup
     public string Profile { get; init; } = "";
 
     /// <summary>
-    /// The program that elaborates an item's text in a fresh process, by its full path; empty: the toolchain's own
+    /// The program that elaborates an item's text or a challenge's in a fresh process, by its full path; empty: the toolchain's own
     /// <c>lean</c> (<see cref="Lean"/>), which is what a node runs. A program in its place is given lean's arguments behind
     /// its own (<see cref="ElaboratorArguments"/>).
     /// </summary>

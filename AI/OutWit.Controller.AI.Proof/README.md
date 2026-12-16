@@ -275,10 +275,11 @@ elaborate within it does not elaborate on the profile, and one that does is neve
   slowest seen, on one that read the profile's files from a slow volume for the first time. Under
   one cap for both, good items ended as ones that ran out of their time. An import that passes its
   cap is a profile that did not load, and the item has no answer from this machine (`unavailable`),
-  never a `timeout`. The memory cap is the Job Object's limit of commit on Windows, and the sampled
-  resident memory of the process group on Linux and macOS. A cap or a cancel ends the whole tree,
-  and so does the end of the program, so that nothing it started runs on. A cap that acted is the
-  runner's own record, never read from an exit code.
+  never a `timeout`. It is also the last its package begins (below). The memory cap is the Job
+  Object's limit of commit on Windows, and the sampled resident memory of the process group on Linux
+  and macOS. A cap or a cancel ends the whole tree, and so does the end of the program, so that
+  nothing it started runs on. A cap that acted is the runner's own record, never read from an exit
+  code.
 - **The import's end** (`ProofLeanProbe`): the text Lean is given has one command more than the
   assembled one, behind the last import line and on it: Lean's own `#print` of a string. It is the
   first thing Lean elaborates, so what it says is the first thing Lean writes, and the process runner
@@ -390,6 +391,15 @@ batch fast: a pooled process imports it once.
   a place whose processes could not import twice in a row. A fresh process that the machine ended
   rather than the item is run once more, as on the fresh path. A cancel ends every tree, and the
   items not taken get a cancelled row. No item is lost or given two results.
+- **An import that does not end** (`ProofLeanImports`). A package has no bound of its own, and on a
+  machine whose import never ends each of its entries, as many as 256, would take the 10 minutes in its
+  turn. So once an import of a package has passed its cap, a pooled process's, an item's or a
+  challenge's, the package begins no other on this machine. What it has not begun has no answer from
+  here, at once (`unavailable`), and goes to another machine; where nothing was judged the package
+  faults (`profile_unavailable`). What runs goes on: an import that had begun may still end, and a place
+  whose process has imported takes the items that are left, which the other places leave to it. A
+  verdict that was given stands, without an export where the run again or the exporter had not begun. The
+  next package asks the machine anew. An import that failed by itself is none of this: it took no time.
 - **Heartbeats** of the two paths are not comparable: a pooled process has initialised what
   earlier items touched, so its counts are a little lower and depend on its history.
 

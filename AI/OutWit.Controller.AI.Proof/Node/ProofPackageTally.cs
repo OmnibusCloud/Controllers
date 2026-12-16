@@ -33,11 +33,20 @@ internal sealed class ProofPackageTally
         }
     }
 
-    /// <summary>An item's process ended.</summary>
+    /// <summary>An item's process ended, or none was started for it.</summary>
     /// <param name="result">What it came to.</param>
     public void Ran(ProofCheckResult result)
     {
-        Ran(ProofCheckWords.Of(result.Execution), result.PeakMemory);
+        Ran(result.Execution, result.Seconds, result.PeakMemory);
+    }
+
+    /// <summary>A process ended, or none was started: a cap ends only what runs.</summary>
+    /// <param name="execution">How it ended.</param>
+    /// <param name="seconds">How long it ran; 0: it was not started.</param>
+    /// <param name="peak">Its peak of memory, in bytes; 0: not measured.</param>
+    public void Ran(ProofCheckExecution execution, double seconds, long peak)
+    {
+        Ran(seconds > 0 ? ProofCheckWords.Of(execution) : "", peak);
     }
 
     /// <summary>Pooled processes a cap ended, whose items ran again in fresh ones.</summary>

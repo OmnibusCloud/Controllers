@@ -70,7 +70,7 @@ internal static class ProofLeanRun
         if (module)
             File.Delete(Path.Combine(item.Folder, COMPILED));
 
-        using var share = (admission ?? ProofDegreeAdmission.Shared).EnterImport(token);
+        using var share = setup.EnterImport(admission ?? ProofDegreeAdmission.Shared, token);
         if (!share.IsAdmitted)
             return NotAdmitted(share);
 
@@ -88,13 +88,17 @@ internal static class ProofLeanRun
             MemoryCap = item.MemoryCap,
             Watcher = share
         }, output, token);
+        if (process.Ending == ProofProcessEnding.Silent)
+            setup.Imports?.GiveUp();
 
         return ProofCheckClassifier.Classify(item, process, output, nonce);
     }
 
     /// <summary>
-    /// The result of a run that never started: cancelled while it waited for its share, or
-    /// refused one because the machine can never hold a Lean process of the profile.
+    /// The result of a run that never started: cancelled while it waited for its share, refused one
+    /// because the machine can never hold a Lean process of the profile, or one of a package that begins
+    /// no import any more. The last reads as an import that passed its cap: it is the same want of the
+    /// machine's, and is not run again.
     /// </summary>
     /// <param name="share">What the admission answered.</param>
     /// <returns>The result: no verdict.</returns>
@@ -102,9 +106,13 @@ internal static class ProofLeanRun
     {
         ArgumentNullException.ThrowIfNull(share);
 
-        return share.Outcome == ProofDegreeShareOutcome.Cancelled
-            ? new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Cancelled }
-            : new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = ProofCheckExecution.Crashed, Cause = ProofCheckCause.NotAdmitted };
+        var (execution, cause) = share.Outcome switch
+        {
+            ProofDegreeShareOutcome.Cancelled => (ProofCheckExecution.Cancelled, ProofCheckCause.None),
+            ProofDegreeShareOutcome.GivenUp => (ProofCheckExecution.Timeout, ProofCheckCause.ProfileNotLoaded),
+            _ => (ProofCheckExecution.Crashed, ProofCheckCause.NotAdmitted)
+        };
+        return new ProofCheckResult { Verdict = ProofCheckVerdict.Undetermined, Execution = execution, Cause = cause };
     }
 
     #endregion

@@ -64,12 +64,15 @@ internal static class ProofLeanExport
         if (!File.Exists(Path.Combine(request.Folder, request.Module.Replace('.', Path.DirectorySeparatorChar) + ".olean")))
             return (Failed(roots, $"there is no compiled module {request.Module} to export from"), false);
 
-        using var share = request.Share > 0 ? admission.Enter(request.Share, token) : admission.EnterImport(token);
+        using var share = request.Share > 0 ? admission.Enter(request.Share, token) : setup.EnterImport(admission, token);
         if (!share.IsAdmitted)
         {
-            return (share.Outcome == ProofDegreeShareOutcome.Cancelled
-                ? new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled }
-                : Failed(roots, "the machine cannot hold the exporter: " + share.Reason), false);
+            return (share.Outcome switch
+            {
+                ProofDegreeShareOutcome.Cancelled => new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled },
+                ProofDegreeShareOutcome.GivenUp => Failed(roots, "the exporter was not started: " + share.Reason),
+                _ => Failed(roots, "the machine cannot hold the exporter: " + share.Reason)
+            }, false);
         }
 
         var path = Path.Combine(request.Folder, request.File);

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 
 namespace OutWit.Controller.AI.Proof.Pool;
@@ -19,7 +20,8 @@ namespace OutWit.Controller.AI.Proof.Pool;
 /// a rule of items and memory, and one whose turn at an item fails (a crash, the watchdog, the
 /// memory cap, an answer without a result) is ended, the item runs again once in a fresh process,
 /// and the run goes on. No item is lost or given two results: each has exactly one row, which
-/// says the path that gave it. A cancel ends every process's whole tree.
+/// says the path that gave it. Once an import of the package has passed its cap, the items no
+/// imported process takes have a row without an answer. A cancel ends every process's whole tree.
 /// </para>
 /// </summary>
 internal static class ProofPool
@@ -58,14 +60,20 @@ internal static class ProofPool
             .ToArray();
         Task.WaitAll(tasks);
 
-        // Only a cancel leaves an item untaken.
+        // A cancel leaves items untaken, and so does a package that begins no import any more: those have no answer from this machine.
+        var cancelled = token.IsCancellationRequested;
         for (var index = 0; index < rows.Length; index++)
         {
             if (rows[index] != null)
                 continue;
 
-            rows[index] = new ProofPoolRow { Index = index, Result = ProofPoolSlot.Cancelled(), Path = ProofPoolPath.Pool, Ending = ProofPoolEnding.Cancelled };
-            stats.Done(rows[index]!, 0);
+            var row = cancelled
+                ? new ProofPoolRow { Index = index, Result = ProofPoolSlot.Cancelled(), Path = ProofPoolPath.Pool, Ending = ProofPoolEnding.Cancelled }
+                : new ProofPoolRow { Index = index, Result = ProofLeanRun.NotAdmitted(ProofDegreeShare.GivenUp(ProofLeanImports.GIVEN_UP)), Path = ProofPoolPath.Fresh, Ending = ProofPoolEnding.NotImported };
+            rows[index] = row;
+            stats.Done(row, 0);
+            if (!cancelled)
+                options.Progress?.Done(row);
         }
 
         return new ProofPoolRun { Rows = rows.Select(row => row!).ToList(), Stats = stats, Seconds = watch.Elapsed.TotalSeconds };

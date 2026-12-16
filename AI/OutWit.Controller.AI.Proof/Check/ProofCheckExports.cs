@@ -154,6 +154,8 @@ internal static class ProofCheckExports
 
         var reason = result.Verdict == ProofCheckVerdict.Accepted
             ? "the run that wrote the module named no theorem"
+            : result.Cause == ProofCheckCause.ProfileNotLoaded
+            ? "the run that was to write the module did not import the profile"
             : $"the run that wrote the module did not accept the item: {ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}";
         return new ProofLeanExportResult
         {

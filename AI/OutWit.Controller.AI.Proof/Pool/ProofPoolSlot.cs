@@ -71,14 +71,16 @@ internal sealed class ProofPoolSlot
 
     /// <summary>
     /// Takes items until the queue is empty or the run is cancelled; an item taken always gets
-    /// its row. The pooled process, when there is one, is ended at the end.
+    /// its row. Once the package begins no import any more (<see cref="ProofLeanImports"/>), a place
+    /// without a process takes no item: those left are for the places that have imported. The pooled
+    /// process, when there is one, is ended at the end.
     /// </summary>
     /// <param name="token">Cancels the run.</param>
     public void Run(CancellationToken token)
     {
         try
         {
-            while (!token.IsCancellationRequested && m_queue.TryDequeue(out var index))
+            while (!token.IsCancellationRequested && (m_repl != null || !IsGivenUp) && m_queue.TryDequeue(out var index))
                 Take(index, token);
         }
         finally
@@ -143,7 +145,7 @@ internal sealed class ProofPoolSlot
     /// <summary>Starts a pooled process and imports the header; false when none could, and after too many failures in a row every further item runs fresh.</summary>
     private bool Open(string header, CancellationToken token)
     {
-        if (m_failedImports >= Math.Max(1, m_options.ImportAttempts) || token.IsCancellationRequested)
+        if (m_failedImports >= Math.Max(1, m_options.ImportAttempts) || IsGivenUp || token.IsCancellationRequested)
             return false;
 
         var folder = Path.Combine(m_options.Folder, $"pool-{m_slot}-{++m_generation}");
@@ -163,6 +165,9 @@ internal sealed class ProofPoolSlot
         m_stats.Started(import);
         if (import.Ending != ProofPoolEnding.Answered)
         {
+            if (import.Ending == ProofPoolEnding.TimedOut)
+                m_setup.Imports?.GiveUp();
+
             repl.Dispose();
             if (import.Ending != ProofPoolEnding.Cancelled)
                 m_failedImports++;
@@ -236,6 +241,12 @@ internal sealed class ProofPoolSlot
             AllowNative = item.AllowNative
         };
     }
+
+    #endregion
+
+    #region Properties
+
+    private bool IsGivenUp => m_setup.Imports?.IsGivenUp == true;
 
     #endregion
 }

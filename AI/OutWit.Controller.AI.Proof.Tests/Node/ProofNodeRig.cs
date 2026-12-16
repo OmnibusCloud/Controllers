@@ -36,7 +36,8 @@ internal sealed class ProofNodeRig : IDisposable
     /// <summary>Makes a node.</summary>
     /// <param name="machine">The machine's figures; null: one that holds four processes of the profile.</param>
     /// <param name="patience">How long a request for a share waits while none is out; null: a second.</param>
-    public ProofNodeRig(ProofDegreeMachine? machine = null, TimeSpan? patience = null)
+    /// <param name="programs">Makes what runs on entries, from the node's admission; null: <see cref="Lean"/>.</param>
+    public ProofNodeRig(ProofDegreeMachine? machine = null, TimeSpan? patience = null, Func<ProofDegreeAdmission, IProofNodeLean>? programs = null)
     {
         Server = new ProofProfileServer();
         Machine = new ProofDegreeFake(machine ?? ProofDegreeFake.Linux(cores: 4, total: 64, available: 60));
@@ -50,7 +51,7 @@ internal sealed class ProofNodeRig : IDisposable
             Admission = admission,
             Set = SAMPLE.Served(Server),
             Tools = Tools,
-            Lean = Lean,
+            Lean = programs?.Invoke(admission) ?? Lean,
             Free = _ => Free,
             Retries = [TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(1)],
             Fetch = new ProofProfileFetchPolicy { Barren = 2, Delay = TimeSpan.FromMilliseconds(1), Stall = TimeSpan.FromSeconds(10) },
