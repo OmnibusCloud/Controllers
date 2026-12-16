@@ -436,14 +436,20 @@ grows a page file when the charge comes to the limit, and may deny memory meanwh
 the profile is charged 8.5 GiB while it imports, so a dozen started in one second ask for a hundred
 gibibytes of a limit that has fewer: on a Windows machine with 64 GB their imports took 54-71 s each,
 and some failed. So a process that begins with the import (`EnterImport`: a pooled
-process, a fresh run, an exporter, a challenge's elaboration) waits while others are inside theirs, until
-the commit free at that moment (the limit less the charge) holds what those have still to be charged
-and the whole of its own (`ProofDegree.HoldsImport`). The process runner tells the share what its process
-was charged at every sample, and that it has written its first output, which is when its import has ended;
-a pooled process says it when it has shown the profile. One import always runs, and it makes the page
-file grow. Once the page files have grown for the processes that run, nobody waits: what the importing
-ones have still to be charged is there. A replay's programs take their shares as before. On Linux and
-macOS nothing is charged, and nobody waits.
+process, a fresh run, an exporter, a challenge's elaboration) waits while others are being charged for
+theirs, until the commit free at that moment (the limit less the charge) holds what those have still to
+be charged and the whole of its own, or until none is being charged any more (`ProofDegree.HoldsImport`).
+The process runner tells the share at every sample what its process has been charged; one that has all but
+1 GiB of its 8.5 counts as charged. So where the page file must grow, it grows for one process at a time.
+
+A process is charged early: on the 16 GB build runner it had nine tenths of its commit 2-2.5 s into an
+import of 6-8 s. So the next begins while the one before still imports, and the rule costs little. That
+runner's page file goes back to its 2.9 GiB within seconds of its processes' end and grows again for the
+next, which is as bad as it gets: there, with three processes at once, 15 short items in fresh processes
+took 43-45 s where they took 40-41 s without the rule, and 15 challenges with their exports 77-81 s
+against 66 s. Waiting for each import to end took 90-92 s and 144-145 s. Where the commit holds the
+processes nobody waits. A replay's programs take their shares as before. On Linux and macOS nothing is
+charged.
 
 ## The exports
 

@@ -7,8 +7,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Degree;
 /// <summary>
 /// How many processes the admission lets begin their import of the profile at once, on a machine whose figures the
 /// test sets. On Windows no more than the commit free at that moment holds, without what the page files may still
-/// grow by, those that run counted with what they have still to be charged; one always; the next as soon as one has
-/// imported, has ended, or has been charged enough. A process that does not begin with an import waits for none, and
+/// grow by, those that run counted with what they have still to be charged; one always, and the next as soon as those
+/// that run have been charged, have imported or have ended. A process that does not begin with an import waits for none, and
 /// on Linux and macOS nobody does.
 /// </summary>
 [TestFixture]
@@ -61,15 +61,28 @@ public sealed class ProofDegreeAdmissionImportTests
         Assert.That(ProofDegree.HoldsImport(machine, Enumerable.Repeat(0L, running).ToList()), Is.EqualTo(holds));
     }
 
-    [TestCase(8.0, true)]
-    [TestCase(4.0, false)]
-    [TestCase(20.0, true)]
-    public void AnImportIsCountedWithWhatItHasStillToBeChargedTest(double charged, bool holds)
+    // Two run, and the one that asks takes 8.5 GiB.
+    [TestCase(4.0, 4.0, 17.4, false)]
+    [TestCase(4.0, 4.0, 17.6, true)]
+    [TestCase(8.0, 4.0, 13.4, false)]
+    [TestCase(8.0, 4.0, 13.6, true)]
+    [TestCase(20.0, 4.0, 13.1, true)]
+    public void AnImportIsCountedWithWhatItHasStillToBeChargedTest(double first, double second, double free, bool holds)
     {
-        // Two run: 10 GiB are free, and the one that asks takes 8.5 of them.
-        var machine = Windows(cores: 16, total: 64, available: 50, limit: 60, charge: 50, growth: 128);
+        var machine = Windows(cores: 16, total: 64, available: 50, limit: 60, charge: 60 - free, growth: 128);
 
-        Assert.That(ProofDegree.HoldsImport(machine, [Bytes(charged), Bytes(charged)]), Is.EqualTo(holds));
+        Assert.That(ProofDegree.HoldsImport(machine, [Bytes(first), Bytes(second)]), Is.EqualTo(holds));
+    }
+
+    [TestCase(7.4, false)]
+    [TestCase(7.6, true)]
+    [TestCase(8.5, true)]
+    public void WhereNobodyIsBeingChargedTheNextBeginsWhateverIsFreeTest(double charged, bool holds)
+    {
+        // A gibibyte is free: the page file grows for the one that begins.
+        var machine = Windows(cores: 16, total: 64, available: 50, limit: 60, charge: 59, growth: 128);
+
+        Assert.That(ProofDegree.HoldsImport(machine, [Bytes(8.5), Bytes(charged)]), Is.EqualTo(holds));
     }
 
     #endregion
@@ -104,7 +117,7 @@ public sealed class ProofDegreeAdmissionImportTests
     }
 
     [Test]
-    public void AnImportNearItsEndLetsTheNextBeginTest()
+    public void AnImportThatWasChargedLetsTheNextBeginBeforeItEndsTest()
     {
         var machine = new ProofDegreeFake(Windows(cores: 16, total: 64, available: 50, limit: 30, charge: 15, growth: 128));
         var admission = machine.Admission();
@@ -112,12 +125,16 @@ public sealed class ProofDegreeAdmissionImportTests
         var second = Ask(admission);
         Assert.That(second.Wait(SHORT), Is.False, "15 GiB are free, and two take 17");
 
-        // The first has been charged most of its own, which the figures show.
-        machine.Machine = Windows(cores: 16, total: 64, available: 50, limit: 30, charge: 20.5, growth: 128);
-        Assert.That(second.Wait(SHORT), Is.False, "nobody said that it is the first that was charged");
-        first.Sampled(Bytes(8.0));
+        machine.Machine = Windows(cores: 16, total: 64, available: 50, limit: 30, charge: 21, growth: 128);
+        first.Sampled(Bytes(6.0));
+        Assert.That(second.Wait(SHORT), Is.False, "9 GiB are free, and the first has 2.5 still to take");
 
-        Assert.That(Within(second)?.IsAdmitted, Is.True, "9.5 GiB are free: the half gibibyte the first has still to take, and 8.5");
+        first.Sampled(Bytes(7.8));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Within(second)?.IsAdmitted, Is.True, "the first has mapped the profile's files, though its import runs on");
+            Assert.That((admission.Importing, admission.Held), Is.EqualTo((2, 2)));
+        });
         Within(second)?.Dispose();
     }
 

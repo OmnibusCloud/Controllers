@@ -39,10 +39,11 @@ namespace OutWit.Controller.AI.Proof.Degree;
 /// first; but a page file grows only when the charge comes to the limit, and a process that asks for
 /// commit meanwhile may be denied it: a dozen processes that import the profile in the same second ask
 /// for a hundred gibibytes. So a process that begins with the import asks for its share with
-/// <see cref="EnterImport"/>, and while others are inside their imports it waits until the commit free
-/// then, without the growth, holds what those have still to be charged and the whole of its own
-/// (<see cref="ProofDegree.HoldsImport"/>). One import may always run, and the wait ends as imports do:
-/// each has a cap. On Linux and macOS nobody waits for an import.
+/// <see cref="EnterImport"/>, and while others are being charged for theirs it waits until the commit
+/// free then, without the growth, holds what those have still to be charged and the whole of its own, or
+/// until they have been charged (<see cref="ProofDegree.HoldsImport"/>): where the page files must grow,
+/// they grow for one process at a time, and the next begins some seconds after it, not when its import
+/// has ended. The wait ends as imports do: each has a cap. On Linux and macOS nobody waits for an import.
 /// </para>
 /// </summary>
 internal sealed class ProofDegreeAdmission
@@ -55,7 +56,7 @@ internal sealed class ProofDegreeAdmission
     /// <summary>How old a reading may be and still serve a request made while no share is out.</summary>
     public static readonly TimeSpan DEFAULT_STALE = TimeSpan.FromMinutes(1);
 
-    /// <summary>How long a request that waits for the imports of others waits before the commit is read again: an import takes seconds.</summary>
+    /// <summary>How long a request that waits for the imports of others waits before the commit is read again: a process is charged for its import within seconds.</summary>
     public static readonly TimeSpan IMPORT_REREAD = TimeSpan.FromMilliseconds(500);
 
     /// <summary>How long a request waits on a machine where no share is out before it is refused.</summary>
@@ -175,6 +176,13 @@ internal sealed class ProofDegreeAdmission
             if (m_importing.Remove(share))
                 Monitor.PulseAll(m_lock);
         }
+    }
+
+    /// <summary>Wakes the requests that wait: a cancel came, or a process has been charged for its import.</summary>
+    internal void Wake()
+    {
+        lock (m_lock)
+            Monitor.PulseAll(m_lock);
     }
 
     /// <summary>Gives a share back and wakes the requests that wait. Called by a share when it is disposed.</summary>
@@ -299,12 +307,6 @@ internal sealed class ProofDegreeAdmission
             m_importing.Add(share);
 
         return share;
-    }
-
-    private void Wake()
-    {
-        lock (m_lock)
-            Monitor.PulseAll(m_lock);
     }
 
     #endregion

@@ -91,7 +91,9 @@ internal sealed class ProofDegreeShare : IDisposable, IProofProcessWatcher
     /// <inheritdoc />
     public void Sampled(long memory)
     {
-        Volatile.Write(ref m_charged, memory);
+        var before = Interlocked.Exchange(ref m_charged, memory);
+        if (ProofDegree.IsCharged(memory) && !ProofDegree.IsCharged(before))
+            m_admission?.Wake();
     }
 
     #endregion
