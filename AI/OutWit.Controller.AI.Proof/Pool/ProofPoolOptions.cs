@@ -37,9 +37,11 @@ internal sealed class ProofPoolOptions
 
     /// <summary>
     /// The wall-clock cap of a process's import of the profile, a pooled one's and a fresh one's
-    /// (<see cref="ProofLeanItem.ImportCap"/>): far above the 2-8 s on Linux and Windows, the minute of a
-    /// Windows machine that starts a dozen at once and the 2-4 minutes of a Mac that holds the
-    /// profile only by paging.
+    /// (<see cref="ProofLeanItem.ImportCap"/>). An import takes 2-8 s on Linux and Windows where the
+    /// profile's files are in memory, 2-4 minutes on a Mac that holds the profile only by paging, and the
+    /// slowest seen took 314 s: ten at once on a Windows machine with 64 GB, the first after the profile
+    /// was unpacked, from a volume that reads slowly. That machine was sound, so the cap is not to come
+    /// near that figure.
     /// </summary>
     public static readonly TimeSpan DEFAULT_IMPORT_CAP = TimeSpan.FromMinutes(10);
 

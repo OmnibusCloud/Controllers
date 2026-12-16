@@ -271,13 +271,14 @@ elaborate within it does not elaborate on the profile, and one that does is neve
   `posix_spawn` into a new group, the signals at their defaults), at nice 10.
 - **The caps** (`ProofProcessRunner`): the profile's import has a cap of its own, 10 minutes, the
   pool's; from its end the wall-clock cap counts, the item's hard cap and five seconds. What an
-  import takes is the machine's: a machine that started a dozen at once took a minute for each, and
-  under one cap for both its good items ended as ones that ran out of their time. An import that
-  passes its cap is a profile that did not load, and the item has no answer from this machine
-  (`unavailable`), never a `timeout`. The memory cap is the Job Object's limit of commit on Windows,
-  and the sampled resident memory of the process group on Linux and macOS. A cap or a cancel ends
-  the whole tree, and so does the end of the program, so that nothing it started runs on. A cap that
-  acted is the runner's own record, never read from an exit code.
+  import takes is the machine's: 6-8 s on one, 54-71 s on one that began a dozen at once, 314 s, the
+  slowest seen, on one that read the profile's files from a slow volume for the first time. Under
+  one cap for both, good items ended as ones that ran out of their time. An import that passes its
+  cap is a profile that did not load, and the item has no answer from this machine (`unavailable`),
+  never a `timeout`. The memory cap is the Job Object's limit of commit on Windows, and the sampled
+  resident memory of the process group on Linux and macOS. A cap or a cancel ends the whole tree,
+  and so does the end of the program, so that nothing it started runs on. A cap that acted is the
+  runner's own record, never read from an exit code.
 - **The import's end** (`ProofLeanProbe`): the text Lean is given has one command more than the
   assembled one, behind the last import line and on it: Lean's own `#print` of a string. It is the
   first thing Lean elaborates, so what it says is the first thing Lean writes, and the process runner

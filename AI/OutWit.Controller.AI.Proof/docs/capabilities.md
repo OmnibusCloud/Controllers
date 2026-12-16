@@ -200,8 +200,8 @@ at the degree it had when it was measured.
 | `WallCapMinutes` | `wall_cap_min` | 0 | 0 | 480 |
 
 `hard_cap_s` is the item's own time, on every machine: it counts from the moment its process has
-imported the profile. The import has a cap of its own, 10 minutes, and one that passes it is the
-machine's want, never a `timeout` of the item.
+imported the profile. The import has a cap of its own, 10 minutes (the slowest seen on a sound machine
+took 314 s), and one that passes it is the machine's want, never a `timeout` of the item.
 
 An empty list of permitted axioms permits none; `sorryAx` is refused whatever the list names, and
 a native-evaluation axiom is permitted only by `allow_native`. A share of 0 is a value of its own:

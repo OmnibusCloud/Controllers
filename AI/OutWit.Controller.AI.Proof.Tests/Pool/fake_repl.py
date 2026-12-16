@@ -13,7 +13,8 @@ noreport, stale, twice, reject, grow <MiB>, hold <MiB>, sleep <ms>.
 An import of a module named FakeFails gives an error in the loop's answer, which the loop itself
 never does. An import of one named FakeEmpty fails as the loop's imports do: the answer names an
 environment and says nothing, the environment is empty, and every command there gives the errors
-Lean gives. FakeEmptyOnce is such a module for the first process of the pool's folder alone.
+Lean gives. FakeEmptyOnce is such a module for the first process of the pool's folder alone. An
+import of one named FakeSlow takes eight seconds, and is whole.
 """
 from __future__ import annotations
 
@@ -95,6 +96,8 @@ def main() -> int:
             if "import FakeFails" in command:
                 write(stdout, {"env": environments, "messages": [message("error", 1, 0, "unknown module prefix 'FakeFails'")]})
             else:
+                if "import FakeSlow" in command:
+                    time.sleep(8)
                 imported = environments
                 empty = is_empty(command)
                 write(stdout, {"env": imported})

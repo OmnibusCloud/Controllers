@@ -107,6 +107,30 @@ public sealed class ProofPoolFaultTests
     }
 
     [Test]
+    public void AnImportThatOutlastsTheHardCapOfTheItemsIsNotTheirsTest()
+    {
+        // The import takes eight seconds, the items have one and the five: what it took is counted to neither of them.
+        var hardCap = TimeSpan.FromSeconds(1);
+        var items = new[]
+        {
+            ProofPoolFake.Item("wit_fault_slow_quick", "", m_folder, ["FakeSlow"], hardCap),
+            ProofPoolFake.Item("wit_fault_slow_hang", "hang", m_folder, ["FakeSlow"], hardCap)
+        };
+        var watch = Stopwatch.StartNew();
+
+        var run = Run(items);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Stats.ImportSeconds.Single(), Is.GreaterThan(items[0].WallCap.TotalSeconds));
+            Assert.That((run.Rows[0].Path, run.Rows[0].Result.Verdict), Is.EqualTo((ProofPoolPath.Pool, ProofCheckVerdict.Accepted)), "the first item has its verdict from the process");
+            Assert.That(run.Rows[0].Result.Seconds, Is.LessThan(items[0].WallCap.TotalSeconds), "and its own seconds");
+            Assert.That(run.Rows[1].Ending, Is.EqualTo(ProofPoolEnding.TimedOut), "the second is ended by its own cap");
+            Assert.That(watch.Elapsed, Is.GreaterThan(TimeSpan.FromSeconds(8) + items[1].WallCap).And.LessThan(TimeSpan.FromSeconds(60)), "counted from when it was asked");
+        });
+    }
+
+    [Test]
     public void TheMemoryCapEndsAProcessAndHoldsTheFreshRunTest()
     {
         var run = Run([ProofPoolFake.Item("wit_fault_hold", "hold 600", m_folder), ProofPoolFake.Item("wit_fault_light", "", m_folder)], memoryCap: MEMORY_CAP);
