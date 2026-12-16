@@ -225,15 +225,15 @@ An application that is not .NET needs neither: it sends documents (*The request 
 | `ConfirmRate` | `confirm_rate` | 0 | no acceptance confirmed under `sample`: a rate of its own | 1 | 1 | `'confirm_rate' must be between 0 and 1` |
 | `RecheckRate` | `recheck_rate` | 0 | nothing checked again by chance: a rate of its own | 0.02 | 1 | `'recheck_rate' must be between 0 and 1` |
 
-`max_heartbeats` is Lean's own budget of an item, deterministic within a few counts; `hard_cap_s`
-is the seconds an item may take once its Lean process has imported the profile, after which, and
-five seconds more, the process's tree is ended (`timeout`). The import is the machine's, not the
-item's, and has a cap of its own, 10 minutes: a machine that does not import the profile within it has
-no answer for the item, which goes to another machine, and it is never a `timeout`. The
-axiom policy is the job owner's trust, never the submitter's: `sorryAx` is refused whatever the list
-names, and a native-evaluation axiom is permitted by `allow_native` alone. `confirm: sample`
-confirms a share of the acceptances (`confirm_rate`), the others `not_asked`. `recheck_rate` is the
-share of the rows that stand on one machine's word checked again on two more machines (part 4).
+`max_heartbeats` is Lean's own budget of an item, deterministic within a few counts; `hard_cap_s` is
+the seconds an item may take once its Lean process has imported the profile, after which, and five
+seconds more, the process's tree is ended (`timeout`). The import is the machine's, not the item's,
+and has a cap of its own, 10 minutes: a machine that does not import the profile within it has no
+answer for the item, which goes to another machine, and it is never a `timeout`. The axiom policy is
+the job owner's trust, never the submitter's: `sorryAx` is refused whatever the list names, and a
+native-evaluation axiom is permitted by `allow_native` alone. `confirm: sample` confirms a share of
+the acceptances (`confirm_rate`), the others `not_asked`. `recheck_rate` is the share of the rows
+that stand on one machine's word checked again on two more machines (part 4).
 
 A policy that names an axiom the profile lacks keeps a run from starting too: `'permitted_axioms'
 names '<the axiom>': the profile has no such axiom, so no challenge could be exported under this

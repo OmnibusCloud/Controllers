@@ -253,8 +253,9 @@ boundary is the trust domain, not this check.
 `ProofLeanRun.Check` takes the toolchain and the search path (`ProofLeanSetup`) and an assembled
 item (`ProofLeanItem`: its text with the lines of its parts, its folder, its hard cap, the cap of
 the profile's import, its memory cap), writes the text to the item's folder, with a sign behind its
-import lines (below), and runs a fresh `lean --json -DElab.async=false` on it. No budget is passed on the command line: the text sets two. The solution elaborates under
-the item's budget; the challenge under the profile's, Lean's default of 200,000 heartbeats
+import lines (below), and runs a fresh `lean --json -DElab.async=false` on it. No budget is passed
+on the command line: the text sets two. The solution elaborates under the item's budget; the
+challenge under the profile's, Lean's default of 200,000 heartbeats
 (`ProofLangHeader.CHALLENGE_MAX_HEARTBEATS`), whatever the item's: a challenge that does not
 elaborate within it does not elaborate on the profile, and one that does is never a
 `challenge_error` for an item's lower budget.
@@ -273,10 +274,10 @@ elaborate within it does not elaborate on the profile, and one that does is neve
   import takes is the machine's: a machine that started a dozen at once took a minute for each, and
   under one cap for both its good items ended as ones that ran out of their time. An import that
   passes its cap is a profile that did not load, and the item has no answer from this machine
-  (`unavailable`), never a `timeout`. The memory cap is the Job Object's limit of commit on Windows, and the sampled resident
-  memory of the process group on Linux and macOS. A cap or a cancel ends the whole tree, and so
-  does the end of the program, so that nothing it started runs on. A cap that acted is the
-  runner's own record, never read from an exit code.
+  (`unavailable`), never a `timeout`. The memory cap is the Job Object's limit of commit on Windows,
+  and the sampled resident memory of the process group on Linux and macOS. A cap or a cancel ends
+  the whole tree, and so does the end of the program, so that nothing it started runs on. A cap that
+  acted is the runner's own record, never read from an exit code.
 - **The import's end** (`ProofLeanProbe`): the text Lean is given has one command more than the
   assembled one, behind the last import line and on it: Lean's own `#print` of a string. It is the
   first thing Lean elaborates, so what it says is the first thing Lean writes, and the process runner
@@ -379,15 +380,15 @@ batch fast: a pooled process imports it once.
   as its own memory (its private commit on Windows, its anonymous resident memory on Linux, its
   footprint on macOS) is 1 GiB above what it held after its import, whichever comes first, and
   when the next item has another header; the next item starts a new one.
-- **Failures.** A crash or an end from outside, the watchdog (the item's hard cap and five
-  seconds, as in a fresh process from its import's end), the pool's memory cap, an answer that cannot be read, an error of the loop's own, an
-  answer that gives no result: the process is ended, the item runs again once in a fresh
-  process, under the pool's memory cap, and the run goes on with a new process. A process takes
-  an item only when it has answered the one before, so nothing else is lost with it. An item that
-  carries a memory cap of its own runs in a fresh process; so do the items of a place whose
-  processes could not import twice in a row. A fresh process that the machine ended rather than the
-  item is run once more, as on the fresh path. A cancel ends every tree, and the items not taken get
-  a cancelled row. No item is lost or given two results.
+- **Failures.** A crash or an end from outside, the watchdog (the item's hard cap and five seconds,
+  as in a fresh process from its import's end), the pool's memory cap, an answer that cannot be
+  read, an error of the loop's own, an answer that gives no result: the process is ended, the item
+  runs again once in a fresh process, under the pool's memory cap, and the run goes on with a new
+  process. A process takes an item only when it has answered the one before, so nothing else is lost
+  with it. An item that carries a memory cap of its own runs in a fresh process; so do the items of
+  a place whose processes could not import twice in a row. A fresh process that the machine ended
+  rather than the item is run once more, as on the fresh path. A cancel ends every tree, and the
+  items not taken get a cancelled row. No item is lost or given two results.
 - **Heartbeats** of the two paths are not comparable: a pooled process has initialised what
   earlier items touched, so its counts are a little lower and depend on its history.
 
@@ -432,22 +433,23 @@ one share at a time: before it runs an item in a fresh process it ends its poole
 
 On Windows the figures say how many processes may run, not how many may begin at once. What the page
 files may still grow by is counted as commit that can be charged, and it is, but not yet: Windows
-grows a page file when the charge comes to the limit, and may deny memory meanwhile. Every process of
-the profile is charged 8.5 GiB while it imports, so a dozen started in one second ask for a hundred
-gibibytes of a limit that has fewer: on a Windows machine with 64 GB their imports took 54-71 s each,
-and some failed. So a process that begins with the import (`EnterImport`: a pooled
-process, a fresh run, an exporter, a challenge's elaboration) waits while others are being charged for
-theirs, until the commit free at that moment (the limit less the charge) holds what those have still to
-be charged and the whole of its own, or until none is being charged any more (`ProofDegree.HoldsImport`).
-The process runner tells the share at every sample what its process has been charged; one that has all but
-1 GiB of its 8.5 counts as charged. So where the page file must grow, it grows for one process at a time.
+grows a page file when the charge comes to the limit, and may deny memory meanwhile. Every process
+of the profile is charged 8.5 GiB while it imports, so a dozen started in one second ask for a
+hundred gibibytes of a limit that has fewer: on a Windows machine with 64 GB their imports took
+54-71 s each, and some failed. So a process that begins with the import (`EnterImport`: a pooled
+process, a fresh run, an exporter, a challenge's elaboration) waits while others are being charged
+for theirs, until the commit free at that moment (the limit less the charge) holds what those have
+still to be charged and the whole of its own, or until none is being charged any more
+(`ProofDegree.HoldsImport`). The process runner tells the share at every sample what its process has
+been charged; one that has all but 1 GiB of its 8.5 counts as charged. So where the page file must
+grow, it grows for one process at a time.
 
 A process is charged early: on the 16 GB build runner it had nine tenths of its commit 2-2.5 s into an
 import of 6-8 s. So the next begins while the one before still imports, and the rule costs little. That
 runner's page file goes back to its 2.9 GiB within seconds of its processes' end and grows again for the
 next, which is as bad as it gets: there, with three processes at once, 15 short items in fresh processes
-took 43-45 s where they took 40-41 s without the rule, and 15 challenges with their exports 77-81 s
-against 66 s. Waiting for each import to end took 90-92 s and 144-145 s. Where the commit holds the
+took 44-47 s where they took 40-41 s without the rule, and 15 challenges with their exports 77-80 s
+against 69-71 s. Waiting for each import to end took 90-92 s and 144-145 s. Where the commit holds the
 processes nobody waits. A replay's programs take their shares as before. On Linux and macOS nothing is
 charged.
 
@@ -484,12 +486,13 @@ environment, and takes its share of the machine as a checking process does.
   and while Windows grows a page file memory requests may be denied (the admission lets only so many
   begin together as the commit free holds, and one that makes the page file grow may still meet it):
   Lean then cannot read a compiled file of the profile ("failed to read file"), or an allocation
-  fails, and the program ends at once. An import that passed its 10 minutes is not run again. An acceptance without its export is one the re-check of another machine cannot
-  repeat, and three more machines are asked (`digests_differ`). The second runs of a node go one at
-  a time: programs the machine ended together, run again together, meet the same want of memory
-  (four exporters started at once on the 16 GiB hosted Windows runner all ended so, and their second
-  runs started together ended so again). The second run's ending is the answer, whatever it is; a
-  verdict, a cap, a refusal of the pre-check and a cancel are never run again.
+  fails, and the program ends at once. An import that passed its 10 minutes is not run again. An
+  acceptance without its export is one the re-check of another machine cannot repeat, and three more
+  machines are asked (`digests_differ`). The second runs of a node go one at a time: programs the
+  machine ended together, run again together, meet the same want of memory (four exporters started
+  at once on the 16 GiB hosted Windows runner all ended so, and their second runs started together
+  ended so again). The second run's ending is the answer, whatever it is; a verdict, a cap, a
+  refusal of the pre-check and a cancel are never run again.
 
 ### The challenges
 
