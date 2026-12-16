@@ -150,6 +150,29 @@ internal static class ProofDegree
             : Bound(Math.Max(1, machine.Cores), fit, limit, figures);
     }
 
+    /// <summary>
+    /// Whether a Windows machine holds one more import of the profile beside those that run, by the commit free now: the
+    /// limit less the charge, and not what the page files may still grow by. A process is charged the whole mapping of the
+    /// profile's files while it imports them, and one that asks for commit while Windows grows a page file may be denied it,
+    /// so the imports that run together must fit into what is there. Each of those that run is counted with what it has
+    /// still to be charged: what it has been charged already the figures show. On the other systems nothing is charged.
+    /// </summary>
+    /// <param name="machine">The machine's figures now.</param>
+    /// <param name="charged">The commit each process inside its import has been charged so far, in bytes.</param>
+    /// <returns>True when it holds one more; always when none runs.</returns>
+    /// <exception cref="ArgumentNullException">The machine or the charges are null.</exception>
+    public static bool HoldsImport(ProofDegreeMachine machine, IReadOnlyCollection<long> charged)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(charged);
+
+        if (charged.Count == 0 || machine.Platform != ProofDegreePlatform.Windows)
+            return true;
+
+        var owed = charged.Sum(bytes => Math.Max(0, WINDOWS_PROCESS - bytes));
+        return owed + WINDOWS_PROCESS <= machine.CommitLimit - machine.CommitCharge;
+    }
+
     #endregion
 
     #region Tools

@@ -1,16 +1,26 @@
+using OutWit.Controller.AI.Proof.Processes;
+
 namespace OutWit.Controller.AI.Proof.Degree;
 
 /// <summary>
 /// What a request to the admission came to (<see cref="ProofDegreeAdmission"/>): a share of
 /// the machine held for one process until it is disposed, or why there is none. Disposing a
 /// share that was given gives it back once; disposing any other does nothing.
+/// <para>
+/// A share given for an import of the profile (<see cref="ProofDegreeAdmission.EnterImport"/>) is also one
+/// of the imports that run, until its holder says that the import has ended (<see cref="Imported"/>) or
+/// gives it back; meanwhile the admission asks it what the process has been charged
+/// (<see cref="Charged"/>). The runner of a process says both when the share is given to it to hear how the
+/// process goes: a process of the profile writes nothing before its import has ended.
+/// </para>
 /// </summary>
-internal sealed class ProofDegreeShare : IDisposable
+internal sealed class ProofDegreeShare : IDisposable, IProofProcessWatcher
 {
     #region Fields
 
     private readonly ProofDegreeAdmission? m_admission;
     private readonly long m_bytes;
+    private long m_charged;
     private int m_released;
 
     #endregion
@@ -55,11 +65,33 @@ internal sealed class ProofDegreeShare : IDisposable
         return new ProofDegreeShare(null, 0, ProofDegreeShareOutcome.Cancelled, reason);
     }
 
+    /// <summary>The process has imported the profile: another may begin its import in its place. Does nothing for a share of another kind, or the second time. Never throws.</summary>
+    public void Imported()
+    {
+        m_admission?.Imported(this);
+    }
+
     /// <summary>Gives the share back, once. Never throws.</summary>
     public void Dispose()
     {
         if (m_admission != null && Interlocked.Exchange(ref m_released, 1) == 0)
-            m_admission.Release(m_bytes);
+            m_admission.Release(this);
+    }
+
+    #endregion
+
+    #region IProofProcessWatcher
+
+    /// <inheritdoc />
+    public void Spoke()
+    {
+        Imported();
+    }
+
+    /// <inheritdoc />
+    public void Sampled(long memory)
+    {
+        Volatile.Write(ref m_charged, memory);
     }
 
     #endregion
@@ -74,6 +106,12 @@ internal sealed class ProofDegreeShare : IDisposable
 
     /// <summary>The figures the answer was given by, in words: for a refusal, why the machine can never hold a process.</summary>
     public string Reason { get; }
+
+    /// <summary>What the process may hold, in bytes; 0: it is one of the profile.</summary>
+    public long Bytes => m_bytes;
+
+    /// <summary>What the process held when it was last sampled, in bytes (<see cref="Sampled"/>); 0 before.</summary>
+    public long Charged => Volatile.Read(ref m_charged);
 
     #endregion
 }

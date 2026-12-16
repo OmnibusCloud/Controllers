@@ -64,7 +64,7 @@ internal static class ProofLeanExport
         if (!File.Exists(Path.Combine(request.Folder, request.Module.Replace('.', Path.DirectorySeparatorChar) + ".olean")))
             return (Failed(roots, $"there is no compiled module {request.Module} to export from"), false);
 
-        using var share = admission.Enter(request.Share, token);
+        using var share = request.Share > 0 ? admission.Enter(request.Share, token) : admission.EnterImport(token);
         if (!share.IsAdmitted)
         {
             return (share.Outcome == ProofDegreeShareOutcome.Cancelled
@@ -81,7 +81,8 @@ internal static class ProofLeanExport
             Folder = request.Folder,
             Environment = ProofLeanEnvironment.ForExport(setup, request.Folder),
             WallCap = request.WallCap,
-            MemoryCap = request.MemoryCap
+            MemoryCap = request.MemoryCap,
+            Watcher = share
         }, file, token);
 
         var cost = (Seconds: process.Seconds, Peak: process.PeakMemory);

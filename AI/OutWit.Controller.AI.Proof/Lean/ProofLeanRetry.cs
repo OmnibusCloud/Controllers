@@ -9,9 +9,10 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// Every Lean process of the profile maps the profile's compiled files, and on Windows it is charged
 /// commit for the whole of them (<see cref="ProofDegree"/>). The admission counts what the page files
 /// may still grow by as commit that can be charged, and Windows grows a page file when the charge
-/// reaches its limit: while it does, memory requests may be denied (the system's own words). Several
-/// processes of the profile started together on a machine whose page files must grow for them meet
-/// that: Lean cannot read a compiled file ("failed to read file '...olean'", an error on the text's
+/// reaches its limit: while it does, memory requests may be denied (the system's own words). The
+/// admission lets only as many processes begin the import together as the commit free then holds, and
+/// one when it holds none; that one, and whatever else runs on the machine, may still meet a page file
+/// that grows: Lean cannot read a compiled file ("failed to read file '...olean'", an error on the text's
 /// import line for <c>lean</c>, an exit of 1 for the exporter), or an allocation fails
 /// (<c>std::bad_alloc</c>, an exit of the system's own), and the program ends at once. Nothing of
 /// the item is in that, and an accepted item whose export is lost so is an acceptance no other
@@ -89,7 +90,8 @@ internal static class ProofLeanRetry
 
     /// <summary>
     /// Whether Lean ended for the machine: it crashed without a cap or a cancel, at the import of the profile or with
-    /// an exit or a signal that no text gives it.
+    /// an exit or a signal that no text gives it. An import that passed its own cap is the machine's want too, but is not
+    /// run again: it had its minutes.
     /// </summary>
     /// <param name="execution">How the run ended.</param>
     /// <param name="cause">Why it gave no verdict.</param>

@@ -19,6 +19,9 @@ internal sealed class ProofLeanReport
     /// <summary>The kind of a theorem.</summary>
     public const string KIND_THEOREM = "theorem";
 
+    /// <summary>The kind of a definition.</summary>
+    public const string KIND_DEFINITION = "definition";
+
     /// <summary>The kind of a constant that is not there.</summary>
     public const string KIND_MISSING = "missing";
 

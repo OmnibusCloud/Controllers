@@ -159,7 +159,7 @@ internal static class ProofChallengeExport
     /// <summary>The challenge's elaboration alone, its module written: whether it elaborated, by Lean's ending and errors.</summary>
     private static ProofChallengeResult Elaborate(ProofLeanSetup setup, ProofChallengeRequest request, int importLines, ProofDegreeAdmission admission, CancellationToken token)
     {
-        using var share = admission.Enter(token);
+        using var share = admission.EnterImport(token);
         if (!share.IsAdmitted)
         {
             var refused = ProofLeanRun.NotAdmitted(share);
@@ -174,7 +174,8 @@ internal static class ProofChallengeExport
             Folder = request.Folder,
             Environment = ProofLeanEnvironment.For(setup, request.Folder, ""),
             WallCap = request.HardCap,
-            MemoryCap = request.MemoryCap
+            MemoryCap = request.MemoryCap,
+            Watcher = share
         }, output, token);
 
         var (verdict, execution, cause) = Classify(process, output, importLines, File.Exists(Path.Combine(request.Folder, MODULE + ".olean")));

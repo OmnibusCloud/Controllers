@@ -36,8 +36,10 @@ internal sealed class ProofPoolOptions
     public const int DEFAULT_IMPORT_ATTEMPTS = 2;
 
     /// <summary>
-    /// The wall-clock cap of a pooled process's import of the profile: far above the 2-8 s on
-    /// Linux and Windows and the 2-4 minutes of a Mac that holds the profile only by paging.
+    /// The wall-clock cap of a process's import of the profile, a pooled one's and a fresh one's
+    /// (<see cref="ProofLeanItem.ImportCap"/>): far above the 2-8 s on Linux and Windows, the minute of a
+    /// Windows machine that starts a dozen at once and the 2-4 minutes of a Mac that holds the
+    /// profile only by paging.
     /// </summary>
     public static readonly TimeSpan DEFAULT_IMPORT_CAP = TimeSpan.FromMinutes(10);
 
@@ -76,7 +78,7 @@ internal sealed class ProofPoolOptions
     /// </summary>
     public ProofDegreeAdmission Admission { get; init; } = ProofDegreeAdmission.Shared;
 
-    /// <summary>The fresh path; null: <see cref="ProofLeanRun.Check"/> with the pool's toolchain and admission.</summary>
+    /// <summary>The fresh path; null: <see cref="ProofLeanRun.Check"/> with the pool's toolchain and admission, once more when the machine ended it.</summary>
     public Func<ProofLeanItem, CancellationToken, ProofCheckResult>? Fresh { get; init; }
 
     /// <summary>What hears how the run goes; null: nothing.</summary>

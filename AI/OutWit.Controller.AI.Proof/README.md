@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.5, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+**Status: 1.0.6, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
@@ -251,9 +251,9 @@ boundary is the trust domain, not this check.
 ## One item through Lean
 
 `ProofLeanRun.Check` takes the toolchain and the search path (`ProofLeanSetup`) and an assembled
-item (`ProofLeanItem`: its text with the lines of its parts, its folder, its hard cap, its memory
-cap), writes the text to the item's folder, and runs a fresh `lean --json -DElab.async=false` on
-it. No budget is passed on the command line: the text sets two. The solution elaborates under
+item (`ProofLeanItem`: its text with the lines of its parts, its folder, its hard cap, the cap of
+the profile's import, its memory cap), writes the text to the item's folder, with a sign behind its
+import lines (below), and runs a fresh `lean --json -DElab.async=false` on it. No budget is passed on the command line: the text sets two. The solution elaborates under
 the item's budget; the challenge under the profile's, Lean's default of 200,000 heartbeats
 (`ProofLangHeader.CHALLENGE_MAX_HEARTBEATS`), whatever the item's: a challenge that does not
 elaborate within it does not elaborate on the profile, and one that does is never a
@@ -268,11 +268,23 @@ elaborate within it does not elaborate on the profile, and one that does is neve
   them below normal priority, and ends a process on an unhandled exception without a dialog; on
   Linux and macOS the process group the program leads from its first instruction (started by
   `posix_spawn` into a new group, the signals at their defaults), at nice 10.
-- **The caps** (`ProofProcessRunner`): the wall-clock cap is the item's hard cap and five
-  seconds; the memory cap is the Job Object's limit of commit on Windows, and the sampled resident
+- **The caps** (`ProofProcessRunner`): the profile's import has a cap of its own, 10 minutes, the
+  pool's; from its end the wall-clock cap counts, the item's hard cap and five seconds. What an
+  import takes is the machine's: a machine that started a dozen at once took a minute for each, and
+  under one cap for both its good items ended as ones that ran out of their time. An import that
+  passes its cap is a profile that did not load, and the item has no answer from this machine
+  (`unavailable`), never a `timeout`. The memory cap is the Job Object's limit of commit on Windows, and the sampled resident
   memory of the process group on Linux and macOS. A cap or a cancel ends the whole tree, and so
   does the end of the program, so that nothing it started runs on. A cap that acted is the
   runner's own record, never read from an exit code.
+- **The import's end** (`ProofLeanProbe`): the text Lean is given has one command more than the
+  assembled one, behind the last import line and on it: the controller's own report command, about a
+  constant that is not there. It is the first thing Lean elaborates, so what it says is the first
+  thing Lean writes, and the process runner arms the item's cap at that first output
+  (`ProofProcessRequest.SilenceCap`). Lean writes a message when its command has ended, but the C
+  library keeps it until its buffer before the pipe is full, so the constant has a name of 128 KiB,
+  which the message repeats and no buffer holds. The command declares nothing, reports nothing at the
+  report's place and takes no line, so the item's lines, its module and its export are what they were.
 - **The output**: standard output read line by line while Lean runs, standard error alongside;
   a line over 4 MiB is counted and not read, and past 64 MiB everything is drained and counted.
 - **The peak memory** of the tree: on Windows the Job Object's peak commit; on Linux the largest
@@ -302,7 +314,7 @@ challenge's head before it.
 | Execution | When |
 |---|---|
 | `completed` | Lean ended by itself and what it said can be read |
-| `timeout` | the wall-clock cap ended the tree |
+| `timeout` | the item's wall-clock cap, from the end of the profile's import, ended the tree |
 | `memory_cap` | the memory cap ended the tree |
 | `cancelled` | the run was cancelled |
 | `crashed` | Lean died by a signal or an exception, ended with an exit code that is neither 0 nor 1 or does not fit its errors, wrote a line that is no message, could not start, did not load the profile, or gave no report and no error |
@@ -346,6 +358,14 @@ batch fast: a pooled process imports it once.
   controller's own; each item after it is the rest of the item's text, byte for byte, run in the
   environment the import left. The loop leaves that environment as it was and puts what an item
   declares, opens or sets in a new one beside it, so an item never sees what an earlier one did.
+- **An import must show itself** (`ProofLeanProbe`). Where Lean cannot read a compiled file of the
+  profile, it gives an empty environment and an error, and the loop answers `{"env": 0}`, as it does for
+  an import that did not fail: it makes its messages anew and the error is not among them. Every item
+  run there fails at its first word and reads as one whose challenge does not elaborate, a verdict
+  that looks certain. So the process is asked, in the environment its import left, for the report of a
+  constant of the controller's module and a theorem of Mathlib. Only the report that has both, with the
+  nonce of the question, makes it a process the pool uses; any other answer is an import that failed,
+  the process is ended, and the pool's log says what it answered.
 - **The answer** is read by the reader and the classifier of the fresh path. The loop's forms
   are in one place (`ProofPoolReplProtocol`): a command is one line of JSON (a character beyond
   the basic plane goes unescaped, which Lean's reader of JSON needs); in an answer a place counts
@@ -360,12 +380,13 @@ batch fast: a pooled process imports it once.
   footprint on macOS) is 1 GiB above what it held after its import, whichever comes first, and
   when the next item has another header; the next item starts a new one.
 - **Failures.** A crash or an end from outside, the watchdog (the item's hard cap and five
-  seconds), the pool's memory cap, an answer that cannot be read, an error of the loop's own, an
+  seconds, as in a fresh process from its import's end), the pool's memory cap, an answer that cannot be read, an error of the loop's own, an
   answer that gives no result: the process is ended, the item runs again once in a fresh
   process, under the pool's memory cap, and the run goes on with a new process. A process takes
   an item only when it has answered the one before, so nothing else is lost with it. An item that
   carries a memory cap of its own runs in a fresh process; so do the items of a place whose
-  processes could not import twice in a row. A cancel ends every tree, and the items not taken get
+  processes could not import twice in a row. A fresh process that the machine ended rather than the
+  item is run once more, as on the fresh path. A cancel ends every tree, and the items not taken get
   a cancelled row. No item is lost or given two results.
 - **Heartbeats** of the two paths are not comparable: a pooled process has initialised what
   earlier items touched, so its counts are a little lower and depend on its history.
@@ -409,6 +430,21 @@ cancelled, or until nothing of the controller's has run for ten minutes and ther
 room: then the memory is another program's, and the request is refused. A place of the pool holds
 one share at a time: before it runs an item in a fresh process it ends its pooled process.
 
+On Windows the figures say how many processes may run, not how many may begin at once. What the page
+files may still grow by is counted as commit that can be charged, and it is, but not yet: Windows
+grows a page file when the charge comes to the limit, and may deny memory meanwhile. Every process of
+the profile is charged 8.5 GiB while it imports, so a dozen started in one second ask for a hundred
+gibibytes of a limit that has fewer: on a Windows machine with 64 GB their imports took 54-71 s each,
+and some failed. So a process that begins with the import (`EnterImport`: a pooled
+process, a fresh run, an exporter, a challenge's elaboration) waits while others are inside theirs, until
+the commit free at that moment (the limit less the charge) holds what those have still to be charged
+and the whole of its own (`ProofDegree.HoldsImport`). The process runner tells the share what its process
+was charged at every sample, and that it has written its first output, which is when its import has ended;
+a pooled process says it when it has shown the profile. One import always runs, and it makes the page
+file grow. Once the page files have grown for the processes that run, nobody waits: what the importing
+ones have still to be charged is there. A replay's programs take their shares as before. On Linux and
+macOS nothing is charged, and nobody waits.
+
 ## The exports
 
 An accepted item leaves an export that machines other than the checker judge against the
@@ -430,19 +466,19 @@ environment, and takes its share of the machine as a checking process does.
   own record of the session, not a module the exporter can import). An item a pooled process
   accepted is run once more, alone, in a fresh process that writes its module, and exported from
   that run, which must accept the item too: the text is the same bytes, and the export the same
-  bytes as the fresh path's. That run has the pool's bounds: the profile's import under the pool's
-  import cap (10 minutes), the item under its hard cap, as the pooled process that accepted it had
-  them. A fresh process imports the profile before the item, and under the hard cap alone a slow
-  machine's import outlasted it, and the accepted item lost its export.
+  bytes as the fresh path's. That run has the bounds the pooled process had, as every fresh run of an
+  item has: the profile's import under the import cap (10 minutes), the item under its hard cap from
+  the import's end.
 - **A program the machine ended** (`ProofLeanRetry`) is run once more, after the admission's period
   of reading the machine again (5 s), with its share taken again: an exporter that ended on its own
   with an exit other than 0 or by a signal, and a run of `lean` (a fresh run of an item, the run
   again of a pooled acceptance, a challenge's elaboration) that crashed at the profile's import or
   with an exit or a signal no text gives. Every Lean process of the profile is charged on Windows
   for the whole mapping of its files, the admission counts what the page files may still grow by,
-  and while Windows grows a page file memory requests may be denied: Lean then cannot read a
-  compiled file of the profile ("failed to read file"), or an allocation fails, and the program
-  ends at once. An acceptance without its export is one the re-check of another machine cannot
+  and while Windows grows a page file memory requests may be denied (the admission lets only so many
+  begin together as the commit free holds, and one that makes the page file grow may still meet it):
+  Lean then cannot read a compiled file of the profile ("failed to read file"), or an allocation
+  fails, and the program ends at once. An import that passed its 10 minutes is not run again. An acceptance without its export is one the re-check of another machine cannot
   repeat, and three more machines are asked (`digests_differ`). The second runs of a node go one at
   a time: programs the machine ended together, run again together, meet the same want of memory
   (four exporters started at once on the 16 GiB hosted Windows runner all ended so, and their second

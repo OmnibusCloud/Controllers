@@ -33,6 +33,17 @@ namespace OutWit.Controller.AI.Proof.Degree;
 /// memory is another program's, and the request is refused, as is every further one until a share
 /// fits again.
 /// </para>
+/// <para>
+/// How many processes may run and how many may begin at once are two questions on Windows. The figures
+/// count what the page files may still grow by as commit that can be charged, which is right for the
+/// first; but a page file grows only when the charge comes to the limit, and a process that asks for
+/// commit meanwhile may be denied it: a dozen processes that import the profile in the same second ask
+/// for a hundred gibibytes. So a process that begins with the import asks for its share with
+/// <see cref="EnterImport"/>, and while others are inside their imports it waits until the commit free
+/// then, without the growth, holds what those have still to be charged and the whole of its own
+/// (<see cref="ProofDegree.HoldsImport"/>). One import may always run, and the wait ends as imports do:
+/// each has a cap. On Linux and macOS nobody waits for an import.
+/// </para>
 /// </summary>
 internal sealed class ProofDegreeAdmission
 {
@@ -43,6 +54,9 @@ internal sealed class ProofDegreeAdmission
 
     /// <summary>How old a reading may be and still serve a request made while no share is out.</summary>
     public static readonly TimeSpan DEFAULT_STALE = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long a request that waits for the imports of others waits before the commit is read again: an import takes seconds.</summary>
+    public static readonly TimeSpan IMPORT_REREAD = TimeSpan.FromMilliseconds(500);
 
     /// <summary>How long a request waits on a machine where no share is out before it is refused.</summary>
     public static readonly TimeSpan DEFAULT_PATIENCE = TimeSpan.FromMinutes(10);
@@ -61,6 +75,10 @@ internal sealed class ProofDegreeAdmission
 
     // The reading taken while no share was out, and those after it that hold more.
     private readonly List<ProofDegreeMachine> m_readings = [];
+
+    // The shares of the processes that are inside their import of the profile.
+    private readonly List<ProofDegreeShare> m_importing = [];
+
     private TimeSpan m_readAt;
     private TimeSpan m_idleSince;
     private int m_held;
@@ -108,7 +126,19 @@ internal sealed class ProofDegreeAdmission
     /// <returns>A share to dispose when the process's tree has ended; or a refusal, or a cancel, with the reason.</returns>
     public ProofDegreeShare Enter(CancellationToken token = default)
     {
-        return Enter(0, token);
+        return Enter(0, import: false, token);
+    }
+
+    /// <summary>
+    /// Asks for a share for one Lean process of the profile that begins with its import and says when that has ended
+    /// (<see cref="ProofDegreeShare.Imported"/>), and waits for one when the machine holds no more now, or no more imports
+    /// at once.
+    /// </summary>
+    /// <param name="token">Cancels the wait.</param>
+    /// <returns>A share to dispose when the process's tree has ended; or a refusal, or a cancel, with the reason.</returns>
+    public ProofDegreeShare EnterImport(CancellationToken token = default)
+    {
+        return Enter(0, import: true, token);
     }
 
     /// <summary>
@@ -122,42 +152,7 @@ internal sealed class ProofDegreeAdmission
     public ProofDegreeShare Enter(long bytes, CancellationToken token = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
-
-        using var wake = token.Register(Wake);
-        lock (m_lock)
-        {
-            if (m_readings.Count == 0 || (Out == 0 && m_clock.Elapsed - m_readAt > m_stale))
-                Read();
-
-            var asked = m_clock.Elapsed;
-            while (true)
-            {
-                if (Fits(bytes))
-                    return Give(bytes);
-
-                // It would wait or be refused: the figures are read again first.
-                var now = Read();
-                if (Fits(bytes))
-                    return Give(bytes);
-
-                var answer = Answer(now, bytes);
-                if (answer.Limit == ProofDegreeLimit.Machine)
-                    return ProofDegreeShare.Refused(answer.Reason);
-
-                if (token.IsCancellationRequested)
-                    return ProofDegreeShare.Cancelled(answer.Reason);
-
-                if (Out == 0 && (m_exhausted || m_clock.Elapsed - (asked > m_idleSince ? asked : m_idleSince) >= m_patience))
-                {
-                    m_exhausted = true;
-                    return ProofDegreeShare.Refused(answer.Reason);
-                }
-
-                Monitor.Wait(m_lock, m_reread);
-                if (token.IsCancellationRequested)
-                    return ProofDegreeShare.Cancelled(answer.Reason);
-            }
-        }
+        return Enter(bytes, import: false, token);
     }
 
     /// <summary>How many processes of a kind the machine holds now beside the shares that are out, and why.</summary>
@@ -171,13 +166,26 @@ internal sealed class ProofDegreeAdmission
             return Answer(m_machine(), bytes);
     }
 
-    /// <summary>Gives a share back and wakes the requests that wait. Called by a share when it is disposed.</summary>
-    /// <param name="bytes">What the share was given for; 0: a process of the profile.</param>
-    internal void Release(long bytes)
+    /// <summary>A process has ended its import, and the requests that wait for it are woken. Called by its share.</summary>
+    /// <param name="share">The share; one that is not inside an import changes nothing.</param>
+    internal void Imported(ProofDegreeShare share)
     {
         lock (m_lock)
         {
+            if (m_importing.Remove(share))
+                Monitor.PulseAll(m_lock);
+        }
+    }
+
+    /// <summary>Gives a share back and wakes the requests that wait. Called by a share when it is disposed.</summary>
+    /// <param name="share">The share.</param>
+    internal void Release(ProofDegreeShare share)
+    {
+        var bytes = share.Bytes;
+        lock (m_lock)
+        {
             Debug.Assert(bytes == 0 ? m_held > 0 : m_small > 0, "a share was given back that was not out");
+            m_importing.Remove(share);
             if (bytes == 0)
                 m_held = Math.Max(0, m_held - 1);
             else
@@ -196,6 +204,48 @@ internal sealed class ProofDegreeAdmission
     #endregion
 
     #region Tools
+
+    private ProofDegreeShare Enter(long bytes, bool import, CancellationToken token)
+    {
+        using var wake = token.Register(Wake);
+        lock (m_lock)
+        {
+            if (m_readings.Count == 0 || (Out == 0 && m_clock.Elapsed - m_readAt > m_stale))
+                Read();
+
+            var asked = m_clock.Elapsed;
+            while (true)
+            {
+                // Beside other imports a reading of this moment decides, not those the budget is kept from.
+                var beside = import && m_importing.Count > 0 && m_readings[^1].Platform == ProofDegreePlatform.Windows;
+                if (!beside && Fits(bytes))
+                    return Give(bytes, import);
+
+                // It would wait or be refused: the figures are read again first.
+                var now = Read();
+                var fits = Fits(bytes);
+                if (fits && (!beside || ProofDegree.HoldsImport(now, [.. m_importing.Select(share => share.Charged)])))
+                    return Give(bytes, import);
+
+                var answer = Answer(now, bytes);
+                if (answer.Limit == ProofDegreeLimit.Machine)
+                    return ProofDegreeShare.Refused(answer.Reason);
+
+                if (token.IsCancellationRequested)
+                    return ProofDegreeShare.Cancelled(answer.Reason);
+
+                if (Out == 0 && (m_exhausted || m_clock.Elapsed - (asked > m_idleSince ? asked : m_idleSince) >= m_patience))
+                {
+                    m_exhausted = true;
+                    return ProofDegreeShare.Refused(answer.Reason);
+                }
+
+                Monitor.Wait(m_lock, fits && m_reread > IMPORT_REREAD ? IMPORT_REREAD : m_reread);
+                if (token.IsCancellationRequested)
+                    return ProofDegreeShare.Cancelled(answer.Reason);
+            }
+        }
+    }
 
     /// <summary>Reads the figures: while no share is out they are what counts; while shares are out they only add to it.</summary>
     private ProofDegreeMachine Read()
@@ -232,7 +282,7 @@ internal sealed class ProofDegreeAdmission
         return bytes == 0 ? ProofDegree.Of(reading, m_growth, m_held, m_beside) : ProofDegree.Small(reading, bytes, m_growth, m_held, m_beside);
     }
 
-    private ProofDegreeShare Give(long bytes)
+    private ProofDegreeShare Give(long bytes, bool import)
     {
         var reason = Answer(m_readings[^1], bytes).Reason;
         m_exhausted = false;
@@ -244,7 +294,11 @@ internal sealed class ProofDegreeAdmission
             m_beside += bytes;
         }
 
-        return ProofDegreeShare.Given(this, bytes, reason);
+        var share = ProofDegreeShare.Given(this, bytes, reason);
+        if (import)
+            m_importing.Add(share);
+
+        return share;
     }
 
     private void Wake()
@@ -270,6 +324,16 @@ internal sealed class ProofDegreeAdmission
         {
             lock (m_lock)
                 return Out;
+        }
+    }
+
+    /// <summary>How many processes are inside their import of the profile now.</summary>
+    public int Importing
+    {
+        get
+        {
+            lock (m_lock)
+                return m_importing.Count;
         }
     }
 

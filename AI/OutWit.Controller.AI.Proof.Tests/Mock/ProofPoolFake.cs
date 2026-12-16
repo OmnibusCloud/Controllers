@@ -9,7 +9,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// <summary>
 /// The pool without Lean: a stand-in for the read-eval-print loop (<c>Pool/fake_repl.py</c>, run by
 /// the machine's Python, which the build server's runners have on every platform) that speaks the
-/// loop's protocol and answers as words in an item's text tell it; items made through the
+/// loop's protocol and answers as words in an item's text tell it, and one for <c>lean</c> on an item
+/// (<c>Lean/fake_item.py</c>), which does the same in a fresh process; items made through the
 /// language layer as a node makes them, with such words in a comment of the proof; and a fresh
 /// path that only records which items reached it.
 /// </summary>
@@ -18,6 +19,7 @@ internal static class ProofPoolFake
     #region Constants
 
     private const string SCRIPT = "fake_repl.py";
+    private const string ITEM_SCRIPT = "fake_item.py";
     private const string WINDOWS_STORE = "WindowsApps";
 
     #endregion
@@ -25,8 +27,8 @@ internal static class ProofPoolFake
     #region Functions
 
     /// <summary>
-    /// A setup whose pooled program is the stand-in. Ignores the calling test when the machine has
-    /// no Python (fails it on the build server).
+    /// A setup whose pooled program and whose <c>lean</c> are the stand-ins. Ignores the calling test when the
+    /// machine has no Python (fails it on the build server).
     /// </summary>
     /// <param name="folder">The test's folder: a toolchain folder that holds nothing is made in it.</param>
     /// <returns>The setup.</returns>
@@ -48,6 +50,8 @@ internal static class ProofPoolFake
         {
             Root = root,
             SearchPath = [folder],
+            Elaborator = python!,
+            ElaboratorArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Lean", ITEM_SCRIPT)],
             Repl = python!,
             ReplArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Pool", SCRIPT)]
         };
@@ -61,8 +65,10 @@ internal static class ProofPoolFake
     /// <param name="words">The stand-in's words (<c>crash</c>, <c>sleep 500</c>, ...); empty: an accepted answer.</param>
     /// <param name="folder">The test's folder: the item's own folder is made under it if the item runs fresh.</param>
     /// <param name="imports">The profile's modules; null: <c>Mathlib</c>.</param>
-    /// <returns>The item, with a hard cap of 60 s.</returns>
-    public static ProofLeanItem Item(string name, string words, string folder, IReadOnlyList<string>? imports = null)
+    /// <param name="hardCap">The item's hard cap; null: 60 s.</param>
+    /// <param name="importCap">The cap of its import in a fresh process; null: the pool's.</param>
+    /// <returns>The item.</returns>
+    public static ProofLeanItem Item(string name, string words, string folder, IReadOnlyList<string>? imports = null, TimeSpan? hardCap = null, TimeSpan? importCap = null)
     {
         var challenge = ProofLangSanitizer.Challenge($"theorem {name} : 1 + 1 = 2 := by sorry");
         Assert.That(challenge.IsAccepted, Is.True, "the challenge passes the layer");
@@ -76,7 +82,8 @@ internal static class ProofPoolFake
             Folder = Path.Combine(folder, "fresh", name),
             Assembly = ProofLangAssembler.Assemble(header, solution.Value!),
             ImportLines = header.Imports.Count + 1,
-            HardCap = TimeSpan.FromSeconds(60)
+            HardCap = hardCap ?? TimeSpan.FromSeconds(60),
+            ImportCap = importCap ?? ProofPoolOptions.DEFAULT_IMPORT_CAP
         };
     }
 

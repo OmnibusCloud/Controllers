@@ -13,7 +13,7 @@ the schemas beside it are the contract of the documents; the model package's
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
-Written for **Proof 1.0.5** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
+Written for **Proof 1.0.6** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
 on this page is written or read by the controller's own code in a test, which holds the page to
 what the code writes.
 
@@ -226,7 +226,10 @@ An application that is not .NET needs neither: it sends documents (*The request 
 | `RecheckRate` | `recheck_rate` | 0 | nothing checked again by chance: a rate of its own | 0.02 | 1 | `'recheck_rate' must be between 0 and 1` |
 
 `max_heartbeats` is Lean's own budget of an item, deterministic within a few counts; `hard_cap_s`
-is the seconds an item's Lean process may take, after which its tree is ended (`timeout`); the
+is the seconds an item may take once its Lean process has imported the profile, after which, and
+five seconds more, the process's tree is ended (`timeout`). The import is the machine's, not the
+item's, and has a cap of its own, 10 minutes: a machine that does not import the profile within it has
+no answer for the item, which goes to another machine, and it is never a `timeout`. The
 axiom policy is the job owner's trust, never the submitter's: `sorryAx` is refused whatever the list
 names, and a native-evaluation axiom is permitted by `allow_native` alone. `confirm: sample`
 confirms a share of the acceptances (`confirm_rate`), the others `not_asked`. `recheck_rate` is the
@@ -569,7 +572,7 @@ platform carries it:
     "nominalCheckBoundSeconds": 720,
     "packages": 1,
     "itemsPerPackage": 4,
-    "messages": ["The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.", "If every taken item were accepted, the run would move about 107 MB of exports to the server, which keeps them until the job's files expire, and about 80 MB from it to the machines that confirm. How many items are accepted is not known before the run.", "The sizes are typical figures and not a bound: an accepted item's export is 44 MB at the median (the largest measured 255 MB) and travels as 6.8 MB, a challenge's is 20 MB and travels as 3.2 MB; work that is sent again adds to them."]
+    "messages": ["The nominal bound is the taken items and, twice each, the most items the samples check again, times the hard cap: the items' own budgets, not an estimate of the job's time. It leaves out making the profile ready, its import by each process, the challenges' exports, the accepted items checked again for an export another item shares, other work that is sent again, and the confirmations.", "If every taken item were accepted, the run would move about 107 MB of exports to the server, which keeps them until the job's files expire, and about 80 MB from it to the machines that confirm. How many items are accepted is not known before the run.", "The sizes are typical figures and not a bound: an accepted item's export is 44 MB at the median (the largest measured 255 MB) and travels as 6.8 MB, a challenge's is 20 MB and travels as 3.2 MB; work that is sent again adds to them."]
   }
 }
 ```
@@ -671,7 +674,7 @@ built from it meets no word it does not list. The document of this version, with
 ```json
 {
   "schema": "proof-capabilities/1",
-  "controller": "1.0.5",
+  "controller": "1.0.6",
   "model": "1.0.0",
   "trusted_machines": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code.",
   "profiles": {
@@ -980,8 +983,9 @@ machine and not of its input (a compiled file of the profile it could not read w
 short, an exit or a signal nothing in the text explains), the machine reads its memory again and runs
 the program a second time, and that ending is the answer. A verdict, a cap, a refusal of the
 pre-check and a cancel are never run again. An item accepted in the pool is run once more to write
-its export, under the pool's own bounds: the profile's import has 10 minutes, the item its
-`hard_cap_s`, so a slow machine's import does not cost an accepted item its export.
+its export, under the bounds every item has: the profile's import has 10 minutes, the item its
+`hard_cap_s` from the import's end, so a slow machine's import costs no item its verdict and no
+accepted item its export.
 
 **A set cut at a limit** ends with the refused row that crossed it, and no row follows it; the report
 says `truncated`, and `bytes_read` and the provenance's digest cover the bytes read.
@@ -1050,7 +1054,7 @@ kernel rejected its terms, a constant its proof uses missing from it among them)
 | A row says | What the user can do |
 |---|---|
 | `budget` | raise `max_heartbeats`: the proof used Lean's budget up |
-| `undetermined` with `timeout` | raise `hard_cap_s`: the process ran out of its time |
+| `undetermined` with `timeout` | raise `hard_cap_s`: the item ran out of its own time, which the profile's import is not counted in |
 | `undetermined` with `memory_cap` | nothing in the options: the item needs more memory than a Lean process may take; another proof |
 | `undetermined` with `crashed` | run the item again, and report it if it crashes again |
 | `rejected` | read `error` and `error_kind`: Lean's own first error |
@@ -1093,7 +1097,7 @@ and an axiom refused, which their re-checks agreed with.
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.5",
+    "controller": "1.0.6",
     "model": "1.0.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
@@ -1337,7 +1341,7 @@ and an axiom refused, which their re-checks agreed with.
 ```json
 {
   "schema": "proof-provenance/1",
-  "controller": "1.0.5",
+  "controller": "1.0.6",
   "model": "1.0.0",
   "profile": {
     "id": "lean-4.36.0-mathlib-fc4f59e5",

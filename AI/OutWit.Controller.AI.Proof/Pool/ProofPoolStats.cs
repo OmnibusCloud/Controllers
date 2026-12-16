@@ -1,13 +1,14 @@
 using System.Globalization;
 using System.Text;
+using OutWit.Controller.AI.Proof.Check;
 
 namespace OutWit.Controller.AI.Proof.Pool;
 
 /// <summary>
 /// What a run of the pool did, counted as it goes on the threads of its processes: the pooled
 /// processes started and their imports, why each was recycled or replaced, how every item's turn
-/// ended and by which path, and what a pooled process held at most of its own. Nothing in it names
-/// a machine.
+/// ended and by which path, what the last import that failed said, and what a pooled process held at
+/// most of its own. Nothing in it names a machine.
 /// </summary>
 internal sealed class ProofPoolStats
 {
@@ -19,6 +20,7 @@ internal sealed class ProofPoolStats
     private readonly Dictionary<ProofPoolRecycle, int> m_recycles = [];
     private long m_privateAfterImportLeast = long.MaxValue;
     private long m_privateAfterImportMost;
+    private string m_importFailure = "";
 
     #endregion
 
@@ -34,6 +36,8 @@ internal sealed class ProofPoolStats
             if (import.Ending != ProofPoolEnding.Answered)
             {
                 ImportsFailed++;
+                var said = ProofCheckMessages.Normalise(import.Said, ProofCheckRoots.Machine()).ReplaceLineEndings(" ").Trim();
+                m_importFailure = said.Length > 0 ? $"{import.Ending}, {said}" : import.Ending.ToString();
                 return;
             }
 
@@ -111,6 +115,9 @@ internal sealed class ProofPoolStats
             text.Append(CultureInfo.InvariantCulture, $"pooled processes started: {Processes} ({ImportsFailed} could not import)");
             if (imports.Count > 0)
                 text.Append(CultureInfo.InvariantCulture, $"; import seconds: median {imports[imports.Count / 2]:F1}, most {imports[^1]:F1}");
+
+            if (m_importFailure.Length > 0)
+                text.Append("; the last import that failed: ").Append(m_importFailure);
 
             text.Append("; recycled: ").Append(Join(m_recycles));
             text.Append(CultureInfo.InvariantCulture, $"; items by path: pool {Pooled}, fresh {Fresh}");

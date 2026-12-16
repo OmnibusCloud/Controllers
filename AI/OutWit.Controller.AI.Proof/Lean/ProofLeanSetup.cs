@@ -39,6 +39,8 @@ internal sealed class ProofLeanSetup
             Root = Root,
             SearchPath = searchPath,
             Profile = Profile,
+            Elaborator = Elaborator,
+            ElaboratorArguments = ElaboratorArguments,
             Repl = Repl,
             ReplArguments = ReplArguments,
             Exporter = Exporter,
@@ -67,6 +69,16 @@ internal sealed class ProofLeanSetup
     /// names a folder under it keeps the token <c>&lt;profile&gt;</c> in its place.
     /// </summary>
     public string Profile { get; init; } = "";
+
+    /// <summary>
+    /// The program that elaborates an item's text in a fresh process, by its full path; empty: the toolchain's own
+    /// <c>lean</c> (<see cref="Lean"/>), which is what a node runs. A program in its place is given lean's arguments behind
+    /// its own (<see cref="ElaboratorArguments"/>).
+    /// </summary>
+    public string Elaborator { get; init; } = "";
+
+    /// <summary>The arguments the program in lean's place is started with, before lean's own.</summary>
+    public IReadOnlyList<string> ElaboratorArguments { get; init; } = [];
 
     /// <summary>
     /// The program a pooled process runs, by its full path: the community read-eval-print loop

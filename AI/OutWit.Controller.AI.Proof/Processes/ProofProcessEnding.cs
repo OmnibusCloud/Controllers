@@ -15,6 +15,9 @@ internal enum ProofProcessEnding
     /// <summary>The wall-clock cap passed, and the whole tree was ended.</summary>
     TimedOut,
 
+    /// <summary>The program had written nothing when its silence cap passed (<see cref="ProofProcessRequest.SilenceCap"/>), and the whole tree was ended.</summary>
+    Silent,
+
     /// <summary>The memory cap acted, and the whole tree was ended.</summary>
     MemoryCapped,
 
