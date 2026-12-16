@@ -14,8 +14,8 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// only; its home, its caches and its temporary folder are the job's own folder, since an older tool writes under the
 /// home folder whatever its settings say. Its environment holds nothing of the machine's but the folders of
 /// <c>git</c> and <c>curl</c>, which it runs, and on Windows the system's folder. Git reads no settings of the machine's
-/// nor of its user's, whichever git it is: the checkout has the same bytes on every machine, and nothing of a
-/// person's (a proxy, a helper that asks for a password) has a part in it.
+/// nor of its user's, whichever git it is, but the job's own (<see cref="SETTINGS"/>): the checkout has the same bytes on
+/// every machine, and nothing of a person's (a proxy, a helper that asks for a password) has a part in it.
 /// </summary>
 internal static class ProofProfileMathlib
 {
@@ -39,18 +39,26 @@ internal static class ProofProfileMathlib
     /// <summary>
     /// The longest path below the job's folder that the tool's run needs: a pack of one of the packages <c>lake</c>
     /// fetches with <c>git</c> (<c>mathlib/.lake/packages/LeanSearchClient/.git/objects/pack/</c>), which takes no long
-    /// paths on Windows either; the same for the revisions of Lean 4.35.0, 4.36.0-rc1 and 4.36.0.
+    /// paths on Windows either; the same for the revisions of Lean 4.35.0, 4.36.0-rc1 and 4.36.0. What git would write
+    /// beside the packs on its own time has longer names, and <see cref="SETTINGS"/> keeps it from that.
     /// </summary>
     public const int LONGEST = 113;
 
     /// <summary>
-    /// The disk the tool's run takes below the job's folder: the checkout, the packages <c>lake</c> fetches, the tool's own
-    /// build and the revision's packed files.
+    /// The disk the tool's run takes below the job's folder, at the most: the checkout, the packages <c>lake</c> fetches, the
+    /// tool's own build and the revision's packed files, 0.8 GB together for a revision for Lean 4.35.0.
     /// </summary>
-    public const long DISK = 2L << 30;
+    public const long DISK = 1L << 30;
+
+    /// <summary>
+    /// Git's settings for the job: no maintenance of what it fetched, which it would begin by itself behind a fetch, in
+    /// programs that outlive it. The checkouts are read once and removed.
+    /// </summary>
+    public const string SETTINGS = "[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[fetch]\n\twriteCommitGraph = false\n";
 
     private const string HOME = "home";
     private const string TEMPORARY = "temp";
+    private const string GIT_SETTINGS = ".gitconfig";
     private const int SAID = 1024;
 
     #endregion
@@ -79,6 +87,7 @@ internal static class ProofProfileMathlib
         foreach (var name in new[] { HOME, TEMPORARY, CACHE })
             Directory.CreateDirectory(Path.Combine(folder, name));
 
+        File.WriteAllText(Path.Combine(folder, HOME, GIT_SETTINGS), SETTINGS);
         var environment = Environment(toolchain, programs, folder);
         string[][] fetch = [["init", "-q"], ["remote", "add", "origin", REPOSITORY], ["fetch", "-q", "--depth", "1", "origin", commit], ["checkout", "-q", "FETCH_HEAD"]];
         foreach (var arguments in fetch)
@@ -104,7 +113,7 @@ internal static class ProofProfileMathlib
     /// <summary>
     /// The tool's environment: the toolchain's folder and those of <c>git</c> and <c>curl</c> on its path, so that
     /// <c>lake</c> and the cache tool, which start the two by their bare names, find the ones given; the job's folders;
-    /// and no settings of git's but its own.
+    /// and no settings of git's but the job's.
     /// </summary>
     /// <param name="toolchain">The revision's toolchain.</param>
     /// <param name="programs">The git and the curl the tool runs.</param>
@@ -127,7 +136,7 @@ internal static class ProofProfileMathlib
             ["XDG_CACHE_HOME"] = Path.Combine(home, ".cache"),
             ["MATHLIB_CACHE_DIR"] = Path.Combine(folder, CACHE),
             ["GIT_CONFIG_NOSYSTEM"] = "1",
-            ["GIT_CONFIG_GLOBAL"] = Path.Combine(home, ".gitconfig"),
+            ["GIT_CONFIG_GLOBAL"] = Path.Combine(home, GIT_SETTINGS),
             ["GIT_TERMINAL_PROMPT"] = "0",
             ["LEAN_ABORT_ON_PANIC"] = "1"
         };

@@ -1566,7 +1566,7 @@ alarm the certificate states.
 | `partial` with `one_kernel` | the second kernel did not complete: read its verification's ending; raise `memory_cap_mb` or `wall_cap_min`, or accept Proof on a machine with the memory the sentence names |
 | `partial` with `copies_short` | a verification rests on one machine: accept Proof on more machines of the group, and run again |
 | `partial` with `unbound` | the server's Grid is older than 1.4.0: ask its admin |
-| execution `unavailable` | a required step never ran: no machine took it or could hold it (a sentence then names the memory), or its toolchain or profile could not be had. `node_faults` in the integrity document counts why: with `disk_insufficient`, about 15 GB of free disk on two machines of the group make a revision's profile |
+| execution `unavailable` | a required step never ran: no machine took it or could hold it (a sentence then names the memory), or its toolchain or profile could not be had. `node_faults` in the integrity document counts why: with `disk_insufficient`, about 14 GB of free disk on two machines of the group make a revision's profile |
 | execution `timeout` or `memory_cap` | raise `wall_cap_min` or `memory_cap_mb` within their ceilings |
 | `disputed` | run again, and report it: machines answered otherwise |
 

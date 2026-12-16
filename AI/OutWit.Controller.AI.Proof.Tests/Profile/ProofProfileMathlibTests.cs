@@ -51,7 +51,7 @@ public sealed class ProofProfileMathlibTests
         Assert.Multiple(() =>
         {
             Assert.That(environment["GIT_CONFIG_NOSYSTEM"], Is.EqualTo("1"), "nor what the portable git has in its own folder, which names the machine's");
-            Assert.That(environment["GIT_CONFIG_GLOBAL"], Does.StartWith(JOB));
+            Assert.That(environment["GIT_CONFIG_GLOBAL"], Is.EqualTo(Path.Combine(environment["HOME"], ".gitconfig")), "the job's own, where a git that does not know the variable looks as well");
             Assert.That(environment["HOME"], Does.StartWith(JOB));
             Assert.That(environment["XDG_CACHE_HOME"], Does.StartWith(JOB));
             Assert.That(environment["GIT_TERMINAL_PROMPT"], Is.EqualTo("0"));

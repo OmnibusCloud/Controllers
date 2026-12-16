@@ -91,7 +91,7 @@ activities), and what it holds on disk:
 | Checking items (`Proof.CheckBatch`: the items, the repairs, the re-checks, the disputes, the reviews) and exporting challenges (`Proof.ChallengeExport`) | 15,360 MiB (what a machine sold as 16 GB reports; one whose graphics take part of it is sent confirmations only) | the check profile: about 1.1 GB fetched once, 9 GiB unpacked |
 | Confirming (`Proof.ConfirmBatch`) and preparing (`Proof.PrepareProfile`) | 4,096 MiB | the toolchain alone, about 3.2 GiB unpacked |
 | A replay's `compare` and `kernel` (`Proof.Verify`, `Proof.Compare`, `Proof.Kernel`) | 4,096 MiB, and the verification's memory cap free when the package arrives | the toolchain |
-| A replay profile of another revision (`Proof.MakeProfile`) | 4,096 MiB; `curl` on the machine, which Windows has, and `git`: a Windows machine without one fetches a portable one (53 MB) from its publisher, a Linux or macOS machine without one cannot make a profile | about 15 GB free while it is made; 0.46 GB fetched and 6.5 GB kept a revision, and its own toolchain (0.6 GB fetched, 3.4 GB kept) |
+| A replay profile of another revision (`Proof.MakeProfile`) | 4,096 MiB; `curl` on the machine, which Windows has, and `git`: a Windows machine without one fetches a portable one (53 MB) from its publisher, a Linux or macOS machine without one cannot make a profile | about 14 GB free while it is made; 0.46 GB fetched and 6.5 GB kept a revision, and its own toolchain (0.6 GB fetched, 3.4 GB kept) |
 | A compiled form's export and fast stage (`Proof.ExportCompiled`, `Proof.ReplayModules`) | 15,360 MiB | the revision's profile |
 
 A machine keeps the check profile and at most two replay profiles, in the client's own folders. A

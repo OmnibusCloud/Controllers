@@ -184,7 +184,7 @@ internal sealed class ProofCompiledRig : IDisposable
             : null;
         var folder = Folder(WitActivityAdapterProofMakeProfile.WORK_LABEL);
         var withoutGit = Environment.GetEnvironmentVariable(GIT_VARIABLE) == NO_GIT;
-        var room = new ProofProfileMakeRoom(folder);
+        var room = new ProofProfileMakeRoom(folder, Node.Store.Folder);
         ProofProfileMadeData made;
         using (room)
             made = await new ProofProfileMakeTask(Node, Blobs, Log, release).RunAsync(request, folder, null, CancellationToken.None);
@@ -195,8 +195,8 @@ internal sealed class ProofCompiledRig : IDisposable
         var asked = ProofProfileMakeMeans.Needed(Node.Set!, withoutGit);
         Record("room", new
         {
-            without_git = withoutGit, asked, taken = room.Taken, job_files = room.Files, job_bytes = room.Bytes, job_longest = room.Longest.Length, job_longest_path = room.Longest,
-            git_files = Node.Store.Held().Where(part => part.Record.Kind == ProofProfilePartKind.Git).Sum(part => part.List.Entries.Count)
+            without_git = withoutGit, asked, taken = room.Taken, taken_job_volume = room.FolderTaken, taken_store_volume = room.StoreTaken, job_files = room.Files, job_bytes = room.Bytes, job_longest = room.Longest.Length, job_longest_path = room.Longest,
+            seconds = made.Steps.Select(step => new { step.Part, step.Stage, step.Seconds, step.Bytes }), git_files = Node.Store.Held().Where(part => part.Record.Kind == ProofProfilePartKind.Git).Sum(part => part.List.Entries.Count)
         });
 
         // What every machine is held to before it begins is what this one took.

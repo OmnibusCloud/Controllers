@@ -39,7 +39,7 @@ machines whose owner would let them run the team's own Lean code.
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
 | `Proof.Compare(package)` | a `ProofVerificationPackage`, `compare`: the blobs of an export and of its challenge's export, their sizes and digests, the main theorems, the axiom policy, the caps | a `ProofVerificationResult`, inline: the node's pre-check, the digests it read, how the comparator ended, its time, the tree's peak, the caps, the sandbox | 4,096 MiB, and its cap free now |
 | `Proof.Kernel(package)` | a `ProofVerificationPackage`, `kernel`: the same, without the challenge | a `ProofVerificationResult`: the same, of nanoda | the same |
-| `Proof.MakeProfile(request)` | a `ProofProfileRequest`: a Lean version, its commit and a Mathlib commit | a `ProofProfileMade`: the revision's `proof-profile/1` document, a blob of its own, with the counts, the bytes fetched, the seconds and the steps; or the fault | 4,096 MiB, `curl`, a `git` (a Windows machine without one fetches a portable one), and about 15 GB of free disk |
+| `Proof.MakeProfile(request)` | a `ProofProfileRequest`: a Lean version, its commit and a Mathlib commit | a `ProofProfileMade`: the revision's `proof-profile/1` document, a blob of its own, with the counts, the bytes fetched, the seconds and the steps; or the fault | 4,096 MiB, `curl`, a `git` (a Windows machine without one fetches a portable one), and about 14 GB of free disk |
 | `Proof.ExportCompiled(package)` | a `ProofCompiledPackage`, `export_compiled`: the blobs of the compiled form's archive, of the manifest's modules and of the challenge's export, the solution module, the theorems and the policy, the replay profile's document when the revision is not the `check` profile's | a `ProofCompiledExport`: the export, a blob of its own, its digests, the pre-check's verdict, the statement check's outcome, message and `axioms_used`, each step's seconds and peak | 15,360 MiB |
 | `Proof.ReplayModules(package)` | a `ProofCompiledPackage`, `fast`: the same blobs and a batch of the manifest's modules | a `ProofReplayModules`: a blob of rows, one a module, and the batch's aggregate | 15,360 MiB |
 
@@ -778,13 +778,14 @@ and macOS git is the machine's or there is none. macOS has a
 `/usr/bin/git` in either case, a stub that opens a window which offers Apple's developer tools where they are not installed:
 it is never started before `xcode-select -p` has named a folder of them that holds a git. Whichever git it is reads no
 settings of the machine's or its user's (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL`), so a proxy that is set there alone is
-not used.
+not used. The job's own settings turn off the maintenance git begins by itself behind a fetch, whose files have longer
+names than the folder is measured for.
 
 A machine that cannot make a profile says so before it fetches anything but the release's description, some tens of
 kilobytes (`Node/ProofProfileMakeMeans.cs`): the folders' depth, `git` and `curl`, and then the disk of the whole work
 at once, since the description says how large the release is: the toolchain and the portable git, the tool's own folder
-(2 GiB: the checkout, its packages, the tool's build, the packed files), and the library unpacked, by the `check` profile's
-figures, about 15 GB where one volume holds it all. It is asked for once more when the packed files are there and their size is
+(1 GiB: the checkout, its packages, the tool's build, the packed files), and the library unpacked, by the `check` profile's
+figures, about 14 GB where one volume holds it all. It is asked for once more when the packed files are there and their size is
 known, and a program that finds the volume full ends the work with the same `disk_insufficient`.
 
 ## The host before a run
