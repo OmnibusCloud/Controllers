@@ -135,6 +135,38 @@ public sealed class ProofPoolReplRealTests
 
     #endregion
 
+    #region Path Tests
+
+    [Test]
+    public void AnItemWithMoreErrorsThanLeansOwnLimitGetsOneAnswerOnBothPathsTest()
+    {
+        // Lean ends a file at its 101st error by default, the loop never does: two honest machines, one on each path, gave
+        // different axioms for such an item, and one of them was counted a liar.
+        const int ERRORS = 150;
+        var folder = Path.Combine(ProofLeanData.Work(), "repl-many-errors");
+        var lines = Enumerable.Range(1, ERRORS).Select(at => $"  have h{at} : ({at} : Nat) = 0 := by omega");
+        var text = "theorem wit_pool_probe_many : (2 : Nat) + 2 = 4 := by\n" + string.Join('\n', lines) + "\n  norm_num";
+
+        var run = ProofPool.Run(m_setup, [Item("wit_pool_probe_many", text, Path.Combine(folder, "pool"))], new ProofPoolOptions { Degree = 1, Folder = Path.Combine(folder, "processes") });
+        var pooled = run.Rows[0].Result;
+        var fresh = ProofLeanRun.Check(m_setup, Item("wit_pool_probe_many", text, Path.Combine(folder, "fresh")));
+        foreach (var (path, result) in new[] { ("pool", pooled), ("fresh", fresh) })
+            TestContext.Out.WriteLine($"{path}: {ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}, {result.Cause}, {result.SolutionErrors} errors, axioms {string.Join(' ', result.Axioms)}; {result.FirstError.ReplaceLineEndings(" ")}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows[0].Path, Is.EqualTo(ProofPoolPath.Pool));
+            Assert.That(pooled.Verdict, Is.EqualTo(ProofCheckVerdict.Rejected));
+            Assert.That(pooled.SolutionErrors, Is.EqualTo(ERRORS));
+            Assert.That(fresh.Verdict, Is.EqualTo(pooled.Verdict));
+            Assert.That(fresh.SolutionErrors, Is.EqualTo(pooled.SolutionErrors));
+            Assert.That(fresh.Axioms, Is.EqualTo(pooled.Axioms), "what two answers are compared by");
+            Assert.That(fresh.Axioms, Does.Contain("sorryAx"), "the report came");
+        });
+    }
+
+    #endregion
+
     #region Tools
 
     private static string Ask(ProofProcessTree tree, ProofPoolReplAnswers answers, string command)

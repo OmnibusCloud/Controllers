@@ -32,7 +32,8 @@ namespace OutWit.Controller.AI.Proof.Check;
 /// <c>incomplete</c>, an axiom outside the permitted ones is <c>axioms_refused</c> (native when
 /// every refused axiom stands for a native evaluation, else custom), another kind or another
 /// type is <c>statement_mismatch</c>, and the rest is <c>accepted</c>. Without a report (Lean
-/// stops a file after 100 errors) the errors alone decide, and with none there is no verdict.
+/// stops a file after the errors it may report, <see cref="ProofLeanRun"/>) the errors alone decide, and with none
+/// there is no verdict.
 /// </para>
 /// </summary>
 internal static class ProofCheckClassifier

@@ -15,7 +15,7 @@ internal sealed class ProofPoolReplAnswers : IProofProcessSink
 {
     #region Constants
 
-    /// <summary>The longest answer kept, in characters: what an item's 100 errors and its report take is far below it.</summary>
+    /// <summary>The longest answer kept, in characters: what an item's errors, some hundreds at the most in practice, and its report take is far below it.</summary>
     public const int ANSWER_CAP = 16 << 20;
 
     #endregion

@@ -115,6 +115,23 @@ public sealed class ProofLeanRunTests
 
     #endregion
 
+    #region Report Tests
+
+    [Test]
+    public void AnItemWithMoreErrorsThanLeansOwnLimitKeepsItsReportTest()
+    {
+        var result = Check(ProofPoolFake.Item("wit_run_many_errors", "errors 150", m_folder));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.Verdict, result.Execution), Is.EqualTo((ProofCheckVerdict.Rejected, ProofCheckExecution.Completed)));
+            Assert.That(result.SolutionErrors, Is.EqualTo(150), "every error was reported, and none that says Lean stopped");
+            Assert.That(result.SolutionHeartbeats, Is.EqualTo(30), "the report came behind them, as it does from a pooled process");
+        });
+    }
+
+    #endregion
+
     #region Share Tests
 
     [Test]

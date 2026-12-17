@@ -24,7 +24,7 @@ internal sealed class ProofLeanOutput : Processes.IProofProcessSink
     /// <summary>How much of a report's text is kept, in characters: a longer one is cut, and no longer reads as a report.</summary>
     public const int REPORT_CAP = 64 << 10;
 
-    /// <summary>How many errors are kept; past it they are counted (Lean itself stops a file after 100).</summary>
+    /// <summary>How many errors are kept; past it they are counted (Lean itself stops a file after 10,000, see <see cref="ProofLeanRun"/>).</summary>
     public const int ERROR_CAP = 1024;
 
     /// <summary>How many texts of messages at the report's place are kept; past it they are counted.</summary>
