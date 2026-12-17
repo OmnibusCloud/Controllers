@@ -47,9 +47,10 @@ internal static class ProofLeanRun
     /// the row then names no axioms, while a pooled process, which has no such limit, names them, and two honest answers
     /// to one item differ. The most errors seen in a model's proof is 1,327; a limit is kept so that a flood of them ends
     /// below the output a process may write (<see cref="ProofProcessRequest.DEFAULT_OUTPUT_CAP"/>) with its verdict.
-    /// <c>weak</c>: a toolchain without the option takes the argument too.
+    /// Not as <c>weak.maxErrors</c>: Lean resolves that prefix for the elaborator alone and reports by the options as given,
+    /// so the limit would stay 100. A toolchain without the option (it is there in Lean 4.35 and 4.36) refuses to start with it.
     /// </summary>
-    private const string ERROR_LIMIT = "-Dweak.maxErrors=10000";
+    private const string ERROR_LIMIT = "-DmaxErrors=10000";
 
     private const string OUTPUT = "-o";
 

@@ -257,7 +257,7 @@ boundary is the trust domain, not this check.
 `ProofLeanRun.Check` takes the toolchain and the search path (`ProofLeanSetup`) and an assembled
 item (`ProofLeanItem`: its text with the lines of its parts, its folder, its hard cap, the cap of
 the profile's import, its memory cap), writes the text to the item's folder, with a sign behind its
-import lines (below), and runs a fresh `lean --json -DElab.async=false -Dweak.maxErrors=10000` on it
+import lines (below), and runs a fresh `lean --json -DElab.async=false -DmaxErrors=10000` on it
 (Lean's own limit of 100 errors would end the text before its report, and a pooled process has no
 such limit: the two paths give one answer). No budget is passed on the command line: the text sets two. The solution elaborates under the item's budget; the
 challenge under the profile's, Lean's default of 200,000 heartbeats
