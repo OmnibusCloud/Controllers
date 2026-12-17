@@ -219,7 +219,10 @@ The report lists, as words, what a person must look at:
 - That a lie of a pixel or two on an object boundary is caught: it is within the tolerance the
   platforms' own builds need, and is no lie.
 - That the rig does what its author meant: the manifest and the template are the author's.
-- That labels rendered on a GPU equal those rendered on a CPU: Render forces the CPU device.
+- That labels rendered on a GPU equal those rendered on a CPU bit for bit: Render takes the node's GPU
+  when it has one (1.25.0; 1.24 forced the CPU). Against CPU renders, the labels of an NVIDIA and of an
+  Apple GPU differed by a pixel or two in about one frame of eight, within the tolerance for copies; an
+  AMD GPU has not been measured.
 
 ## Tests
 
