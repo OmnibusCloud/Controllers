@@ -414,6 +414,7 @@ internal sealed class ProofProfileStore
             ProofProfilePartKind.StatementCheck => "check",
             ProofProfilePartKind.Release => "rlean",
             ProofProfilePartKind.Cache => "rlib",
+            ProofProfilePartKind.Git => "git",
             ProofProfilePartKind.Loop => "repl",
             _ => "part"
         };

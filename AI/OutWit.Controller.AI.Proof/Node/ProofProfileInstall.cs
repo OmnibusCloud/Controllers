@@ -26,13 +26,15 @@ internal static class ProofProfileInstall
     /// <param name="steps">Where each step's record goes.</param>
     /// <param name="token">The job's token.</param>
     /// <returns>The list of the library's files: its manifest.</returns>
-    /// <exception cref="ProofProfileException">The files could not be unpacked or installed.</exception>
+    /// <exception cref="ProofProfileException">The files could not be unpacked or installed, or the volume has not the disk for them.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
     public static async Task<ProofProfileList> RunAsync(ProofNode node, ProofLeanSetup toolchain, ProofProfileReplay replay, IReadOnlyList<string> packed,
         IReadOnlyList<ProofProfileLtarData> ltar, List<ProofPreparationStepData> steps, CancellationToken token)
     {
         var store = node.Store;
         using var entered = await store.EnterAsync(null, token).ConfigureAwait(false);
+        var unknown = new ProofProfilePartCache(Complete(replay, ltar, "", 0, 0), ProofProfilePartKind.Release, node.Set?.Library);
+        EnsureRoom(node, unknown);
         var staged = store.Stage();
         try
         {
@@ -48,7 +50,6 @@ internal static class ProofProfileInstall
                 File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
 
             var bytes = ltar.Sum(file => file.Bytes);
-            var unknown = new ProofProfilePartCache(Complete(replay, ltar, "", 0, 0), ProofProfilePartKind.Release);
             ProofProfilePartCache.Unpack(unknown, making, folder, [.. packed.Select(Path.GetFileName).OfType<string>()], bytes, token);
             var list = making.Verify(unknown, bytes, token);
 
@@ -71,6 +72,27 @@ internal static class ProofProfileInstall
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// Holds the store's volume to the files once more, now that their bytes are known: the disk asked for before the
+    /// work began was another library's, and others write on the volume as well.
+    /// </summary>
+    private static void EnsureRoom(ProofNode node, ProofProfilePartCache part)
+    {
+        var needed = ProofProfileNeed.Of([part.Need(_ => 0)]);
+        var free = node.Free(node.Store.Folder);
+        if (free >= 0 && free < needed)
+        {
+            ProofProfileKeeping.MakeRoom(node.Store, [], needed, () => node.Free(node.Store.Folder));
+            free = node.Free(node.Store.Folder);
+        }
+
+        if (free >= 0 && free < needed)
+        {
+            throw new ProofProfileException(ProofProfileFault.Disk,
+                $"the store's volume has {free} bytes free, and the revision's compiled files need {needed} to be unpacked, with {ProofProfileNeed.MARGIN} left free");
+        }
+    }
 
     /// <summary>The replay profile of the release with its compiled files.</summary>
     private static ProofProfileReplay Complete(ProofProfileReplay replay, IReadOnlyList<ProofProfileLtarData> ltar, string manifest, int files, long bytes)

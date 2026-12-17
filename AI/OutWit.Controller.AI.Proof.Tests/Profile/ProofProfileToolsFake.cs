@@ -38,7 +38,7 @@ internal sealed class ProofProfileToolsFake : IProofProfileTools
     {
         Unpacks++;
         if (Before?.Invoke(nameof(Unpack), token) is { } failure)
-            return new ProofProfileToolRun { Failure = failure };
+            return new ProofProfileToolRun { Failure = failure, IsDiskFull = ProofProfileDisk.IsFull(failure) };
 
         Assert.That(File.Exists(Path.Combine(toolchain.Bin, "lean")), Is.True, "the toolchain is in its place before its programs run");
         foreach (var name in packed)

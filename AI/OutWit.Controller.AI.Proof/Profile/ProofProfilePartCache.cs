@@ -29,6 +29,7 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
     #region Fields
 
     private readonly ProofProfileReplay m_replay;
+    private readonly ProofProfileLibrary? m_like;
 
     #endregion
 
@@ -39,11 +40,13 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
     /// </summary>
     /// <param name="replay">The replay profile.</param>
     /// <param name="madeWith">The toolchain its files are unpacked with: the revision's release, or the pinned toolchain when that is the revision's.</param>
-    public ProofProfilePartCache(ProofProfileReplay replay, ProofProfilePartKind madeWith)
+    /// <param name="like">A library whose figures stand for the revision's while a profile is made and its own are not known; null: they are.</param>
+    public ProofProfilePartCache(ProofProfileReplay replay, ProofProfilePartKind madeWith, ProofProfileLibrary? like = null)
     {
         ArgumentNullException.ThrowIfNull(replay);
 
         m_replay = replay;
+        m_like = like;
         MadeWith = madeWith;
     }
 
@@ -73,6 +76,9 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
     /// <inheritdoc />
     public override ProofProfileNeed Need(Func<ProofProfileArchive, long> there)
     {
+        if (m_replay.Files == 0 && m_like != null)
+            return Like(m_like);
+
         var packed = m_replay.Packed.Sum(file => file.Bytes);
         var held = m_replay.Bytes + m_replay.Files * ProofProfileNeed.FILE;
         return new ProofProfileNeed(packed, (long)(m_replay.Bytes * UNPACKED_RATIO) + m_replay.Packed.Count * ProofProfilePartLibrary.FILES_PACKED * ProofProfileNeed.FILE, held);
@@ -109,7 +115,7 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
             token.ThrowIfCancellationRequested();
             var run = making.Tools.Unpack(toolchain, making.Files, [.. batch.Select(name => relative + "/" + name)], token);
             if (!run.Succeeded)
-                throw new ProofProfileException(ProofProfileFault.Program, "the compiled files could not be unpacked: " + run.Failure);
+                throw run.Fault("the compiled files could not be unpacked");
 
             peak = Math.Max(peak, run.PeakMemory);
             foreach (var name in batch)
@@ -130,6 +136,20 @@ internal sealed class ProofProfilePartCache : ProofProfilePart
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// The disk of files nobody has unpacked yet, by the figures of another library: as they are, until the packed files
+    /// are here, and then in the proportion of the packed bytes.
+    /// </summary>
+    private ProofProfileNeed Like(ProofProfileLibrary like)
+    {
+        var known = m_replay.Packed.Count > 0;
+        var packed = known ? m_replay.Packed.Sum(file => file.Bytes) : like.Archive.Bytes;
+        var share = (double)packed / like.Archive.Bytes;
+        var files = known ? m_replay.Packed.Count : like.Packed;
+        return new ProofProfileNeed(packed, (long)(like.UnpackedBytes * share) + (long)files * ProofProfilePartLibrary.FILES_PACKED * ProofProfileNeed.FILE,
+            (long)(like.Tree.Bytes * share) + (long)(like.Tree.Files * share) * ProofProfileNeed.FILE);
+    }
 
     /// <summary>
     /// Holds the store to the revision's own names, which the packed files give as soon as they are here, before any is

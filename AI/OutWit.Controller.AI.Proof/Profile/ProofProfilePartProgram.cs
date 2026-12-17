@@ -61,7 +61,7 @@ internal abstract class ProofProfilePartProgram : ProofProfilePart
         Source.Write(source);
         var run = Build(making.Tools, toolchain, source, home, Path.Combine(making.Files, m_file), token);
         if (!run.Succeeded)
-            throw new ProofProfileException(ProofProfileFault.Program, m_what + " could not be built: " + run.Failure);
+            throw run.Fault(m_what + " could not be built");
 
         making.Clear(source, token);
         making.Clear(home, token);

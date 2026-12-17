@@ -17,6 +17,9 @@ internal enum ProofProfileUse
     /// </summary>
     Compiled,
 
-    /// <summary>A replay profile is made with Mathlib's own tool: the revision's toolchain alone, whose programs make it.</summary>
+    /// <summary>
+    /// A replay profile is made with Mathlib's own tool: the revision's toolchain, whose programs make it, and the
+    /// portable git where the machine has none.
+    /// </summary>
     Make
 }

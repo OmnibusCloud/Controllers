@@ -16,11 +16,17 @@ namespace OutWit.Controller.AI.Proof.Node;
 /// <summary>
 /// <c>Proof.MakeProfile</c> on a node: a revision's replay profile made with Mathlib's own tool. The revision's
 /// official Lean release, by the SHA-256 GitHub states for it (its archive for every platform is read, so that two
-/// machines of other platforms make the same document), is made ready in the store; its build is held to the
+/// machines of other platforms make the same document), is made ready in the store, and on a Windows machine without a
+/// git the pinned portable one; its build is held to the
 /// manifest's commit; the revision's cache tool fetches the compiled files (<see cref="ProofProfileMathlib"/>); they
 /// are unpacked by the release's <c>leantar</c> into the store as the revision's library, what Lean does not read
 /// removed. The document lists every packed file by its key, SHA-256 and size, and the environment's manifest by its
 /// SHA-256 and kinds: a node that takes the profile later fetches by key and holds every file to it.
+/// <para>
+/// A machine that cannot do it says so before it fetches anything but the release's description
+/// (<see cref="ProofProfileMakeMeans"/>): the folders' depth, the git and the curl first, then, once the description has
+/// said how large the release is, the disk of the whole work.
+/// </para>
 /// </summary>
 internal sealed class ProofProfileMakeTask
 {
@@ -79,7 +85,7 @@ internal sealed class ProofProfileMakeTask
         try
         {
             ProofProfileMaker.Ensure(request);
-            ProofNodeFaults.EnsureDepth(folder, ProofProfileMathlib.LONGEST, ProofResultWords.PROFILE_UNAVAILABLE, m_logger);
+            var programs = ProofProfileMakeMeans.Ensure(m_node, folder, m_logger, token);
             List<ProofProfileArchiveData> archives;
             using (var client = ProofProfileReleases.Client())
                 archives = await ProofProfileReleases.ArchivesAsync(request.Lean, client, m_releases, token).ConfigureAwait(false);
@@ -89,7 +95,7 @@ internal sealed class ProofProfileMakeTask
             var replay = ProofProfileReplay.Release(request.Lean, request.LeanGithash, request.Mathlib, new ProofProfileArchive { Url = mine.Url, Sha256 = mine.Sha256, Bytes = mine.Bytes });
             using (await m_node.TurnAsync(token).ConfigureAwait(false))
             {
-                using var held = await m_node.PrepareAsync(replay, progress, m_logger, token, ProofProfileUse.Make).ConfigureAwait(false);
+                using var held = await m_node.PrepareMakingAsync(replay, programs.Git == null, folder, progress, m_logger, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 if (!held.IsReady)
                     throw ProofNodeFaults.Of(held, ProofProfileUse.Make);
@@ -97,7 +103,8 @@ internal sealed class ProofProfileMakeTask
                 progress?.Prepared();
                 made.Steps.AddRange(held.Report.Steps.Select(Step));
                 made.FetchedBytes = held.Report.FetchedBytes;
-                var maker = new ProofProfileMaker(m_node, held.Setup!, folder, made.Steps);
+                m_logger.LogInformation("Proof: Mathlib's tool runs {Git}", programs.Git == null ? "the pinned portable git: this machine has none" : "the machine's own git");
+                var maker = new ProofProfileMaker(m_node, held.Setup!, new ProofProfilePrograms { Git = programs.Git ?? held.Git, Curl = programs.Curl }, folder, made.Steps);
                 var profile = await Task.Factory.StartNew(() => maker.MakeAsync(request, replay, archives, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
                     .Unwrap().ConfigureAwait(false);
                 made.Profile = await SendAsync(profile, folder, token).ConfigureAwait(false);
@@ -120,6 +127,13 @@ internal sealed class ProofProfileMakeTask
             token.ThrowIfCancellationRequested();
             m_logger.LogWarning("Proof: {Reason}", deep.Message);
             Refused(made, ProofResultWords.PROFILE_UNAVAILABLE, ProofNodeFaults.DEEP);
+        }
+        catch (Exception full) when (full is ProofProfileException { Fault: ProofProfileFault.Disk } || (ProofProfileException.IsOfFiles(full) && ProofProfileException.IsDiskFull(full)))
+        {
+            // The figures, and an error of the system's, which names its file, stay in this machine's log.
+            token.ThrowIfCancellationRequested();
+            m_logger.LogWarning("Proof: {Reason}", full is ProofProfileException ? full.Message : ProofProfileException.Files("the job's files could not be written", full).Message);
+            Refused(made, ProofResultWords.DISK_INSUFFICIENT, ProofNodeFaults.DISK);
         }
         catch (ProofProfileException failure) when (failure.Fault != ProofProfileFault.Cancelled)
         {

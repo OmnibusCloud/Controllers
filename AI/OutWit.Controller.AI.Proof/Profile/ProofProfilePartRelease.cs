@@ -71,8 +71,17 @@ internal sealed class ProofProfilePartRelease : ProofProfilePart
     /// <inheritdoc />
     public override ProofProfileNeed Need(Func<ProofProfileArchive, long> there)
     {
-        var unpacked = m_replay.Archive.Bytes * UNPACKED_RATIO;
-        return new ProofProfileNeed(Math.Max(0, m_replay.Archive.Bytes - there(m_replay.Archive)), unpacked, unpacked);
+        return NeedOf(m_replay.Archive.Bytes, there(m_replay.Archive));
+    }
+
+    /// <summary>The disk a release needs, by the size of its archive.</summary>
+    /// <param name="archive">The archive's bytes.</param>
+    /// <param name="there">Those of them that are there already.</param>
+    /// <returns>The need.</returns>
+    public static ProofProfileNeed NeedOf(long archive, long there = 0)
+    {
+        var unpacked = archive * UNPACKED_RATIO;
+        return new ProofProfileNeed(Math.Max(0, archive - there), unpacked, unpacked);
     }
 
     #endregion

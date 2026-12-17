@@ -233,6 +233,16 @@ jobs:
           done
           exit $status
 
+      # The portable git a Windows node without one fetches, from its publisher's release.
+      - name: List the files of the portable git
+        run: |
+          . "$RECIPE/pins.env"
+          curl -fsSL --retry 5 --retry-delay 10 --max-time 600 -o "$RUNNER_TEMP/git.zip" "$GIT_URL/$GIT_WIN_X64_FILE"
+          echo "$GIT_WIN_X64_SHA256  $RUNNER_TEMP/git.zip" | sha256sum -c -
+          [ "$(wc -c < "$RUNNER_TEMP/git.zip" | tr -d ' ')" = "$GIT_WIN_X64_BYTES" ] || { echo "::error::$GIT_WIN_X64_FILE is not $GIT_WIN_X64_BYTES bytes"; exit 1; }
+          python3 -I "$RECIPE/mingit.py" WIN_X64 "$RUNNER_TEMP/git.zip" "$RUNNER_TEMP/GIT_WIN_X64.tsv" | tee "$RUNNER_TEMP/facts.env"
+          bash "$RECIPE/hold.sh" "$RUNNER_TEMP/facts.env"
+
       # The sources of the read-eval-print loop the assembly carries are held by a test to the name git
       # gives the top folder of their commit; that the commit has that folder is git's word, asked here.
       - name: The commit the loop's sources are from has the folder the test names
@@ -727,10 +737,14 @@ jobs:
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' "$log" | tail -1)"
           [ "${passed:-0}" = 10 ] || { echo "::error::the check profile's filters passed ${passed:-no} test(s), not 10"; exit 1; }
 
+      # Where the folder is the deepest one allowed, the machine has no git of its own: the portable one is run there.
       - name: A replay profile made, taken by key, and a small project replayed on it
         if: ${{ !cancelled() }}
+        env:
+          NAME: ${{ matrix.name }}
         run: |
           set -o pipefail
+          if [ "$NAME" = 32 ]; then . "$KITS/without-git.sh"; fi
           export PROOF_COMPILED_TEMP="$CLIENT" PROOF_COMPILED_OUT="$(cygpath -m "$RUNNER_TEMP")/out" PROOF_COMPILED_RELEASE="$(cygpath -m "$RUNNER_TEMP")/release.json"
           export PROOF_COMPILED_DATA="$(cygpath -m "$GITHUB_WORKSPACE")/$DATA"
           log="$RUNNER_TEMP/deep.log"

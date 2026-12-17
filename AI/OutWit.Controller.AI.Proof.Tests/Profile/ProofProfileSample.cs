@@ -50,8 +50,9 @@ internal sealed class ProofProfileSample
     /// <summary>The pins of the profile.</summary>
     /// <param name="toolchain">Where the toolchain's archive is.</param>
     /// <param name="library">Where the library's archive is.</param>
+    /// <param name="git">The portable git; null: none is pinned, as on Linux and macOS.</param>
     /// <returns>The set.</returns>
-    public ProofProfileSet Set(string toolchain, string library)
+    public ProofProfileSet Set(string toolchain, string library, ProofProfileToolchain? git = null)
     {
         var origins = new ProofProfileOrigins([], loopback: true);
         var tree = List(ToolchainFiles);
@@ -73,16 +74,18 @@ internal sealed class ProofProfileSample
                 Batch = 30
             },
             ModuleSha256 = Digest(Module),
-            ModuleBytes = Module.Length
+            ModuleBytes = Module.Length,
+            Git = git
         };
     }
 
     /// <summary>The pins of the profile as a server gives it.</summary>
     /// <param name="server">The server: it serves both archives.</param>
+    /// <param name="git">The portable git; null: none is pinned, as on Linux and macOS.</param>
     /// <returns>The set.</returns>
-    public ProofProfileSet Served(ProofProfileServer server)
+    public ProofProfileSet Served(ProofProfileServer server, ProofProfileToolchain? git = null)
     {
-        return Set(server.Serve($"toolchain-{Version}", new ProofProfileServerFile(ToolchainArchive)), server.Serve($"library-{Version}", new ProofProfileServerFile(LibraryArchive)));
+        return Set(server.Serve($"toolchain-{Version}", new ProofProfileServerFile(ToolchainArchive)), server.Serve($"library-{Version}", new ProofProfileServerFile(LibraryArchive)), git);
     }
 
     /// <summary>A tar of plain files, as the tests want it.</summary>

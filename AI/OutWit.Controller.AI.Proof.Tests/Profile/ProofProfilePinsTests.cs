@@ -52,6 +52,30 @@ public sealed class ProofProfilePinsTests
     }
 
     [Test]
+    public void ThePortableGitIsPinnedAsTheRecipePinsItTest()
+    {
+        var git = ProofProfilePins.Git(ProofProfilePlatforms.WIN_X64)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(git.Version, Is.EqualTo(RECIPE["GIT_VERSION"]).And.EqualTo(ProofProfilePins.GIT_VERSION));
+            Assert.That(git.Archive.Url, Is.EqualTo(RECIPE["GIT_URL"] + "/" + RECIPE["GIT_WIN_X64_FILE"]));
+            Assert.That(git.Archive.Url, Does.StartWith("https://github.com/git-for-windows/git/releases/download/"), "from its publisher's own release");
+            Assert.That(git.Archive.Sha256, Is.EqualTo(RECIPE["GIT_WIN_X64_SHA256"]));
+            Assert.That(git.Archive.Bytes, Is.EqualTo(Number("GIT_WIN_X64_BYTES")));
+            Assert.That(git.Archive.Origins, Is.SameAs(ProofProfileOrigins.GitHub));
+            Assert.That(git.Archive.Origins.Refusal(new Uri(git.Archive.Url)), Is.Null);
+            Assert.That(git.Tree.Files, Is.EqualTo(Number("GIT_WIN_X64_TREE_FILES")));
+            Assert.That(git.Tree.Bytes, Is.EqualTo(Number("GIT_WIN_X64_TREE_BYTES")));
+            Assert.That(git.Tree.Longest, Is.EqualTo(Number("GIT_WIN_X64_TREE_LONGEST")));
+            Assert.That(git.Tree.Sha256, Is.EqualTo(RECIPE["GIT_WIN_X64_TREE_SHA256"]));
+            Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Git!.Tree.Sha256, Is.EqualTo(git.Tree.Sha256));
+            Assert.That(ProofProfilePins.Git(ProofProfilePlatforms.LINUX_X64), Is.Null);
+            Assert.That(ProofProfilePins.Git(ProofProfilePlatforms.OSX_ARM64), Is.Null);
+        });
+    }
+
+    [Test]
     public void TheLibraryIsPinnedAsTheRecipePinsItTest()
     {
         var library = ProofProfilePins.Library;
@@ -135,7 +159,7 @@ public sealed class ProofProfilePinsTests
                 "every part of the check profile, in the order they are made");
             Assert.That(ProofProfileSet.Check(ProofProfilePlatforms.WIN_X64)!.Pinned().Select(part => part.Kind),
                 Is.EqualTo(Enum.GetValues<ProofProfilePartKind>().Except([ProofProfilePartKind.Release, ProofProfilePartKind.Cache])),
-                "the parts a sweep spares: the check profile's and the statement check, which a replay profile's parts are not");
+                "the parts a sweep spares: the check profile's, the statement check and the portable git, which a replay profile's parts are not");
             Assert.That(ProofProfilePlatforms.Current, Does.Match("^(win|linux|osx)-(x64|arm64)$"));
         });
     }

@@ -33,6 +33,18 @@ internal static class ProofNodeFaults
     /// <summary>The sentence of a machine whose folder for a job is too deep for the programs that work in it (Windows).</summary>
     public const string DEEP_JOB = "the job's folder is too deep on this machine: Lean's programs on Windows do not open the longest path in it";
 
+    /// <summary>The sentence of a machine without a git, for whose platform no portable one is pinned.</summary>
+    public const string NO_GIT = "git is not on this machine: a replay profile is made with Mathlib's own tool, which needs it";
+
+    /// <summary>The sentence of a machine without a git that could not have the pinned portable one.</summary>
+    public const string GIT = "this machine has no git, and could not get the pinned portable one ready";
+
+    /// <summary>The sentence of a machine without a curl.</summary>
+    public const string NO_CURL = "curl is not on this machine: a replay profile is made with Mathlib's own tool, which needs it";
+
+    /// <summary>The sentences of a machine that can make no replay profile, whatever the revision: what it lacks is its own.</summary>
+    public static readonly IReadOnlyList<string> CANNOT_MAKE = [DEEP, DEEP_JOB, NO_GIT, GIT, NO_CURL];
+
     /// <summary>The sentence of a toolchain whose program did not start for any entry.</summary>
     public const string TOOLCHAIN_NOT_STARTED = "this machine holds the pinned Lean toolchain and could not start it";
 
@@ -53,6 +65,9 @@ internal static class ProofNodeFaults
     {
         if (answer.Fault == ProofProfileFault.Disk)
             return Disk();
+
+        if (answer.Report.At == ProofProfilePartKind.Git)
+            return new ProofPackageException(ProofResultWords.PROFILE_UNAVAILABLE, GIT);
 
         var deep = answer.Fault == ProofProfileFault.PathTooLong;
         return answer.Fault == ProofProfileFault.Platform || answer.Report.At == ProofProfilePartKind.Toolchain || use == ProofProfileUse.Confirm

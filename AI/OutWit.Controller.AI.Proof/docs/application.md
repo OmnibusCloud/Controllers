@@ -1493,7 +1493,7 @@ was found.
 | `export_size_mismatch` | `precheck` | the export's length after decompression is not the manifest's |
 | `export_digest_mismatch` | `precheck` | the export's SHA-256 after decompression is not the manifest's |
 | `cap_over_ceiling` | `caps` | a cap computed from the verified artifacts' sizes passes the ceiling |
-| `profile_unavailable` | `profile` | Mathlib's cache lacks the revision, two machines did not agree on its profile's manifest, or (Windows) the folder profiles are kept in is too deep on every machine that tried: `refusal.message` says which |
+| `profile_unavailable` | `profile` | Mathlib's cache lacks the revision, two machines did not agree on its profile's manifest, or every machine that tried lacked something of its own: `git` or `curl`, with which a profile is made, or (Windows) a folder for profiles that is not too deep. `refusal.message` says which |
 | `challenge_error` | `challenge` | the challenge does not elaborate on the revision's profile |
 | `challenge_mismatch` | `challenge` | the copies of the challenge's export differ, and three more did not settle it |
 | `compiled_invalid` | `files` | the nodes refused the compiled form's archive before any program read it: a name, an entry or a size outside the rules, a file the manifest does not list or of another digest, a module the library already holds |
@@ -1564,7 +1564,7 @@ alarm the certificate states.
 |---|---|
 | `refusal` with a code of `precheck` | export again with the toolchain's `lean4export` as the manifest says (no `--export-mdata`), and check the manifest's digests and sizes |
 | `cap_over_ceiling` | nothing in the options: the export is past what this version holds |
-| `profile_unavailable` | a revision Mathlib's cache no longer serves, or machines that made different profiles: run again; report a repeat. Where the message says that the store's folder is too deep: a shorter "Activity temp folder" in the client's settings on the group's Windows machines |
+| `profile_unavailable` | a revision Mathlib's cache no longer serves, or machines that made different profiles: run again; report a repeat. Where the message says that the store's folder is too deep: a shorter "Activity temp folder" in the client's settings on the group's Windows machines. Where it says that git is not on this machine: `git` on the group's Linux machines, or Apple's developer tools on its macOS ones (a Windows machine fetches its own) |
 | `challenge_error` | fix the challenge: it does not elaborate on the revision's profile |
 | `compiled_invalid`, `load_error` | build again with the manifest's Lean, and list every file of the archive with its digest |
 | `statement_mismatch` | the project's theorem is not the challenge's: read the challenge and the project's statement |
@@ -1573,7 +1573,7 @@ alarm the certificate states.
 | `partial` with `one_kernel` | the second kernel did not complete: read its verification's ending; raise `memory_cap_mb` or `wall_cap_min`, or accept Proof on a machine with the memory the sentence names |
 | `partial` with `copies_short` | a verification rests on one machine: accept Proof on more machines of the group, and run again |
 | `partial` with `unbound` | the server's Grid is older than 1.4.0: ask its admin |
-| execution `unavailable` | a required step never ran: no machine took it or could hold it (a sentence then names the memory), or its toolchain or profile could not be had |
+| execution `unavailable` | a required step never ran: no machine took it or could hold it (a sentence then names the memory), or its toolchain or profile could not be had. `node_faults` in the integrity document counts why: with `disk_insufficient`, about 14 GB of free disk on two machines of the group make a revision's profile |
 | execution `timeout` or `memory_cap` | raise `wall_cap_min` or `memory_cap_mb` within their ceilings |
 | `disputed` | run again, and report it: machines answered otherwise |
 

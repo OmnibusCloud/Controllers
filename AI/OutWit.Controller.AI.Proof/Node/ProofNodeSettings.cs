@@ -46,6 +46,9 @@ internal sealed class ProofNodeSettings
     /// <summary>The program in lake's place for a verification's comparator, and its first arguments; null: the toolchain's lake.</summary>
     public IReadOnlyList<string>? ComparatorProgram { get; init; }
 
+    /// <summary>Finds the git and the curl a profile is made with, given a folder of the caller's own; null: what the machine has.</summary>
+    public Func<string, CancellationToken, ProofProfilePrograms>? Programs { get; init; }
+
     /// <summary>Where a Lean release is described when a profile is made; null: GitHub's API.</summary>
     public string? Releases { get; init; }
 

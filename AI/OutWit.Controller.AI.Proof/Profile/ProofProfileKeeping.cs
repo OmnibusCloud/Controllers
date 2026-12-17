@@ -68,6 +68,18 @@ internal static class ProofProfileKeeping
         return removed;
     }
 
+    /// <summary>
+    /// The disk a store would give back to a preparation that needs the room: that of its replay parts.
+    /// </summary>
+    /// <param name="store">The store.</param>
+    /// <returns>The bytes.</returns>
+    public static long Returnable(ProofProfileStore store)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        return store.Held().Where(part => part.Record.Kind is ProofProfilePartKind.Release or ProofProfilePartKind.Cache).Sum(part => part.List.Bytes);
+    }
+
     #endregion
 
     #region Tools

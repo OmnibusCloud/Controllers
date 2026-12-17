@@ -1,9 +1,10 @@
 using System.Formats.Tar;
+using System.IO.Compression;
 
 namespace OutWit.Controller.AI.Proof.Profile;
 
 /// <summary>
-/// Writes the entries of a tar into a folder, and nothing outside it. The archive was held to its
+/// Writes the entries of a tar or a zip into a folder, and nothing outside it. The archive was held to its
 /// pinned SHA-256 before it is opened, and its entries are still taken as a stranger's:
 /// <list type="bullet">
 /// <item>a name must be one <see cref="ProofProfileNames"/> takes, and be new: an entry never writes over
@@ -14,7 +15,7 @@ namespace OutWit.Controller.AI.Proof.Profile;
 /// the file it names), any other kind of entry is refused, and so is a symbolic link on
 /// Windows;</item>
 /// <item>the files and their bytes are counted against the pinned figures before they are
-/// written.</item>
+/// written, and a file that has other bytes than its entry states is refused.</item>
 /// </list>
 /// On Linux and macOS a file keeps the mode the archive gives it, but for the rights of others to
 /// write it and for the bits that run it as another user; its owner may always read and write it. A
@@ -30,6 +31,8 @@ internal sealed class ProofProfileUnpacker
         | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
 
     private const UnixFileMode OWNER = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    private const UnixFileMode PLAIN = OWNER | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
     #endregion
 
@@ -107,7 +110,7 @@ internal sealed class ProofProfileUnpacker
             {
                 case TarEntryType.RegularFile or TarEntryType.V7RegularFile:
                     Count(name, entry.Length);
-                    Write(name, entry, token);
+                    Write(name, entry.Length, entry.DataStream, entry.Mode, token);
                     break;
 
                 case TarEntryType.SymbolicLink:
@@ -134,6 +137,53 @@ internal sealed class ProofProfileUnpacker
 
         m_made[name] = entry.EntryType;
         return name;
+    }
+
+    /// <summary>
+    /// Writes one entry of a zip: a plain file or a folder, whatever else its attributes may say.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="token">Cancels the writing.</param>
+    /// <exception cref="ProofProfileException">The entry is refused, or cannot be written.</exception>
+    /// <exception cref="OperationCanceledException">The writing was cancelled.</exception>
+    public void Take(ZipArchiveEntry entry, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        token.ThrowIfCancellationRequested();
+
+        var folder = entry.FullName.EndsWith('/');
+        var name = Named(folder ? entry.FullName[..^1] : entry.FullName, folder);
+        if (name.Length == 0)
+            return;
+
+        try
+        {
+            Parents(name);
+            if (folder)
+            {
+                Folder(name);
+                return;
+            }
+
+            if (m_made.ContainsKey(name))
+                throw Refused(name, "its name is there already");
+
+            Count(name, entry.Length);
+            using var data = entry.Open();
+            Write(name, entry.Length, data, PLAIN, token);
+            if (data.ReadByte() >= 0)
+                throw Refused(name, $"it holds more than the {entry.Length} bytes it states");
+        }
+        catch (EndOfStreamException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (ProofProfileException.IsOfFiles(exception))
+        {
+            throw ProofProfileException.Files("the archive could not be unpacked", exception);
+        }
+
+        m_made[name] = TarEntryType.RegularFile;
     }
 
     /// <summary>
@@ -207,18 +257,18 @@ internal sealed class ProofProfileUnpacker
         Bytes += bytes;
     }
 
-    private void Write(string name, TarEntry entry, CancellationToken token)
+    private void Write(string name, long bytes, Stream? data, UnixFileMode mode, CancellationToken token)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 0 };
         if (!OperatingSystem.IsWindows())
-            options.UnixCreateMode = (entry.Mode & KEPT) | OWNER;
+            options.UnixCreateMode = (mode & KEPT) | OWNER;
 
         using var file = new FileStream(PathOf(name), options);
-        var left = entry.Length;
+        var left = bytes;
         while (left > 0)
         {
             token.ThrowIfCancellationRequested();
-            var read = entry.DataStream?.Read(m_buffer, 0, (int)Math.Min(left, m_buffer.Length)) ?? 0;
+            var read = data?.Read(m_buffer, 0, (int)Math.Min(left, m_buffer.Length)) ?? 0;
             if (read == 0)
                 throw new EndOfStreamException();
 
@@ -228,7 +278,7 @@ internal sealed class ProofProfileUnpacker
 
         // The mode a file is made with is what the process's own mask leaves of it: set as it is meant.
         if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(file.SafeFileHandle, (entry.Mode & KEPT) | OWNER);
+            File.SetUnixFileMode(file.SafeFileHandle, (mode & KEPT) | OWNER);
     }
 
     private void Link(string name, string target)

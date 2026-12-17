@@ -73,6 +73,7 @@ internal sealed class ProofNode
         Means = settings?.Means ?? (() => ProofReplayProbe.Read(Store.Folder));
         KernelProgram = settings?.KernelProgram;
         ComparatorProgram = settings?.ComparatorProgram;
+        Programs = settings?.Programs ?? ProofProfilePrograms.Of;
         Releases = settings?.Releases;
         m_set = settings?.Set ?? ProofProfileSet.Check(ProofProfilePlatforms.Current);
         m_fetcher = new ProofProfileFetcher(settings?.Fetch);
@@ -146,11 +147,28 @@ internal sealed class ProofNode
     /// <param name="progress">Hears how it goes; null: nobody does.</param>
     /// <param name="logger">The log the preparation's report goes to.</param>
     /// <param name="token">Cancels the preparation.</param>
-    /// <param name="use">What it is for: a project's compiled files, or the making of the replay profile (the revision's toolchain alone).</param>
     /// <returns>The profile with a hold on it, or why there is none.</returns>
-    public Task<ProofProfileAnswer> PrepareAsync(ProofProfileReplay? replay, IProofProfileProgress? progress, ILogger logger, CancellationToken token, ProofProfileUse use = ProofProfileUse.Compiled)
+    public Task<ProofProfileAnswer> PrepareAsync(ProofProfileReplay? replay, IProofProfileProgress? progress, ILogger logger, CancellationToken token)
     {
-        return PrepareAsync(new ProofProfilePreparation(m_set?.With(replay), Store, m_fetcher, m_tools, m_free), use, progress, logger, token);
+        return PrepareAsync(new ProofProfilePreparation(m_set?.With(replay), Store, m_fetcher, m_tools, m_free), ProofProfileUse.Compiled, progress, logger, token);
+    }
+
+    /// <summary>
+    /// Makes ready what a replay profile is made with, or finds it held: the revision's toolchain alone, and the portable
+    /// git where the machine has none. The disk is asked for the whole work: what the tool writes in the job's
+    /// folder and the library that is put into the store after it, too.
+    /// </summary>
+    /// <param name="replay">The revision's release.</param>
+    /// <param name="needsGit">Whether the machine has no git of its own.</param>
+    /// <param name="folder">The job's folder.</param>
+    /// <param name="progress">Hears how it goes; null: nobody does.</param>
+    /// <param name="logger">The log the preparation's report goes to.</param>
+    /// <param name="token">Cancels the preparation.</param>
+    /// <returns>The toolchain with a hold on it, or why there is none.</returns>
+    public Task<ProofProfileAnswer> PrepareMakingAsync(ProofProfileReplay replay, bool needsGit, string folder, IProofProfileProgress? progress, ILogger logger, CancellationToken token)
+    {
+        var work = new ProofProfileWork(folder, ProofProfileMathlib.DISK, ProofProfileDisk.IsShared(folder, Store.Folder));
+        return PrepareAsync(new ProofProfilePreparation(m_set?.With(replay, needsGit), Store, m_fetcher, m_tools, m_free, work), ProofProfileUse.Make, progress, logger, token);
     }
 
     /// <summary>
@@ -235,6 +253,9 @@ internal sealed class ProofNode
     /// <summary>The store of toolchains and profiles.</summary>
     public ProofProfileStore Store { get; }
 
+    /// <summary>What a profile is made of here; null: nothing is pinned for the machine's platform.</summary>
+    public ProofProfileSet? Set => m_set;
+
     /// <summary>The fetcher of the node's archives: one for the process, which keeps its connections.</summary>
     public ProofProfileFetcher Fetcher => m_fetcher;
 
@@ -264,6 +285,9 @@ internal sealed class ProofNode
 
     /// <summary>The program in lake's place for a verification's comparator, and its first arguments; null: the toolchain's lake.</summary>
     public IReadOnlyList<string>? ComparatorProgram { get; }
+
+    /// <summary>Finds the git and the curl a profile is made with, given a folder of the caller's own.</summary>
+    public Func<string, CancellationToken, ProofProfilePrograms> Programs { get; }
 
     /// <summary>Where a Lean release is described when a profile is made; null: GitHub's API.</summary>
     public string? Releases { get; }

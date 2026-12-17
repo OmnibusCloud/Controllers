@@ -16,7 +16,12 @@ terms with it: the official release of Lean 4.36.0 from its publisher
 (https://github.com/leanprover/lean4/releases/tag/v4.36.0, Apache-2.0; its file LICENSES names the
 libraries in it and their terms), and Mathlib's compiled files from the release
 proof-mathlib-v4.36.0-fc4f59e5 of https://github.com/OmnibusCloud/Controllers (Apache-2.0; the
-archive holds Mathlib's licence and the notices of the packages it is built on).
+archive holds Mathlib's licence and the notices of the packages it is built on). A Windows node that
+has no git and makes a profile of another revision fetches one as well: MinGit 2.56.1.2, the portable
+build of Git for Windows, from its publisher
+(https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2, GPL-2.0; its file LICENSE.txt
+and the folders share/licenses in it hold the terms of its parts). Nobody but its publisher passes it
+on: it is in no module, package or release of this repository.
 
 The controller itself is its authors' work under the MIT licence.
 

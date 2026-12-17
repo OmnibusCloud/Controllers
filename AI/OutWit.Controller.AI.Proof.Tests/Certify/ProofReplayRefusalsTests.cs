@@ -37,9 +37,12 @@ public sealed class ProofReplayRefusalsTests
         });
     }
 
-    [TestCase(ProofNodeFaults.DEEP)]
-    [TestCase(ProofNodeFaults.DEEP_JOB)]
-    public async Task AProfileNoMachineCouldMakeForItsOwnFoldersSaysSoTest(string sentence)
+    [TestCase(ProofNodeFaults.DEEP, "too deep on this machine")]
+    [TestCase(ProofNodeFaults.DEEP_JOB, "too deep on this machine")]
+    [TestCase(ProofNodeFaults.NO_GIT, "git is not on this machine")]
+    [TestCase(ProofNodeFaults.GIT, "could not get the pinned portable one ready")]
+    [TestCase(ProofNodeFaults.NO_CURL, "curl is not on this machine")]
+    public async Task AProfileNoMachineCouldMakeForALackOfItsOwnSaysSoTest(string sentence, string words)
     {
         using var drive = new ProofReplayDrive();
         drive.Answer = (_, package, _) => package is ProofProfileRequestData request
@@ -51,8 +54,26 @@ public sealed class ProofReplayRefusalsTests
         Assert.Multiple(() =>
         {
             Assert.That(refusal.GetProperty("code").GetString(), Is.EqualTo(ProofRunRefusals.PROFILE_UNAVAILABLE));
-            Assert.That(refusal.GetProperty("message").GetString(), Does.Contain("too deep on this machine").And.Not.Contain("cache lacks"), "nothing is known of the revision");
+            Assert.That(refusal.GetProperty("message").GetString(), Does.Contain(words).And.Not.Contain("cache lacks"), "nothing is known of the revision");
         });
+    }
+
+    [Test]
+    public async Task MachinesThatLackedDifferentThingsSayEachOnceTest()
+    {
+        var sentences = new[] { ProofNodeFaults.NO_GIT, ProofNodeFaults.DEEP_JOB, ProofNodeFaults.NO_GIT, ProofNodeFaults.DEEP, ProofNodeFaults.DEEP };
+        using var drive = new ProofReplayDrive();
+        var asked = 0;
+        drive.Answer = (_, package, _) => package is ProofProfileRequestData request
+            ? new ProofReplayDrive.Said(new ProofProfileMadeData
+            {
+                Ticket = request.Ticket, FaultCode = ProofResultWords.PROFILE_UNAVAILABLE, FaultMessage = sentences[(Interlocked.Increment(ref asked) - 1) % sentences.Length]
+            })
+            : null;
+        await drive.RunAsync(await drive.SubmitAsync(ProofRunWords.COMPILED, pinned: false));
+
+        var refusal = (await ProofReplayRunTests.Certified(drive)).GetProperty("refusal");
+        Assert.That(refusal.GetProperty("message").GetString(), Is.EqualTo($"No machine could make the revision's profile: {ProofNodeFaults.DEEP}; {ProofNodeFaults.NO_GIT}."));
     }
 
     [Test]

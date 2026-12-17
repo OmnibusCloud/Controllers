@@ -36,6 +36,9 @@ internal sealed class ProofCompiledRig : IDisposable
     /// <summary>A replay profile made with Mathlib's own tool.</summary>
     public const string MAKE = "LeanProfileMake";
 
+    /// <summary>A replay profile asked of a machine that cannot make one (Linux, macOS).</summary>
+    public const string REFUSED = "LeanProfileRefused";
+
     /// <summary>The RH/GRH project (the job somebody starts by hand).</summary>
     public const string LARGE = "LeanCompiledLarge";
 
@@ -70,6 +73,12 @@ internal sealed class ProofCompiledRig : IDisposable
     /// The node takes it as it takes GitHub's answer, and holds the archive it fetches to the digest it states.
     /// </summary>
     public const string RELEASE_VARIABLE = "PROOF_COMPILED_RELEASE";
+
+    /// <summary><see cref="NO_GIT"/> when the workflow hid the machine's git from the tests.</summary>
+    public const string GIT_VARIABLE = "PROOF_COMPILED_GIT";
+
+    /// <summary>The word of <see cref="GIT_VARIABLE"/>.</summary>
+    public const string NO_GIT = "none";
 
     /// <summary>The variable that names the folder of what the tests measured.</summary>
     public const string OUT_VARIABLE = "PROOF_COMPILED_OUT";
@@ -173,10 +182,31 @@ internal sealed class ProofCompiledRig : IDisposable
         var release = Environment.GetEnvironmentVariable(RELEASE_VARIABLE) is { Length: > 0 } described && File.Exists(described)
             ? server.Serve("release.json", new ProofProfileServerFile(described))
             : null;
-        var made = await new ProofProfileMakeTask(Node, Blobs, Log, release).RunAsync(request, Folder(WitActivityAdapterProofMakeProfile.WORK_LABEL), null, CancellationToken.None);
+        var folder = Folder(WitActivityAdapterProofMakeProfile.WORK_LABEL);
+        var withoutGit = Environment.GetEnvironmentVariable(GIT_VARIABLE) == NO_GIT;
+        var room = new ProofProfileMakeRoom(folder, Node.Store.Folder);
+        ProofProfileMadeData made;
+        using (room)
+            made = await new ProofProfileMakeTask(Node, Blobs, Log, release).RunAsync(request, folder, null, CancellationToken.None);
+
         foreach (var line in Log.Lines)
             TestContext.Out.WriteLine(line.Text);
 
+        var asked = ProofProfileMakeMeans.Needed(Node.Set!, withoutGit);
+        Record("room", new
+        {
+            without_git = withoutGit, asked, taken = room.Taken, taken_job_volume = room.FolderTaken, taken_store_volume = room.StoreTaken, job_files = room.Files, job_bytes = room.Bytes, job_longest = room.Longest.Length, job_longest_path = room.Longest,
+            seconds = made.Steps.Select(step => new { step.Part, step.Stage, step.Seconds, step.Bytes }), git_files = Node.Store.Held().Where(part => part.Record.Kind == ProofProfilePartKind.Git).Sum(part => part.List.Entries.Count)
+        });
+
+        // What every machine is held to before it begins is what this one took.
+        Assert.Multiple(() =>
+        {
+            Assert.That(made.Steps.Count(step => step.Part == "git"), Is.EqualTo(withoutGit ? 3 : 0), "the portable git is fetched, unpacked and verified where the machine has none, and only there");
+            Assert.That(room.Longest, Has.Length.LessThanOrEqualTo(ProofProfileMathlib.LONGEST), "the longest path below the job's folder");
+            Assert.That(room.Bytes, Is.LessThanOrEqualTo(ProofProfileMathlib.DISK), "what the tool's run takes below the job's folder");
+            Assert.That(room.Taken, Is.LessThanOrEqualTo(asked - ProofProfileNeed.MARGIN), "the most disk the whole work takes at a time");
+        });
         return made;
     }
 

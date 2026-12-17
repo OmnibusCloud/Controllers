@@ -28,6 +28,7 @@ internal sealed partial class ProofProfileMaker
 
     private readonly ProofNode m_node;
     private readonly ProofLeanSetup m_toolchain;
+    private readonly ProofProfilePrograms m_programs;
     private readonly string m_folder;
     private readonly List<ProofPreparationStepData> m_steps;
 
@@ -40,12 +41,14 @@ internal sealed partial class ProofProfileMaker
     /// </summary>
     /// <param name="node">The node.</param>
     /// <param name="toolchain">The revision's toolchain, held.</param>
+    /// <param name="programs">The git and the curl Mathlib's tool runs; the portable git is held.</param>
     /// <param name="folder">The job's folder.</param>
     /// <param name="steps">Where each step's record goes.</param>
-    public ProofProfileMaker(ProofNode node, ProofLeanSetup toolchain, string folder, List<ProofPreparationStepData> steps)
+    public ProofProfileMaker(ProofNode node, ProofLeanSetup toolchain, ProofProfilePrograms programs, string folder, List<ProofPreparationStepData> steps)
     {
         m_node = node;
         m_toolchain = toolchain;
+        m_programs = programs;
         m_folder = folder;
         m_steps = steps;
     }
@@ -87,7 +90,7 @@ internal sealed partial class ProofProfileMaker
         if (Build(token) is not { } githash || !githash.Equals(request.LeanGithash, StringComparison.Ordinal))
             throw new ProofProfileException(ProofProfileFault.Contents, "the release is not the Lean build the manifest names");
 
-        var places = ProofProfileMathlib.Run(m_toolchain, m_folder, request.Lean, request.Mathlib, Record, token);
+        var places = ProofProfileMathlib.Run(m_toolchain, m_programs, m_folder, request.Lean, request.Mathlib, Record, token);
         var packed = Packed(places);
         if (packed.Count == 0)
             throw new ProofProfileException(ProofProfileFault.Fetch, "Mathlib's cache gave no compiled files for the revision");

@@ -161,7 +161,7 @@ internal static class ProofReplayCertificate
         var message = settlement.RefusalCode switch
         {
             ProofRunRefusals.CAP_OVER_CEILING => "A cap computed from the verified sizes of the exports passes the ceilings of 24 GiB of memory and 8 hours.",
-            ProofRunRefusals.PROFILE_UNAVAILABLE when TooDeep(ledger) => "No machine could make the revision's profile: " + ProofNodeFaults.DEEP + ".",
+            ProofRunRefusals.PROFILE_UNAVAILABLE when Lacking(ledger) is { } lack => "No machine could make the revision's profile: " + lack + ".",
             ProofRunRefusals.PROFILE_UNAVAILABLE => "Mathlib's cache lacks the revision, or two machines did not agree on its manifest.",
             ProofRunRefusals.CHALLENGE_MISMATCH => "The machines that exported the challenge made exports of different bytes, and three more did not settle it.",
             ProofRunRefusals.CHALLENGE_ERROR => ProofReplaySettled.Settled(ledger, ProofReplayStep.CHALLENGE, ProofResultWords.CHALLENGE_EXPORT)?.Copy.Challenge?.Message ?? "",
@@ -175,13 +175,17 @@ internal static class ProofReplayCertificate
         return new ProofCertificateRefusalData { Code = settlement.RefusalCode, Where = settlement.RefusalWhere, Message = ProofDocumentText.Cut(message) };
     }
 
-    /// <summary>Whether every machine that was to make the revision's profile said that a folder of its own is too deep: nothing is known of the revision then.</summary>
-    private static bool TooDeep(ProofReplayLedger ledger)
+    /// <summary>
+    /// What the machines that were to make the revision's profile said they lack, when every one of them lacked something
+    /// of its own (a folder that is not too deep, a git): nothing is known of the revision then. Null otherwise.
+    /// </summary>
+    private static string? Lacking(ProofReplayLedger ledger)
     {
-        var views = ProofReplayRulings.Of(ledger, ProofReplayStep.PROFILE, ProofResultWords.PROFILE)
+        var said = ProofReplayRulings.Of(ledger, ProofReplayStep.PROFILE, ProofResultWords.PROFILE)
             .SelectMany(entry => entry.Ruling.FirstCopies.Concat(entry.Ruling.AgainCopies ?? []))
-            .ToList();
-        return views.Count > 0 && views.All(view => view.Message is ProofNodeFaults.DEEP or ProofNodeFaults.DEEP_JOB);
+            .Select(view => view.Message == ProofNodeFaults.DEEP_JOB ? ProofNodeFaults.DEEP : view.Message)
+            .ToHashSet(StringComparer.Ordinal);
+        return said.Count > 0 && said.All(ProofNodeFaults.CANNOT_MAKE.Contains) ? string.Join("; ", ProofNodeFaults.CANNOT_MAKE.Where(said.Contains)) : null;
     }
 
     /// <summary>The export the full stage read: the manifest's (export form) or the one machines made from the files.</summary>

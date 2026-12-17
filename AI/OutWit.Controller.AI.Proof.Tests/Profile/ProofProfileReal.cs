@@ -54,6 +54,7 @@ internal static class ProofProfileReal
         return new ProofProfileSet
         {
             Toolchain = set.Toolchain,
+            Git = set.Git,
             ModuleSha256 = set.ModuleSha256,
             ModuleBytes = set.ModuleBytes,
             Library = new ProofProfileLibrary

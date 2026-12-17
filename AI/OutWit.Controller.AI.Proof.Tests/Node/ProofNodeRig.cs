@@ -19,9 +19,18 @@ namespace OutWit.Controller.AI.Proof.Tests.Node;
 /// </summary>
 internal sealed class ProofNodeRig : IDisposable
 {
+    #region Constants
+
+    /// <summary>What the server is asked for when a Lean release is to be described.</summary>
+    public const string RELEASE = "release.json";
+
+    #endregion
+
     #region Fields
 
     private static readonly ProofProfileSample SAMPLE = new(filler: 1 << 12);
+
+    private static readonly ProofProfileGitSample GIT = new();
 
     /// <summary>What the rig's machine puts around a verification: no sandbox and no scope, with why.</summary>
     public static readonly ProofReplayMeans MEANS = new() { BwrapProblem = ProofReplayMeans.LINUX_ONLY, ScopeProblem = ProofReplayMeans.PROCESS_GROUP };
@@ -36,8 +45,10 @@ internal sealed class ProofNodeRig : IDisposable
     /// <summary>Makes a node.</summary>
     /// <param name="machine">The machine's figures; null: one that holds four processes of the profile.</param>
     /// <param name="patience">How long a request for a share waits while none is out; null: a second.</param>
+    /// <param name="portableGit">Whether a portable git is pinned for the machine's platform, as for Windows.</param>
     /// <param name="programs">Makes what runs on entries, from the node's admission; null: <see cref="Lean"/>.</param>
-    public ProofNodeRig(ProofDegreeMachine? machine = null, TimeSpan? patience = null, Func<ProofDegreeAdmission, IProofNodeLean>? programs = null)
+    public ProofNodeRig(ProofDegreeMachine? machine = null, TimeSpan? patience = null, bool portableGit = false,
+        Func<ProofDegreeAdmission, IProofNodeLean>? programs = null)
     {
         Server = new ProofProfileServer();
         Machine = new ProofDegreeFake(machine ?? ProofDegreeFake.Linux(cores: 4, total: 64, available: 60));
@@ -49,7 +60,9 @@ internal sealed class ProofNodeRig : IDisposable
         {
             Machine = Machine.Read,
             Admission = admission,
-            Set = SAMPLE.Served(Server),
+            Set = SAMPLE.Served(Server, portableGit ? GIT.Served(Server) : null),
+            Programs = (_, _) => Programs(),
+            Releases = Server.Address + RELEASE,
             Tools = Tools,
             Lean = programs?.Invoke(admission) ?? Lean,
             Free = _ => Free,
@@ -230,6 +243,9 @@ internal sealed class ProofNodeRig : IDisposable
 
     /// <summary>The free bytes of its disk.</summary>
     public long Free { get; set; } = 1L << 40;
+
+    /// <summary>Finds the machine's own git and curl: both are there.</summary>
+    public Func<ProofProfilePrograms> Programs { get; set; } = () => new ProofProfilePrograms { Git = "git", Curl = "curl" };
 
     /// <summary>The programs that make a profile.</summary>
     public ProofProfileToolsFake Tools { get; }

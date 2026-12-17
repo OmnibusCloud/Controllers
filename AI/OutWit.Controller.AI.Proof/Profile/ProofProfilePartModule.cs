@@ -55,7 +55,7 @@ internal sealed class ProofProfilePartModule : ProofProfilePart
         making.Begin(this, ProofProfileStage.Build);
         var run = making.Tools.BuildModule(toolchain, making.Files, token);
         if (!run.Succeeded)
-            throw new ProofProfileException(ProofProfileFault.Program, "the controller's Lean module could not be built: " + run.Failure);
+            throw run.Fault("the controller's Lean module could not be built");
 
         var list = ProofProfileList.Of(making.Files, null, token);
         if (list.Sha256 != m_pinned.Sha256)
