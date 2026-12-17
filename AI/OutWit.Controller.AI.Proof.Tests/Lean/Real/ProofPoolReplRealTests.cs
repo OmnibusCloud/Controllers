@@ -135,6 +135,39 @@ public sealed class ProofPoolReplRealTests
 
     #endregion
 
+    #region Path Tests
+
+    [Test]
+    public void AnItemWithMoreErrorsThanLeansOwnLimitGetsOneAnswerOnBothPathsTest()
+    {
+        // Lean ends a file at its 101st error by default, the loop never does: two honest machines, one on each path, gave
+        // different axioms for such an item, and one of them was counted a liar. Each line fails for itself: decide looks at
+        // no hypothesis, so what an earlier line claims (an error leaves its claim standing) proves none of the later ones.
+        const int LINES = 150;
+        var folder = Path.Combine(ProofLeanData.Work(), "repl-many-errors");
+        var lines = Enumerable.Range(1, LINES).Select(at => $"  have h{at} : ({at} : Nat) = 0 := by decide");
+        var text = "theorem wit_pool_probe_many : (2 : Nat) + 2 = 4 := by\n" + string.Join('\n', lines) + "\n  norm_num";
+
+        var run = ProofPool.Run(m_setup, [Item("wit_pool_probe_many", text, Path.Combine(folder, "pool"))], new ProofPoolOptions { Degree = 1, Folder = Path.Combine(folder, "processes") });
+        var pooled = run.Rows[0].Result;
+        var fresh = ProofLeanRun.Check(m_setup, Item("wit_pool_probe_many", text, Path.Combine(folder, "fresh")));
+        foreach (var (path, result) in new[] { ("pool", pooled), ("fresh", fresh) })
+            TestContext.Out.WriteLine($"{path}: {ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}, {result.Cause}, {result.SolutionErrors} errors, axioms {string.Join(' ', result.Axioms)}; {result.FirstError.ReplaceLineEndings(" ")}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Rows[0].Path, Is.EqualTo(ProofPoolPath.Pool));
+            Assert.That(pooled.Verdict, Is.EqualTo(ProofCheckVerdict.Rejected));
+            Assert.That(pooled.SolutionErrors, Is.GreaterThan(100), "more than Lean's own limit");
+            Assert.That(fresh.Verdict, Is.EqualTo(pooled.Verdict));
+            Assert.That(fresh.SolutionErrors, Is.EqualTo(pooled.SolutionErrors));
+            Assert.That(fresh.Axioms, Is.EqualTo(pooled.Axioms), "what two answers are compared by");
+            Assert.That(fresh.Axioms, Does.Contain("sorryAx"), "the report came");
+        });
+    }
+
+    #endregion
+
     #region Tools
 
     private static string Ask(ProofProcessTree tree, ProofPoolReplAnswers answers, string command)

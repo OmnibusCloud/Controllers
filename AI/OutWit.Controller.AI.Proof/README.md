@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.6, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+**Status: 1.0.7, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
@@ -257,8 +257,9 @@ boundary is the trust domain, not this check.
 `ProofLeanRun.Check` takes the toolchain and the search path (`ProofLeanSetup`) and an assembled
 item (`ProofLeanItem`: its text with the lines of its parts, its folder, its hard cap, the cap of
 the profile's import, its memory cap), writes the text to the item's folder, with a sign behind its
-import lines (below), and runs a fresh `lean --json -DElab.async=false` on it. No budget is passed
-on the command line: the text sets two. The solution elaborates under the item's budget; the
+import lines (below), and runs a fresh `lean --json -DElab.async=false -DmaxErrors=10000` on it
+(Lean's own limit of 100 errors would end the text before its report, and a pooled process has no
+such limit: the two paths give one answer). No budget is passed on the command line: the text sets two. The solution elaborates under the item's budget; the
 challenge under the profile's, Lean's default of 200,000 heartbeats
 (`ProofLangHeader.CHALLENGE_MAX_HEARTBEATS`), whatever the item's: a challenge that does not
 elaborate within it does not elaborate on the profile, and one that does is never a
@@ -326,7 +327,7 @@ challenge's head before it.
 | `cancelled` | the run was cancelled |
 | `crashed` | Lean died by a signal or an exception, ended with an exit code that is neither 0 nor 1 or does not fit its errors, wrote a line that is no message, could not start, did not load the profile, or gave no report and no error |
 
-Without the report (Lean stops a file after 100 errors) the errors alone decide. The first error
+Without the report (Lean stops a file after 10,000 errors) the errors alone decide. The first error
 that decided the verdict is kept, normalised (below), with its class by its opening words
 (`unknown_identifier`, `type_mismatch`, `unsolved_goals`, `tactic_failed`, `syntax`, `other`);
 the others are counted.

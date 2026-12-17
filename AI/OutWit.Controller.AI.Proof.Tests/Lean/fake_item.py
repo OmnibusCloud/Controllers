@@ -1,6 +1,6 @@
 """A stand-in of lean for the tests of one item's or one challenge's fresh process without Lean, run by the machine's Python.
 
-    fake_item.py [--imports=mute] --json -DElab.async=false [-o <item.olean>] <item.lean>
+    fake_item.py [--imports=mute] --json -DElab.async=false [-DmaxErrors=<n>] [-o <item.olean>] <item.lean>
 
 Like lean it says nothing while it imports, elaborates the text's commands in their order, and writes a message as
 JSON on a line of its own when the command it is about has ended: the string printed behind the last import line, then
@@ -13,6 +13,9 @@ flushes nothing until it ends. Words in the item's text ("fake:<word> [number]",
     work <ms>      the proof takes this long
     hang           the proof never ends
     reject         the proof is wrong
+    errors <n>     the proof has that many errors; like lean it stops at the first one past its limit (100, or the
+                   option's; weak.maxErrors changes nothing), says so as one more error, and runs nothing after it:
+                   there is no report
 
 With --imports=mute no import ends, whatever the text says. A challenge's text has no report. It writes the compiled module where it was asked to, when it gave no error, and counts its runs in `fake_item_runs.txt`
 in its folder.
@@ -74,9 +77,15 @@ def main() -> int:
     place = next((index + 1 for index, line in enumerate(lines) if line.startswith(REPORT)), 0)
     if "reject" in words:
         say("error", place - 1, 2, "unsolved goals")
+    limit = next((int(entry.rsplit("=", 1)[1]) for entry in arguments if entry.startswith("-DmaxErrors=")), 100)
+    for count in range(1, words.get("errors", 0) + 1):
+        if limit and count > limit:
+            say("error", place - 1, 2, f"maximum number of errors ({limit}; from option `maxErrors`) reached, exiting")
+            return 1
+        say("error", place - 1, 2, "unsolved goals")
     if place > 0:
         say("information", place, 0, report(lines[place - 1][len(REPORT):].split(" ")[0]))
-    if "reject" in words:
+    if "reject" in words or "errors" in words:
         return 1
     if "-o" in arguments:
         with open(arguments[arguments.index("-o") + 1], "w", encoding="utf-8") as handle:

@@ -9,9 +9,10 @@ namespace OutWit.Controller.AI.Proof.Lean;
 /// <summary>
 /// One item through Lean: its text written to its folder, a fresh <c>lean</c> process of the
 /// toolchain started on it (<c>--json</c>, <c>-DElab.async=false</c> so that a command's
-/// heartbeats are counted on its own thread, no budget on the command line: the text sets it)
-/// with a cleared environment, under the item's caps on the whole process tree, its messages
-/// read, and the verdict made of them. The process takes its share of the machine from the
+/// heartbeats are counted on its own thread, no budget on the command line: the text sets it;
+/// more errors than Lean's own 100, <see cref="ERROR_LIMIT"/>) with a cleared environment,
+/// under the item's caps on the whole process tree, its messages read, and the verdict made of
+/// them. The process takes its share of the machine from the
 /// admission before it starts, and gives it back when its tree has ended.
 /// <para>
 /// The process imports the profile before the item, and the two have caps of their own: the text is
@@ -40,6 +41,17 @@ internal static class ProofLeanRun
 
     private const string JSON = "--json";
     private const string SINGLE_THREAD = "-DElab.async=false";
+
+    /// <summary>
+    /// The errors Lean may report before it stops the text. Its own limit of 100 ends the process before the report command:
+    /// the row then names no axioms, while a pooled process, which has no such limit, names them, and two honest answers
+    /// to one item differ. The most errors seen in a model's proof is 1,327; a limit is kept so that a flood of them ends
+    /// below the output a process may write (<see cref="ProofProcessRequest.DEFAULT_OUTPUT_CAP"/>) with its verdict.
+    /// Not as <c>weak.maxErrors</c>: Lean resolves that prefix for the elaborator alone and reports by the options as given,
+    /// so the limit would stay 100. A toolchain without the option (it is there in Lean 4.35 and 4.36) refuses to start with it.
+    /// </summary>
+    private const string ERROR_LIMIT = "-DmaxErrors=10000";
+
     private const string OUTPUT = "-o";
 
     private static readonly UTF8Encoding UTF8 = new(encoderShouldEmitUTF8Identifier: false);
@@ -76,7 +88,7 @@ internal static class ProofLeanRun
 
         var nonce = RandomNumberGenerator.GetHexString(32, lowercase: true);
         var output = new ProofLeanOutput(item.Assembly.Report.First, ProofCheckRoots.For(setup, item.Folder, item.Folder));
-        var arguments = module ? new[] { JSON, SINGLE_THREAD, OUTPUT, COMPILED, ProofLeanItem.FILE_NAME } : [JSON, SINGLE_THREAD, ProofLeanItem.FILE_NAME];
+        var arguments = module ? new[] { JSON, SINGLE_THREAD, ERROR_LIMIT, OUTPUT, COMPILED, ProofLeanItem.FILE_NAME } : [JSON, SINGLE_THREAD, ERROR_LIMIT, ProofLeanItem.FILE_NAME];
         var process = ProofProcessRunner.Run(new ProofProcessRequest
         {
             Program = setup.Elaborator.Length > 0 ? setup.Elaborator : setup.Lean,
