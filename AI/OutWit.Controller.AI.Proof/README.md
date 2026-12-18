@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.7, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+**Status: 1.0.8, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted

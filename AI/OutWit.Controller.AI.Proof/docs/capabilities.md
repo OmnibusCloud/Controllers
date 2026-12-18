@@ -129,10 +129,10 @@ figures allow, at most 16 (`Proof.RuntimeDiagnostics` says how many and why: `co
 
 **A replay.** A kit-size export (about 0.5 GB) runs on any 16 GB machine, both verifications. The
 largest export taken, the shorter RH/GRH formalization (5.17 GB), has its `compare` capped at
-13.54 GiB: it needs a machine above 16 GB, since a 16 GB machine has 13.5-13.6 GiB available and
-takes the package one day and refuses it the next; its `kernel` (11.90 GiB) runs on 16 GB. Two
-copies need two such machines, else the certificate is `partial` (`copies_short`). A reader's
-re-check needs 11-16 GB of disk.
+13.54 GiB and its `kernel` at 14.69 GiB: both need a machine above 16 GB. A 16 GB machine has
+13.5-13.6 GiB available: it takes the `compare` package one day and refuses it the next, and it
+refuses the `kernel` package. Two copies need two such machines, else the certificate is `partial`
+(`copies_short`). A reader's re-check needs 11-16 GB of disk.
 
 ## 4. The times it takes
 
@@ -263,11 +263,12 @@ A node takes a verification only when the memory it has available holds the whol
 (and on Windows its commit, beside the floor it keeps free); one that does not refuses the package
 with `memory_insufficient` before it fetches anything. The `large` class of cap is an export of the
 largest size taken: the shorter RH/GRH formalization, 5.17 GB and its challenge's 0.35 GB, is capped
-at 13.54 GiB for `compare` and 11.90 GiB for `kernel`. Its `compare` needs a machine above 16 GB: the
+at 13.54 GiB for `compare` and 14.69 GiB for `kernel`. Both need a machine above 16 GB: the
 memory a 16 GB machine has available (13.5-13.6 GiB on the hosted build runners) is on the edge of
-that cap, so such a machine takes the package one day and refuses it the next. Its `kernel` runs on a
-16 GB machine. The wall cap rests on the hosted runners' speed: a machine about 1.7 times slower ends
-an export of that size `timeout`.
+the cap of `compare`, so such a machine takes that package one day and refuses it the next, and it
+refuses the `kernel` package. The share of `kernel` rests on macOS, where nanoda takes the most
+memory. The wall cap rests on the hosted runners' speed: a machine about 1.7 times slower ends an
+export of that size `timeout`.
 
 ## 8. The words
 

@@ -27,8 +27,8 @@ internal static class ProofCapabilities
     /// <summary>2.45 GiB, rounded up: the comparator's memory a gigabyte of the two exports it reads.</summary>
     private const long COMPARE_BYTES_PER_GB = 2_630_667_469;
 
-    /// <summary>2.3 GiB, rounded up: the second kernel's memory a gigabyte of the export it reads.</summary>
-    private const long KERNEL_BYTES_PER_GB = 2_469_606_196;
+    /// <summary>2.84 GiB, rounded up: the second kernel's memory a gigabyte of the export it reads.</summary>
+    private const long KERNEL_BYTES_PER_GB = 3_049_426_781;
 
     /// <summary>The comparator checks a candidate's export with Lean's kernel on one thread.</summary>
     private const int COMPARATOR_THREADS = 1;
