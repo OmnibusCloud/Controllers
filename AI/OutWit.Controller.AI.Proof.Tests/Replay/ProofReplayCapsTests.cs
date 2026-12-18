@@ -23,6 +23,10 @@ public sealed class ProofReplayCapsTests
     private const long LARGE = 5_172_274_528;
     private const long LARGE_CHALLENGE = 354_827_875;
 
+    /// <summary>nanoda's peaks on macOS: a kit's, and the one at which a cap of 2.3 GiB a gigabyte ended a copy of the large export.</summary>
+    private const double MAC_KIT_GIBIBYTES_PER_GB = 2.58;
+    private const long MAC_LARGE_ENDED_AT = 12_786_810_880;
+
     #endregion
 
     #region Rule Tests
@@ -70,8 +74,20 @@ public sealed class ProofReplayCapsTests
         Assert.Multiple(() =>
         {
             Assert.That(compare.MemoryBytes / (double)ProofReplayCaps.GIBIBYTE, Is.InRange(13.5, 13.6));
-            Assert.That(kernel.MemoryBytes / (double)ProofReplayCaps.GIBIBYTE, Is.InRange(11.8, 11.9));
+            Assert.That(kernel.MemoryBytes / (double)ProofReplayCaps.GIBIBYTE, Is.InRange(14.6, 14.7));
             Assert.That(compare.WallSeconds / 60.0, Is.InRange(82, 83));
+        });
+    }
+
+    [Test]
+    public void TheSecondKernelsCapStandsATenthAboveWhatItTakesOnMacOsTest()
+    {
+        var large = ProofReplayCaps.Of(ProofResultWords.KERNEL, LARGE, 0);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofReplayCaps.KERNEL_BYTES_PER_GB / (double)ProofReplayCaps.GIBIBYTE, Is.GreaterThanOrEqualTo(1.1 * MAC_KIT_GIBIBYTES_PER_GB));
+            Assert.That(large.MemoryBytes, Is.GreaterThan(1.1 * MAC_LARGE_ENDED_AT), "a copy of the large export ended at its memory cap on macOS while another machine's was accepted");
         });
     }
 

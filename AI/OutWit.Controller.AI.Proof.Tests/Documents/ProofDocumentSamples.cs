@@ -20,7 +20,7 @@ internal static class ProofDocumentSamples
 {
     #region Constants
 
-    public const string CONTROLLER = "1.0.7";
+    public const string CONTROLLER = "1.0.8";
     public const string MODEL = "1.0.0";
     public const string LEAN = "4.36.0";
     public const string LEAN_GITHASH = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
@@ -248,7 +248,7 @@ internal static class ProofDocumentSamples
                 CompareFloorBytes = 3L << 30,
                 CompareBytesPerGb = 2_630_667_469,
                 KernelFloorBytes = 3L << 29,
-                KernelBytesPerGb = 2_469_606_196,
+                KernelBytesPerGb = 3_049_426_781,
                 WallBaseSeconds = 300,
                 WallPerGbSeconds = 900,
                 WindowsFreeCommitFloorBytes = 8L << 30

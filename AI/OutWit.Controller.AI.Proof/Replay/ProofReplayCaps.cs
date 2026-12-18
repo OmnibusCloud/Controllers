@@ -30,8 +30,11 @@ internal static class ProofReplayCaps
     /// <summary>The least memory cap of <c>kernel</c>: 1.5 GiB.</summary>
     public const long KERNEL_FLOOR = 3 * GIBIBYTE / 2;
 
-    /// <summary><c>kernel</c>'s memory for a gigabyte of the export it reads: 2.3 GiB, rounded up.</summary>
-    public const long KERNEL_BYTES_PER_GB = 2_469_606_196;
+    /// <summary>
+    /// <c>kernel</c>'s memory for a gigabyte of the export it reads: 2.84 GiB, rounded up. nanoda takes the
+    /// most on macOS: 2.58 GiB a gigabyte, against 2.1 of commit on Windows and 1.6 on Linux.
+    /// </summary>
+    public const long KERNEL_BYTES_PER_GB = 3_049_426_781;
 
     /// <summary>The wall cap's base: five minutes.</summary>
     public const long WALL_BASE_SECONDS = 300;
