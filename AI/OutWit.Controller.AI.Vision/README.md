@@ -13,8 +13,14 @@ schemas, the COCO writer, and the code that reads what Render returns) is the mo
 [`OutWit.Controller.AI.Vision.Model`](../OutWit.Controller.AI.Vision.Model/README.md). The scripts are
 the package [`OutWit.Controller.AI.Vision.Scripts`](../OutWit.Controller.AI.Vision.Scripts/README.md).
 
-**Status: 1.0.1, off by default.** The manifest says `"installByDefault": false`: Vision runs on the host, so no
-node needs it, and a node that declined Render could not load it. 1.0.0 is on GitHub Packages only. 1.0.1:
+**Status: 1.0.2, off by default.** The manifest says `"installByDefault": false`: Vision runs on the host, so no
+node needs it, and a node that declined Render could not load it. 1.0.0 and 1.0.1 are on GitHub Packages only.
+
+1.0.2: a run has at most 100,000 frames (200,000 before). A server sends a machine its whole share of a fan-out in one
+message and refuses a message above 16 MiB, which about 150,000 frames fill: on a fleet with one machine much faster than
+the rest, a longer run could end with that refusal. Render a longer dataset as several runs over ranges of frames.
+
+1.0.1:
 
 - **A caught liar leaves no unchecked chunk.** When the first answers send a chunk to a dispute, every chunk that
   rests on one machine's answer goes out once more, to two machines, in the recheck round (`Vision.Rechecks`), and a

@@ -160,7 +160,7 @@ struct vision_options {
 
     /// firstFrame: the first sample, 1 or more. Sample i is frame i.
     std::optional<int32_t> first_frame;
-    /// lastFrame: the last sample; at most 200,000 frames a run.
+    /// lastFrame: the last sample; at most 100,000 frames a run.
     std::optional<int32_t> last_frame;
     /// resolutionX: the width; 0 = the scene's. Set with ResolutionY, their product at most 1,048,576.
     std::optional<int32_t> resolution_x;

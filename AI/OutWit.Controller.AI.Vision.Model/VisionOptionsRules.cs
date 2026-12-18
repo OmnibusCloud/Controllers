@@ -9,8 +9,12 @@ public static class VisionOptionsRules
 {
     #region Constants
 
-    /// <summary>The most frames a run: Render's split limit.</summary>
-    public const int MAX_FRAMES = 200_000;
+    /// <summary>
+    /// The most frames a run. A server sends a machine its whole share in one message and refuses one above 16 MiB; a frame
+    /// takes about 110 bytes of it, and on an uneven fleet one machine's share may be almost every frame. Below
+    /// Render's own split limit of 200,000.
+    /// </summary>
+    public const int MAX_FRAMES = 100_000;
 
     /// <summary>The most pixels a frame, any aspect: 64 RGB frames stay within a 256 MiB shard whatever their content.</summary>
     public const int MAX_PIXELS = 1_048_576;

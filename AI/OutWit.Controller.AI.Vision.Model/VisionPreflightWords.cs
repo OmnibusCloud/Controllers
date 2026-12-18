@@ -26,7 +26,7 @@ public static class VisionPreflightWords
     /// <summary>The resolution is set for one side only, or is over 1,048,576 pixels; or the options leave it to the scene and the scene's, as the inventory says it, is.</summary>
     public const string RESOLUTION = "resolution";
 
-    /// <summary>The frame range is not set, starts before frame 1, ends before it starts, or is over 200,000 frames.</summary>
+    /// <summary>The frame range is not set, starts before frame 1, ends before it starts, or is over 100,000 frames.</summary>
     public const string FRAMES = "frames";
 
     /// <summary>The batch size is not 32..64.</summary>

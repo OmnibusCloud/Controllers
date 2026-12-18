@@ -24,7 +24,11 @@ of its rows and faults) and never ships a copy of it in a module: on a host it i
 No type and no document names a machine, a user, a folder, a ticket or a time of a machine. Machines are
 counts.
 
-**1.0.1** (1.0.0 is on GitHub Packages only) writes three documents under their next names
+**1.0.2** takes at most 100,000 frames a run (200,000 before): every frame of it fits the one message a server sends a
+machine, whatever share of the run the machine gets. The limit is in `vision-capabilities/2` (`ceilings.frames`), whose schema
+holds its value.
+
+**1.0.1** (1.0.0 and 1.0.1 are on GitHub Packages only) writes three documents under their next names
 ([The documents' names](#the-documents-names)) and adds:
 
 - the recheck round: the word `recheck` among the rounds (`VisionRunWords.RECHECK`, between `repair` and
@@ -104,7 +108,7 @@ not have is refused.
 
 | Option | Default | Range |
 |---|---|---|
-| `firstFrame`, `lastFrame` | none | from frame 1, at most 200,000 frames |
+| `firstFrame`, `lastFrame` | none | from frame 1, at most 100,000 frames |
 | `resolutionX`, `resolutionY` | the scene's | set together; product at most 1,048,576 |
 | `samples` | the scene's | 1..4,096 |
 | `denoise` | `false` | Render sets the denoiser explicitly either way |
@@ -303,7 +307,7 @@ server loads every COCO file the tests write in pycocotools and round-trips ever
     "url": "",
     "version": "1",
     "year": 2026,
-    "contributor": "OutWit.Controller.AI.Vision 1.0.1",
+    "contributor": "OutWit.Controller.AI.Vision 1.0.2",
     "date_created": "2026-12-11"
   },
   "licenses": [
@@ -482,7 +486,7 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
       "images_sha256": "bda82852f26a53d17f1f77ffadf5e831d8714a290973fe1dfc1575e7554a7c83",
       "images_bytes": 40032,
       "annotations_file": "shard-00000.json",
-      "annotations_sha256": "278340d1de83fb631a9ee318f4eb875cdb57454f01a101d34d10e815586b7e28"
+      "annotations_sha256": "d7f207eb77f37285eb9c0f8665166e3bf5c8c877500c672a1e9ddc6e82e74346"
     },
     {
       "name": "shard-00001",
@@ -493,7 +497,7 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
       "images_sha256": "bb100c91009d85a274af5b59af8bafebc6a606004320a5d9cdb76cb7e42bbc2e",
       "images_bytes": 41032,
       "annotations_file": "shard-00001.json",
-      "annotations_sha256": "3d5f8eb0b7078c1efcd3e2528c6416f03ea2955b615c2378f30125315af3faac"
+      "annotations_sha256": "544cc023d29bb7babe1b130edd14308832fa25cefec2b37eec5a9db7a1ed038a"
     }
   ],
   "excluded": {"structural": 0, "disputed": 0, "no_result": 0},
@@ -700,8 +704,8 @@ the tolerance rule: where the lie is).
 {
   "schema": "vision-provenance/2",
   "versions": {
-    "vision": "1.0.1",
-    "vision_model": "1.0.1",
+    "vision": "1.0.2",
+    "vision_model": "1.0.2",
     "render": "1.24.0",
     "render_model": "1.9.0",
     "grid": "1.4.0"
@@ -744,11 +748,11 @@ the tolerance rule: where the lie is).
 ```json
 {
   "schema": "vision-capabilities/2",
-  "controller_version": "1.0.1",
+  "controller_version": "1.0.2",
   "engines": ["cycles"],
   "reader": "TinyEXR.NET 1.3.0",
   "ceilings": {
-    "frames": 200000,
+    "frames": 100000,
     "pixels": 1048576,
     "samples": 4096,
     "batch_size": {"min": 32, "max": 64},

@@ -80,7 +80,7 @@ public sealed partial class VisionOptionsData : ModelBase
     [MemoryPackOrder(0)]
     public int FirstFrame { get; set; }
 
-    /// <summary><c>lastFrame</c>: the last sample; at most 200,000 frames a run.</summary>
+    /// <summary><c>lastFrame</c>: the last sample; at most 100,000 frames a run.</summary>
     [ToString]
     [MemoryPackOrder(1)]
     public int LastFrame { get; set; }

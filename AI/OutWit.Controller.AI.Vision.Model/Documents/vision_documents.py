@@ -138,7 +138,7 @@ class VisionOptions:
 
     #: firstFrame: the first sample, 1 or more. Sample i is frame i.
     first_frame: _Optional[int] = None
-    #: lastFrame: the last sample; at most 200,000 frames a run.
+    #: lastFrame: the last sample; at most 100,000 frames a run.
     last_frame: _Optional[int] = None
     #: resolutionX: the width; 0 = the scene's. Set with ResolutionY, their product at most 1,048,576.
     resolution_x: _Optional[int] = None
