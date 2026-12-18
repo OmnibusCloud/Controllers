@@ -1,4 +1,6 @@
+using MemoryPack;
 using OutWit.Controller.AI.Vision.Model;
+using OutWit.Controller.AI.Vision.Tests.Mock;
 
 namespace OutWit.Controller.AI.Vision.Tests.Model;
 
@@ -20,7 +22,7 @@ public sealed class VisionOptionsRulesTests
         {
             Assert.That(VisionOptionsRules.Check(Options()), Is.Empty);
             Assert.That(VisionOptionsRules.Check(Options(options => { options.ResolutionX = 1024; options.ResolutionY = 1024; options.Samples = 4096; options.BatchSize = 64; options.SamplingRate = 1; })), Is.Empty);
-            Assert.That(VisionOptionsRules.Check(Options(options => options.LastFrame = 200_000)), Is.Empty, "200,000 frames");
+            Assert.That(VisionOptionsRules.Check(Options(options => options.LastFrame = 100_000)), Is.Empty, "100,000 frames");
             Assert.That(new VisionOptionsData().SamplingRate, Is.EqualTo(0.05), "a new instance holds the default rate");
         });
     }
@@ -32,7 +34,7 @@ public sealed class VisionOptionsRulesTests
         {
             Assert.That(Words(new VisionOptionsData()), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "no range");
             Assert.That(Words(Options(options => options.FirstFrame = 0)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
-            Assert.That(Words(Options(options => options.LastFrame = 200_001)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "200,001 frames");
+            Assert.That(Words(Options(options => options.LastFrame = 100_001)), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "100,001 frames");
             Assert.That(Words(Options(options => { options.FirstFrame = 10; options.LastFrame = 9; })), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
             Assert.That(Words(Options(options => options.ResolutionX = 640)), Is.EqualTo(new[] { VisionPreflightWords.RESOLUTION }), "one side only");
             Assert.That(Words(Options(options => { options.ResolutionX = 1025; options.ResolutionY = 1024; })), Is.EqualTo(new[] { VisionPreflightWords.RESOLUTION }));
@@ -118,7 +120,7 @@ public sealed class VisionOptionsRulesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(Words(VisionOptionsRules.Preview(Options(options => options.LastFrame = 200_001))), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "200,001 frames");
+            Assert.That(Words(VisionOptionsRules.Preview(Options(options => options.LastFrame = 100_001))), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "100,001 frames");
             Assert.That(Words(VisionOptionsRules.Preview(Options(options => { options.FirstFrame = 10; options.LastFrame = 9; }))), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
             Assert.That(Words(VisionOptionsRules.Preview(new VisionOptionsData())), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }), "no range");
         });
@@ -139,6 +141,25 @@ public sealed class VisionOptionsRulesTests
             Assert.That(bound, Is.GreaterThan(64L * 1024 * 1024 * 3), "more than the pixels");
             Assert.That(bound, Is.LessThan(256L * 1024 * 1024), "64 frames of 1,048,576 pixels stay within a 256 MiB shard");
         });
+    }
+
+    [Test]
+    public void TheLongestRunFitsTheMessageOfOneMachineTest()
+    {
+        // A server sends a machine its whole share in one message and refuses one above 16 MiB. On a fleet with one machine
+        // much faster than the rest that share is nearly the run. A quarter is left for what the server puts around the chunks.
+        const int FRAMES = VisionOptionsRules.MAX_FRAMES;
+        const int BATCH = 32;
+        var scene = Guid.NewGuid();
+        var share = Enumerable.Range(0, VisionOptionsRules.Chunks(FRAMES, BATCH))
+            .Select(chunk => VisionRigAnswers.Chunk(scene, 1, [.. Enumerable.Range(1 + chunk * BATCH, Math.Min(BATCH, FRAMES - chunk * BATCH))]))
+            .ToList();
+
+        var bytes = MemoryPackSerializer.Serialize(share).LongLength;
+        TestContext.Out.WriteLine($"{FRAMES} frames in {share.Count} chunks: {bytes} bytes, {(double)bytes / FRAMES:0.0} a frame");
+
+        Assert.That(share.Sum(chunk => chunk.Tasks.Count), Is.EqualTo(FRAMES));
+        Assert.That(bytes, Is.LessThan(12L * 1024 * 1024));
     }
 
     #endregion
