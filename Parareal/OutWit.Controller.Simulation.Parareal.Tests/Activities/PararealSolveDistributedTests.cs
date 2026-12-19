@@ -47,13 +47,14 @@ public class PararealSolveDistributedTests
 
         WitEngineNodeSdk.Instance.Reload(
             useIsolatedContext: false,
+            logger: new TestLog(),
             moduleFolder: controllersPath,
             configureServices: services => services.AddSingleton<IWitBlobService>(m_blobService));
 
         m_engine = WitEngineSdk.Instance;
         m_engine.Reload(
             useIsolatedContext: false,
-            logger: null,
+            logger: new TestLog(),
             moduleFolder: controllersPath,
             configureServices: services =>
             {

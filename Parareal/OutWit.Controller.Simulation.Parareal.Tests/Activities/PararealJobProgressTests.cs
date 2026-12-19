@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using OutWit.Controller.Simulation.Parareal.Tests.Mock;
 using OutWit.Controller.Simulation.Parareal.Tests.Utils;
 using OutWit.Controller.Simulation.Parareal.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 using OutWit.Math.Simulation;
@@ -60,13 +61,14 @@ public class PararealJobProgressTests
 
         WitEngineNodeSdk.Instance.Reload(
             useIsolatedContext: false,
+            logger: new TestLog(),
             moduleFolder: controllersPath,
             configureServices: services => services.AddSingleton<IWitBlobService>(m_blobService));
 
         m_engine = WitEngineSdk.Instance;
         m_engine.Reload(
             useIsolatedContext: false,
-            logger: null,
+            logger: new TestLog(),
             moduleFolder: controllersPath,
             configureServices: services =>
             {

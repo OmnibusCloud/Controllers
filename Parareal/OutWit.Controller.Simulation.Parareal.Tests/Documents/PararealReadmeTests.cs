@@ -43,7 +43,7 @@ public sealed class PararealReadmeTests
         // The activities take a blob service from their host: without one the module does not load.
         WitEngineSdk.Instance.Reload(
             useIsolatedContext: false,
-            logger: null,
+            logger: new TestLog(),
             moduleFolder: SimulationTestPaths.ControllersPath(),
             configureServices: services => services.AddSingleton<IWitBlobService>(new SimulationTestBlobService(m_blobs)));
     }
