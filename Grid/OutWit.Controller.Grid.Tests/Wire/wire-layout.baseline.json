@@ -1,0 +1,9 @@
+{
+  "comment": "What the controller's types are in a script and on the wire. 'names': the name a script uses, and its type. 'types': for every type that travels, its members in wire order and the bytes of one sample. Fleets and stored scripts are built against this. A name is never changed. A member is only ever appended, at the end: then the bytes here change, and the bytes that stood here before must still be read. Nothing else may change this file.",
+  "names": {
+    "activity Grid.Delegate": "OutWit.Controller.Grid.Activities.WitActivityGridDelegate",
+    "activity Grid.ForEach": "OutWit.Controller.Grid.Activities.WitActivityGridForEach",
+    "activity Grid.Replicas": "OutWit.Controller.Grid.Activities.WitActivityGridReplicas"
+  },
+  "types": {}
+}

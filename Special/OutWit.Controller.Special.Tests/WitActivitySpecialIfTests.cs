@@ -6,6 +6,7 @@ using OutWit.Common.MemoryPack;
 using OutWit.Common.NUnit;
 using OutWit.Common.Utils;
 using OutWit.Controller.Special.Activities;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Sdk;
 using OutWit.Engine.Data.Conditions;
 using OutWit.Engine.Data.Constants;
@@ -320,7 +321,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(20, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -334,7 +335,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -348,7 +349,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 20);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -388,7 +389,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(20, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -402,7 +403,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -415,7 +416,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 20);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -455,7 +456,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(10, 20);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -469,7 +470,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -483,7 +484,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(20, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -523,7 +524,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(10, 20);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -537,7 +538,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -550,7 +551,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(20, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -590,7 +591,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(10, 20);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -603,7 +604,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -617,7 +618,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(20, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -657,7 +658,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(10, 20);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -671,7 +672,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(10, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -684,7 +685,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(20, 10);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -725,7 +726,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(true, true);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -739,7 +740,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(true, false);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -752,7 +753,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(false, true);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -765,7 +766,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(false, false);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -805,7 +806,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(true, true);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -819,7 +820,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(true, false);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -833,7 +834,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(false, true);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -847,7 +848,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(false, false);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -887,7 +888,7 @@ namespace OutWit.Controller.Special.Tests
                 progress.Add(p);
             };
             task.Run(true);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -901,7 +902,7 @@ namespace OutWit.Controller.Special.Tests
             started = false;
             
             task.Run(false);
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));

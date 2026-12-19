@@ -10,6 +10,9 @@ on:
   pull_request:
     paths:
       - 'Grid/**'
+      - 'Variables/**'
+      - 'Special/**'
+      - 'Shared/Testing/**'
       - 'Build/**'
       - '.github/workflows/grid.yml'
 

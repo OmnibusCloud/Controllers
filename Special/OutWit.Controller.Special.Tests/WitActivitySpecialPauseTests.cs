@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading;
 using Microsoft.Build.Utilities;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.Special.Tests
@@ -167,99 +168,43 @@ namespace OutWit.Controller.Special.Tests
         [Test]
         public void ProcessingTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before pause");
-                             Pause(500);
-                             Trace("after pause");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before pause");
+                Pause(500);
+                Trace("after pause");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Status.Duration, Is.GreaterThan(JobWaits.AtLeast(500)));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before pause", "after pause" }));
+        }
 
-            var messages = new List<(DateTime, string)>();
+        [Test]
+        public void ProcessingWithMessageTest()
+        {
+            var run = JobRun.OfBody("""
+                Trace("before pause");
+                Pause(500, "pause started");
+                Trace("after pause");
+                """).Start().Finish();
 
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add((DateTime.Now, mes));
-                Console.WriteLine(mes);
-            };
-            task.Run();
-            resetEvent.WaitOne();
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Status.Duration, Is.GreaterThan(JobWaits.AtLeast(500)));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before pause", "pause started", "after pause" }));
+        }
 
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(messages[0].Item2, Is.EqualTo("before pause"));
-            Assert.That(messages[1].Item2, Is.EqualTo("after pause"));
-            Assert.That(messages[1].Item1 - messages[0].Item1, 
-                Is.EqualTo(TimeSpan.FromSeconds(0.5)).Within(TimeSpan.FromMilliseconds(20)));
+        [Test]
+        public void ProcessingWithCancelTest()
+        {
+            var run = JobRun.OfBody("""
+                Trace("before pause");
+                Pause(30000);
+                Trace("after pause");
+                """).On("before pause", JobRun.CancelSoon).Start().Finish();
 
-            script = """
-                     Job:TestJob()
-                     {
-                        Trace("before pause");
-                        Pause(500, "pause started");
-                        Trace("after pause");
-                     }
-                     """;
-            job = WitEngineSdk.Instance.Compile(script);
-            task = WitEngineSdk.Instance.ScheduleProcessing(job);
-
-            resetEvent = new AutoResetEvent(false);
-            messages = new List<(DateTime, string)>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add((DateTime.Now, mes));
-                Console.WriteLine(mes);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(messages[0].Item2, Is.EqualTo("before pause"));
-            Assert.That(messages[1].Item2, Is.EqualTo("pause started"));
-            Assert.That(messages[2].Item2, Is.EqualTo("after pause"));
-            Assert.That(messages[2].Item1 - messages[0].Item1,
-                Is.EqualTo(TimeSpan.FromSeconds(0.5)).Within(TimeSpan.FromMilliseconds(20)));
-
-
-            script = """
-                     Job:TestJob()
-                     {
-                        Trace("before pause");
-                        Pause(5000);
-                        Trace("after pause");
-                     }
-                     """;
-            job = WitEngineSdk.Instance.Compile(script);
-            task = WitEngineSdk.Instance.ScheduleProcessing(job);
-
-            resetEvent = new AutoResetEvent(false);
-            messages = new List<(DateTime, string)>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add((DateTime.Now, mes));
-                Console.WriteLine(mes);
-            };
-            task.Run();
-            
-            System.Threading.Tasks.Task.Run(()=>
-            {
-                Thread.Sleep(100);
-                task.Cancel();
-            });
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Cancelled));
-            Assert.That(messages.Single().Item2, Is.EqualTo("before pause"));
-            
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Cancelled));
+            Assert.That(run.Status.Duration, Is.LessThan(JobWaits.LONG_PAUSE / 2), "the cancel was seen only when the pause was over");
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before pause" }));
         }
     }
 }

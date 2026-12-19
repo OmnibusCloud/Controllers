@@ -7,6 +7,7 @@ using OutWit.Engine.Data.Utils;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Controller.Variables.Collections;
 using OutWit.Engine.Data.Constants;
 using OutWit.Engine.Interfaces;
@@ -226,7 +227,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"].Value, Is.EqualTo(new ushort[] {10, 11, 12, 13, 14, 15, 16, 17, 18, 19}));
@@ -244,7 +245,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"].Value, Is.EqualTo(new ushort[] {10, 12, 14, 16, 18}));
@@ -263,7 +264,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection1"].Value, Is.EqualTo(new ushort[] {10, 11, 12, 13, 14, 15, 16, 17, 18, 19}));

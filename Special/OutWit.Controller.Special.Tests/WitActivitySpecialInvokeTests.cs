@@ -13,6 +13,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Data.Activities;
 
 namespace OutWit.Controller.Special.Tests
@@ -257,7 +258,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -306,7 +307,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(progress.Count, Is.EqualTo(2));
@@ -357,7 +358,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(progress.Count, Is.EqualTo(5));
@@ -408,7 +409,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(progress.Count, Is.EqualTo(2));
@@ -423,125 +424,55 @@ namespace OutWit.Controller.Special.Tests
         [Test]
         public void InvokeWithCancelTest()
         {
-            var script = """
-                     Job:TestJob()
-                     {
-                         Trace("before invoke");
-                         Invoke()
-                         {
-                            Trace("invoke1");
-                            Invoke()
-                            {
-                                Trace("invoke2");
-                                Pause(1000);
-                                Trace("invoke3");
-                            }
-                         }
-                         Trace("after invoke");
-                     }
-                     """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Invoke()
+                {
+                    Trace("invoke1");
+                    Invoke()
+                    {
+                        Trace("invoke2");
+                        Pause(30000);
+                        Trace("invoke3");
+                    }
+                }
+                Trace("after invoke");
+                """).On("invoke2", JobRun.CancelSoon).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine($"{p:0.00}");
-            };
-            task.Run();
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                Thread.Sleep(100);
-                task.Cancel();
-            });
-
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Cancelled));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(messages.Count, Is.EqualTo(3));
-            Assert.That(messages[0], Is.EqualTo("before invoke"));
-            Assert.That(messages[1], Is.EqualTo("invoke1"));
-            Assert.That(messages[2], Is.EqualTo("invoke2"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Cancelled));
+            Assert.That(run.Status.Duration, Is.LessThan(JobWaits.LONG_PAUSE / 2), "the cancel was seen only when the pause was over");
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke", "invoke1", "invoke2" }));
         }
 
         [Test]
         public void InvokeWithPauseTest()
         {
-            var script = """
-                     Job:TestJob()
-                     {
-                         Trace("before invoke");
-                         Invoke()
-                         {
-                            Trace("invoke1");
-                            Invoke()
-                            {
-                                Trace("invoke2");
-                                Pause(50, "pause");
-                                Trace("invoke3");
-                            }
-                         }
-                         Trace("after invoke");
-                     }
-                     """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Invoke()
+                {
+                    Trace("invoke1");
+                    Invoke()
+                    {
+                        Trace("invoke2");
+                        Pause(50, "pause");
+                        Trace("invoke3");
+                    }
+                }
+                Trace("after invoke");
+                """).On("invoke2", task => task.Pause()).Start();
 
-            var resetEvent = new AutoResetEvent(false);
+            run.WaitFor("invoke2");
+            Assert.That(run.FinishesIn(JobWaits.MOMENT), Is.False, "a paused job goes on");
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke", "invoke1", "invoke2" }));
 
-            var messages = new List<(DateTime, string)>();
-            var progress = new List<double>();
+            run.Resume();
+            run.Finish();
 
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add((DateTime.Now, mes));
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine($"{p:0.00}");
-            };
-            task.Run();
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                Thread.Sleep(10);
-                task.Pause();
-            });
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                Thread.Sleep(500);
-                task.Resume();
-            });
-
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(progress.Count, Is.EqualTo(6));
-            Assert.That(messages.Count, Is.EqualTo(6));
-            Assert.That(messages[5].Item1 - messages[0].Item1, Is.GreaterThan(TimeSpan.FromMilliseconds(450)));
-            Assert.That(messages[0].Item2, Is.EqualTo("before invoke"));
-            Assert.That(messages[1].Item2, Is.EqualTo("invoke1"));
-            Assert.That(messages[2].Item2, Is.EqualTo("invoke2"));
-            Assert.That(messages[3].Item2, Is.EqualTo("pause"));
-            Assert.That(messages[4].Item2, Is.EqualTo("invoke3"));
-            Assert.That(messages[5].Item2, Is.EqualTo("after invoke"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Progress, Has.Count.EqualTo(6));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke", "invoke1", "invoke2", "pause", "invoke3", "after invoke" }));
         }
     }
 }

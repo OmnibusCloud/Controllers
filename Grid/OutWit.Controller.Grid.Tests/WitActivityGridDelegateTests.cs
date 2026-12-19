@@ -8,6 +8,7 @@ using OutWit.Common.Utils;
 using OutWit.Controller.Grid.Activities;
 using OutWit.Controller.Grid.Tests.Mock;
 using OutWit.Controller.Special.Activities;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Sdk;
 using OutWit.Engine.Data.Exceptions;
 using OutWit.Engine.Data.References;
@@ -336,7 +337,7 @@ namespace OutWit.Controller.Grid.Tests
                 using var resetEvent = new AutoResetEvent(false);
                 task.ProcessingFinished += (_, __) => resetEvent.Set();
                 task.Run();
-                resetEvent.WaitOne();
+                resetEvent.WaitForJob();
 
                 Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
                 Assert.That(manager.LastBatchRequests, Is.Not.Null);
@@ -388,7 +389,7 @@ namespace OutWit.Controller.Grid.Tests
                 using var resetEvent = new AutoResetEvent(false);
                 task.ProcessingFinished += (_, __) => resetEvent.Set();
                 task.Run();
-                resetEvent.WaitOne();
+                resetEvent.WaitForJob();
 
                 Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed), $"Job failed: {task.Status?.Message}");
                 Assert.That(manager.LastBatchRequests, Is.Not.Null);
@@ -442,7 +443,7 @@ namespace OutWit.Controller.Grid.Tests
                 using var resetEvent = new AutoResetEvent(false);
                 task.ProcessingFinished += (_, __) => resetEvent.Set();
                 task.Run();
-                resetEvent.WaitOne();
+                resetEvent.WaitForJob();
 
                 Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed),
                     $"Job did not complete cleanly: {task.Status?.Message}");
@@ -471,67 +472,33 @@ namespace OutWit.Controller.Grid.Tests
         }
 
         [Test]
-        [Explicit]
         public void DelegateTest()
         {
-            // Full run: host activities before/after, with the delegated activity executing on
-            // the single chosen node and returning its value. Node-side Trace propagation is a
-            // real-distribution concern — the in-process mock does not forward node traces
-            // (ForEachTest has the identical limitation), so node execution is verified here via
-            // the returned value rather than a node-side trace.
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before delegate");
+            // What an activity traces on a node stays there: these nodes are engines of their own.
+            var run = JobRun.OfBody("""
+                Trace("before delegate");
+                Object:result = Grid.Delegate => Int(7);
+                Trace("after delegate");
+                """).Start().Finish();
 
-                             Object:result = Grid.Delegate => Int(7);
-
-                             Trace("after delegate");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
-
-            var resetEvent = new AutoResetEvent(false);
-            var messages = new List<string>();
-
-            task.ProcessingFinished += (_, __) => resetEvent.Set();
-            task.Trace += (_, mes) => messages.Add(mes);
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(messages, Is.EqualTo(new[] { "before delegate", "after delegate" }));
-            Assert.That(job.Variables["result"].Value, Is.EqualTo(7));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run["result"], Is.EqualTo(7));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before delegate", "after delegate" }));
         }
 
         [Test]
-        [Explicit]
         public void DelegateWithFailTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                            Trace("before delegate");
+            // What an activity traces on a node stays there: these nodes are engines of their own.
+            var run = JobRun.OfBody("""
+                Trace("before delegate");
+                Grid.Delegate => Trace("on node", true);
+                Trace("after delegate");
+                """).Start().Finish();
 
-                            Grid.Delegate => Trace("on node", true);
-
-                            Trace("after delegate");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
-
-            var resetEvent = new AutoResetEvent(false);
-            var messages = new List<string>();
-
-            task.ProcessingFinished += (_, __) => resetEvent.Set();
-            task.Trace += (_, mes) => messages.Add(mes);
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
-            Assert.That(task.Status!.Message, Is.Not.Null);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
+            Assert.That(run.Status.Message, Does.Contain("Trace"));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before delegate" }));
         }
 
         #endregion

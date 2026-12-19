@@ -8,6 +8,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Controller.Variables.Collections;
 using OutWit.Engine.Data.Arrays;
 using OutWit.Engine.Data.Constants;
@@ -274,7 +275,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"], Is.EqualTo(new WitVariableGuidCollection("myCollection", [Guid.Parse("BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B6"), Guid.Parse("BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7")])));
@@ -292,7 +293,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"].Value, Is.EqualTo(new WitVariableGuidCollection("myCollection", [Guid.Parse("BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B6"), Guid.Parse("BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7")])));
@@ -311,7 +312,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection1"].Value, Is.EqualTo(new WitVariableGuidCollection("myCollection", [Guid.Parse("BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B6"), Guid.Parse("BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7")])));

@@ -12,6 +12,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Controller.Variables.Model;
 using OutWit.Engine.Interfaces;
 
@@ -150,7 +151,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myDateTime"].Value, Is.EqualTo(DateTime.UtcNow).Within(TimeSpan.FromSeconds(1)));
@@ -168,7 +169,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
         }
@@ -189,7 +190,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(task.Status.Message, Is.Not.Null);

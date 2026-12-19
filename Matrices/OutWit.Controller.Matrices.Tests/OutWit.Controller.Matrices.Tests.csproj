@@ -2,6 +2,11 @@
 
   <Import Project="..\..\Build\OutWit.Controller.Tests.props" />
 
+  <!-- What the tests of the base controllers share: waiting for a job, the wire layout, the README's scripts. -->
+  <ItemGroup>
+    <Compile Include="..\..\Shared\Testing\**\*.cs" Link="Testing\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- MathNet.Numerics is used as the reference implementation for Gustavson
          multiplication tests. Specific to this test project; stays out of the
@@ -20,6 +25,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Variables\OutWit.Controller.Variables\OutWit.Controller.Variables.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
+    <!-- The bundled scripts and the README use Zip, Transform.ForEach and Grid.ForEach. -->
+    <ProjectReference Include="..\..\Special\OutWit.Controller.Special\OutWit.Controller.Special.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\Grid\OutWit.Controller.Grid\OutWit.Controller.Grid.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <!-- Tier-2 test for Matrices itself: skip the heavier Render runtime modules. -->
@@ -30,6 +40,13 @@
     <ExcludedControllerModule Include="parareal.module" />
     <ExcludedControllerModule Include="calculix.module" />
     <ExcludedControllerModule Include="sweep.module" />
+    <ExcludedControllerModule Include="openfoam.module" />
+    <ExcludedControllerModule Include="paraview.module" />
+    <ExcludedControllerModule Include="corpus.module" />
+    <ExcludedControllerModule Include="verify.module" />
+    <ExcludedControllerModule Include="vision.module" />
+    <ExcludedControllerModule Include="smt.module" />
+    <ExcludedControllerModule Include="proof.module" />
   </ItemGroup>
 
 </Project>

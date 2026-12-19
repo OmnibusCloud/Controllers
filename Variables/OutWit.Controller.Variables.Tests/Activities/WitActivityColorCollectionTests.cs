@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Controller.Variables.Collections;
 using OutWit.Controller.Variables.Model;
 using OutWit.Engine.Data.Arrays;
@@ -276,7 +277,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(((IReadOnlyList<WitColor?>)job.Variables["myCollection"].Value), Was.EqualTo( new List<WitColor?>{WitColor.Parse("#3366AA"), WitColor.Parse("#F03366AA")}));
@@ -294,7 +295,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(((IReadOnlyList<WitColor?>)job.Variables["myCollection"].Value), Was.EqualTo(new List<WitColor?>{WitColor.Parse("#3366AA"), WitColor.Parse("#F03366AA")}));
@@ -313,7 +314,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(((IReadOnlyList<WitColor?>)job.Variables["myCollection1"].Value), Was.EqualTo(new List<WitColor?>{WitColor.Parse("#3366AA"), WitColor.Parse("#F03366AA")}));

@@ -8,6 +8,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Controller.Variables.Collections;
 using OutWit.Engine.Data.Arrays;
 using OutWit.Engine.Data.Constants;
@@ -274,7 +275,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"], Is.EqualTo(new WitVariableTimeSpanCollection("myCollection", [TimeSpan.Parse("6:11:13"), TimeSpan.Parse("6:12:14")])));
@@ -292,7 +293,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"].Value, Is.EqualTo(new WitVariableTimeSpanCollection("myCollection", [TimeSpan.Parse("6:11:13"), TimeSpan.Parse("6:12:14")])));
@@ -311,7 +312,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection1"].Value, Is.EqualTo(new WitVariableTimeSpanCollection("myCollection", [TimeSpan.Parse("6:11:13"), TimeSpan.Parse("6:12:14")])));

@@ -7,6 +7,7 @@ using OutWit.Engine.Data.Utils;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Controller.Variables.Collections;
 using OutWit.Engine.Data.Constants;
 using OutWit.Engine.Interfaces;
@@ -125,7 +126,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
             var script = """
                          Job:TestJob()
                          {
-                             IntCollection:.myCollection = Int.Range(10, 20);
+                             IntCollection:myCollection = Int.Range(10, 20);
                          }
                          """;
 
@@ -143,7 +144,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
             script = """
                      Job:TestJob()
                      {
-                         IntCollection:.myCollection = Int.Range(10, 20, 2);
+                         IntCollection:myCollection = Int.Range(10, 20, 2);
                      }
                      """;
 
@@ -201,7 +202,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
             var script = """
                      Job:TestJob()
                      {
-                         IntCollection:.myCollection = Int.Range(10);
+                         IntCollection:myCollection = Int.Range(10);
                      }
                      """;
 
@@ -216,7 +217,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
             var script = """
                          Job:TestJob()
                          {
-                             IntCollection:.myCollection = Int.Range(10, 20);
+                             IntCollection:myCollection = Int.Range(10, 20);
                          }
                          """;
             var job = WitEngineSdk.Instance.Compile(script);
@@ -226,7 +227,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"].Value, Is.EqualTo(new int[] {10, 11, 12, 13, 14, 15, 16, 17, 18, 19}));
@@ -234,7 +235,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
             script = """
                      Job:TestJob()
                      {
-                         IntCollection:.myCollection = Int.Range(10, 20, 2);
+                         IntCollection:myCollection = Int.Range(10, 20, 2);
                      }
                      """;
             job = WitEngineSdk.Instance.Compile(script);
@@ -244,7 +245,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection"].Value, Is.EqualTo(new int[] {10, 12, 14, 16, 18}));
@@ -252,8 +253,8 @@ namespace OutWit.Controller.Variables.Tests.Activities
             script = """
                      Job:TestJob()
                      {
-                         IntCollection:.myCollection1 = Int.Range(10, 20);
-                         IntCollection:.myCollection2 = myCollection1;
+                         IntCollection:myCollection1 = Int.Range(10, 20);
+                         IntCollection:myCollection2 = myCollection1;
                      }
                      """;
             job = WitEngineSdk.Instance.Compile(script);
@@ -263,7 +264,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myCollection1"].Value, Is.EqualTo(new int[] {10, 11, 12, 13, 14, 15, 16, 17, 18, 19}));

@@ -10,6 +10,7 @@ using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Interfaces;
 using OutWit.Common.MemoryPack;
 using OutWit.Controller.Matrices.Model.Interfaces;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Data.Arrays;
 using OutWit.Engine.Data.References;
 
@@ -407,7 +408,7 @@ namespace OutWit.Controller.Matrices.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(task.Status.Message, Is.Not.Null);

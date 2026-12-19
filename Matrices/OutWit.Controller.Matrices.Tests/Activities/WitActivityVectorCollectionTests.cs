@@ -188,9 +188,9 @@ namespace OutWit.Controller.Matrices.Tests.Activities
             Assert.That(() => WitEngineSdk.Instance.Compile(script), Throws.InstanceOf<WitEngineActivityParsingException<WitActivityVectorCollection>>());
 
             script = """
-                     Job:TestJob(23)
+                     Job:TestJob()
                      {
-                         VectorCollection:collection = VectorCollection();
+                         VectorCollection:collection = VectorCollection(23);
                      }
                      """;
 
