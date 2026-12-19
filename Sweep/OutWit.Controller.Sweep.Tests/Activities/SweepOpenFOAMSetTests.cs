@@ -199,6 +199,29 @@ public class SweepOpenFOAMSetTests
         Assert.That(state.Results.Select(entry => entry.Label), Is.EqualTo(new[] { "cavity-coarse", "cavity-broken", "cavity-coded", "cavity-fine" }));
     }
 
+    [Test]
+    public async Task AStudyHarvestedToItsEndIsFinishedWhenItIsResumedTest()
+    {
+        // The run before ended after its last chunk and before it handed the manifest back: nothing is
+        // left to compute, and the resumed run has only to finish.
+        var study = Study(2);
+        var set = new SweepOpenFOAMSetData { Cases = [ReadyCase(0, "first", "ITERATIONS=2\n"), ReadyCase(1, "second", "ITERATIONS=3\n")] };
+
+        var before = m_engine.Compile(m_script);
+        var status = await m_engine.ScheduleAndWaitAsync(before, study, set);
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+
+        var resumed = m_engine.Compile(m_script);
+        resumed.Variables["state"].SetValue(before.Variables["state"].Value);
+        resumed.Variables["schedule"].SetValue(before.Variables["schedule"].Value);
+        status = await m_engine.ScheduleAndWaitAsync(resumed, study, set);
+
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        Assert.That(resumed.Variables["chunks"].Value, Is.Zero);
+        Assert.That(resumed.Variables["manifest"].Value, Is.Not.Null.And.EqualTo(before.Variables["manifest"].Value));
+        Assert.That(resumed.Variables["wave"].Value, Is.Empty, "nothing is computed again");
+    }
+
     #endregion
 
     #region Refusal Tests
