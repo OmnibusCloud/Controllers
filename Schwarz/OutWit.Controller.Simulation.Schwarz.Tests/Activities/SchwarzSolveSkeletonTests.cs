@@ -7,6 +7,7 @@ using OutWit.Math.Simulation.Numerics;
 using OutWit.Math.Simulation.Schwarz;
 using OutWit.Controller.Simulation.Schwarz.Tests.Mock;
 using OutWit.Controller.Simulation.Schwarz.Tests.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -41,19 +42,9 @@ public class SchwarzSolveSkeletonTests
     [OneTimeSetUp]
     public void Setup()
     {
-        var solutionRoot = SimulationTestPaths.FindSolutionRoot();
-        if (solutionRoot == null)
-            Assert.Ignore("Solution root not found");
+        m_schwarzScript = SimulationTestPaths.ReadScript();
 
-        var scriptPath = SimulationTestPaths.GetSchwarzSolveScriptPath(solutionRoot);
-        if (!File.Exists(scriptPath))
-            Assert.Ignore($"SchwarzSolve.wit not found at {scriptPath}");
-
-        m_schwarzScript = File.ReadAllText(scriptPath);
-
-        var controllersPath = SimulationTestPaths.FindControllersPath();
-        if (controllersPath == null)
-            Assert.Ignore("@Controllers not found");
+        var controllersPath = SimulationTestPaths.ControllersPath();
 
         m_blobStoragePath = Path.Combine(Path.GetTempPath(), $"witcloud_simulation_blobtest_{Guid.NewGuid():N}");
         m_blobService = new SimulationTestBlobService(m_blobStoragePath);
@@ -130,15 +121,11 @@ public class SchwarzSolveSkeletonTests
         Assert.That(job.Variables["converged"].Value, Is.EqualTo(true));
 
         var field = await DownloadFieldAsync(job);
-        Assert.That(field.Values, Is.EqualTo(report.Field),
-            "distributed field must reproduce the in-memory algorithm exactly");
+        Fields.AreTheSame(field.Values, report.Field, "distributed field must reproduce the in-memory algorithm exactly");
 
         // And both must solve the actual problem.
-        var reference = SimulationReferenceSolver.Solve(model);
-        var scale = FixedOrderNorms.MaxAbs(reference);
-        var difference = FixedOrderNorms.MaxAbsDifference(field.Values, reference);
-        TestContext.Out.WriteLine($"distributed rounds: {state.Round}, relative parity vs reference: {difference / scale:E3}");
-        Assert.That(difference / scale, Is.LessThanOrEqualTo(1e-9));
+        TestContext.Out.WriteLine($"distributed rounds: {state.Round}");
+        Fields.AreClose(field.Values, SimulationReferenceSolver.Solve(model), 1e-9, "the distributed field");
     }
 
     [Test]
@@ -168,7 +155,7 @@ public class SchwarzSolveSkeletonTests
         Assert.That(report.Converged, Is.False);
 
         var field = await DownloadFieldAsync(job);
-        Assert.That(field.Values, Is.EqualTo(report.Field));
+        Fields.AreTheSame(field.Values, report.Field, "the unconverged field must match in-memory bitwise");
     }
 
     [Test]
@@ -220,7 +207,7 @@ public class SchwarzSolveSkeletonTests
 
         var field = await DownloadFieldAsync(job);
         Assert.That(field.GlobalDims, Is.EqualTo(new[] { n, n, n }));
-        Assert.That(field.Values, Is.EqualTo(report.Field), "3D distributed field must match in-memory bitwise");
+        Fields.AreTheSame(field.Values, report.Field, "3D distributed field must match in-memory bitwise");
     }
 
     [Test]
@@ -258,14 +245,11 @@ public class SchwarzSolveSkeletonTests
         Assert.That(job.Variables["converged"].Value, Is.EqualTo(true));
 
         var field = await DownloadFieldAsync(job);
-        Assert.That(field.Values, Is.EqualTo(report.Field), "Robin distributed field must match in-memory bitwise");
+        Fields.AreTheSame(field.Values, report.Field, "Robin distributed field must match in-memory bitwise");
 
         // And the solved wall must obey the analytic linear profile u = 1 + 45/7·x.
-        var reference = SimulationReferenceSolver.Solve(model);
-        var difference = FixedOrderNorms.MaxAbsDifference(field.Values, reference);
-        var scale = FixedOrderNorms.MaxAbs(reference);
-        TestContext.Out.WriteLine($"Robin distributed relative parity vs reference: {difference / scale:E3}");
-        Assert.That(difference / scale, Is.LessThanOrEqualTo(1e-9));
+        var profile = Enumerable.Range(0, n * n).Select(node => 1 + 45.0 / 7 * (node % n) * h).ToArray();
+        Fields.AreClose(field.Values, profile, 1e-9, "the distributed field behind a film");
     }
 
     [Test]
@@ -297,7 +281,7 @@ public class SchwarzSolveSkeletonTests
         Assert.That(report.Converged, Is.True);
 
         var field = await DownloadFieldAsync(job);
-        Assert.That(field.Values, Is.EqualTo(report.Field), "mixed-BC distributed field must match in-memory bitwise");
+        Fields.AreTheSame(field.Values, report.Field, "mixed-BC distributed field must match in-memory bitwise");
     }
 
     [Test]
@@ -319,8 +303,7 @@ public class SchwarzSolveSkeletonTests
         Assert.That(secondStatus.Result, Is.EqualTo(WitProcessingResult.Completed));
         var secondField = await DownloadFieldAsync(secondJob);
 
-        Assert.That(secondField.Values, Is.EqualTo(firstField.Values),
-            "a warm-cache re-run must be bitwise-identical to the cold run");
+        Fields.AreTheSame(secondField.Values, firstField.Values, "a warm-cache re-run must be bitwise-identical to the cold run");
     }
 
     #endregion

@@ -53,17 +53,7 @@ public class SchwarzJobProgressTests
     [OneTimeSetUp]
     public async Task Setup()
     {
-        var solutionRoot = SimulationTestPaths.FindSolutionRoot();
-        if (solutionRoot == null)
-            Assert.Ignore("Solution root not found");
-
-        var scriptPath = SimulationTestPaths.GetSchwarzSolveScriptPath(solutionRoot);
-        if (!File.Exists(scriptPath))
-            Assert.Ignore($"SchwarzSolve.wit not found at {scriptPath}");
-
-        var controllersPath = SimulationTestPaths.FindControllersPath();
-        if (controllersPath == null)
-            Assert.Ignore("@Controllers not found");
+        var controllersPath = SimulationTestPaths.ControllersPath();
 
         m_blobStoragePath = Path.Combine(Path.GetTempPath(), $"witcloud_simulation_progresstest_{Guid.NewGuid():N}");
         m_blobService = new SimulationTestBlobService(m_blobStoragePath);
@@ -88,7 +78,7 @@ public class SchwarzJobProgressTests
         var modelBlobId = await m_blobService.UploadBytesAsync(model.ToBlobBytes(), "model.owsm");
         var options = new SchwarzOptionsData { Parts = 3, Overlap = 2, Eps = 1e-8, MaxRounds = 500 };
 
-        var solve = m_engine.Compile(File.ReadAllText(scriptPath));
+        var solve = m_engine.Compile(SimulationTestPaths.ReadScript());
         var status = await m_engine.ScheduleAndWaitAsync(solve, modelBlobId, options);
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
 

@@ -3,6 +3,7 @@ using OutWit.Math.Simulation;
 using OutWit.Math.Simulation.Parareal;
 using OutWit.Controller.Simulation.Parareal.Tests.Mock;
 using OutWit.Controller.Simulation.Parareal.Tests.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -34,19 +35,9 @@ public class PararealFaultToleranceTests
     [OneTimeSetUp]
     public void Setup()
     {
-        var solutionRoot = SimulationTestPaths.FindSolutionRoot();
-        if (solutionRoot == null)
-            Assert.Ignore("Solution root not found");
+        m_pararealScript = SimulationTestPaths.ReadScript();
 
-        var scriptPath = SimulationTestPaths.GetPararealSolveScriptPath(solutionRoot);
-        if (!File.Exists(scriptPath))
-            Assert.Ignore($"PararealSolve.wit not found at {scriptPath}");
-
-        m_pararealScript = File.ReadAllText(scriptPath);
-
-        var controllersPath = SimulationTestPaths.FindControllersPath();
-        if (controllersPath == null)
-            Assert.Ignore("@Controllers not found");
+        var controllersPath = SimulationTestPaths.ControllersPath();
 
         m_blobStoragePath = Path.Combine(Path.GetTempPath(), $"witcloud_parareal_faulttest_{Guid.NewGuid():N}");
         m_blobService = new SimulationTestBlobService(m_blobStoragePath);
@@ -124,8 +115,7 @@ public class PararealFaultToleranceTests
         {
             var path = m_blobService.GetStoredPath(state.StateBlobIds[slab]);
             var snapshot = PararealStateSnapshot.FromBlobBytes(await File.ReadAllBytesAsync(path));
-            Assert.That(snapshot.Values, Is.EqualTo(report.SlabStates[slab]),
-                $"slab {slab}: the recovered run must reproduce the in-memory algorithm bitwise");
+            Fields.AreTheSame(snapshot.Values, report.SlabStates[slab], $"slab {slab}: the recovered run must reproduce the in-memory algorithm bitwise");
         }
     }
 
