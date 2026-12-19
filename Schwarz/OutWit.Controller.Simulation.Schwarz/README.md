@@ -7,11 +7,6 @@ every round solves them across the pool, boundary strips are exchanged through
 the server, and convergence control runs server-side. Designed for on-premise
 LAN pools, where frequent small rounds are cheap.
 
-**Version 1.0.0** (numerical core `OutWit.Math.Simulation` 0.3.1,
-`OutWit.Controller.Simulation.Schwarz.Scripts` 1.0.0). 1.0.0 is the 0.1.7 code
-unchanged: the algorithm and its gates were finished on the 0.1 line, and the major
-version marks the controller as released rather than in work.
-
 **Status: released — algorithm complete and gate-tested, published on nuget.org and
 the OmnibusCloud organization feed.** Distributed runs reproduce the in-memory reference **bitwise**
 and match the single-machine reference solver to within the gated 1e-9 relative;
@@ -22,11 +17,8 @@ through the real distributed pipeline.
 
 ## Job script
 
-```
-Blob:field = SchwarzSolve(model, opts);
-```
-
-`SchwarzSolve.wit` (bundled, ships via
+An application starts the job `SchwarzSolve` with two values, the model blob and
+the options; a script cannot call another script. `SchwarzSolve.wit` (bundled, ships via
 `OutWit.Controller.Simulation.Schwarz.Scripts`): decompose → rounds of
 `Grid.ForEach` subdomain solves with a relative-residual stop → final emit wave →
 assembled Field blob (OWSM kind = 4).
@@ -135,8 +127,8 @@ factorization:
 |---|---|---|
 | `Parts` | `0` (auto = 4) | subdomain count |
 | `Overlap` | `3` | overlap width in cells; **minimum 2** |
-| `Eps` | `1e-8` | relative residual stop: the run converges when the residual falls to `Eps × (round-0 residual)` |
-| `MaxRounds` | `60` | round budget; an unconverged job still runs the final wave and assembles the best field |
+| `Eps` | `1e-8` | relative residual stop: the run converges when the residual falls to `Eps × (round-0 residual)`; positive and finite |
+| `MaxRounds` | `1000` | round budget, at least 1; a run that converges stops by itself. An unconverged job still runs the final wave and assembles the best field, and says so (see below) |
 | `Coarse` | `false` | **RESERVED, not available in v1** — `true` fails loudly |
 | `ThreadsPerNode` | `0` (all) | **RESERVED, not consumed in v1** — the CSparse solve is single-threaded |
 
@@ -148,15 +140,14 @@ Validation applied before any compute:
 - `Overlap` must be at least **2**. The lagged residual compares halo layers
   strictly inside the overlap band, so at overlap 1 the band is only the imposed
   interface surface and the residual degenerates to zero.
+- `Eps` must be a positive finite number, and `MaxRounds` at least 1.
 - Every extended (owned + overlap) subdomain must stay within
-  `SimulationLimits.MAX_LOCAL_DOF`.
+  `SimulationLimits.MAX_LOCAL_DOF` nodes and `SimulationLimits.MAX_FACTOR_ENTRIES`
+  entries of its factor.
 - `Coarse = true` is rejected with a named error rather than silently running a
   degraded solve.
-- The model itself is validated by the solvability rule above.
-
-`Eps` and `MaxRounds` are not separately range-checked: a nonsensical value
-simply exhausts the budget and assembles an unconverged field, which the
-convergence record then reports honestly.
+- The model itself is validated by the solvability rule above, and every number
+  that enters the equations must be finite.
 
 ## Limits
 
@@ -166,23 +157,47 @@ convergence record then reports honestly.
   the strips-only transport cannot produce — deflating the only residual
   available (the lagged one) was measured to *slow* convergence. It arrives with
   the server-held-iterate variant, and until then `Coarse=true` fails loudly
-  rather than run degraded.
+  rather than run degraded. With the default options a square plate cold on all
+  sides needs about 1.9 rounds per node of its side. A body cooled on one side only, or by
+  a weak film, needs many times that: with a film of `h·L/k = 0.1` a plate of
+  41 × 41 nodes took 6 189 rounds. Such a model is solved faster, and exactly, in
+  one part (`Parts = 1`) as long as it fits one machine.
 - **More overlap does not converge slower** (regression-tested at overlap 2 / 3 /
   4), at the cost of larger halos and bigger boundary blobs.
 - **Structured box grids only** (5/7-point control-volume stencil).
-- **Sizing.** `SimulationLimits.MAX_LOCAL_DOF = 2 000 000` is a hard feasibility
-  cap on the **extended subdomain node count** — the largest system one machine
-  is asked to factorize — and it is checked while the decomposition is being
-  built, when the answer is still actionable ("use more parts, or coarsen"),
-  rather than discovered as an out-of-memory kill on a compute node. The
+- **Sizing.** An **extended subdomain** may have at most 2 000 000 nodes, and its
+  factor at most 2 147 483 591 entries: 25.8 GB, a cube of about 106 nodes a
+  side. Both are checked while the decomposition is being built, when the answer
+  is still actionable ("use more parts, or coarsen"). The node that factorizes
+  refuses a factor larger than three quarters of its own memory, and another node
+  can take the task. A factor takes about 0.2 GB at 40³, 1.9 GB at 64³, 6 GB at
+  80³ and 19 GB at 100³; flat grids take far less (1.3 GB for 2 000 000 nodes). The
   practical sweet spot is **≤ 64³ per subdomain**: the single-threaded sparse
   Cholesky factorization was measured at roughly 5 minutes for 64³ and scales
   about quadratically. It runs once per subdomain per node and is cached, after
   which every round is a cheap back-substitution — so larger subdomains are legal
-  up to the cap, but budget the setup time.
+  up to the cap, but budget the setup time. A factorization nobody asks for is
+  dropped from the node's memory after half an hour, or after four times as long
+  as it took to make.
 - **Determinism** is a contract, not a coincidence: all reductions are
   fixed-order (`FixedOrderNorms`), so a convergence test cannot flip on
   reduction order across machines, thread counts or runs.
+
+### When a solve does not converge
+
+A job that runs out of rounds ends **Completed**, like one that converged: its
+field may still be of use. It is not the solution, and the job says so in three
+places:
+
+- the last stage text: `field assembled, NOT converged after 60 rounds: residual
+  3.10E-03, asked for 4.25E-05`;
+- a warning among the job's traces, with the same numbers, and in the host's log;
+- `Converged = false` in the record below. **An application has to read it**
+  before it shows the field as a result.
+
+What is no number at all is never handed out: a NaN or an infinity in the model
+is refused by name at the start, and one that comes back from a node fails the job
+with the number of the subdomain.
 
 ### Convergence record
 
@@ -208,7 +223,7 @@ controller loads and solves exactly as before.
 | `Schwarz.MakeTasks` (round 0) | 0 | `round 1: factorizing 4 subdomains` |
 | `Schwarz.Advance` | `k·f / (k + f)` after `k` rounds | `round 12: residual 3.10E-03, target 4.25E-05` |
 | `Schwarz.MakeFinalTasks` | `k / (k + 1)` | `final pass: collecting the field from 4 subdomains` |
-| `Schwarz.Assemble` | 1 | `field assembled` |
+| `Schwarz.Assemble` | 1 | `field assembled`, or `field assembled, NOT converged after …` |
 
 `f = ln(R₀ / R_best) / ln(1 / Eps)` is how far the residual has travelled
 towards the target on a logarithmic scale. Restricted Additive Schwarz contracts
@@ -232,6 +247,7 @@ and the shortest path to understanding the algorithm.
 
 ```csharp
 using OutWit.Math.Simulation.Model.Problem;
+using OutWit.Math.Simulation.Model.Schwarz;
 using OutWit.Math.Simulation.Numerics;
 using OutWit.Math.Simulation.Schwarz;
 
@@ -251,7 +267,7 @@ var options = new SchwarzOptionsData
     Parts = 4,
     Overlap = 3,
     Eps = 1e-8,
-    MaxRounds = 60
+    MaxRounds = 1000          // this one needs 121
 };
 
 SchwarzSolveReport report = SchwarzInMemorySolver.Solve(model, options);
@@ -268,13 +284,14 @@ double[] oracle = SimulationReferenceSolver.Solve(model);   // single-machine di
 
 `Schwarz.SolveSubdomain` benchmarks itself as the activity in miniature: one
 Cholesky factorization plus **20 back-substitutions** of a deterministic in-code
-**40³** reference (unit `subdomain-solve@40^3-v1`), so node scores rank real
-solve throughput rather than raw clock speed. 40³ rather than 64³ because the
+**40³** reference (unit `subdomain-solve@40^3-v1`). The factorization is about
+nine tenths of the measured time, so the score ranks the nodes and does not
+predict how long a warm round takes: that is far less. 40³ rather than 64³ because the
 64³ factorization measured about 5 minutes single-threaded — roughly 20× past the
 5–15 s target — while 40³ (64 000 unknowns) lands in the window and still stays
 far out of L3. The result carries the grid size, the unknown count and a
-checksum of the solution, so two nodes' runs are verifiable as the same
-computation and not merely the same duration.
+checksum of the solution, written the same in every culture, so two nodes' runs
+are verifiable as the same computation and not merely the same duration.
 
 ## Version compatibility
 
@@ -294,12 +311,15 @@ sides together.
 ## Dependencies
 
 - `Variables` 1.0.0+ — `Blob`, `Int`, `Bool`
-- `OutWit.Math.Simulation.Model` 0.3.0 — the contract: the problem model,
-  the wire DTOs and the OWSM blob format.
-- `OutWit.Math.Simulation` 0.3.0 — the numerics on top of it. Both are built
-  from the private WitMath repository rather than from this one, so building
-  this controller needs credentials for that feed, and BOTH assemblies are
-  staged into the module — a package stages nothing of its own.
+- The numerical core, in two halves: `OutWit.Math.Simulation.Model` is the
+  contract (the problem model, the wire DTOs, the OWSM blob format) and
+  `OutWit.Math.Simulation` the numerics on top of it. The version is exact and
+  stands in `Build/OutWit.Controller.Simulation.props`, one line for both
+  simulation controllers. The module carries the assemblies, so the package
+  does **not** depend on them and installs from nuget.org alone; building the
+  controller from source needs credentials for the private WitMath feed they
+  come from. A host that loads both simulation modules into one context loads
+  one copy of the core for both, so install matching releases of the two.
 
 The bundled script additionally needs two controllers **on the server that
 runs the job**: `Special` for the round loop's control flow (`Loop`, `If`,

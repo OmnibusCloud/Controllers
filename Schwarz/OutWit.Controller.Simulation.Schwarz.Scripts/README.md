@@ -45,8 +45,9 @@ the per-subdomain solves.
 5. **Assemble.** `Schwarz.Assemble(plan, wave, state)` stitches the owned slices
    into the result Field blob, which the job returns.
 
-An unconverged job still assembles and returns the best field it reached; the
-convergence flag and the round count travel in the result metadata.
+A job that did not converge still assembles and returns the field it reached and ends
+Completed. It says so in its last stage text, in a warning among its traces and in the
+convergence record of the field: an application has to read one of them.
 
 ## Calling it
 
@@ -58,11 +59,9 @@ The script declares the job, so a caller supplies only the two inputs:
   `Overlap`, `Eps`, `MaxRounds`, ...). It is a job input, not something a
   script constructs.
 
-In a hand-written script the same call reads:
-
-```
-Blob:field = SchwarzSolve(model, opts);
-```
+An application starts the job by its name, `SchwarzSolve`, with these two values. A
+script cannot: the language has no call of one job from another, so a script of
+your own repeats the activities of `SchwarzSolve.wit`.
 
 The script compiles against three controllers besides Schwarz itself:
 `Variables` for its value types, `Special` for the loop's control flow
@@ -98,13 +97,9 @@ did not change the script text does not touch the staged file.
 
 ## Versioning and controller pairing
 
-Current versions: this package **1.0.0**, controller
-`OutWit.Controller.Simulation.Schwarz` **1.0.0** (the compatibility marker binds this
-package to that controller line, `[1.0.0, 2.0.0)`), shared numerical core
-`OutWit.Math.Simulation.Model` + `OutWit.Math.Simulation` **0.3.1** (contract and
-numerics, versioned in lockstep). Both Simulation controllers and their Scripts
-packages are published on nuget.org and on the OmnibusCloud organization feed; the
-numerical core comes from the separate private WitMath feed.
+The package depends on the 1.x line of `OutWit.Controller.Simulation.Schwarz`, whose
+activities the script calls. Both simulation controllers and their Scripts packages
+are published on nuget.org and on the OmnibusCloud organization feed.
 
 **The script ships separately from the controller, and that is deliberate.**
 A `.wit` script resolves activities by name at runtime, through the engine

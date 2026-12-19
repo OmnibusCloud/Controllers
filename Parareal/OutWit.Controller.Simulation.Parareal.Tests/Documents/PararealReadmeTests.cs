@@ -8,20 +8,12 @@ using OutWit.Controller.Simulation.Parareal.Tests.Mock;
 namespace OutWit.Controller.Simulation.Parareal.Tests.Documents;
 
 /// <summary>
-/// The script examples of both READMEs compile, with the controllers they use. An example that does
-/// not is listed here with the reason, and the test fails when it compiles after all: the list can
-/// only shrink.
+/// The script examples of both READMEs compile, with the controllers they use.
 /// </summary>
 [TestFixture]
 public sealed class PararealReadmeTests
 {
     #region Constants
-
-    /// <summary>The examples that do not compile yet, by their first line, and why.</summary>
-    private static readonly IReadOnlyDictionary<string, string> WAITING = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["Blob:timeline = PararealSolve(model, opts);"] = "a script cannot call another one: an application starts PararealSolve with the two values"
-    };
 
     private static readonly string[] READMES = ["OutWit.Controller.Simulation.Parareal", "OutWit.Controller.Simulation.Parareal.Scripts"];
 
@@ -63,17 +55,13 @@ public sealed class PararealReadmeTests
     {
         var examples = Examples().Select(example => example.Title).ToList();
 
-        Assert.That(examples, Has.Count.EqualTo(3));
-        Assert.That(WAITING.Keys, Is.SubsetOf(examples), "an example that waits is no longer in a README");
+        Assert.That(examples, Is.EqualTo(new[] { "Job:PararealSolve(Blob:model, PararealOptions:opts)" }));
     }
 
     [TestCaseSource(nameof(Examples))]
     public void AnExampleOfAReadmeCompilesTest(ReadmeScripts.Example example)
     {
-        if (WAITING.TryGetValue(example.Title, out string? reason))
-            Assert.That(() => WitEngineSdk.Instance.Compile(example.Script), Throws.Exception, $"{example} compiles now: take it off the list (it waited for: {reason})");
-        else
-            Assert.That(() => WitEngineSdk.Instance.Compile(example.Script), Throws.Nothing, $"{example}");
+        Assert.That(() => WitEngineSdk.Instance.Compile(example.Script), Throws.Nothing, $"{example}");
     }
 
     #endregion
