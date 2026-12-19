@@ -7,6 +7,7 @@ using OutWit.Controller.Special.Activities;
 using OutWit.Controller.Special.Interfaces;
 using OutWit.Controller.Special.Utils;
 using OutWit.Engine.Data.ActivityAdapters;
+using OutWit.Engine.Data.Exceptions;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Data.Variables;
@@ -16,6 +17,12 @@ namespace OutWit.Controller.Special.Adapters
 {
     internal sealed class WitActivityAdapterSpecialLoop : WitActivityAdapterComposite<WitActivitySpecialLoop>, IWitActivityAdapter<WitActivitySpecialLoop>
     {
+        #region Constants
+
+        private const string ERROR_NEGATIVE_COUNT = "Loop: the number of passes must not be negative, got {0}.";
+
+        #endregion
+
         #region Constructors
 
         public WitActivityAdapterSpecialLoop(IWitControllerManager controllerManager, IWitProcessingManager processingManager, IResources resources, ILogger logger)
@@ -33,8 +40,12 @@ namespace OutWit.Controller.Special.Adapters
             if (activity.Activities.Count == 0)
                 return;
 
-            if (!pool.TryGetValue(activity.IterationsCount, out int iterationsCount) || iterationsCount <= 0)
+            if (!pool.TryGetValue(activity.IterationsCount, out int iterationsCount))
                 throw this.FailedToGetParameterValueException(loop => loop.IterationsCount);
+
+            // No pass is a fair number of passes: a resumed run with nothing left asks for it.
+            if (iterationsCount < 0)
+                throw new WitEngineActivityProcessingException<WitActivitySpecialLoop>(string.Format(ERROR_NEGATIVE_COUNT, iterationsCount));
             
             IWitActivityStatus? childStatus = activityStatus?.Child();
             for(int i = 0; i < iterationsCount; i++)
@@ -56,7 +67,7 @@ namespace OutWit.Controller.Special.Adapters
                     await ProcessingManager.WaitAsync(status.JobId);
                     ProcessingManager.ThrowIfCancellationRequested(status.JobId);
 
-                    status.AddChild(await ControllerManager.Process(status.EngineId, status.JobId, childActivity, childStatus, pool, false));
+                    status.AddOfLoop(await ControllerManager.Process(status.EngineId, status.JobId, childActivity, childStatus, pool, false));
                 }
             }
         }

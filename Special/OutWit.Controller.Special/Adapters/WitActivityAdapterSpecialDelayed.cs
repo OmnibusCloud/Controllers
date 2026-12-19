@@ -41,7 +41,7 @@ namespace OutWit.Controller.Special.Adapters
 
             foreach (var childActivity in activity.Activities)
             {
-                if (status.IsFailed())
+                if (status.IsFailed() || activityStatus.LeavesBlock())
                     return;
 
                 await ProcessingManager.WaitAsync(status.JobId);

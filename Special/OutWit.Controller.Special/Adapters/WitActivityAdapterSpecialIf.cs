@@ -51,66 +51,46 @@ namespace OutWit.Controller.Special.Adapters
                 if (string.IsNullOrEmpty(condition))
                     throw this.FailedToGetParameterValueException(activityIf => activityIf.Condition);
 
-                switch (condition)
-                {
-                    case "==":
-                    {
-                        if (leftValue.Check(rightValue))
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    case "!=":
-                    {
-                        if (!leftValue.Check(rightValue))
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    case ">":
-                    {
-                        if (leftValue is IComparable l && rightValue is IComparable r && l.CompareTo(r) > 0)
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    case ">=":
-                    {
-                        if (leftValue is IComparable l && rightValue is IComparable r && l.CompareTo(r) >= 0)
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    case "<":
-                    {
-                        if (leftValue is IComparable l && rightValue is IComparable r && l.CompareTo(r) < 0)
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    case "<=":
-                    {
-                        if (leftValue is IComparable l && rightValue is IComparable r && l.CompareTo(r) <= 0)
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    
-                    case "&&":
-                    {
-                        if (leftValue is bool l && rightValue is bool r && l && r)
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                    case "||":
-                    {
-                        if (leftValue is bool l && rightValue is bool r && (l || r))
-                            await Execute(activity, pool, activityStatus, status);
-                        break;
-                    }
-                }
+                if (Holds(activity, condition, leftValue, rightValue))
+                    await Execute(activity, pool, activityStatus, status);
             }
+        }
+
+        private static bool Holds(WitActivitySpecialIf activity, string condition, object? left, object? right)
+        {
+            if (NumberComparison.TryCompare(activity.Left, left, activity.Right, right, out int? order))
+            {
+                return condition switch
+                {
+                    "==" => order == 0,
+                    "!=" => order != 0,
+                    ">" => order > 0,
+                    ">=" => order >= 0,
+                    "<" => order < 0,
+                    "<=" => order <= 0,
+                    _ => false
+                };
+            }
+
+            return condition switch
+            {
+                "==" => left.Check(right),
+                "!=" => !left.Check(right),
+                ">" => left is IComparable l && right is IComparable r && l.CompareTo(r) > 0,
+                ">=" => left is IComparable l && right is IComparable r && l.CompareTo(r) >= 0,
+                "<" => left is IComparable l && right is IComparable r && l.CompareTo(r) < 0,
+                "<=" => left is IComparable l && right is IComparable r && l.CompareTo(r) <= 0,
+                "&&" => left is true && right is true,
+                "||" => left is bool l && right is bool r && (l || r),
+                _ => false
+            };
         }
 
         private async Task Execute(WitActivitySpecialIf activity, IWitVariablesCollection pool, IWitActivityStatus? activityStatus, WitProcessingStatus status)
         {
             foreach (var childActivity in activity.Activities)
             {
-                if (status.IsFailed())
+                if (status.IsFailed() || activityStatus.LeavesBlock())
                     return;
                 
                 await ProcessingManager.WaitAsync(status.JobId);
