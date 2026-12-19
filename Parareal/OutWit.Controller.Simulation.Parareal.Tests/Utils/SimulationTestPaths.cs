@@ -35,7 +35,7 @@ internal static class SimulationTestPaths
 
     public static string GetPararealSolveScriptPath(string solutionRoot)
     {
-        return Path.Combine(solutionRoot, "Simulation", "OutWit.Controller.Simulation.Parareal", "Scripts", "PararealSolve.wit");
+        return Path.Combine(solutionRoot, "Parareal", "OutWit.Controller.Simulation.Parareal", "Scripts", "PararealSolve.wit");
     }
 
     #endregion

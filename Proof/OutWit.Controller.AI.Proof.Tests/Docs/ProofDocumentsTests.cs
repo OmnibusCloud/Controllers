@@ -84,7 +84,7 @@ public sealed class ProofDocumentsTests
     [Test]
     public void TheRootReadmeNamesProofsPackagesAsNotPublishedTest()
     {
-        var packages = ProofMarkdown.Table(ProofMarkdown.Read(ROOT_README), "## Published controllers");
+        var packages = ProofMarkdown.Table(ProofMarkdown.Read(ROOT_README), "### AI");
 
         Assert.Multiple(() =>
         {

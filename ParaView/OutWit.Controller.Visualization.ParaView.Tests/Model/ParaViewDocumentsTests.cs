@@ -36,7 +36,7 @@ public sealed class ParaViewDocumentsTests
         if (root == null)
             Assert.Ignore("Solution root not found");
 
-        m_documentsDir = Path.Combine(root, "Visualization", "OutWit.Controller.Visualization.ParaView.Model", "Documents");
+        m_documentsDir = Path.Combine(root, "ParaView", "OutWit.Controller.Visualization.ParaView.Model", "Documents");
         if (!Directory.Exists(m_documentsDir))
             Assert.Ignore("Documents/ not generated yet");
     }

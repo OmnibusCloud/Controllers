@@ -43,7 +43,7 @@ internal static class ParaViewTestPaths
         if (root == null)
             return null;
 
-        var tools = Path.Combine(root, "Visualization", "OutWit.Controller.Visualization.ParaView", "RuntimeTools");
+        var tools = Path.Combine(root, "ParaView", "OutWit.Controller.Visualization.ParaView", "RuntimeTools");
         return Directory.Exists(tools) ? tools : null;
     }
 
@@ -64,7 +64,7 @@ internal static class ParaViewTestPaths
     public static string? FindFakePvpythonPath(string solutionRoot)
     {
         var exeName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "fake-pvpython.exe" : "fake-pvpython";
-        var projectDir = Path.Combine(solutionRoot, "Visualization", "OutWit.Controller.Visualization.ParaView.Tests.FakePvpython", "bin");
+        var projectDir = Path.Combine(solutionRoot, "ParaView", "OutWit.Controller.Visualization.ParaView.Tests.FakePvpython", "bin");
 
         var ownConfiguration = AppContext.BaseDirectory.Contains($"{Path.DirectorySeparatorChar}Release{Path.DirectorySeparatorChar}")
             ? "Release"

@@ -71,7 +71,7 @@ public sealed class SmtDocumentsTests
 
             // The packages are on nuget.org: a row links to the package's page and shows the version
             // nuget.org has by its badge, as the rows of the other released controllers do.
-            var packages = SmtMarkdown.Table(SmtMarkdown.Read(ROOT_README), "## Published controllers");
+            var packages = SmtMarkdown.Table(SmtMarkdown.Read(ROOT_README), "### AI");
             foreach (var package in new[] { "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.Model", "OutWit.Controller.AI.Smt.Scripts" })
             {
                 var page = $"https://www.nuget.org/packages/{package}";

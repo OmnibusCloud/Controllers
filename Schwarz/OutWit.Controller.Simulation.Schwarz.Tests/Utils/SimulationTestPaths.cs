@@ -35,7 +35,7 @@ internal static class SimulationTestPaths
 
     public static string GetSchwarzSolveScriptPath(string solutionRoot)
     {
-        return Path.Combine(solutionRoot, "Simulation", "OutWit.Controller.Simulation.Schwarz", "Scripts", "SchwarzSolve.wit");
+        return Path.Combine(solutionRoot, "Schwarz", "OutWit.Controller.Simulation.Schwarz", "Scripts", "SchwarzSolve.wit");
     }
 
     #endregion

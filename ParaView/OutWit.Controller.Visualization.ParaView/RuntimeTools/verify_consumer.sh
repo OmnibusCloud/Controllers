@@ -23,7 +23,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
-VIS="$REPO/Visualization"
+VIS="$REPO/ParaView"
 WORK="${TMPDIR:-/tmp}/paraview-consumer"
 KEEP=0
 SKIP_TESTS=0

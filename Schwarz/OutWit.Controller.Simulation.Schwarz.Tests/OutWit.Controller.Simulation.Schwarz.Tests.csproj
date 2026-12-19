@@ -12,7 +12,7 @@
        test; Variables/Grid/Special are the script-level dependencies of
        SchwarzSolve.wit (typed variables, Grid.ForEach, Loop/If/Break/Return). -->
   <ItemGroup>
-    <ProjectReference Include="..\OutWit.Controller.Simulation.Parareal\OutWit.Controller.Simulation.Parareal.csproj"
+    <ProjectReference Include="..\..\Parareal\OutWit.Controller.Simulation.Parareal\OutWit.Controller.Simulation.Parareal.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\..\Variables\OutWit.Controller.Variables\OutWit.Controller.Variables.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
