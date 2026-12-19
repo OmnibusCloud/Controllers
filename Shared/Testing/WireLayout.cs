@@ -20,7 +20,8 @@ namespace OutWit.Controller.Testing;
 /// What a controller's types are on the wire and in a script: the name a script gives each of them,
 /// the members each has in order, and the very bytes one sample of each makes. Most of these types
 /// write no order down, so their layout is the order of their declarations: a member moved in the
-/// source is a wire break that compiles and passes every clone test. Here it changes the bytes.
+/// source is a wire break that compiles and passes every clone test. Here it changes the bytes. Where
+/// a type numbers its members, the numbers are the order.
 ///
 /// Every reference in a sample is named after its member, so the bytes tell the members apart.
 /// </summary>
@@ -32,6 +33,8 @@ internal sealed class WireLayout
 
     private const string MEMORY_PACK_IGNORE = "MemoryPackIgnoreAttribute";
 
+    private const string MEMORY_PACK_ORDER = "MemoryPackOrderAttribute";
+
     private const string COMMENT = "What the controller's types are in a script and on the wire. 'names': the name a script uses, and its type. 'types': for every type that travels, its members in wire order and the bytes of one sample. Fleets and stored scripts are built against this. A name is never changed. A member is only ever appended, at the end: then the bytes here change, and the bytes that stood here before must still be read. Nothing else may change this file.";
 
     #endregion
@@ -42,6 +45,8 @@ internal sealed class WireLayout
 
     private readonly IReadOnlyList<Assembly> m_assemblies;
 
+    private readonly Func<Type, bool> m_isOwn;
+
     #endregion
 
     #region Constructors
@@ -51,12 +56,14 @@ internal sealed class WireLayout
     /// </summary>
     /// <param name="assemblies">The controller's assembly and its Model's.</param>
     /// <param name="models">A sample of every type that is neither an activity nor a variable, and a value for every variable, by type.</param>
-    public WireLayout(IReadOnlyList<Assembly> assemblies, IReadOnlyDictionary<Type, object> models)
+    /// <param name="isOwn">Which types of the assemblies are this controller's, when it shares one of them with another controller; null for all.</param>
+    public WireLayout(IReadOnlyList<Assembly> assemblies, IReadOnlyDictionary<Type, object> models, Func<Type, bool>? isOwn = null)
     {
         SerializationCore.EnsureRegistered();
 
         m_assemblies = assemblies;
         m_models = models;
+        m_isOwn = isOwn ?? (_ => true);
     }
 
     #endregion
@@ -69,6 +76,7 @@ internal sealed class WireLayout
     {
         return m_assemblies
             .SelectMany(assembly => assembly.GetTypes())
+            .Where(m_isOwn)
             .Where(type => type.GetCustomAttributes(inherit: false).Any(attribute => attribute.GetType().Name == MEMORY_PACKABLE))
             .Select(type => type.IsGenericTypeDefinition ? type.MakeGenericType(typeof(double)) : type)
             .OrderBy(NameOf, StringComparer.Ordinal)
@@ -81,7 +89,7 @@ internal sealed class WireLayout
     {
         var names = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var type in m_assemblies.SelectMany(assembly => assembly.GetTypes()))
+        foreach (var type in m_assemblies.SelectMany(assembly => assembly.GetTypes()).Where(m_isOwn))
         {
             if (type.GetCustomAttribute<OperatorAttribute>(inherit: false) is { } attribute)
                 names.Add($"{(typeof(IWitActivity).IsAssignableFrom(type) ? "activity" : "variable")} {attribute.Type}", type.FullName!);
@@ -250,9 +258,17 @@ internal sealed class WireLayout
         return chain
             .SelectMany(level => level
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .OrderBy(property => property.MetadataToken))
+                .OrderBy(OrderOf)
+                .ThenBy(property => property.MetadataToken))
             .Where(property => property.GetIndexParameters().Length == 0)
             .Where(property => property.GetCustomAttributes(inherit: false).All(attribute => attribute.GetType().Name != MEMORY_PACK_IGNORE));
+    }
+
+    private static int OrderOf(PropertyInfo property)
+    {
+        CustomAttributeData? order = property.GetCustomAttributesData().FirstOrDefault(attribute => attribute.AttributeType.Name == MEMORY_PACK_ORDER);
+
+        return order?.ConstructorArguments[0].Value is int number ? number : 0;
     }
 
     #endregion
