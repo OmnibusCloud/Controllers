@@ -90,22 +90,6 @@ namespace OutWit.Controller.Variables.Utils
 
             return new WitEngineActivityProcessingException<TActivity>($"{me.FailedToSetReturnValue(returnReference)}");
         }
-        
-        public static WitEngineActivityProcessingException<TActivity> InvalidRangeException<TActivity>(this IWitActivityAdapter<TActivity> me, object? from, object? to)
-            where TActivity : IWitActivity
-        {
-            Debug.Assert(me is WitActivityAdapterBase<TActivity>);
-
-            return new WitEngineActivityProcessingException<TActivity>($"{me.InvalidRangeExceptionValue(from, to)}");
-        }
-        
-        public static WitEngineActivityProcessingException<TActivity> InvalidRangeException<TActivity>(this IWitActivityAdapter<TActivity> me, object? from, object? to, object? step)
-            where TActivity : IWitActivity
-        {
-            Debug.Assert(me is WitActivityAdapterBase<TActivity>);
-
-            return new WitEngineActivityProcessingException<TActivity>($"{me.InvalidRangeExceptionValue(from, to, step)}");
-        }
 
         #endregion
 
@@ -252,20 +236,6 @@ namespace OutWit.Controller.Variables.Utils
             where TActivity : IWitActivity
         {
             return string.Format(me.Resources["FailedToSetReturnValueError"], parameter, typeof(TActivity).Name);
-        }
-        
-        private static string InvalidRangeExceptionValue<TActivity>(this IWitActivityAdapter<TActivity> me, object? from, object? to)
-            where TActivity : IWitActivity
-        {
-            //"The 'to' value must be greater than the 'from' value."
-            return string.Format(me.Resources["InvalidRangeException"], from, to);
-        }
-        
-        private static string InvalidRangeExceptionValue<TActivity>(this IWitActivityAdapter<TActivity> me, object? from, object? to, object? step)
-            where TActivity : IWitActivity
-        {
-            //"The 'to' value must be greater than the 'from' value."
-            return string.Format(me.Resources["InvalidRangeWithStepException"], from, to, step);
         }
 
         #endregion

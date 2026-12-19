@@ -18,7 +18,7 @@ The controller provides the following variable types:
 
 | Type | Script Name | Description |
 |------|-------------|-------------|
-| Boolean | `Boolean` | True/false values |
+| Boolean | `Bool` | True/false values |
 | Byte | `Byte` | 8-bit unsigned integer (0-255) |
 | SByte | `SByte` | 8-bit signed integer (-128 to 127) |
 | Short | `Short` | 16-bit signed integer |
@@ -55,12 +55,13 @@ Every primitive and complex type above (except `Array`, `ProcessingOptions`) has
 
 ### Value Assignment
 
-Each variable type has an assignment activity with the same name:
+Each variable type has an assignment activity with the same name, except `Blob` and `BlobCollection`: a blob comes as a
+job parameter or from an activity.
 
 ```
 Int:count = 42;
 String:name = "Hello";
-Boolean:flag = true;
+Bool:flag = true;
 Double:value = 3.14;
 ```
 
@@ -69,16 +70,21 @@ Double:value = 3.14;
 Generate sequences of numbers:
 
 ```
-IntCollection:numbers = IntRange(0, 100);
-DoubleCollection:values = DoubleRange(0.0, 1.0, 0.1);
+IntCollection:numbers = Int.Range(0, 100);
+DoubleCollection:values = Double.Range(0.0, 1.0, 0.1);
 ```
+
+`Type.Range(from, to)` or `Type.Range(from, to, step)`, for every numeric type. `from` is in the range and `to` is not, so the
+second line gives ten values, 0 to 0.9. Without a step it is 1. A range that ends where it starts is empty; one that
+would fall, a step that is not above zero, and a range of more than 100,000,000 values are errors. The values are
+computed from their place and do not gather rounding.
 
 ### Utility Activities
 
 | Activity | Description | Example |
 |----------|-------------|---------|
-| `DateTimeNow()` | Current date/time | `DateTime:now = DateTimeNow();` |
-| `DateTimeOffsetNow()` | Current date/time with timezone | `DateTimeOffset:now = DateTimeOffsetNow();` |
+| `DateTime.Now()` | Current date/time, in UTC | `DateTime:now = DateTime.Now();` |
+| `DateTimeOffset.Now()` | Current date/time, in UTC | `DateTimeOffset:now = DateTimeOffset.Now();` |
 | `NewGuid()` | Generate new GUID | `Guid:id = NewGuid();` |
 
 ## Usage Examples
@@ -91,7 +97,7 @@ Job:Example()
     Int:counter = 0;
     String:message = "Processing started";
     Double:threshold = 0.95;
-    Boolean:isComplete = false;
+    Bool:isComplete = false;
 }
 ```
 
@@ -100,8 +106,11 @@ Job:Example()
 ```
 Job:CollectionExample()
 {
-    IntCollection:numbers = IntRange(1, 10);
+    IntCollection:numbers = Int.Range(1, 10);
     StringCollection:names = StringCollection(["Alice", "Bob", "Charlie"]);
+
+    Guid:first = NewGuid();
+    GuidCollection:ids = [first, "00112233-4455-6677-8899-aabbccddeeff"];
 }
 ```
 
@@ -110,11 +119,30 @@ Job:CollectionExample()
 ```
 Job:DistributedExample()
 {
-    ProcessingOptions:opts = ProcessingOptions();
-    
+    ~ "Balanced" or "Queued"; a second number limits how many nodes take part ~
+    ProcessingOptions:opts = ProcessingOptions("Balanced", 4);
+
     ~ Use opts with Grid.ForEach for distributed processing ~
 }
 ```
+
+## Changes
+
+### 1.0.5
+
+An existing script may get other values, or fail where it went on, than with 1.0.4:
+
+- `Double.Range` and `Float.Range` compute each value from its place. `Double.Range(0, 1, 0.1)` has ten values; it had
+  eleven, the last one 0.9999999999999999. The other values may differ in their last digits.
+- A step that was given and cannot be read is an error: 0.5 for whole numbers, a variable of another type, a misspelt name.
+  It counted as 1.
+- The same holds for the time of `DateTime` and `DateTimeOffset` (it became midnight), the offset (it became zero), the days
+  and milliseconds of `TimeSpan` (they were left out) and the alpha of `Color` (it became 255).
+- A range that ends where it starts is empty. It failed, so a script over no items failed.
+- A range whose last step passes the end of its type ends: `Byte.Range(0, 255, 2)` never did and filled the memory. A range
+  of more than 100,000,000 values is refused.
+- `GuidCollection`, `ColorCollection`, `DateTimeCollection`, `DateTimeOffsetCollection` and `TimeSpanCollection` take
+  variables in their list. They failed.
 
 ## Project Structure
 
@@ -125,7 +153,7 @@ OutWit.Controller.Variables/
   Activities/          - Activity DTOs (WitActivityInteger, WitActivityIntegerRange, ...)
   Adapters/            - Activity adapters — parse params + run the work
   Interfaces/          - Internal marker interfaces shared across this controller's adapters
-  Utils/               - Exception-message helpers (ExceptionsUtils)
+  Utils/               - Ranges (how a range is counted), exception-message helpers (ExceptionsUtils)
   Properties/          - Localized error strings (Resources.resx)
   build/               - Consumer-side MSBuild .targets shipped inside the nupkg
   WitControllerVariablesModule.cs - Plugin entry point (DI registrations)

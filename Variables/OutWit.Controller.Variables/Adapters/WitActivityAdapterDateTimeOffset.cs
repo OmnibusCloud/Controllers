@@ -71,22 +71,22 @@ namespace OutWit.Controller.Variables.Adapters
             if (!pool.TryGetValue(activity.Day, out int day) || day < 0)
                 throw this.FailedToGetParameterValueException(timeSpan => timeSpan.Day);
 
-            bool result;
+            int hour = 0, minute = 0, second = 0;
 
-            if (!pool.TryGetValue(activity.Hour, out int hour) || hour < 0)
-                result = pool.TrySetValue<DateTimeOffset?>(activity.ReturnReference, new DateTimeOffset(year, month, day, 0, 0,0, TimeSpan.Zero));
+            if (activity.Hour != null && (!pool.TryGetValue(activity.Hour, out hour) || hour < 0))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Hour);
 
-            else if (!pool.TryGetValue(activity.Minute, out int minute) || minute < 0)
-                result = pool.TrySetValue<DateTimeOffset?>(activity.ReturnReference, new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero));
+            if (activity.Minute != null && (!pool.TryGetValue(activity.Minute, out minute) || minute < 0))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Minute);
 
-            else if (!pool.TryGetValue(activity.Second, out int second) || second < 0)
-                result = pool.TrySetValue<DateTimeOffset?>(activity.ReturnReference, new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero));
+            if (activity.Second != null && (!pool.TryGetValue(activity.Second, out second) || second < 0))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Second);
 
-            else if (!pool.TryGetValue(activity.Offset, out TimeSpan? offset))
-                result = pool.TrySetValue<DateTimeOffset?>(activity.ReturnReference, new DateTimeOffset(year, month, day, hour, minute, second, TimeSpan.Zero));
+            TimeSpan offset = TimeSpan.Zero;
+            if (activity.Offset != null && !pool.TryGetValue(activity.Offset, out offset))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Offset);
 
-            else
-                result = pool.TrySetValue<DateTimeOffset?>(activity.ReturnReference, new DateTimeOffset(year, month, day, hour, minute, second, offset!.Value));
+            bool result = pool.TrySetValue<DateTimeOffset?>(activity.ReturnReference, new DateTimeOffset(year, month, day, hour, minute, second, offset));
 
             if (!string.IsNullOrEmpty(activity.ReturnReference) && !result)
                 throw this.FailedToSetReturnValueException(activity.ReturnReference);
@@ -118,7 +118,7 @@ namespace OutWit.Controller.Variables.Adapters
                             parameters[5], parameters[6]);
 
                     default:
-                        throw this.ParametersCountException(3, 6, 7);
+                        throw this.ParametersCountException(1, 3, 6, 7);
                 }
             }
             catch (Exception e)
