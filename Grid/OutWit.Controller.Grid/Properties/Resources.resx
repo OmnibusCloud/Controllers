@@ -118,10 +118,10 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="FailedToGetParameterValueError" xml:space="preserve">
-    <value>Filed to get parameter {0} for activity {1}</value>
+    <value>Failed to get parameter {0} for activity {1}</value>
   </data>
   <data name="FailedToSetReturnValueError" xml:space="preserve">
-    <value>Filed to set return value {0} for activity {1}</value>
+    <value>Failed to set return value {0} for activity {1}</value>
   </data>
   <data name="Test" xml:space="preserve">
     <value>Test</value>
@@ -133,7 +133,7 @@
     <value>expected array or reference to variable</value>
   </data>
   <data name="WitActivityExpectedBooleanError" xml:space="preserve">
-    <value>expected boolean cnstant or reference to variable</value>
+    <value>expected boolean constant or reference to variable</value>
   </data>
   <data name="WitActivityExpectedConditionError" xml:space="preserve">
     <value>expected condition</value>

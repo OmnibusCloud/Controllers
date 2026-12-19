@@ -19,6 +19,11 @@ internal static class WitGridTaskBuilder
     /// </summary>
     internal const string RETURN_VARIABLE_NAME = "return";
 
+    /// <summary>
+    /// What stands between an item's name and the number of one of its elements, when the item is a list.
+    /// </summary>
+    private const string ELEMENT_SUFFIX = ".Item";
+
     #endregion
 
     /// <summary>
@@ -143,31 +148,47 @@ internal static class WitGridTaskBuilder
         if(!string.IsNullOrEmpty(returnVariableName))
             variables.Add(new WitVariableObject(returnVariableName));
 
+        // Only what the transformer actually references goes to the node - anything else is unused
+        // there and would waste serialised payload bytes per task. Distributed ForEach over thousands
+        // of iterations would otherwise multiply the outer-scope cost by the iteration count, and an
+        // item that is a list would send all its elements for the one the transformer uses.
+        var referenced = CollectReferences(transformerActivity);
+
         if (value is string || value is not IEnumerable collection)
             variables.Add(new WitVariableObject(iterationVariableName, value));
         else
-        {
-            int i = 1;
-            foreach(object? item in collection)
-                variables.Add(new WitVariableObject($"{iterationVariableName}.Item{i++}", item));
-        }
+            AddListItem(variables, iterationVariableName, collection, referenced);
 
-        // Only forward variables that the transformer actually references —
-        // anything else from the outer host pool is unused on the node side
-        // and would waste serialised payload bytes per task. Distributed
-        // ForEach over thousands of iterations would otherwise multiply the
-        // outer-scope cost by the iteration count. Variables added above
-        // (iteration var + return var) are unconditionally included; the
-        // referenced subset of pool joins them.
-        var referenced = CollectReferences(transformerActivity);
-        var iterationPrefix = iterationVariableName + ".Item";
-        var filteredPool = pool.Where(variable =>
-            referenced.Contains(variable.Name)
-            // Iteration variable and its tuple-expanded sub-items must always
-            // pass — they're per-task locals introduced just above.
-            || variable.Name == iterationVariableName
-            || variable.Name.StartsWith(iterationPrefix));
-        return variables.Join(filteredPool);
+        // What was added above (return slot, item) hides a variable of the script with the same name.
+        return variables.Join(pool.Where(variable => referenced.Contains(variable.Name)));
+    }
+
+    /// <summary>
+    /// Adds what the transformer names of an item that is a list: the item itself under its own name,
+    /// and its elements under <c>name.Item1</c>, <c>name.Item2</c>, ...
+    /// </summary>
+    private static void AddListItem(WitVariableCollection variables, string name, IEnumerable item, HashSet<string> referenced)
+    {
+        if (referenced.Contains(name))
+            variables.Add(new WitVariableObject(name, item));
+
+        string prefix = name + ELEMENT_SUFFIX;
+        int left = referenced.Count(reference => reference.StartsWith(prefix, System.StringComparison.Ordinal));
+        if (left == 0)
+            return;
+
+        int number = 1;
+        foreach (object? element in item)
+        {
+            string elementName = $"{prefix}{number++}";
+            if (!referenced.Contains(elementName))
+                continue;
+
+            variables.Add(new WitVariableObject(elementName, element));
+
+            if (--left == 0)
+                return;
+        }
     }
 
     /// <summary>

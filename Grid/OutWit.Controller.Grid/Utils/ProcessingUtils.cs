@@ -1,13 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
-using OutWit.Controller.Grid.Builders;
 using OutWit.Controller.Grid.Model;
-using OutWit.Engine.Data.Activities;
-using OutWit.Engine.Data.Status;
-using OutWit.Engine.Data.Variables;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.Grid.Utils;
@@ -41,6 +37,9 @@ public static class ProcessingUtils
     /// answer. A task without an answer is not sent again. A return collection that asks to be told
     /// which item each value answers is told of a value as it is kept: in the loop of the node that
     /// answered, so from several threads at once when several nodes answer.
+    ///
+    /// A node that fails is also held as under the Balanced strategy: its task goes to another node,
+    /// it gets no more of the call, and the run fails only when a task is left and no node is.
     /// </summary>
     /// <param name="nodesManager">The nodes manager.</param>
     /// <param name="nodes">The nodes that take from the queue.</param>
@@ -50,7 +49,7 @@ public static class ProcessingUtils
     /// <param name="logWarning">Where warnings go; null when nobody listens. It is called from the nodes' own loops.</param>
     /// <returns>The status of the whole run and the values that were kept, in the order of the tasks.</returns>
     /// <exception cref="InvalidOperationException">There is no node to run the tasks.</exception>
-    public static async Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> ProcessQueued(
+    public static Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> ProcessQueued(
         this IWitNodesManager nodesManager,
         IReadOnlyList<IWitEngineActivityNode> nodes,
         IReadOnlyList<WitGridTask> tasks,
@@ -58,61 +57,36 @@ public static class ProcessingUtils
         GridValueRule? values,
         Action<string>? logWarning)
     {
+        return nodesManager.ProcessQueued(nodes, tasks, jobId, values, logWarning, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Runs the tasks under the Queued strategy, like the overload without a token, until the job is
+    /// cancelled: no task is sent after that, and what is on its way is not waited for.
+    /// </summary>
+    /// <param name="nodesManager">The nodes manager.</param>
+    /// <param name="nodes">The nodes that take from the queue.</param>
+    /// <param name="tasks">The tasks of the call.</param>
+    /// <param name="jobId">The job.</param>
+    /// <param name="values">What the return collection takes; null when it takes every value.</param>
+    /// <param name="logWarning">Where warnings go; null when nobody listens. It is called from the nodes' own loops.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The status of the whole run and the values that were kept, in the order of the tasks.</returns>
+    /// <exception cref="InvalidOperationException">There is no node to run the tasks.</exception>
+    /// <exception cref="OperationCanceledException">The call was cancelled.</exception>
+    public static async Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)> ProcessQueued(
+        this IWitNodesManager nodesManager,
+        IReadOnlyList<IWitEngineActivityNode> nodes,
+        IReadOnlyList<WitGridTask> tasks,
+        Guid jobId,
+        GridValueRule? values,
+        Action<string>? logWarning,
+        CancellationToken cancellationToken)
+    {
         if (nodes.Count == 0)
             throw new InvalidOperationException("No compatible nodes available for queued processing.");
 
-        var aggregateStatus = new WitProcessingStatus(Guid.Empty, jobId);
-        var taskQueue = new ConcurrentQueue<(int Index, WitGridTask Task)>(
-            tasks.Select((task, index) => (index, task)));
-
-        var results = new ConcurrentDictionary<int, IReadOnlyList<IWitVariable>>();
-        var failed = false;
-        var failedMessage = string.Empty;
-
-        var workers = nodes.Select(async node =>
-        {
-            while (!failed && taskQueue.TryDequeue(out var item))
-            {
-                IReadOnlyList<string> returnVariables = item.Task.AskedNames();
-
-                var (taskStatus, taskVariables) = await nodesManager.Process(
-                    node.NodeId,
-                    jobId,
-                    item.Task.Activity,
-                    item.Task.Variables,
-                    returnVariables);
-
-                lock (aggregateStatus)
-                {
-                    aggregateStatus.AddChild(taskStatus);
-                }
-
-                if (taskStatus.Result == WitProcessingResult.Failed)
-                {
-                    failed = true;
-                    failedMessage = taskStatus.Message ?? "Queued task failed";
-                    break;
-                }
-
-                IReadOnlyList<IWitVariable> answers = GridAnswers.Keep(new[] { item.Task }, taskVariables, values, out int unasked, out var refused);
-
-                GridAnswers.Warn(logWarning, GridAnswers.Who(node.NodeId, taskStatus, "task"), 1, unasked, refused, values);
-
-                results[item.Index] = answers;
-            }
-        });
-
-        await Task.WhenAll(workers);
-
-        var aggregateVariables = results
-            .OrderBy(pair => pair.Key)
-            .SelectMany(pair => pair.Value)
-            .ToList();
-
-        if (failed)
-            return (aggregateStatus.Failed(TimeSpan.Zero, failedMessage), aggregateVariables);
-
-        return (aggregateStatus.Completed(TimeSpan.Zero), aggregateVariables);
+        return await new GridQueue(nodesManager, tasks, jobId, values, logWarning).RunAsync(nodes, cancellationToken);
     }
 
     /// <summary>
@@ -154,5 +128,51 @@ public static class ProcessingUtils
             jobId,
             requests,
             inParallel);
+    }
+
+    /// <summary>
+    /// Asks a node and says whether it did the work. It did when its status says "completed": one
+    /// that says anything else, and a call that throws, are a node that failed, and the work can go to
+    /// another one. The exception of a request that ran out of time is the exception of a cancel as
+    /// well, so only the job's own token says which it is.
+    /// </summary>
+    /// <param name="ask">Asks the node.</param>
+    /// <param name="threw">Told of the exception when the call threw. It may name a machine, so it belongs in the log and not in a job's status.</param>
+    /// <param name="cancellationToken">The job's token. After a cancel the node is not waited for.</param>
+    /// <returns>Whether the node did the work, its status (null when the call threw) and what it returned.</returns>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    internal static async Task<GridReassignment.GroupProcessResult> AttemptAsync(
+        Func<Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)>> ask,
+        Action<Exception> threw,
+        CancellationToken cancellationToken)
+    {
+        Task<(IWitProcessingStatus, IReadOnlyList<IWitVariable>)>? asking = null;
+
+        try
+        {
+            asking = ask();
+
+            var (status, variables) = await asking.WaitAsync(cancellationToken);
+
+            if (status.Result == WitProcessingResult.Completed)
+                return new GridReassignment.GroupProcessResult(true, status, variables);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return new GridReassignment.GroupProcessResult(false, status, variables);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // The node goes on until it is done; what becomes of it is nobody's business any more.
+            _ = asking?.ContinueWith(late => { _ = late.Exception; }, TaskScheduler.Default);
+
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            threw(exception);
+
+            return new GridReassignment.GroupProcessResult(false, null, Array.Empty<IWitVariable>());
+        }
     }
 }

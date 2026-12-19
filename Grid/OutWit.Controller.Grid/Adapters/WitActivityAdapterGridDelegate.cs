@@ -67,42 +67,39 @@ namespace OutWit.Controller.Grid.Adapters
             // One task (the transformer scoped to the referenced pool subset), allocated
             // to a single node. WitGridTaskAllocator orders nodes by benchmark rate and
             // fills the fastest first, so a single task lands on the fastest compatible
-            // node — i.e. "the most suitable node".
+            // node - i.e. "the most suitable node". When that node fails, the task goes to the
+            // next one, as a task of Grid.ForEach does.
             WitGridTask task = ControllerManager.BuildTask(activity.Transformer, pool);
 
-            IReadOnlyList<WitGridTaskGroup> groups = WitGridTaskAllocator.Allocate(nodes, new[] { task });
-
-            WitGridTaskGroup group = groups.First();
-
-            // A node runs its whole assigned work before reporting, so honour cancellation
-            // here (mirrors Grid.ForEach): on cancel the engine finalizes the job as
-            // Cancelled and the abandoned node task is observed in the background.
-            var groupTask = NodesManager.Process(group, status.JobId, inParallel: false);
-            try
-            {
-                await groupTask.WaitAsync(ProcessingManager.CancellationToken(status.JobId));
-            }
-            catch (OperationCanceledException)
-            {
-                _ = groupTask.ContinueWith(t => { _ = t.Exception; }, TaskScheduler.Default);
-                throw;
-            }
-
-            (IWitProcessingStatus groupStatus, IReadOnlyList<IWitVariable> groupVariables) = groupTask.Result;
-            status.AddChild(groupStatus);
+            string who = string.Empty;
 
             // The delegated activity returns a single value (unlike ForEach's collection): the one
             // under the slot the node was asked for. Whatever else the node returned is left out, as
             // it is for a Grid.ForEach task.
-            string who = GridAnswers.Who(group.Node.NodeId, groupStatus, "task");
+            var outcome = await GridReassignment.DistributeAsync(
+                nodes,
+                new[] { task },
+                async (group, token) =>
+                {
+                    var result = await ProcessingUtils.AttemptAsync(
+                        () => NodesManager.Process(group, status.JobId, inParallel: false),
+                        exception => Logger.LogWarning(exception, "Node {NodeId} threw while processing a delegated activity; treating it as a node failure.", group.Node.NodeId),
+                        token);
 
-            IReadOnlyList<IWitVariable> answers = GridAnswers.Keep(group, groupVariables, null, out int unasked, out var refused);
+                    who = GridAnswers.Who(group.Node.NodeId, result.Status, "task");
+                    return result;
+                },
+                LogWarning,
+                ProcessingManager.CancellationToken(status.JobId));
 
-            GridAnswers.Warn(LogWarning, who, group.Count, unasked, refused, null);
+            foreach (var groupStatus in outcome.CompletedStatuses)
+                status.AddChild(groupStatus);
 
-            var resultVariable = answers.FirstOrDefault();
-            if (resultVariable != null && !string.IsNullOrEmpty(activity.ReturnReference))
-                StoreResult(pool, activity.ReturnReference, resultVariable.Value, who);
+            if (outcome.Failed)
+                throw new InvalidOperationException(outcome.FailureMessage);
+
+            if (outcome.Results.Count > 0 && !string.IsNullOrEmpty(activity.ReturnReference))
+                StoreResult(pool, activity.ReturnReference, outcome.Results[0], who);
         }
 
         /// <summary>

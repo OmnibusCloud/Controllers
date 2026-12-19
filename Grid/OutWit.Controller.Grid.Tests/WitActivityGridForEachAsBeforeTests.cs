@@ -33,8 +33,8 @@ namespace OutWit.Controller.Grid.Tests
         /// <summary>
         /// The calls whose tasks are held to the letter: the strategy, the call, its transformer and
         /// what every task carries besides its return slot. An item that is a plain value travels
-        /// under the name of the iteration variable, an item that is a list travels as its members,
-        /// and of the variables of the script a task carries the ones its transformer names.
+        /// under the name of the iteration variable. Of an item that is a list, and of the variables of
+        /// the script, a task carries what its transformer names.
         /// </summary>
         private static readonly TestCaseData[] CALLS =
         {
@@ -42,8 +42,8 @@ namespace OutWit.Controller.Grid.Tests
             Call(QUEUED, "item in [10, 11, 12], opts) => Int(item)", "Int(item)", "item=10", "item=11", "item=12"),
             Call(BALANCED, "item in [10, 11], opts) => Int(offset)", "Int(offset)", "item=10, offset=7", "item=11, offset=7"),
             Call(QUEUED, "item in [10, 11], opts) => Int(offset)", "Int(offset)", "item=10, offset=7", "item=11, offset=7"),
-            Call(BALANCED, "pair in pairs, opts) => Int(pair.Item2)", "Int(pair.Item2)", "pair.Item1=1, pair.Item2=4", "pair.Item1=2, pair.Item2=5", "pair.Item1=3, pair.Item2=6"),
-            Call(QUEUED, "pair in pairs, opts) => Int(pair.Item2)", "Int(pair.Item2)", "pair.Item1=1, pair.Item2=4", "pair.Item1=2, pair.Item2=5", "pair.Item1=3, pair.Item2=6")
+            Call(BALANCED, "pair in pairs, opts) => Int(pair.Item2)", "Int(pair.Item2)", "pair.Item2=4", "pair.Item2=5", "pair.Item2=6"),
+            Call(QUEUED, "pair in pairs, opts) => Int(pair.Item2)", "Int(pair.Item2)", "pair.Item2=4", "pair.Item2=5", "pair.Item2=6")
         };
 
         #endregion

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Sdk;
 using OutWit.Engine.Interfaces;
 
@@ -11,7 +12,8 @@ namespace OutWit.Controller.Grid.Tests.Mock
     {
         static MockNodesManager()
         {
-            WitEngineNodeSdk.Instance.Reload(false);
+            // The log the node makes for itself breaks when two tasks log at the same time.
+            WitEngineNodeSdk.Instance.Reload(false, logger: new TestLog());
         }
         
         public async Task<IReadOnlyList<IWitEngineActivityNode>> GetCompatibleNodes<TActivity>(IWitProcessingOptions options) where TActivity : IWitActivity
