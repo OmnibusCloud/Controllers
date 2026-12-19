@@ -193,7 +193,7 @@ public sealed class ProofProfilePinsTests
 
     private static Dictionary<string, string> Pins(params string[] path)
     {
-        return File.ReadAllLines(Path.Combine([ProofTestPaths.SolutionRoot(), "AI", .. path]))
+        return File.ReadAllLines(Path.Combine([ProofTestPaths.SolutionRoot(), "Proof", .. path]))
             .Where(line => line.Contains('=') && !line.StartsWith('#'))
             .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..].Trim(), StringComparer.Ordinal);
     }

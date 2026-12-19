@@ -51,8 +51,8 @@ public sealed class CorpusModuleNoticesM7Tests
     /// <summary>The licence files of others that travel beside the notices, and where the repository keeps each.</summary>
     private static readonly IReadOnlyList<(string File, string[] Source)> LICENCES =
     [
-        ("LICENSE-fineweb-2.txt", ["AI", $"{CONTROLLER}.Assets", "languages", "LICENSE-fineweb-2.txt"]),
-        ("LICENSE-unicode.txt", ["AI", CONTROLLER, "LICENSE-unicode.txt"])
+        ("LICENSE-fineweb-2.txt", ["Corpus", $"{CONTROLLER}.Assets", "languages", "LICENSE-fineweb-2.txt"]),
+        ("LICENSE-unicode.txt", ["Corpus", CONTROLLER, "LICENSE-unicode.txt"])
     ];
 
     /// <summary>What is noticed without a file of its own in the module: its heading in the notices.</summary>
@@ -66,12 +66,12 @@ public sealed class CorpusModuleNoticesM7Tests
     /// <summary>The licence texts the build composes the notices from, as the repository keeps them.</summary>
     private static readonly IReadOnlyList<string[]> TEXTS =
     [
-        ["AI", CONTROLLER, "Notices", "texts", "AngleSharp-1.10.0-LICENSE.txt"],
-        ["AI", CONTROLLER, "Notices", "texts", "ZstdSharp-0.8.8-LICENSE.txt"],
-        ["AI", CONTROLLER, "Notices", "texts", "Zstandard-1.5.7-LICENSE.txt"],
-        ["AI", CONTROLLER, "Notices", "texts", "Wasmtime.Dotnet-48.0.2-LICENSE.txt"],
-        ["AI", $"{CONTROLLER}.Assets", "languages", "LICENSE-fineweb-2.txt"],
-        ["AI", CONTROLLER, "LICENSE-unicode.txt"]
+        ["Corpus", CONTROLLER, "Notices", "texts", "AngleSharp-1.10.0-LICENSE.txt"],
+        ["Corpus", CONTROLLER, "Notices", "texts", "ZstdSharp-0.8.8-LICENSE.txt"],
+        ["Corpus", CONTROLLER, "Notices", "texts", "Zstandard-1.5.7-LICENSE.txt"],
+        ["Corpus", CONTROLLER, "Notices", "texts", "Wasmtime.Dotnet-48.0.2-LICENSE.txt"],
+        ["Corpus", $"{CONTROLLER}.Assets", "languages", "LICENSE-fineweb-2.txt"],
+        ["Corpus", CONTROLLER, "LICENSE-unicode.txt"]
     ];
 
     #endregion
@@ -122,7 +122,7 @@ public sealed class CorpusModuleNoticesM7Tests
             foreach (var (file, source) in LICENCES)
                 Assert.That(ReadText(Path.Combine(Module, file)), Is.EqualTo(CorpusRepositoryFiles.ReadText(source)), $"{file} beside the notices is the repository's, with line feeds");
 
-            Assert.That(ReadText(Path.Combine(Module, "LICENSE.txt")), Is.EqualTo(CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "LICENSE")), "the controller's own licence travels in the module too");
+            Assert.That(ReadText(Path.Combine(Module, "LICENSE.txt")), Is.EqualTo(CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "LICENSE")), "the controller's own licence travels in the module too");
             Assert.That(notices, Does.Not.Contain("\r"), "line feeds on every platform: the module's digest does not depend on a checkout");
             Assert.That(notices, Does.StartWith($"THIRD-PARTY NOTICES\n\n{CONTROLLER} {CorpusTestRun.VERSION} ({MODULE})"));
         });
@@ -164,7 +164,7 @@ public sealed class CorpusModuleNoticesM7Tests
         if (!string.Equals(Configuration, "Release", StringComparison.Ordinal))
             Assert.Ignore("a build that is not a Release build makes no package");
 
-        var package = CorpusRepositoryFiles.PathOf("AI", CONTROLLER, "bin", Configuration, $"{CONTROLLER}.{CorpusTestRun.VERSION}.nupkg");
+        var package = CorpusRepositoryFiles.PathOf("Corpus", CONTROLLER, "bin", Configuration, $"{CONTROLLER}.{CorpusTestRun.VERSION}.nupkg");
         Assert.That(File.Exists(package), Is.True, $"a Release build packs {package}");
 
         using var archive = ZipFile.OpenRead(package);

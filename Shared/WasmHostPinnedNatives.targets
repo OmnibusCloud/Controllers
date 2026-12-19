@@ -7,10 +7,10 @@
        bin/.../runtimes/<rid>/native/ - when it is there: the asset tool's natives.sh lays it out in
        OutWit.Controller.AI.Verify.Tests/@Data/natives/ (gitignored; the build server runs it before
        the build), e.g.
-         bash AI/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh AI/OutWit.Controller.AI.Verify.Tests/@Data/natives
+         bash Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives
        Without it the build warns and every run of the sandbox reports the natives guard's refusal. -->
   <PropertyGroup>
-    <WasmHostPinnedNativesFolder>$(MSBuildThisFileDirectory)..\OutWit.Controller.AI.Verify.Tests\@Data\natives\</WasmHostPinnedNativesFolder>
+    <WasmHostPinnedNativesFolder>$(MSBuildThisFileDirectory)..\Verify\OutWit.Controller.AI.Verify.Tests\@Data\natives\</WasmHostPinnedNativesFolder>
     <WasmHostPinnedNativesRid>$(NETCoreSdkPortableRuntimeIdentifier)</WasmHostPinnedNativesRid>
     <WasmHostPinnedNativesRid Condition="'$(WasmHostPinnedNativesRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</WasmHostPinnedNativesRid>
     <WasmHostPinnedNativesFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">wasmtime.dll</WasmHostPinnedNativesFile>

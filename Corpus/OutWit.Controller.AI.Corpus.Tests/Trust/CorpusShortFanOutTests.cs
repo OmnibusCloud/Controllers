@@ -224,8 +224,8 @@ public sealed class CorpusShortFanOutTests
 
         using var report = JsonDocument.Parse(CorpusReportWriter.Write(ledger));
         using var integrity = JsonDocument.Parse(CorpusIntegrityWriter.Write(ledger));
-        using var reportSchema = JsonDocument.Parse(CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "docs", "corpus-report.schema.json"));
-        using var integritySchema = JsonDocument.Parse(CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "docs", "corpus-integrity.schema.json"));
+        using var reportSchema = JsonDocument.Parse(CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "docs", "corpus-report.schema.json"));
+        using var integritySchema = JsonDocument.Parse(CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "docs", "corpus-integrity.schema.json"));
         var sampling = integrity.RootElement.GetProperty("sampling");
         var rounds = integrity.RootElement.GetProperty("rounds");
 
@@ -261,7 +261,7 @@ public sealed class CorpusShortFanOutTests
         var ledger = CorpusTestRun.Ledger(tasks, [CorpusTestRun.Completed(tasks[0])]);
 
         using var integrity = JsonDocument.Parse(CorpusIntegrityWriter.Write(ledger));
-        using var schema = JsonDocument.Parse(CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "docs", "corpus-integrity.schema.json"));
+        using var schema = JsonDocument.Parse(CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "docs", "corpus-integrity.schema.json"));
         var sampling = integrity.RootElement.GetProperty("sampling");
 
         Assert.Multiple(() =>

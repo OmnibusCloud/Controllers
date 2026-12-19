@@ -33,7 +33,7 @@ public abstract class VerifyScriptTestBase
 
         SolutionRoot = solutionRoot;
 
-        var runtimesRoot = Path.Combine(solutionRoot, "AI", "OutWit.Controller.AI.Verify.Tests", "@Data", "runtimes");
+        var runtimesRoot = Path.Combine(solutionRoot, "Verify", "OutWit.Controller.AI.Verify.Tests", "@Data", "runtimes");
         if (VerifyRuntimeCatalog.Resolve(runtimesRoot, VerifyRuntimeCatalog.PYTHON_3_14_6, out _) == null)
             VerifyRigModules.Missing($"Pinned runtimes not resolvable under '{runtimesRoot}' — run verify-assets build @Data/runtimes to opt in.");
 
@@ -88,7 +88,7 @@ public abstract class VerifyScriptTestBase
     /// <summary>Reads a bundled script by file name, or ignores the fixture when it is missing.</summary>
     protected string LoadScript(string fileName)
     {
-        var path = Path.Combine(SolutionRoot, "AI", "OutWit.Controller.AI.Verify", "Scripts", fileName);
+        var path = Path.Combine(SolutionRoot, "Verify", "OutWit.Controller.AI.Verify", "Scripts", fileName);
         if (!File.Exists(path))
             VerifyRigModules.Missing($"{fileName} not found at {path}");
 

@@ -72,8 +72,8 @@ WHOLE = {
 
 def module_sha256():
     """The module the toolchain's pins.env pins: the one every run of this controller solves with."""
-    ai = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-    path = os.path.join(ai, "OutWit.Controller.AI.Smt.Assets", "toolchain", "pins.env")
+    folder = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+    path = os.path.join(folder, "OutWit.Controller.AI.Smt.Assets", "toolchain", "pins.env")
     with open(path, encoding="utf-8") as handle:
         for line in handle:
             if line.startswith("Z3_MODULE_SHA256="):

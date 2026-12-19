@@ -64,7 +64,7 @@ public sealed class CorpusDiagnosticsSkeletonTests : CorpusScriptTestBase
         var diagnostics = (CorpusRuntimeDiagnosticsData)job.Variables["result"].Value!;
         var capabilitiesBlob = (Guid)job.Variables["capabilities"].Value!;
         using var capabilities = await ReadJsonAsync(capabilitiesBlob);
-        using var schema = System.Text.Json.JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(SolutionRoot, "AI", "OutWit.Controller.AI.Corpus", "docs", "corpus-capabilities.schema.json")));
+        using var schema = System.Text.Json.JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(SolutionRoot, "Corpus", "OutWit.Controller.AI.Corpus", "docs", "corpus-capabilities.schema.json")));
 
         Assert.Multiple(() =>
         {

@@ -8,8 +8,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Docs;
 /// package's folder, where a relative link leads nowhere. So every link of them is an address of the
 /// repository (or an anchor of the page), every such address leads to a file or a folder the
 /// repository has on main, and every anchor to a heading the file has. The schemas' <c>$id</c> is a
-/// name, not an address, and the name is the schema's place in the repository; the controller packs
-/// every page and schema of its <c>docs/</c>.
+/// name, not an address, and stays when a file moves; the controller packs every page and schema of
+/// its <c>docs/</c>.
 /// </summary>
 [TestFixture]
 public sealed class ProofDocumentLinksTests
@@ -17,15 +17,20 @@ public sealed class ProofDocumentLinksTests
     #region Constants
 
     private const string REPOSITORY = "https://github.com/OmnibusCloud/Controllers/";
-    private const string CONTROLLER_PROJECT = "AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj";
-    private const string DOCS = "AI/OutWit.Controller.AI.Proof/docs";
-    private const string MODEL_DOCS = "AI/OutWit.Controller.AI.Proof.Model/docs";
+    private const string FOLDER = "Proof/";
+
+    /// <summary>What a schema's name has in that folder's place: the schemas were first published from AI/, and a published name stays when a file moves.</summary>
+    private const string NAMES = REPOSITORY + "AI/";
+
+    private const string CONTROLLER_PROJECT = "Proof/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj";
+    private const string DOCS = "Proof/OutWit.Controller.AI.Proof/docs";
+    private const string MODEL_DOCS = "Proof/OutWit.Controller.AI.Proof.Model/docs";
 
     /// <summary>The documents the three packages carry: the controller's README and its two pages, the model package's README, the scripts package's README.</summary>
     private static readonly string[] PACKED =
     [
-        "AI/OutWit.Controller.AI.Proof/README.md", DOCS + "/application.md", DOCS + "/capabilities.md", "AI/OutWit.Controller.AI.Proof.Model/README.md",
-        "AI/OutWit.Controller.AI.Proof.Scripts/README.md"
+        "Proof/OutWit.Controller.AI.Proof/README.md", DOCS + "/application.md", DOCS + "/capabilities.md", "Proof/OutWit.Controller.AI.Proof.Model/README.md",
+        "Proof/OutWit.Controller.AI.Proof.Scripts/README.md"
     ];
 
     #endregion
@@ -90,7 +95,7 @@ public sealed class ProofDocumentLinksTests
     #region Schema Tests
 
     [Test]
-    public void EverySchemaIdIsItsPlaceTest()
+    public void EverySchemaKeepsItsNameTest()
     {
         var schemas = Directory.GetFiles(ProofMarkdown.PathOf(DOCS), "*.schema.json").Select(file => $"{DOCS}/{Path.GetFileName(file)}")
             .Concat(Directory.GetFiles(ProofMarkdown.PathOf(MODEL_DOCS), "*.schema.json").Select(file => $"{MODEL_DOCS}/{Path.GetFileName(file)}")).ToList();
@@ -101,7 +106,7 @@ public sealed class ProofDocumentLinksTests
             foreach (var schema in schemas)
             {
                 using var document = JsonDocument.Parse(ProofMarkdown.Read(schema));
-                Assert.That(document.RootElement.GetProperty("$id").GetString(), Is.EqualTo(REPOSITORY + schema), $"{schema}: its name is its place in the repository");
+                Assert.That(document.RootElement.GetProperty("$id").GetString(), Is.EqualTo(NAMES + schema[FOLDER.Length..]), $"{schema}: the name it was published under");
             }
         });
     }

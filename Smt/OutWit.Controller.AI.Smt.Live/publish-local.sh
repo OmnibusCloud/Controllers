@@ -38,9 +38,9 @@ if command -v python3 > /dev/null && python3 -c "" 2> /dev/null; then py=python3
 sha() { if command -v sha256sum > /dev/null; then sha256sum < "$1" | cut -d' ' -f1; else shasum -a 256 < "$1" | cut -d' ' -f1; fi; }
 
 # The pins, from the controller's source: the profile's module and the natives guard's table.
-module_pin=$(sed -n 's/.*MODULE_SHA256 = "\([0-9a-f]\{64\}\)".*/\1/p' "$root/AI/OutWit.Controller.AI.Smt/Profiles/SmtProfile.cs")
-module_file=$(sed -n 's/.*MODULE_FILE = "\([^"]*\)".*/\1/p' "$root/AI/OutWit.Controller.AI.Smt/Profiles/SmtProfile.cs")
-natives_pin=$(sed -n "s/.*\[\"$rid\"\] = \"\([0-9a-f]\{64\}\)\".*/\1/p" "$root/AI/Shared/Wasm/WasmHostNatives.cs")
+module_pin=$(sed -n 's/.*MODULE_SHA256 = "\([0-9a-f]\{64\}\)".*/\1/p' "$root/Smt/OutWit.Controller.AI.Smt/Profiles/SmtProfile.cs")
+module_file=$(sed -n 's/.*MODULE_FILE = "\([^"]*\)".*/\1/p' "$root/Smt/OutWit.Controller.AI.Smt/Profiles/SmtProfile.cs")
+natives_pin=$(sed -n "s/.*\[\"$rid\"\] = \"\([0-9a-f]\{64\}\)\".*/\1/p" "$root/Shared/Wasm/WasmHostNatives.cs")
 [ -n "$module_pin" ] && [ -n "$module_file" ] && [ -n "$natives_pin" ] || { echo "the pins were not found in the controller's source" >&2; exit 1; }
 
 rm -rf "$out" "$out.zip"

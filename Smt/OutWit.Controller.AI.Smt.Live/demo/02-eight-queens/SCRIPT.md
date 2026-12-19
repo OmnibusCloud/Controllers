@@ -19,7 +19,7 @@ are checked, and that copies on two machines agree.
 
 ## Run
 
-From `AI/OutWit.Controller.AI.Smt.Live`, with the environment of the README set:
+From `Smt/OutWit.Controller.AI.Smt.Live`, with the environment of the README set:
 
 ```
 dotnet build -c Release

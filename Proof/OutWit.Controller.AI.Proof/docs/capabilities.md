@@ -3,7 +3,7 @@
 A reference for building on the Proof controller: what it is for and what it is not, the machines
 and the times it needs, the bounds of every input, the options with their defaults and ceilings,
 and every closed list of words the documents are written with. An application starts from
-[application.md](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md):
+[application.md](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/application.md):
 what a lab sends and what comes back, what each document means, what a lab can rely on, and when a
 run is alarming. The schemas beside this page are the contract of the documents; the capabilities
 document (`proof-capabilities/1`) states the same figures and words for a form that has no run.
@@ -304,7 +304,7 @@ Every closed list of words the documents are written with is in the capabilities
 
 ## 9. The capabilities document
 
-`proof-capabilities/1` ([`proof-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-capabilities.schema.json))
+`proof-capabilities/1` ([`proof-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-capabilities.schema.json))
 holds everything a form needs without a run: the sentence on trusted machines; the check profile
 (its id, Lean version, Mathlib commit, and its release asset's SHA-256 and size) and the least Lean
 a replay takes (4.35.0, its profile made on demand); the kernels with the verification each runs in

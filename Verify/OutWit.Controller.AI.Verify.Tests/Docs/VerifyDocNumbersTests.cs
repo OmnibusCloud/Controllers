@@ -345,7 +345,7 @@ public sealed class VerifyDocNumbersTests
         if (directory == null)
             Mock.VerifyRigModules.Missing("Solution root not found");
 
-        var path = Path.GetFullPath(Path.Combine(directory!.FullName, "AI", "OutWit.Controller.AI.Verify", relativePath));
+        var path = Path.GetFullPath(Path.Combine(directory!.FullName, "Verify", "OutWit.Controller.AI.Verify", relativePath));
         Assert.That(File.Exists(path), Is.True, $"missing: {path}");
         return File.ReadAllText(path);
     }

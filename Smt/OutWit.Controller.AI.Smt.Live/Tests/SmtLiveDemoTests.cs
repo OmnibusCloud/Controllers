@@ -22,10 +22,10 @@ public sealed class SmtLiveDemoTests
     #region Constants
 
     private const string QUEENS_SET = "Demo/eight-queens.jsonl";
-    private const string QUEENS_EXPECTED = "AI/OutWit.Controller.AI.Smt.Live/demo/02-eight-queens/EXPECTED.md";
-    private const string KNOWN_EXPECTED = "AI/OutWit.Controller.AI.Smt.Live/demo/01-known-answers/EXPECTED.md";
-    private const string SLICE_LIST = "AI/OutWit.Controller.AI.Smt.Tests/Slice/fetch-list.tsv";
-    private const string SLICE_TEST = "AI/OutWit.Controller.AI.Smt.Tests/Solver/SmtSolverSliceTests.cs";
+    private const string QUEENS_EXPECTED = "Smt/OutWit.Controller.AI.Smt.Live/demo/02-eight-queens/EXPECTED.md";
+    private const string KNOWN_EXPECTED = "Smt/OutWit.Controller.AI.Smt.Live/demo/01-known-answers/EXPECTED.md";
+    private const string SLICE_LIST = "Smt/OutWit.Controller.AI.Smt.Tests/Slice/fetch-list.tsv";
+    private const string SLICE_TEST = "Smt/OutWit.Controller.AI.Smt.Tests/Solver/SmtSolverSliceTests.cs";
 
     private const int QUEENS = 8;
     private const int SOLUTIONS = 92;

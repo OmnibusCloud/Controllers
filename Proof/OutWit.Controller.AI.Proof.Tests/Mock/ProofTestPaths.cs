@@ -35,14 +35,14 @@ internal static class ProofTestPaths
     /// <returns>The folder.</returns>
     public static string TestsFolder()
     {
-        return Path.Combine(SolutionRoot(), "AI", TESTS);
+        return Path.Combine(SolutionRoot(), "Proof", TESTS);
     }
 
     /// <summary>The version the model project states.</summary>
     /// <returns>The version.</returns>
     public static string ModelVersion()
     {
-        var project = File.ReadAllText(Path.Combine(SolutionRoot(), "AI", MODEL, MODEL + ".csproj"));
+        var project = File.ReadAllText(Path.Combine(SolutionRoot(), "Proof", MODEL, MODEL + ".csproj"));
         return Regex.Match(project, "<Version>([^<]+)</Version>").Groups[1].Value;
     }
 

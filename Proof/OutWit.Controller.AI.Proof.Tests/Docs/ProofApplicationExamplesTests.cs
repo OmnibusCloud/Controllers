@@ -30,9 +30,9 @@ public sealed class ProofApplicationExamplesTests
     /// <summary>The variable that has the test write the examples into the page.</summary>
     public const string WRITE_VARIABLE = "WITAI_PROOF_WRITE_EXAMPLES";
 
-    private const string APPLICATION = "AI/OutWit.Controller.AI.Proof/docs/application.md";
-    private const string CAPABILITIES = "AI/OutWit.Controller.AI.Proof/docs/capabilities.md";
-    private const string SCRIPTS = "AI/OutWit.Controller.AI.Proof/Scripts";
+    private const string APPLICATION = "Proof/OutWit.Controller.AI.Proof/docs/application.md";
+    private const string CAPABILITIES = "Proof/OutWit.Controller.AI.Proof/docs/capabilities.md";
+    private const string SCRIPTS = "Proof/OutWit.Controller.AI.Proof/Scripts";
     private const string CONTRACT = "OutWit.Cloud.Documents.JobDocumentContractAttribute";
 
     /// <summary>The examples the code writes.</summary>

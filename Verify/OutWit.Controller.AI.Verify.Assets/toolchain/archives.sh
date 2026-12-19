@@ -24,8 +24,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPOSITORY="$(cd "$HERE/../../.." && pwd)"
-PROJECT="$REPOSITORY/AI/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj"
-TOOL="$REPOSITORY/AI/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj"
+PROJECT="$REPOSITORY/Verify/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj"
+TOOL="$REPOSITORY/Verify/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj"
 PYTHON="${PYTHON:-python3}"
 
 CHECK=0

@@ -30,7 +30,7 @@ public abstract class VisionRunTestBase
     /// <summary>The rig's nodes: enough for two copies on different machines and a dispute on three.</summary>
     protected const int NODES = 3;
 
-    private const string SCRIPTS = "AI/OutWit.Controller.AI.Vision/Scripts";
+    private const string SCRIPTS = "Vision/OutWit.Controller.AI.Vision/Scripts";
 
     private const string TEMPLATE = "the template of the rig: its nodes render from fixtures";
 

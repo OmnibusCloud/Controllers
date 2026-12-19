@@ -16,7 +16,7 @@ internal static class SmtLiveSolver
 
     private const string CI_ENV = "GITHUB_ACTIONS";
 
-    private static readonly string[] MODULE = ["AI", "OutWit.Controller.AI.Smt.Tests", "@Data", "wasm", "z3-5.4.1.wasm"];
+    private static readonly string[] MODULE = ["Smt", "OutWit.Controller.AI.Smt.Tests", "@Data", "wasm", "z3-5.4.1.wasm"];
 
     #endregion
 

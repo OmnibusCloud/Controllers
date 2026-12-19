@@ -21,7 +21,7 @@ internal static class SmtRunChecks
     /// <returns>The schema.</returns>
     public static JsonElement Schema(string file)
     {
-        var path = Path.Combine(SmtRigModules.SolutionRoot()!, "AI", "OutWit.Controller.AI.Smt", DOCS, file);
+        var path = Path.Combine(SmtRigModules.SolutionRoot()!, "Smt", "OutWit.Controller.AI.Smt", DOCS, file);
         using var document = JsonDocument.Parse(File.ReadAllBytes(path));
         return document.RootElement.Clone();
     }

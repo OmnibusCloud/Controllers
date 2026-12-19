@@ -10,7 +10,7 @@ using OutWit.Controller.AI.Smt.Tests.Mock;
 namespace OutWit.Controller.AI.Smt.Tests.Kit;
 
 /// <summary>
-/// The options of the long-tail kit (<c>AI/OutWit.Controller.AI.Smt.Live/demo/03-long-tail</c>)
+/// The options of the long-tail kit (<c>Smt/OutWit.Controller.AI.Smt.Live/demo/03-long-tail</c>)
 /// against the solver itself: the problems its list marks as the sample (ten of each logic and
 /// status, spread over the times Z3 took at the competitions, from 1 to 60 seconds), each solved
 /// as a <c>check</c> in a session of its own under the options the kit's <c>SCRIPT.md</c> gives a

@@ -22,7 +22,13 @@ on:
     - cron: '17 3 * * 1'
   pull_request:
     paths:
-      - 'AI/**'
+      # The five AI controllers and the source they share: tests here read every one's project.
+      - 'Corpus/**'
+      - 'Proof/**'
+      - 'Shared/**'
+      - 'Smt/**'
+      - 'Verify/**'
+      - 'Vision/**'
       - 'Grid/**'
       - 'Build/**'
       - 'nuget.config'
@@ -31,7 +37,13 @@ on:
   push:
     branches: [main, ai-controllers]
     paths:
-      - 'AI/**'
+      # The five AI controllers and the source they share: tests here read every one's project.
+      - 'Corpus/**'
+      - 'Proof/**'
+      - 'Shared/**'
+      - 'Smt/**'
+      - 'Verify/**'
+      - 'Vision/**'
       - 'Grid/**'
       - 'Build/**'
       - 'nuget.config'
@@ -69,7 +81,7 @@ jobs:
       - name: Restore and sign the AspectInjector helper (macOS)
         if: runner.os == 'macOS'
         run: |
-          dotnet restore AI/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj
+          dotnet restore Verify/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj
           for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
             chmod +x "$helper"
             codesign --force -s - "$helper"
@@ -82,30 +94,30 @@ jobs:
       - name: Cache the runtime downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Verify.Tests/@Data/@Downloads
-          key: verify-runtime-downloads-${{ hashFiles('AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs') }}
+          path: Verify/OutWit.Controller.AI.Verify.Tests/@Data/@Downloads
+          key: verify-runtime-downloads-${{ hashFiles('Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs') }}
 
       - name: Build the runtime set
         shell: bash
         run: |
-          dotnet run --project AI/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj -c Release -- build AI/OutWit.Controller.AI.Verify.Tests/@Data/runtimes --clean
+          dotnet run --project Verify/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj -c Release -- build Verify/OutWit.Controller.AI.Verify.Tests/@Data/runtimes --clean
 
       # The Wasmtime package brings its own native library; the controller ships the newest
       # patch of the engine's line instead (pinned in toolchain/pins.env), and the wasm host
       # refuses any other (its natives guard). natives.sh lays the pinned libraries out before the
-      # build, whose WasmHostPinnedNatives step (AI/Shared/WasmHostPinnedNatives.targets) puts this
+      # build, whose WasmHostPinnedNatives step (Shared/WasmHostPinnedNatives.targets) puts this
       # platform's in place of the package's copy in every output that runs the host.
       - name: Cache the engine downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Verify.Tests/@Data/natives/.downloads
-          key: verify-engine-natives-${{ hashFiles('AI/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env') }}
+          path: Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives/.downloads
+          key: verify-engine-natives-${{ hashFiles('Verify/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env') }}
 
       - name: The pinned engine library
         shell: bash
         run: |
-          bash AI/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh AI/OutWit.Controller.AI.Verify.Tests/@Data/natives
-          grep -h "wasmtime [0-9]" AI/OutWit.Controller.AI.Verify.Tests/@Data/natives/win-x64/NOTICE.txt
+          bash Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives
+          grep -h "wasmtime [0-9]" Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives/win-x64/NOTICE.txt
 
       # The module-load proof runs on the packaged engine library: the data asset the module's
       # manifest declares for this platform, fetched from its release by the test and held to the
@@ -113,12 +125,12 @@ jobs:
       - name: Cache the packaged engine library
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Verify.Tests/@Data/.assets
-          key: verify-packaged-assets-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj') }}
+          path: Verify/OutWit.Controller.AI.Verify.Tests/@Data/.assets
+          key: verify-packaged-assets-${{ runner.os }}-${{ hashFiles('Verify/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj') }}
 
       - name: Build
         shell: bash
-        run: dotnet build AI/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release
+        run: dotnet build Verify/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release
 
       # The outputs that run the host hold the pinned library, byte for byte (a re-signed copy
       # would be another file to the natives guard).
@@ -130,9 +142,9 @@ jobs:
             Linux)   rid=linux-x64; lib=libwasmtime.so ;;
             macOS)   rid=osx-arm64; lib=libwasmtime.dylib ;;
           esac
-          pinned="AI/OutWit.Controller.AI.Verify.Tests/@Data/natives/$rid/$lib"
+          pinned="Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives/$rid/$lib"
           for project in OutWit.Controller.AI.Verify.Tests OutWit.Controller.AI.Verify.Tests.TrapHost; do
-            bin="AI/$project/bin/Release/net10.0/runtimes/$rid/native/$lib"
+            bin="Verify/$project/bin/Release/net10.0/runtimes/$rid/native/$lib"
             cmp -s "$pinned" "$bin" || { echo "::error::$project does not hold the pinned $rid/$lib"; exit 1; }
             if [ "$RUNNER_OS" = "macOS" ]; then codesign --verify --verbose "$bin"; fi
             if command -v sha256sum > /dev/null; then sha256sum "$bin"; else shasum -a 256 "$bin"; fi
@@ -147,13 +159,13 @@ jobs:
       # A release is cut from a commit whose Windows job states the first; the job is run again
       # until it lands on a runner that enforces them.
       - name: Verify
-        run: dotnet test AI/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release --no-build --filter Category!=Load --logger "console;verbosity=normal"
+        run: dotnet test Verify/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release --no-build --filter Category!=Load --logger "console;verbosity=normal"
 
       - name: Vision
         shell: bash
         run: |
-          dotnet build AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release
-          dotnet test AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release --no-build
+          dotnet build Vision/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release
+          dotnet test Vision/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release --no-build
 
       # Grid: the allocator, the copies and the fault-tolerant reassignment on synthetic fleets.
       - name: Grid
@@ -171,14 +183,14 @@ jobs:
       - name: Cache the PDF extractor module
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Corpus.Tests/@Data/.downloads
-          key: corpus-pdftext-${{ hashFiles('AI/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj') }}
+          path: Corpus/OutWit.Controller.AI.Corpus.Tests/@Data/.downloads
+          key: corpus-pdftext-${{ hashFiles('Corpus/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj') }}
 
       - name: The PDF extractor module under the tests
         shell: bash
         run: |
-          project=AI/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj
-          data=AI/OutWit.Controller.AI.Corpus.Tests/@Data
+          project=Corpus/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj
+          data=Corpus/OutWit.Controller.AI.Corpus.Tests/@Data
           asset=$(sed -n '/Include="corpus-pdftext-wasm"/,/<\/ControllerDataAsset>/p' "$project")
           uri=$(printf '%s\n' "$asset" | sed -n 's:.*<Uri>\(.*\)</Uri>.*:\1:p')
           sha=$(printf '%s\n' "$asset" | sed -n 's:.*<Sha256>\(.*\)</Sha256>.*:\1:p')
@@ -209,8 +221,8 @@ jobs:
       - name: Cache the Common Crawl heads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Corpus.Tests/@Data/crawl
-          key: corpus-crawl-heads-${{ hashFiles('AI/OutWit.Controller.AI.Corpus.Tests/Fixtures/crawl-heads.json') }}
+          path: Corpus/OutWit.Controller.AI.Corpus.Tests/@Data/crawl
+          key: corpus-crawl-heads-${{ hashFiles('Corpus/OutWit.Controller.AI.Corpus.Tests/Fixtures/crawl-heads.json') }}
 
       # The Corpus controller on generated shards (committed with their generator) and on the two
       # real heads above: the stage libraries, the PDF stage in its sandbox on the pinned engine
@@ -219,16 +231,16 @@ jobs:
       - name: Corpus
         shell: bash
         run: |
-          dotnet build AI/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release
+          dotnet build Corpus/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release
           case "$RUNNER_OS" in
             Windows) rid=win-x64;   lib=wasmtime.dll ;;
             Linux)   rid=linux-x64; lib=libwasmtime.so ;;
             macOS)   rid=osx-arm64; lib=libwasmtime.dylib ;;
           esac
-          bin=AI/OutWit.Controller.AI.Corpus.Tests/bin/Release/net10.0/runtimes/$rid/native/$lib
-          cmp -s "AI/OutWit.Controller.AI.Verify.Tests/@Data/natives/$rid/$lib" "$bin" || { echo "::error::the Corpus test output does not hold the pinned $rid/$lib"; exit 1; }
+          bin=Corpus/OutWit.Controller.AI.Corpus.Tests/bin/Release/net10.0/runtimes/$rid/native/$lib
+          cmp -s "Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives/$rid/$lib" "$bin" || { echo "::error::the Corpus test output does not hold the pinned $rid/$lib"; exit 1; }
           if [ "$RUNNER_OS" = "macOS" ]; then codesign --verify --verbose "$bin"; fi
-          dotnet test AI/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release --no-build --filter "Category!=Load" --logger "console;verbosity=normal"
+          dotnet test Corpus/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release --no-build --filter "Category!=Load" --logger "console;verbosity=normal"
 
   # The load tests (Category=Load): a thousand tasks at the machine's degree, thousands of runs
   # with bounded memory, the module cache under hundreds of modules, a hundred thousand lines
@@ -250,30 +262,30 @@ jobs:
       - name: Cache the runtime downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Verify.Tests/@Data/@Downloads
-          key: verify-runtime-downloads-${{ hashFiles('AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs') }}
+          path: Verify/OutWit.Controller.AI.Verify.Tests/@Data/@Downloads
+          key: verify-runtime-downloads-${{ hashFiles('Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs') }}
 
       - name: Build the runtime set
         shell: bash
         run: |
-          dotnet run --project AI/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj -c Release -- build AI/OutWit.Controller.AI.Verify.Tests/@Data/runtimes --clean
+          dotnet run --project Verify/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj -c Release -- build Verify/OutWit.Controller.AI.Verify.Tests/@Data/runtimes --clean
 
       - name: Cache the engine downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Verify.Tests/@Data/natives/.downloads
-          key: verify-engine-natives-${{ hashFiles('AI/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env') }}
+          path: Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives/.downloads
+          key: verify-engine-natives-${{ hashFiles('Verify/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env') }}
 
       - name: The pinned engine library
         shell: bash
-        run: bash AI/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh AI/OutWit.Controller.AI.Verify.Tests/@Data/natives
+        run: bash Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives
 
       - name: Build
         shell: bash
-        run: dotnet build AI/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release
+        run: dotnet build Verify/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release
 
       - name: Load
-        run: dotnet test AI/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release --no-build --filter Category=Load --logger "console;verbosity=detailed"
+        run: dotnet test Verify/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj -c Release --no-build --filter Category=Load --logger "console;verbosity=detailed"
 
       # The Corpus load tests: shards through the node-side task at the machine's degree, and
       # twenty thousand shards from a loopback origin through CorpusProcess in the engine rig, with
@@ -285,5 +297,5 @@ jobs:
         env:
           WITAI_CORPUS_LOAD_SHARDS: '20000'
         run: |
-          dotnet build AI/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release
-          dotnet test AI/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release --no-build --filter Category=Load --logger "console;verbosity=detailed"
+          dotnet build Corpus/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release
+          dotnet test Corpus/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj -c Release --no-build --filter Category=Load --logger "console;verbosity=detailed"

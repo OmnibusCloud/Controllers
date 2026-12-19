@@ -25,7 +25,7 @@ internal static class CorpusSchemaCheck
         if (dir == null)
             Assert.Ignore("Solution root not found");
 
-        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir!, "AI", "OutWit.Controller.AI.Corpus", "docs", fileName)));
+        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir!, "Corpus", "OutWit.Controller.AI.Corpus", "docs", fileName)));
     }
 
     /// <summary>Validates a document.</summary>

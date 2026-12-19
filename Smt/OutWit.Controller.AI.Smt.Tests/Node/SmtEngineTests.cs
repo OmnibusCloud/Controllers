@@ -214,7 +214,7 @@ public sealed class SmtEngineTests : SmtEngineTestBase
 
         var diagnostics = (SmtRuntimeDiagnosticsData)job.Variables["result"].Value!;
         using var capabilities = JsonDocument.Parse(await File.ReadAllBytesAsync(await Blobs.GetLocalPathAsync((Guid)job.Variables["capabilities"].Value!)));
-        using var schema = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(SmtRigModules.SolutionRoot()!, "AI", "OutWit.Controller.AI.Smt", "docs", "smt-capabilities.schema.json")));
+        using var schema = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(SmtRigModules.SolutionRoot()!, "Smt", "OutWit.Controller.AI.Smt", "docs", "smt-capabilities.schema.json")));
 
         Assert.Multiple(() =>
         {

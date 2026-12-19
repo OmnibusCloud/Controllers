@@ -33,7 +33,7 @@ public sealed class SmtRunSettingsTests
     [Test]
     public void TheSelectLimitStandsFarAboveTheAssemblyTest()
     {
-        var project = Path.Combine(Mock.SmtRigModules.SolutionRoot()!, "AI", "OutWit.Controller.AI.Smt.Tests");
+        var project = Path.Combine(Mock.SmtRigModules.SolutionRoot()!, "Smt", "OutWit.Controller.AI.Smt.Tests");
         var settings = XDocument.Load(Path.Combine(project, FILE));
         var limit = int.Parse(settings.Root!.Element("NUnit")!.Element("AssemblySelectLimit")!.Value);
         var tests = typeof(SmtRunSettingsTests).Assembly.GetTypes()

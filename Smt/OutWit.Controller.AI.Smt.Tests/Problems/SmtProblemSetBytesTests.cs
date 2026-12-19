@@ -32,7 +32,7 @@ public sealed class SmtProblemSetBytesTests
     [Test]
     public void BoundIsTheNumberOfTheContractTest()
     {
-        var schema = File.ReadAllText(Path.Combine(Root(), "AI", "OutWit.Controller.AI.Smt.Model", "docs", "smt-problems.schema.json"));
+        var schema = File.ReadAllText(Path.Combine(Root(), "Smt", "OutWit.Controller.AI.Smt.Model", "docs", "smt-problems.schema.json"));
 
         Assert.That(SmtProblemSetLimits.MAX_SET_BYTES, Is.EqualTo(4L * 1024 * MEBIBYTE));
         Assert.That(schema, Does.Contain($"a set has at most {SmtProblemSetLimits.MAX_SET_BYTES} bytes (4 GiB)"), "the schema states the bound");

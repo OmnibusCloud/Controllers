@@ -39,7 +39,7 @@ while it runs, and runs nothing else of note.
 
 ## Steps
 
-From `AI/OutWit.Controller.AI.Smt.Live` on the operator's machine (Git Bash on Windows), with the
+From `Smt/OutWit.Controller.AI.Smt.Live` on the operator's machine (Git Bash on Windows), with the
 environment of the README set for the fleet's runs. `SET` is the set's file, `OPTIONS` its options
 from its own script, `RATE` the fleet's sampling rate, `OUT` a folder of the four runs:
 

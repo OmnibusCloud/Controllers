@@ -99,7 +99,7 @@ if (report.Status == ProcessingJobStatus.Completed)
 }
 ```
 
-`AI/OutWit.Controller.AI.Corpus.Live/Program.cs` (the `corpus-live` tool) is a complete, working
+`Corpus/OutWit.Controller.AI.Corpus.Live/Program.cs` (the `corpus-live` tool) is a complete, working
 client: preflight, process (several runs, comparing their content hashes), dedup and diagnostics,
 saving every document.
 
@@ -1001,7 +1001,7 @@ ASCII.
 
 ## 13. Demo kit
 
-`AI/OutWit.Controller.AI.Corpus.Live/demo/01-common-crawl/` processes 24 public Common Crawl WET
+`Corpus/OutWit.Controller.AI.Corpus.Live/demo/01-common-crawl/` processes 24 public Common Crawl WET
 files of CC-MAIN-2026-43 (1.58 GB on the wire) with the reference language pack and
 `"output": "stats_and_hashes"`: the report and the integrity document, no text. Its `SCRIPT.md`
 says what to run and what to look at, `check.py` turns the report into the funnel and the

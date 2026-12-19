@@ -62,7 +62,7 @@ public class SmtProblemsSchemaTests
         var root = schema.RootElement;
 
         Assert.That(root.GetProperty("$schema").GetString(), Is.EqualTo("https://json-schema.org/draft/2020-12/schema"));
-        Assert.That(root.GetProperty("$id").GetString(), Does.EndWith("/AI/OutWit.Controller.AI.Smt.Model/docs/" + SCHEMA));
+        Assert.That(root.GetProperty("$id").GetString(), Does.EndWith("/AI/OutWit.Controller.AI.Smt.Model/docs/" + SCHEMA), "the name it was published under");
         Assert.That(root.GetProperty("title").GetString(), Is.Not.Empty);
         Assert.That(root.GetProperty("type").GetString(), Is.EqualTo("object"));
         Assert.That(root.GetProperty("additionalProperties").GetBoolean(), Is.False);
@@ -124,7 +124,7 @@ public class SmtProblemsSchemaTests
     [Test]
     public void SchemaIsPackedIntoThePackageTest()
     {
-        var model = Path.Combine(Root(), "AI", "OutWit.Controller.AI.Smt.Model");
+        var model = Path.Combine(Root(), "Smt", "OutWit.Controller.AI.Smt.Model");
         var project = File.ReadAllText(Path.Combine(model, "OutWit.Controller.AI.Smt.Model.csproj"));
         var version = System.Text.RegularExpressions.Regex.Match(project, "<Version>([^<]+)</Version>").Groups[1].Value;
 
@@ -154,7 +154,7 @@ public class SmtProblemsSchemaTests
     {
         // The example a lab copies first: it must be a set the reader takes whole.
         using var schema = Load();
-        var readme = File.ReadAllText(Path.Combine(Root(), "AI", "OutWit.Controller.AI.Smt.Model", "README.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var readme = File.ReadAllText(Path.Combine(Root(), "Smt", "OutWit.Controller.AI.Smt.Model", "README.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var start = readme.IndexOf("```json\n", StringComparison.Ordinal);
         var end = readme.IndexOf("\n```", start + 1, StringComparison.Ordinal);
 
@@ -306,7 +306,7 @@ public class SmtProblemsSchemaTests
 
     private static JsonDocument Load()
     {
-        var path = Path.Combine(Root(), "AI", "OutWit.Controller.AI.Smt.Model", "docs", SCHEMA);
+        var path = Path.Combine(Root(), "Smt", "OutWit.Controller.AI.Smt.Model", "docs", SCHEMA);
         Assert.That(File.Exists(path), Is.True, $"schema missing: {path}");
         return JsonDocument.Parse(File.ReadAllBytes(path));
     }

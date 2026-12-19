@@ -265,7 +265,7 @@ public sealed class VerifySchemaDocsTests
         if (root == null)
             Mock.VerifyRigModules.Missing("Solution root not found");
 
-        var path = Path.Combine(root, "AI", "OutWit.Controller.AI.Verify", "docs", fileName);
+        var path = Path.Combine(root, "Verify", "OutWit.Controller.AI.Verify", "docs", fileName);
         Assert.That(File.Exists(path), Is.True, $"schema missing: {path}");
         return JsonDocument.Parse(File.ReadAllBytes(path));
     }

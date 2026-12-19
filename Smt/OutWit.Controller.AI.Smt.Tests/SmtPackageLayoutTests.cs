@@ -100,7 +100,7 @@ public sealed class SmtPackageLayoutTests
         if (root == null)
             SmtRigModules.Missing("the solution root was not found");
 
-        return Path.Combine(root!, "AI", "OutWit.Controller.AI.Smt", PROJECT);
+        return Path.Combine(root!, "Smt", "OutWit.Controller.AI.Smt", PROJECT);
     }
 
     private static Dictionary<string, string> Dependencies(JsonDocument manifest)

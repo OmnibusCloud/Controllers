@@ -27,6 +27,7 @@ public sealed class CorpusReferencePackNoticeTests
     private const string MODULE = "corpus.module";
     private const string NOTICES = "THIRD-PARTY-NOTICES.txt";
     private const string FIXTURES = "Fixtures";
+    private const string AI_PROJECTS = "OutWit.Controller.AI.*";
 
     /// <summary>The pack's hash, as manifests pin it.</summary>
     private const string PACK_SHA256 = "74c6c348b897998ca947e286cd673f41d20e9efc3c242befc575a852d8d8dbd3";
@@ -46,7 +47,7 @@ public sealed class CorpusReferencePackNoticeTests
     [Test]
     public void ThePackCarriesFineWeb2sListsTest()
     {
-        var languages = CorpusRepositoryFiles.PathOf("AI", $"{CONTROLLER}.Assets", "languages");
+        var languages = CorpusRepositoryFiles.PathOf("Corpus", $"{CONTROLLER}.Assets", "languages");
         var source = LanguagePackSource.Read(languages);
         var fromFineWeb = Directory.GetDirectories(languages)
             .Where(folder => File.ReadAllText(Path.Combine(folder, LanguagePackSource.STOP_WORDS_FILE)).Contains(FROM_FINEWEB, StringComparison.Ordinal))
@@ -92,14 +93,14 @@ public sealed class CorpusReferencePackNoticeTests
     [Test]
     public void TheLicenceIsBesideThePackInTheRepositoryAndInTheOutputTest()
     {
-        var committed = CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Tests", FIXTURES, CorpusFixtures.PACK_LICENCE);
+        var committed = CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Tests", FIXTURES, CorpusFixtures.PACK_LICENCE);
         var copied = Path.Combine(CorpusFixtures.Folder, CorpusFixtures.PACK_LICENCE);
 
         Assert.Multiple(() =>
         {
-            Assert.That(File.Exists(CorpusRepositoryFiles.PathOf("AI", $"{CONTROLLER}.Tests", FIXTURES, CorpusFixtures.PACK)), Is.True, "the pack's place in the repository");
+            Assert.That(File.Exists(CorpusRepositoryFiles.PathOf("Corpus", $"{CONTROLLER}.Tests", FIXTURES, CorpusFixtures.PACK)), Is.True, "the pack's place in the repository");
             Assert.That(Sha256(Encoding.UTF8.GetBytes(committed)), Is.EqualTo(LICENCE_SHA256), "the text beside the pack is the one the notices carry");
-            Assert.That(committed, Is.EqualTo(CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Assets", "languages", CorpusFixtures.PACK_LICENCE)), "and the one beside the lists themselves");
+            Assert.That(committed, Is.EqualTo(CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Assets", "languages", CorpusFixtures.PACK_LICENCE)), "and the one beside the lists themselves");
 
             Assert.That(File.Exists(Path.Combine(CorpusFixtures.Folder, CorpusFixtures.PACK)), Is.True, "the build copies the pack to the output");
             Assert.That(File.Exists(copied), Is.True, "and the licence text with it");
@@ -129,8 +130,8 @@ public sealed class CorpusReferencePackNoticeTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(takers, Does.Contain($"AI/{CONTROLLER}.Live/{CONTROLLER}.Live.csproj"), "corpus-live copies the pack to its models folder: the scan sees it");
-            Assert.That(takers, Does.Contain($"AI/{CONTROLLER}.Tests/{CONTROLLER}.Tests.csproj"), "the tests copy the pack to their output: the scan sees it");
+            Assert.That(takers, Does.Contain($"Corpus/{CONTROLLER}.Live/{CONTROLLER}.Live.csproj"), "corpus-live copies the pack to its models folder: the scan sees it");
+            Assert.That(takers, Does.Contain($"Corpus/{CONTROLLER}.Tests/{CONTROLLER}.Tests.csproj"), "the tests copy the pack to their output: the scan sees it");
             Assert.That(bare, Is.Empty, "the pack's rule data holds FineWeb-2's lists: the licence text goes wherever the pack goes");
         });
     }
@@ -139,11 +140,12 @@ public sealed class CorpusReferencePackNoticeTests
 
     #region Tools
 
-    /// <summary>The project files of the controllers and of the build: where an item that copies a file is written.</summary>
+    /// <summary>The project files of the AI controllers, of the source they share and of the build: where an item that copies a file is written.</summary>
     private static IEnumerable<string> Projects()
     {
         var depth = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2 };
-        var folders = new[] { CorpusRepositoryFiles.PathOf("AI"), CorpusRepositoryFiles.PathOf("Build") };
+        var controllers = Directory.GetDirectories(CorpusRepositoryFiles.Root).Where(folder => Directory.EnumerateDirectories(folder, AI_PROJECTS).Any());
+        var folders = controllers.Append(CorpusRepositoryFiles.PathOf("Shared")).Append(CorpusRepositoryFiles.PathOf("Build"));
 
         return folders
             .Where(Directory.Exists)

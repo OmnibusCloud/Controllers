@@ -18,9 +18,9 @@ public sealed class SmtApplicationPageTests
 {
     #region Constants
 
-    private const string PAGE = "AI/OutWit.Controller.AI.Smt/docs/application.md";
-    private const string EXAMPLE = "AI/OutWit.Controller.AI.Smt.Live/Tests/Docs/SmtApplicationExample.cs";
-    private const string SCRIPT = "AI/OutWit.Controller.AI.Smt/Scripts/SmtRun.wit";
+    private const string PAGE = "Smt/OutWit.Controller.AI.Smt/docs/application.md";
+    private const string EXAMPLE = "Smt/OutWit.Controller.AI.Smt.Live/Tests/Docs/SmtApplicationExample.cs";
+    private const string SCRIPT = "Smt/OutWit.Controller.AI.Smt/Scripts/SmtRun.wit";
 
     private const string FENCE = "```";
 

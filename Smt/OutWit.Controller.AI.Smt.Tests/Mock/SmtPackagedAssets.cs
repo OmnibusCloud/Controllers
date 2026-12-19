@@ -118,7 +118,7 @@ internal static class SmtPackagedAssets
     /// <returns>The folder.</returns>
     public static string CacheFolder(string solutionRoot)
     {
-        return Path.Combine(solutionRoot, "AI", "OutWit.Controller.AI.Smt.Tests", "@Data", CACHE_FOLDER);
+        return Path.Combine(solutionRoot, "Smt", "OutWit.Controller.AI.Smt.Tests", "@Data", CACHE_FOLDER);
     }
 
     /// <summary>The address an asset's archive is fetched from: the release of the repository its URI names.</summary>

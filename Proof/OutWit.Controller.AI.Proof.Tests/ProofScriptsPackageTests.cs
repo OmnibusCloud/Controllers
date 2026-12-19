@@ -17,10 +17,10 @@ public sealed class ProofScriptsPackageTests
 {
     #region Constants
 
-    private const string PROJECT = "AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj";
-    private const string CONTROLLER_PROJECT = "AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj";
-    private const string TARGETS = "AI/OutWit.Controller.AI.Proof.Scripts/build/OutWit.Controller.AI.Proof.Scripts.targets";
-    private const string SCRIPTS = "AI/OutWit.Controller.AI.Proof/Scripts";
+    private const string PROJECT = "Proof/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj";
+    private const string CONTROLLER_PROJECT = "Proof/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj";
+    private const string TARGETS = "Proof/OutWit.Controller.AI.Proof.Scripts/build/OutWit.Controller.AI.Proof.Scripts.targets";
+    private const string SCRIPTS = "Proof/OutWit.Controller.AI.Proof/Scripts";
     private const string CONTROLLER = "OutWit.Controller.AI.Proof";
 
     /// <summary>

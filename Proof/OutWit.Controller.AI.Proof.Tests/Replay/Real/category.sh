@@ -8,7 +8,7 @@ set -euo pipefail
 
 CATEGORY="${1:?the category}"
 COUNT="${2:?how many tests it holds}"
-TESTS="${TESTS:-AI/OutWit.Controller.AI.Proof.Tests}"
+TESTS="${TESTS:-Proof/OutWit.Controller.AI.Proof.Tests}"
 LOG="${RUNNER_TEMP:-/tmp}/$CATEGORY.log"
 
 started=$(date +%s)

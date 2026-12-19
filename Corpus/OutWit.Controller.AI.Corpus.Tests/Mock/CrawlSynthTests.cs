@@ -45,7 +45,7 @@ public sealed class CrawlSynthTests
         if (Environment.GetEnvironmentVariable(WRITE_VARIABLE) is { Length: > 0 })
         {
             var shard = name == CorpusFixtures.WET ? CrawlSynthShards.Wet(CorpusFixtures.Folder) : CrawlSynthShards.Warc(CorpusFixtures.Folder);
-            File.WriteAllBytes(CorpusRepositoryFiles.PathOf("AI", TESTS, FIXTURES, name), shard);
+            File.WriteAllBytes(CorpusRepositoryFiles.PathOf("Corpus", TESTS, FIXTURES, name), shard);
             File.WriteAllBytes(CorpusFixtures.PathOf(name), shard);
             Assert.Inconclusive($"{name} written: {records.Count} records, {shard.Length} bytes. Unset {WRITE_VARIABLE}, move the pins of the generated shards and commit the files.");
         }
@@ -76,7 +76,7 @@ public sealed class CrawlSynthTests
     [Test]
     public void M6TheFixturesOfTheRepositoryAreAPinnedListTest()
     {
-        var folder = CorpusRepositoryFiles.PathOf("AI", TESTS, FIXTURES);
+        var folder = CorpusRepositoryFiles.PathOf("Corpus", TESTS, FIXTURES);
         var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
@@ -140,7 +140,7 @@ public sealed class CrawlSynthTests
         Assert.Multiple(() =>
         {
             Assert.That(new FileInfo(path).Length, Is.EqualTo(listed.Length));
-            Assert.That(Path.GetFullPath(path), Does.Not.StartWith(Path.GetFullPath(CorpusRepositoryFiles.PathOf("AI", TESTS, FIXTURES))), "kept outside the committed fixtures");
+            Assert.That(Path.GetFullPath(path), Does.Not.StartWith(Path.GetFullPath(CorpusRepositoryFiles.PathOf("Corpus", TESTS, FIXTURES))), "kept outside the committed fixtures");
             Assert.That(read, Is.EqualTo(records), "whole gzip members: the head ends where a record ends");
             Assert.That(reader.Truncated, Is.False);
         });

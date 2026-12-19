@@ -120,7 +120,7 @@ public sealed class VerifyPackageLayoutTests
         if (root == null)
             VerifyRigModules.Missing("Solution root not found");
 
-        var path = Path.Combine(root, "AI", "OutWit.Controller.AI.Verify", relativePath);
+        var path = Path.Combine(root, "Verify", "OutWit.Controller.AI.Verify", relativePath);
         Assert.That(File.Exists(path), Is.True, $"missing: {path}");
         return File.ReadAllText(path);
     }

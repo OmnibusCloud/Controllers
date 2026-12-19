@@ -1142,7 +1142,7 @@ cannot take the library away from Verify (it did on 2.4.5-test.15, when Corpus
 
 The sandbox host itself (the resolver, the engine and its settings, the guest
 threads, the deterministic linker and the run of one WASI command module) is
-shared by the AI controllers as source, not as an assembly: `AI/Shared/Wasm/`,
+shared by the AI controllers as source, not as an assembly: `Shared/Wasm/`,
 compiled into each controller as its own internal copy (`OutWit.Controller.AI.Wasm`).
 In the shared load context an assembly name loads once and the first controller to
 load it wins, so a shared assembly would tie the controllers' versions together; the
@@ -1242,7 +1242,7 @@ native resolution with a second carrier of the host loaded first, and the
 repository pins of the binding and the natives). The sandbox runs only on the
 pinned native library, so the test projects take it from `@Data/natives`
 (`toolchain/natives.sh` of the asset tool) in place of the package's copy after the
-build (`AI/Shared/WasmHostPinnedNatives.targets`). The sandbox suites need the pinned runtime set
+build (`Shared/WasmHostPinnedNatives.targets`). The sandbox suites need the pinned runtime set
 (`verify-assets build OutWit.Controller.AI.Verify.Tests/@Data/runtimes`;
 `@Data/` is gitignored) and Assert.Ignore without it; the `AI Verify` workflow
 builds the set and runs everything on Linux, macOS and Windows, where a runtime

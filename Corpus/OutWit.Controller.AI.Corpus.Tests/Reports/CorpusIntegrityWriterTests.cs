@@ -345,7 +345,7 @@ public sealed class CorpusIntegrityWriterTests
         if (dir == null)
             Assert.Ignore("Solution root not found");
 
-        return Path.Combine(dir!, "AI", "OutWit.Controller.AI.Corpus", "docs", "corpus-integrity.schema.json");
+        return Path.Combine(dir!, "Corpus", "OutWit.Controller.AI.Corpus", "docs", "corpus-integrity.schema.json");
     }
 
     #endregion

@@ -98,7 +98,7 @@ public class VerifyModuleLoadTests
         if (solutionRoot == null)
             VerifyRigModules.Missing("Solution root not found");
 
-        var fixtureRuntimes = Path.Combine(solutionRoot, "AI", "OutWit.Controller.AI.Verify.Tests", "@Data", "runtimes");
+        var fixtureRuntimes = Path.Combine(solutionRoot, "Verify", "OutWit.Controller.AI.Verify.Tests", "@Data", "runtimes");
         if (!Directory.Exists(Path.Combine(fixtureRuntimes, "python-3.14.6")) ||
             !File.Exists(Path.Combine(fixtureRuntimes, "qjs-wasi.wasm")) ||
             !Directory.Exists(Path.Combine(fixtureRuntimes, "ruby-3.4.1")) ||
@@ -253,8 +253,8 @@ public class VerifyModuleLoadTests
         var testDirectory = TestContext.CurrentContext.TestDirectory;
         var framework = Path.GetFileName(testDirectory);
         var configuration = Path.GetFileName(Path.GetDirectoryName(testDirectory)!);
-        var aiRoot = Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "..", ".."));
-        var bin = Path.Combine(aiRoot, host, "bin", configuration, framework);
+        var verifyFolder = Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "..", ".."));
+        var bin = Path.Combine(verifyFolder, host, "bin", configuration, framework);
         var start = new ProcessStartInfo(OperatingSystem.IsWindows() ? Path.Combine(bin, $"{host}.exe") : "dotnet");
         if (!OperatingSystem.IsWindows())
             start.ArgumentList.Add(Path.Combine(bin, $"{host}.dll"));

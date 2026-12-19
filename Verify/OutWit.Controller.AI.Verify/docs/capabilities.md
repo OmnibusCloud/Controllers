@@ -166,7 +166,7 @@ if (report.Status == ProcessingJobStatus.Completed)
 }
 ```
 
-`AI/OutWit.Controller.AI.Verify.Live/Program.cs` (the `verify-live` tool) is a complete,
+`Verify/OutWit.Controller.AI.Verify.Live/Program.cs` (the `verify-live` tool) is a complete,
 working client: it runs, generates, checks, reads the diagnostics, and saves every output.
 
 ### The scripts
@@ -884,7 +884,7 @@ task's three copies are the majority, and win.
 
 ## 12. Demo kits
 
-Under `AI/OutWit.Controller.AI.Verify.Live/demo/`, each kit has:
+Under `Verify/OutWit.Controller.AI.Verify.Live/demo/`, each kit has:
 - a `SCRIPT.md` (how to run it, what to look at);
 - the inputs;
 - a script that turns the saved outputs into a table and checks every verdict against the kit's own expectations;

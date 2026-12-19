@@ -56,9 +56,9 @@ it, and the run of `replay` with its preflight.
   a run would refuse, the profile it needs and the caps its copies would run under.
 
 What an application sends, what each document says and what a lab can rely on is the controller's
-[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md);
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/application.md);
 the limits and the words are its
-[`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md).
+[`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/capabilities.md).
 
 ## Compatibility
 

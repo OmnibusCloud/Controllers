@@ -39,7 +39,7 @@
        compiled in here, its types (internal, namespace OutWit.Controller.AI.Wasm) are this
        controller's own copy, and Corpus works with or without any other controller. -->
   <ItemGroup>
-    <Compile Include="..\Shared\Wasm\**\*.cs" Link="Wasm\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\Shared\Wasm\**\*.cs" Link="Wasm\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The rule data a WITLID1 language model gets (Corpus 0.1.14's per-language tables, frozen):

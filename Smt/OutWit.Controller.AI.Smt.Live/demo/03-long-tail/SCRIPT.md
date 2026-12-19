@@ -102,7 +102,7 @@ The work folder holds the fetched problems: it is never committed (`demo-out/` i
 
 ## Run
 
-From `AI/OutWit.Controller.AI.Smt.Live`, with the environment of the README set:
+From `Smt/OutWit.Controller.AI.Smt.Live`, with the environment of the README set:
 
 ```
 dotnet build -c Release

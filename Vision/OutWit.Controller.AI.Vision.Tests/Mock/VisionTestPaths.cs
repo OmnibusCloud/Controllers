@@ -16,10 +16,10 @@ internal static class VisionTestPaths
     public const string RENDER_FIXTURES = "Render/OutWit.Controller.Render.Tests/Annotations/Fixtures";
 
     /// <summary>This project's fixtures of the annotations code.</summary>
-    public const string FIXTURES = "AI/OutWit.Controller.AI.Vision.Tests/Annotations/Fixtures";
+    public const string FIXTURES = "Vision/OutWit.Controller.AI.Vision.Tests/Annotations/Fixtures";
 
     /// <summary>The golden documents.</summary>
-    public const string GOLDEN = "AI/OutWit.Controller.AI.Vision.Tests/Documents/Golden";
+    public const string GOLDEN = "Vision/OutWit.Controller.AI.Vision.Tests/Documents/Golden";
 
     #endregion
 

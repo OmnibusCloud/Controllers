@@ -173,8 +173,8 @@ public sealed class SmtPackageBudgetTests
     [Test]
     public void BudgetIsTheNumberTheDocumentsStateTest()
     {
-        var readme = File.ReadAllText(Path.Combine(Root(), "AI", "OutWit.Controller.AI.Smt", "README.md")).Replace("\r\n", " ").Replace("\n", " ");
-        var capabilities = File.ReadAllText(Path.Combine(Root(), "AI", "OutWit.Controller.AI.Smt", "docs", "capabilities.md")).Replace("\r\n", " ").Replace("\n", " ");
+        var readme = File.ReadAllText(Path.Combine(Root(), "Smt", "OutWit.Controller.AI.Smt", "README.md")).Replace("\r\n", " ").Replace("\n", " ");
+        var capabilities = File.ReadAllText(Path.Combine(Root(), "Smt", "OutWit.Controller.AI.Smt", "docs", "capabilities.md")).Replace("\r\n", " ").Replace("\n", " ");
 
         Assert.Multiple(() =>
         {

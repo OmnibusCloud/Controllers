@@ -26,7 +26,7 @@ public sealed class SmtApplicationExamplesTests : SmtRunTestBase
     /// <summary>The variable that has the test write the examples into the page.</summary>
     public const string WRITE_VARIABLE = "WITAI_SMT_WRITE_EXAMPLES";
 
-    private const string APPLICATION = "AI/OutWit.Controller.AI.Smt/docs/application.md";
+    private const string APPLICATION = "Smt/OutWit.Controller.AI.Smt/docs/application.md";
 
     private static readonly string[] EXAMPLES = ["preflight", "capabilities", "results", "report", "integrity"];
 

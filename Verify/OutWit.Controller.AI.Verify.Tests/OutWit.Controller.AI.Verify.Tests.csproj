@@ -59,6 +59,6 @@
   </ItemGroup>
 
   <!-- The pinned native wasmtime library in place of the package's copy (the wasm host refuses any other). -->
-  <Import Project="..\Shared\WasmHostPinnedNatives.targets" />
+  <Import Project="..\..\Shared\WasmHostPinnedNatives.targets" />
 
 </Project>

@@ -20,7 +20,7 @@ public sealed class VisionSchemaTests
 {
     #region Constants
 
-    private const string DOCS = "AI/OutWit.Controller.AI.Vision.Model/docs";
+    private const string DOCS = "Vision/OutWit.Controller.AI.Vision.Model/docs";
 
     /// <summary>Every schema, by its file.</summary>
     public static readonly IReadOnlyList<string> FILES =

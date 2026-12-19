@@ -22,21 +22,21 @@ on:
     branches: [main, ai-controllers]
     tags: ['pdftext-v*']
     paths:
-      - 'AI/OutWit.Controller.AI.Corpus.Assets/toolchain/**'
-      - 'AI/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj'
+      - 'Corpus/OutWit.Controller.AI.Corpus.Assets/toolchain/**'
+      - 'Corpus/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj'
       - '.github/workflows/ai-corpus-toolchain.yml'
   # The same paths as above.
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Corpus.Assets/toolchain/**'
-      - 'AI/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj'
+      - 'Corpus/OutWit.Controller.AI.Corpus.Assets/toolchain/**'
+      - 'Corpus/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj'
       - '.github/workflows/ai-corpus-toolchain.yml'
 
 permissions:
   contents: read
 
 env:
-  TOOLCHAIN: AI/OutWit.Controller.AI.Corpus.Assets/toolchain
+  TOOLCHAIN: Corpus/OutWit.Controller.AI.Corpus.Assets/toolchain
 
 defaults:
   run:
@@ -129,7 +129,7 @@ jobs:
       # After a change that is meant to move the archive, the hash printed here is the new pin.
       - name: The asset is the archive the project file pins
         run: |
-          project=AI/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj
+          project=Corpus/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj
           dotnet msbuild "$project" -nologo -getItem:ControllerDataAsset > "$RUNNER_TEMP/assets.json"
           pinned=$(python3 -I -c 'import json, sys
           items = json.load(open(sys.argv[1], encoding="utf-8"))["Items"]["ControllerDataAsset"]
@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      TESTS: AI/OutWit.Controller.AI.Corpus.Assets/toolchain/tests
+      TESTS: Corpus/OutWit.Controller.AI.Corpus.Assets/toolchain/tests
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -220,7 +220,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/cc
-          key: corpus-cc-pdfs-${{ hashFiles('AI/OutWit.Controller.AI.Corpus.Assets/toolchain/tests/cc-pdfs.json') }}
+          key: corpus-cc-pdfs-${{ hashFiles('Corpus/OutWit.Controller.AI.Corpus.Assets/toolchain/tests/cc-pdfs.json') }}
 
       - name: The Common Crawl PDFs
         run: |

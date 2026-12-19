@@ -112,7 +112,7 @@ internal static class VerifyPackagedAssets
     /// <returns>The folder.</returns>
     public static string CacheFolder(string solutionRoot)
     {
-        return Path.Combine(solutionRoot, "AI", "OutWit.Controller.AI.Verify.Tests", "@Data", CACHE_FOLDER);
+        return Path.Combine(solutionRoot, "Verify", "OutWit.Controller.AI.Verify.Tests", "@Data", CACHE_FOLDER);
     }
 
     /// <summary>The address an asset's archive is fetched from: the release of the repository its URI names.</summary>

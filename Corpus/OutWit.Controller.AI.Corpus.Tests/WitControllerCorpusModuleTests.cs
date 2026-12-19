@@ -55,7 +55,7 @@ public sealed class WitControllerCorpusModuleTests
         if (root == null)
             Assert.Ignore("Solution root not found");
 
-        var targets = File.ReadAllText(Path.Combine(root, "AI", "OutWit.Controller.AI.Corpus", "build", "OutWit.Controller.AI.Corpus.targets"));
+        var targets = File.ReadAllText(Path.Combine(root, "Corpus", "OutWit.Controller.AI.Corpus", "build", "OutWit.Controller.AI.Corpus.targets"));
         var folders = System.Text.RegularExpressions.Regex.Matches(targets, @"@Controllers\\([a-z]+)\.module").Select(match => match.Groups[1].Value).Distinct().ToList();
 
         Assert.That(folders, Is.EqualTo(new[] { "corpus" }), "the consumer targets must stage into corpus.module and nothing else");

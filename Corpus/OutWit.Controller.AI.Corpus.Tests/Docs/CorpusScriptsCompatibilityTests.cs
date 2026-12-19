@@ -91,7 +91,7 @@ public sealed class CorpusScriptsCompatibilityTests
     /// <summary>The marker as the project file has it: the range's two ends, and whether it is a live reference or still a comment.</summary>
     private static (Version Low, Version High, bool Enabled) Marker()
     {
-        var project = CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Scripts", $"{CONTROLLER}.Scripts.csproj");
+        var project = CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Scripts", $"{CONTROLLER}.Scripts.csproj");
 
         var written = Regex.Matches(project, $"<PackageReference\\s+Include=\"{Regex.Escape(CONTROLLER)}\"\\s+Version=\"([^\"]*)\"\\s*/>");
         Assert.That(written, Has.Count.EqualTo(1), "the project file states the marker once, live or commented");
@@ -108,7 +108,7 @@ public sealed class CorpusScriptsCompatibilityTests
 
     #region Properties
 
-    private static string Script => CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "Scripts", "CorpusProcess.wit");
+    private static string Script => CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "Scripts", "CorpusProcess.wit");
 
     #endregion
 }

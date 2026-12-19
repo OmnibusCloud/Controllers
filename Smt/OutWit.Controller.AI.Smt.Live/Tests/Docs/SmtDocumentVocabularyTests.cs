@@ -19,8 +19,8 @@ public sealed class SmtDocumentVocabularyTests
 {
     #region Constants
 
-    private const string PAGE = "AI/OutWit.Controller.AI.Smt/docs/application.md";
-    private const string SCHEMA = "AI/OutWit.Controller.AI.Smt.Model/Documents/smt.schema.json";
+    private const string PAGE = "Smt/OutWit.Controller.AI.Smt/docs/application.md";
+    private const string SCHEMA = "Smt/OutWit.Controller.AI.Smt.Model/Documents/smt.schema.json";
 
     private const string OPTIONS = "smt.options@1";
     private const string PREFLIGHT = "smt.preflight@1";

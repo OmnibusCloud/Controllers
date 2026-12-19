@@ -84,7 +84,7 @@ public sealed class ProofSchemaBoundsTests
         Assert.Multiple(() =>
         {
             Assert.That(schema.GetProperty("$schema").GetString(), Is.EqualTo("https://json-schema.org/draft/2020-12/schema"));
-            Assert.That(schema.GetProperty("$id").GetString(), Is.EqualTo($"https://github.com/OmnibusCloud/Controllers/{folder}/{file}"));
+            Assert.That(schema.GetProperty("$id").GetString(), Is.EqualTo($"https://github.com/OmnibusCloud/Controllers/AI/{folder["Proof/".Length..]}/{file}"), "the name it was published under");
             Assert.That(schema.GetProperty("additionalProperties").GetBoolean(), Is.False, "closed");
             var document = ProofDocumentRun.OUTPUTS.FirstOrDefault(output => output.Value == file).Key;
             if (document is not null && document != ProofDocumentWords.RESULTS)

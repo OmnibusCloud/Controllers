@@ -8,7 +8,7 @@ namespace OutWit.Controller.AI.Smt.Tests.Docs;
 /// package's folder, where a relative link leads nowhere. So every link of them is an address of
 /// the repository (or an anchor of the page), and every such address leads to a file the
 /// repository has, and to a heading the file has. The schemas' <c>$id</c> is a name, not an
-/// address: the READMEs say so, and the name is the schema's place in the repository.
+/// address: the READMEs say so, and a published name stays when a file moves.
 /// </summary>
 [TestFixture]
 public sealed class SmtDocumentLinksTests
@@ -16,11 +16,16 @@ public sealed class SmtDocumentLinksTests
     #region Constants
 
     private const string REPOSITORY = "https://github.com/OmnibusCloud/Controllers/";
-    private const string CONTROLLER_PROJECT = "AI/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj";
-    private const string DOCS = "AI/OutWit.Controller.AI.Smt/docs";
-    private const string MODEL_DOCS = "AI/OutWit.Controller.AI.Smt.Model/docs";
-    private const string README = "AI/OutWit.Controller.AI.Smt/README.md";
-    private const string MODEL_README = "AI/OutWit.Controller.AI.Smt.Model/README.md";
+    private const string FOLDER = "Smt/";
+
+    /// <summary>What a schema's name has in that folder's place: the schemas were first published from AI/, and a published name stays when a file moves.</summary>
+    private const string NAMES = REPOSITORY + "AI/";
+
+    private const string CONTROLLER_PROJECT = "Smt/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj";
+    private const string DOCS = "Smt/OutWit.Controller.AI.Smt/docs";
+    private const string MODEL_DOCS = "Smt/OutWit.Controller.AI.Smt.Model/docs";
+    private const string README = "Smt/OutWit.Controller.AI.Smt/README.md";
+    private const string MODEL_README = "Smt/OutWit.Controller.AI.Smt.Model/README.md";
 
     /// <summary>The documents the two packages carry: the controller's README and its two pages, and the model package's README.</summary>
     private static readonly string[] PACKED = [README, DOCS + "/capabilities.md", DOCS + "/application.md", MODEL_README];
@@ -87,7 +92,7 @@ public sealed class SmtDocumentLinksTests
     #region Schema Tests
 
     [Test]
-    public void EverySchemaIdIsItsPlaceAndTheReadmesSayItIsANameTest()
+    public void EverySchemaKeepsItsNameAndTheReadmesSayItIsANameTest()
     {
         var schemas = Directory.GetFiles(SmtMarkdown.PathOf(DOCS), "*.schema.json").Select(file => $"{DOCS}/{Path.GetFileName(file)}")
             .Append($"{MODEL_DOCS}/smt-problems.schema.json").ToList();
@@ -98,11 +103,11 @@ public sealed class SmtDocumentLinksTests
             foreach (var schema in schemas)
             {
                 using var document = JsonDocument.Parse(SmtMarkdown.Read(schema));
-                Assert.That(document.RootElement.GetProperty("$id").GetString(), Is.EqualTo(REPOSITORY + schema), $"{schema}: its name is its place in the repository");
+                Assert.That(document.RootElement.GetProperty("$id").GetString(), Is.EqualTo(NAMES + schema[FOLDER.Length..]), $"{schema}: the name it was published under");
             }
 
-            Assert.That(SmtMarkdown.Read(README).Replace("\n", " ", StringComparison.Ordinal), Does.Contain($"A schema's `$id` is `{REPOSITORY}{DOCS}/` and its file name: the schema's name, not an address that answers."));
-            Assert.That(SmtMarkdown.Read(MODEL_README).Replace("\n", " ", StringComparison.Ordinal), Does.Contain($"Its `$id` (`{REPOSITORY}{MODEL_DOCS}/smt-problems.schema.json`) is the schema's name, not an address that answers."));
+            Assert.That(SmtMarkdown.Read(README).Replace("\n", " ", StringComparison.Ordinal), Does.Contain($"A schema's `$id` is `{NAMES}{DOCS[FOLDER.Length..]}/` and its file name: the schema's name, not an address that answers."));
+            Assert.That(SmtMarkdown.Read(MODEL_README).Replace("\n", " ", StringComparison.Ordinal), Does.Contain($"Its `$id` (`{NAMES}{MODEL_DOCS[FOLDER.Length..]}/smt-problems.schema.json`) is the schema's name, not an address that answers."));
         });
     }
 

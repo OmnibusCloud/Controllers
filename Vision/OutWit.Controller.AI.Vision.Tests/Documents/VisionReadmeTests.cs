@@ -25,7 +25,7 @@ public sealed class VisionReadmeTests
     /// <summary>The variable that has the test write the examples into the README.</summary>
     public const string WRITE_VARIABLE = "WITAI_VISION_WRITE_EXAMPLES";
 
-    private const string README = "AI/OutWit.Controller.AI.Vision.Model/README.md";
+    private const string README = "Vision/OutWit.Controller.AI.Vision.Model/README.md";
 
     #endregion
 

@@ -25,7 +25,7 @@ reproduces.
 
 ## Run
 
-From `AI/OutWit.Controller.AI.Corpus.Live`, with a `wit_sk_` key in `WITAI_VERIFY_LIVE_KEY`:
+From `Corpus/OutWit.Controller.AI.Corpus.Live`, with a `wit_sk_` key in `WITAI_VERIFY_LIVE_KEY`:
 
 ```
 dotnet build -c Release

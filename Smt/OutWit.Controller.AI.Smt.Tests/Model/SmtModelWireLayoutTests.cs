@@ -268,12 +268,12 @@ public sealed class SmtModelWireLayoutTests
 
     private static string BaselinePath(string root)
     {
-        return Path.Combine(root, "AI", "OutWit.Controller.AI.Smt.Tests", "Model", "wire-layout.baseline.json");
+        return Path.Combine(root, "Smt", "OutWit.Controller.AI.Smt.Tests", "Model", "wire-layout.baseline.json");
     }
 
     private static string ModelVersion(string root)
     {
-        var csproj = File.ReadAllText(Path.Combine(root, "AI", "OutWit.Controller.AI.Smt.Model", "OutWit.Controller.AI.Smt.Model.csproj"));
+        var csproj = File.ReadAllText(Path.Combine(root, "Smt", "OutWit.Controller.AI.Smt.Model", "OutWit.Controller.AI.Smt.Model.csproj"));
         return System.Text.RegularExpressions.Regex.Match(csproj, @"<Version>([^<]+)</Version>").Groups[1].Value;
     }
 

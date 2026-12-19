@@ -39,7 +39,7 @@
        the controller works with or without any other. The one assembly the controllers share is
        the binding above, pinned to the same version in each (WasmHostBinding.BUILT_AGAINST). -->
   <ItemGroup>
-    <Compile Include="..\Shared\Wasm\**\*.cs" Link="Wasm\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\Shared\Wasm\**\*.cs" Link="Wasm\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <PropertyGroup>

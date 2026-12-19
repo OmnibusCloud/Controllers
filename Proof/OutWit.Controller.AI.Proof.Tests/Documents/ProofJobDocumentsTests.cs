@@ -24,7 +24,7 @@ public sealed class ProofJobDocumentsTests
     #region Constants
 
     private const string CONTRACT = "OutWit.Cloud.Documents.JobDocumentContractAttribute";
-    private const string DOCUMENTS = "AI/OutWit.Controller.AI.Proof.Model/Documents";
+    private const string DOCUMENTS = "Proof/OutWit.Controller.AI.Proof.Model/Documents";
 
     /// <summary>The door's convention for the value of a document, restated: the server's door is no package a test can reference.</summary>
     private static readonly JsonSerializerOptions DOOR = new()

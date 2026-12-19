@@ -28,19 +28,19 @@ public sealed class ProofDocumentsTests
 {
     #region Constants
 
-    private const string CONTROLLER_PROJECT = "AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj";
-    private const string MODEL_PROJECT = "AI/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj";
-    private const string SCRIPTS_PROJECT = "AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj";
+    private const string CONTROLLER_PROJECT = "Proof/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj";
+    private const string MODEL_PROJECT = "Proof/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj";
+    private const string SCRIPTS_PROJECT = "Proof/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj";
     private const string MODEL_PROPS = "Build/OutWit.Controller.Model.props";
 
-    private const string APPLICATION = "AI/OutWit.Controller.AI.Proof/docs/application.md";
-    private const string CAPABILITIES = "AI/OutWit.Controller.AI.Proof/docs/capabilities.md";
-    private const string README = "AI/OutWit.Controller.AI.Proof/README.md";
-    private const string MODEL_README = "AI/OutWit.Controller.AI.Proof.Model/README.md";
-    private const string SCRIPTS_README = "AI/OutWit.Controller.AI.Proof.Scripts/README.md";
+    private const string APPLICATION = "Proof/OutWit.Controller.AI.Proof/docs/application.md";
+    private const string CAPABILITIES = "Proof/OutWit.Controller.AI.Proof/docs/capabilities.md";
+    private const string README = "Proof/OutWit.Controller.AI.Proof/README.md";
+    private const string MODEL_README = "Proof/OutWit.Controller.AI.Proof.Model/README.md";
+    private const string SCRIPTS_README = "Proof/OutWit.Controller.AI.Proof.Scripts/README.md";
     private const string ROOT_README = "README.md";
-    private const string INTEGRITY_SCHEMA = "AI/OutWit.Controller.AI.Proof/docs/proof-integrity.schema.json";
-    private const string RUN_FAULTS = "AI/OutWit.Controller.AI.Proof/Settlement/ProofRunFaults.cs";
+    private const string INTEGRITY_SCHEMA = "Proof/OutWit.Controller.AI.Proof/docs/proof-integrity.schema.json";
+    private const string RUN_FAULTS = "Proof/OutWit.Controller.AI.Proof/Settlement/ProofRunFaults.cs";
 
     private const long MIB = 1L << 20;
 
@@ -95,7 +95,7 @@ public sealed class ProofDocumentsTests
                 if (rows.Count != 1)
                     continue;
 
-                Assert.That(rows[0][0], Does.StartWith($"`{package}` ([`AI/`](AI/{package}/))"), $"{ROOT_README}: the row of {package} links to its folder and to no package page");
+                Assert.That(rows[0][0], Does.StartWith($"`{package}` ([`Proof/`](Proof/{package}/))"), $"{ROOT_README}: the row of {package} links to its folder and to no package page");
                 Assert.That(rows[0][1], Is.EqualTo("built; on the test server; not yet on nuget.org"), $"{ROOT_README}: the status of {package}");
                 Assert.That(rows[0][3], Is.Not.Empty, $"{ROOT_README}: what {package} is");
             }

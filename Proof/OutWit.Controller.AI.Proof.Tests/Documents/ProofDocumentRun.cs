@@ -18,10 +18,10 @@ internal static class ProofDocumentRun
     #region Constants
 
     /// <summary>The folder of the schemas of what a lab reads.</summary>
-    public const string CONTROLLER_DOCS = "AI/OutWit.Controller.AI.Proof/docs";
+    public const string CONTROLLER_DOCS = "Proof/OutWit.Controller.AI.Proof/docs";
 
     /// <summary>The folder of the schemas of what a lab writes.</summary>
-    public const string MODEL_DOCS = "AI/OutWit.Controller.AI.Proof.Model/docs";
+    public const string MODEL_DOCS = "Proof/OutWit.Controller.AI.Proof.Model/docs";
 
     /// <summary>The schemas of what a lab reads, by their documents' names.</summary>
     public static readonly IReadOnlyDictionary<string, string> OUTPUTS = new Dictionary<string, string>(StringComparer.Ordinal)

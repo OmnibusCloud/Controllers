@@ -4,7 +4,7 @@ Lean 4 proofs checked on the machines of one trust domain.
 
 **Status: 1.0.8, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
-[`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md).
+[`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
 for.
 
@@ -18,11 +18,11 @@ modules replayed by Lean's kernel), and exports a challenge on a revision's prof
 plan of every step, the settlement of each verification by its copies, and the certificate with its documents
 ([below](#a-replay-on-the-host)). The data side (the reader of a Lean export with its pre-check, the language layer
 that sanitizes the texts and assembles the text an item becomes, and the model and the documents of a run) is
-[`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md).
+[`OutWit.Controller.AI.Proof.Model`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/README.md).
 What an application sends and what it reads back is
-[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md);
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/application.md);
 what Proof is for, the machines and the times it needs, the limits and the words are
-[`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md).
+[`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/capabilities.md).
 
 Proof runs the code it is given: a candidate proof or a challenge is elaborated by Lean with the rights of the process
 that runs it, and a compiled form's files are loaded by Lean; off Linux there is no sandbox. The controller is for
@@ -858,7 +858,7 @@ known, and a program that finds the volume full ends the work with the same `dis
 `Proof.RuntimeDiagnostics()` in a job describes the process that runs the job: the host.
 
 Three scripts stand around a run, and a fourth is the run (below). They come with the controller, in the package
-[`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Scripts/README.md),
+[`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Scripts/README.md),
 and run on a server that has the Grid module:
 
 ```
@@ -1128,7 +1128,7 @@ confirmation that could not take its two blobs is asked with every other pair of
 them to each other with the model's validator, and stores them only when they hold. Documents that do not are a
 failure in words. A document is one blob, which can be 2 GB at the most; a set whose results are larger fails by
 name, and is checked in two parts. What each document says is in
-[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md).
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/application.md).
 
 Between the fan-outs the person who started the run reads which step it is at, what is sent and how many items have
 an answer, and at the end what the run came to and the alarms its integrity document raises.

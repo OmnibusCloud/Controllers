@@ -18,7 +18,7 @@ public sealed class SmtProfileTests
 {
     #region Constants
 
-    private const string PINS = "AI/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env";
+    private const string PINS = "Smt/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env";
     private const string SOLUTION_FILE = "OutWit.slnx";
 
     private const long MEBIBYTE = 1L << 20;

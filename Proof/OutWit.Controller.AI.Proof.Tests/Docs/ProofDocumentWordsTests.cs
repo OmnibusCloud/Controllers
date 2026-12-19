@@ -19,11 +19,11 @@ public sealed class ProofDocumentWordsTests
 {
     #region Constants
 
-    private const string APPLICATION = "AI/OutWit.Controller.AI.Proof/docs/application.md";
-    private const string CAPABILITIES = "AI/OutWit.Controller.AI.Proof/docs/capabilities.md";
-    private const string DOCS = "AI/OutWit.Controller.AI.Proof/docs";
-    private const string MODEL_DOCS = "AI/OutWit.Controller.AI.Proof.Model/docs";
-    private const string VOCABULARY = "AI/OutWit.Controller.AI.Proof.Model/Documents/proof.schema.json";
+    private const string APPLICATION = "Proof/OutWit.Controller.AI.Proof/docs/application.md";
+    private const string CAPABILITIES = "Proof/OutWit.Controller.AI.Proof/docs/capabilities.md";
+    private const string DOCS = "Proof/OutWit.Controller.AI.Proof/docs";
+    private const string MODEL_DOCS = "Proof/OutWit.Controller.AI.Proof.Model/docs";
+    private const string VOCABULARY = "Proof/OutWit.Controller.AI.Proof.Model/Documents/proof.schema.json";
 
     /// <summary>A word in the shape of the documents' words: lowercase, with an underscore.</summary>
     private const string WORD_SHAPE = "^[a-z][a-z0-9]*(_[a-z0-9]+)+$";

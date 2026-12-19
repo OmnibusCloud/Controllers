@@ -24,7 +24,7 @@ internal sealed class ProofEngineRig : IDisposable
     public const int NODES = 2;
 
     /// <summary>The folder of the scripts the controller comes with.</summary>
-    public const string SCRIPTS = "AI/OutWit.Controller.AI.Proof/Scripts";
+    public const string SCRIPTS = "Proof/OutWit.Controller.AI.Proof/Scripts";
 
     private const string CHECK = "Job:ProofCheckShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.CheckBatch(package); }";
     private const string EXPORT = "Job:ProofExportShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.ChallengeExport(package); }";

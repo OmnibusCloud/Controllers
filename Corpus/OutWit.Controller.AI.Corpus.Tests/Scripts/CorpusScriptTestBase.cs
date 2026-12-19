@@ -79,7 +79,7 @@ public abstract class CorpusScriptTestBase
     /// <summary>Reads a bundled script by file name; a script that is missing fails the fixture.</summary>
     protected string LoadScript(string fileName)
     {
-        return File.ReadAllText(Path.Combine(SolutionRoot, "AI", "OutWit.Controller.AI.Corpus", "Scripts", fileName));
+        return File.ReadAllText(Path.Combine(SolutionRoot, "Corpus", "OutWit.Controller.AI.Corpus", "Scripts", fileName));
     }
 
     protected async Task<Guid> UploadAsync(string text, string name)

@@ -50,7 +50,7 @@ internal static class VerifyRigModules
     // Where each module's project is, from the solution root: its build output is what the module must hold.
     private static readonly IReadOnlyDictionary<string, string> PROJECTS = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [VERIFY] = Path.Combine("AI", "OutWit.Controller.AI.Verify"),
+        [VERIFY] = Path.Combine("Verify", "OutWit.Controller.AI.Verify"),
         [VARIABLES] = Path.Combine("Variables", "OutWit.Controller.Variables"),
         [GRID] = Path.Combine("Grid", "OutWit.Controller.Grid"),
         [SPECIAL] = Path.Combine("Special", "OutWit.Controller.Special")

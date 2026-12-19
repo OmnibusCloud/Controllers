@@ -103,12 +103,12 @@ public sealed class ProofNoticesTests
 
     private static string Notices()
     {
-        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI", "OutWit.Controller.AI.Proof", NOTICES), new UTF8Encoding(false));
+        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "Proof", "OutWit.Controller.AI.Proof", NOTICES), new UTF8Encoding(false));
     }
 
     private static string Project(string name)
     {
-        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI", name, name + ".csproj"));
+        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "Proof", name, name + ".csproj"));
     }
 
     private static string Digest(string text)

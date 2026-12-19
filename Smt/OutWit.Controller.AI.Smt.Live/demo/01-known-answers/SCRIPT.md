@@ -11,7 +11,7 @@ checked by the server's evaluator, and with every package on two machines every 
 ## Files
 
 - `make_set.py` fetches the slice with the tests' fetcher and list
-  (`AI/OutWit.Controller.AI.Smt.Tests/Slice/fetch.py` and `fetch-list.tsv`) into a work folder and
+  (`Smt/OutWit.Controller.AI.Smt.Tests/Slice/fetch.py` and `fetch-list.tsv`) into a work folder and
   packs it with `smt-live pack`: one `check` row a problem, its id the list's (`p000` ...), its
   expected verdict the problem's `:status`; it prints the set's SHA-256 and holds it to the one
   `EXPECTED.md` names. The fetcher needs `zstd` on the PATH and streams the archives of the ten
@@ -32,7 +32,7 @@ The work folder holds the fetched problems: it is never committed (`demo-out/` i
 
 ## Run
 
-From `AI/OutWit.Controller.AI.Smt.Live`, with the environment of the README set:
+From `Smt/OutWit.Controller.AI.Smt.Live`, with the environment of the README set:
 
 ```
 dotnet build -c Release

@@ -236,9 +236,9 @@ public sealed class VerifyHostProtectionTests
         var testDirectory = TestContext.CurrentContext.TestDirectory;
         var framework = Path.GetFileName(testDirectory);
         var configuration = Path.GetFileName(Path.GetDirectoryName(testDirectory)!);
-        var aiRoot = Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "..", ".."));
+        var verifyFolder = Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "..", ".."));
         var file = OperatingSystem.IsWindows() ? $"{HOST}.exe" : $"{HOST}.dll";
-        var path = Path.Combine(aiRoot, HOST, "bin", configuration!, framework, file);
+        var path = Path.Combine(verifyFolder, HOST, "bin", configuration!, framework, file);
 
         Assert.That(File.Exists(path), Is.True, $"the trap host is built with the tests: {path}");
         return path;

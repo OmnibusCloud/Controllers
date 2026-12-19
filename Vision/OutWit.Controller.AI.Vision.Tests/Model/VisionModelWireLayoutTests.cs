@@ -231,12 +231,12 @@ public sealed class VisionModelWireLayoutTests
 
     private static string BaselinePath()
     {
-        return VisionTestPaths.Of("AI/OutWit.Controller.AI.Vision.Tests/Model/wire-layout.baseline.json");
+        return VisionTestPaths.Of("Vision/OutWit.Controller.AI.Vision.Tests/Model/wire-layout.baseline.json");
     }
 
     private static string ModelVersion()
     {
-        var csproj = File.ReadAllText(VisionTestPaths.Of("AI/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj"));
+        var csproj = File.ReadAllText(VisionTestPaths.Of("Vision/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj"));
         return System.Text.RegularExpressions.Regex.Match(csproj, @"<Version>([^<]+)</Version>").Groups[1].Value;
     }
 

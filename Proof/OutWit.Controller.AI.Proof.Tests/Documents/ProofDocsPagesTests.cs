@@ -20,9 +20,9 @@ public sealed class ProofDocsPagesTests
 {
     #region Constants
 
-    private const string APPLICATION = "AI/OutWit.Controller.AI.Proof/docs/application.md";
-    private const string CAPABILITIES = "AI/OutWit.Controller.AI.Proof/docs/capabilities.md";
-    private const string DOCS = "AI/OutWit.Controller.AI.Proof/docs";
+    private const string APPLICATION = "Proof/OutWit.Controller.AI.Proof/docs/application.md";
+    private const string CAPABILITIES = "Proof/OutWit.Controller.AI.Proof/docs/capabilities.md";
+    private const string DOCS = "Proof/OutWit.Controller.AI.Proof/docs";
     private const string REPOSITORY = "https://github.com/OmnibusCloud/Controllers/blob/main/";
 
     #endregion

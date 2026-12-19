@@ -51,7 +51,7 @@ public sealed class CorpusDocsNumbersTests
     {
         var controller = CorpusTestRun.VERSION;
         var model = typeof(CorpusTaskData).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-        var scripts = XDocument.Parse(CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Scripts", $"{CONTROLLER}.Scripts.csproj")).Descendants("Version").Single().Value;
+        var scripts = XDocument.Parse(CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Scripts", $"{CONTROLLER}.Scripts.csproj")).Descendants("Version").Single().Value;
 
         Assert.Multiple(() =>
         {
@@ -91,7 +91,7 @@ public sealed class CorpusDocsNumbersTests
     [Test]
     public void TheScriptInTheDocumentsIsTheBundledScriptTest()
     {
-        var bundled = Script(CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "Scripts", "CorpusProcess.wit"));
+        var bundled = Script(CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "Scripts", "CorpusProcess.wit"));
 
         Assert.Multiple(() =>
         {
@@ -240,7 +240,7 @@ public sealed class CorpusDocsNumbersTests
         // share, at the sampling rate the kit's script runs with. The manifest declares every
         // size, so nothing here depends on an origin; its line ends are read as line feeds, as
         // the repository holds them.
-        var manifestText = CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "manifest.json");
+        var manifestText = CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "manifest.json");
         var manifest = CorpusManifestParser.Parse(manifestText);
         var pack = CorpusFixtures.PathOf(PACK_FIXTURE);
         var packBytes = new FileInfo(pack).Length;
@@ -364,21 +364,21 @@ public sealed class CorpusDocsNumbersTests
     private static string Readme => Flat(ReadmeLines);
 
     /// <summary>The README as it is written, line by line: for its fenced blocks.</summary>
-    private static string ReadmeLines => CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "README.md");
+    private static string ReadmeLines => CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "README.md");
 
     /// <summary>The reference (docs/capabilities.md), every run of white space as one space.</summary>
     private static string Reference => Flat(ReferenceLines);
 
     /// <summary>The reference as it is written, line by line: for its fenced blocks.</summary>
-    private static string ReferenceLines => CorpusRepositoryFiles.ReadText("AI", CONTROLLER, "docs", "capabilities.md");
+    private static string ReferenceLines => CorpusRepositoryFiles.ReadText("Corpus", CONTROLLER, "docs", "capabilities.md");
 
-    private static string ModelReadme => Flat(CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Model", "README.md"));
+    private static string ModelReadme => Flat(CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Model", "README.md"));
 
-    private static string KitExpected => Flat(CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "EXPECTED.md"));
+    private static string KitExpected => Flat(CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "EXPECTED.md"));
 
-    private static string KitScript => Flat(CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "SCRIPT.md"));
+    private static string KitScript => Flat(CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "SCRIPT.md"));
 
-    private static string KitCheck => Flat(CorpusRepositoryFiles.ReadText("AI", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "check.py"));
+    private static string KitCheck => Flat(CorpusRepositoryFiles.ReadText("Corpus", $"{CONTROLLER}.Live", "demo", "01-common-crawl", "check.py"));
 
     #endregion
 }

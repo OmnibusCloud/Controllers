@@ -131,7 +131,7 @@ public sealed class VerifyRedistributedFilesTests
         var zip = Path.Combine(SolutionRoot(), "@Zips", VerifyRigModules.Configuration, "verify.zip");
         Assert.That(File.Exists(zip), Is.True, $"the build makes the module's zip at '{zip}'");
 
-        var assetFolders = XDocument.Load(Path.Combine(SolutionRoot(), "AI", PROJECT_FOLDER, PROJECT_FOLDER + ".csproj"))
+        var assetFolders = XDocument.Load(Path.Combine(SolutionRoot(), "Verify", PROJECT_FOLDER, PROJECT_FOLDER + ".csproj"))
             .Descendants("ControllerDataAsset").Select(asset => ((string?)asset.Element("ExtractTo") ?? "").Trim('/') + "/").Distinct().ToArray();
 
         using var archive = ZipFile.OpenRead(zip);
@@ -162,7 +162,7 @@ public sealed class VerifyRedistributedFilesTests
             foreach (var assembly in foreign)
                 Assert.That(notices, Does.Contain(assembly), $"the module's notices do not name {assembly}");
 
-            Assert.That(File.ReadAllBytes(Path.Combine(module, NOTICES)), Is.EqualTo(File.ReadAllBytes(Path.Combine(SolutionRoot(), "AI", PROJECT_FOLDER, NOTICES))),
+            Assert.That(File.ReadAllBytes(Path.Combine(module, NOTICES)), Is.EqualTo(File.ReadAllBytes(Path.Combine(SolutionRoot(), "Verify", PROJECT_FOLDER, NOTICES))),
                 "the staged notices are the committed file, byte for byte");
         });
     }
@@ -174,7 +174,7 @@ public sealed class VerifyRedistributedFilesTests
         // server unpacks and a node is sent: the files the build's records list, whatever else
         // lies in the staged folder (natives or runtimes an earlier run left there used to be
         // packed with the module).
-        var project = Path.Combine(SolutionRoot(), "AI", PROJECT_FOLDER);
+        var project = Path.Combine(SolutionRoot(), "Verify", PROJECT_FOLDER);
         var version = (string?)XDocument.Load(Path.Combine(project, PROJECT_FOLDER + ".csproj")).Descendants("Version").FirstOrDefault();
         var package = Path.Combine(project, "bin", VerifyRigModules.Configuration, $"{PROJECT_FOLDER}.{version}.nupkg");
         if (!File.Exists(package))
@@ -243,7 +243,7 @@ public sealed class VerifyRedistributedFilesTests
     public void M9TheNoticesOfARuntimeFolderAreTheCommittedOnesTest()
     {
         var root = RuntimesRoot();
-        var modules = Path.Combine(SolutionRoot(), "AI", "OutWit.Controller.AI.Verify.Assets", "modules");
+        var modules = Path.Combine(SolutionRoot(), "Verify", "OutWit.Controller.AI.Verify.Assets", "modules");
 
         Assert.Multiple(() =>
         {
@@ -266,11 +266,11 @@ public sealed class VerifyRedistributedFilesTests
     [Test]
     public void M9TheNativeLibrarysFolderHoldsThePinnedFilesTest()
     {
-        var natives = Path.Combine(SolutionRoot(), "AI", "OutWit.Controller.AI.Verify.Tests", "@Data", "natives");
+        var natives = Path.Combine(SolutionRoot(), "Verify", "OutWit.Controller.AI.Verify.Tests", "@Data", "natives");
         if (!Directory.Exists(natives))
             VerifyRigModules.Missing($"the pinned engine libraries are not laid out under '{natives}' (toolchain/natives.sh)");
 
-        var committed = File.ReadAllBytes(Path.Combine(SolutionRoot(), "AI", "OutWit.Controller.AI.Verify.Assets", "modules", "wasmtime-48.0.8", NOTICES));
+        var committed = File.ReadAllBytes(Path.Combine(SolutionRoot(), "Verify", "OutWit.Controller.AI.Verify.Assets", "modules", "wasmtime-48.0.8", NOTICES));
 
         Assert.Multiple(() =>
         {
@@ -298,7 +298,7 @@ public sealed class VerifyRedistributedFilesTests
         // The asset tool lays the numpy runtime out from the archive it pins, and the catalog
         // pins the files inside; the project file pins the archive a node is sent. Were the two
         // archive pins to part, the tests would run on one archive and a node on another.
-        var asset = XDocument.Load(Path.Combine(SolutionRoot(), "AI", PROJECT_FOLDER, PROJECT_FOLDER + ".csproj"))
+        var asset = XDocument.Load(Path.Combine(SolutionRoot(), "Verify", PROJECT_FOLDER, PROJECT_FOLDER + ".csproj"))
             .Descendants("ControllerDataAsset").Single(item => (string?)item.Attribute("Include") == "verify-python-numpy");
         var uri = (string?)asset.Element("Uri") ?? "";
 
@@ -361,7 +361,7 @@ public sealed class VerifyRedistributedFilesTests
 
     private static string RuntimesRoot()
     {
-        var root = Path.Combine(SolutionRoot(), "AI", "OutWit.Controller.AI.Verify.Tests", "@Data", "runtimes");
+        var root = Path.Combine(SolutionRoot(), "Verify", "OutWit.Controller.AI.Verify.Tests", "@Data", "runtimes");
         if (!File.Exists(Path.Combine(root, "NOTICE.txt")))
             VerifyRigModules.Missing($"the runtime set is not built under '{root}' (verify-assets build @Data/runtimes --clean)");
 

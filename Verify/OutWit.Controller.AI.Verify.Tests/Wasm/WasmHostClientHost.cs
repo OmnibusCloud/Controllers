@@ -76,7 +76,7 @@ internal static class WasmHostClientHost
     /// <returns>The carrier assembly's path.</returns>
     public static string CopyCarrier(string folder)
     {
-        var bin = Path.Combine(AiRoot(), CARRIER, "bin", Configuration(), Framework());
+        var bin = Path.Combine(VerifyFolder(), CARRIER, "bin", Configuration(), Framework());
         var assembly = Path.Combine(bin, $"{CARRIER}.dll");
         Assert.That(File.Exists(assembly), Is.True, $"the carrier is built with the tests: {assembly}");
 
@@ -93,7 +93,7 @@ internal static class WasmHostClientHost
     /// <returns>Its path.</returns>
     public static string PackageLibrary()
     {
-        var bin = Path.Combine(AiRoot(), CARRIER, "bin", Configuration(), Framework());
+        var bin = Path.Combine(VerifyFolder(), CARRIER, "bin", Configuration(), Framework());
         var library = Path.Combine(bin, "runtimes", OutWit.Controller.AI.Wasm.WasmHostNativeLibrary.PortableRid, "native", OutWit.Controller.AI.Wasm.WasmHostNativeLibrary.FileName);
         Assert.That(File.Exists(library), Is.True, $"the carrier's output keeps the package's library: {library}");
         return library;
@@ -121,7 +121,7 @@ internal static class WasmHostClientHost
     /// <returns>The exit code and everything the host printed.</returns>
     public static (int ExitCode, string Output) Run(string controllers, string? carrier = null)
     {
-        var bin = Path.Combine(AiRoot(), HOST, "bin", Configuration(), Framework());
+        var bin = Path.Combine(VerifyFolder(), HOST, "bin", Configuration(), Framework());
         var start = new ProcessStartInfo(OperatingSystem.IsWindows() ? Path.Combine(bin, $"{HOST}.exe") : "dotnet");
         if (!OperatingSystem.IsWindows())
             start.ArgumentList.Add(Path.Combine(bin, $"{HOST}.dll"));
@@ -180,7 +180,7 @@ internal static class WasmHostClientHost
         return staged!;
     }
 
-    private static string AiRoot()
+    private static string VerifyFolder()
     {
         return Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", ".."));
     }

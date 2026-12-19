@@ -1,4 +1,4 @@
-"""The slice fetcher this kit uses (AI/OutWit.Controller.AI.Smt.Tests/Slice/fetch.py), without the
+"""The slice fetcher this kit uses (Smt/OutWit.Controller.AI.Smt.Tests/Slice/fetch.py), without the
 network: a file that is already there is taken only when it is the list's, and a fetched file is
 written whole or not at all.
 

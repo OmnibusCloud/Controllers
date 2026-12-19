@@ -8,10 +8,10 @@ internal static class VisionKitPaths
     #region Constants
 
     /// <summary>The kit's folder.</summary>
-    public const string KIT = "AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane";
+    public const string KIT = "Vision/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane";
 
     /// <summary>The controller's bundled scripts.</summary>
-    public const string SCRIPTS = "AI/OutWit.Controller.AI.Vision/Scripts";
+    public const string SCRIPTS = "Vision/OutWit.Controller.AI.Vision/Scripts";
 
     /// <summary>The modules a run needs, on the host and on the nodes alike.</summary>
     public static readonly IReadOnlyList<string> MODULES = ["vision.module", "variables.module", "grid.module", "render.module"];

@@ -3,7 +3,7 @@
 
     python -I make_set.py <work folder> [--tool <smt-live>]
 
-1. The tests' own fetcher (AI/OutWit.Controller.AI.Smt.Tests/Slice/fetch.py) reads the
+1. The tests' own fetcher (Smt/OutWit.Controller.AI.Smt.Tests/Slice/fetch.py) reads the
    committed list beside it (fetch-list.tsv: 469 problems of the SMT-LIB release 2025, by
    path, size, SHA-256 and expected verdict), streams the logics' archives from Zenodo through
    `zstd -dc` (the zstd tool must be on the PATH), keeps the listed files, checks each against

@@ -1,7 +1,7 @@
 # 01 - Known answers: the expected result
 
 Two kinds of numbers are below. The ones a run must show come from the problems, the solver and
-the evaluator alone: the committed list (`AI/OutWit.Controller.AI.Smt.Tests/Slice/fetch-list.tsv`)
+the evaluator alone: the committed list (`Smt/OutWit.Controller.AI.Smt.Tests/Slice/fetch-list.tsv`)
 and the controller's slice tests, which solve every problem of it in the controller's sandbox on
 the build server (`Solver/SmtSolverSliceTests.cs`, `Slice/SmtSlicePreflightTests.cs`). They are the
 same on any fleet: `make_set.py` holds the set to its SHA-256, and `check.py` holds a run to

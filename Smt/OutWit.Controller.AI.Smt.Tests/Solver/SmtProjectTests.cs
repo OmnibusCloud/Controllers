@@ -31,7 +31,7 @@ public sealed class SmtProjectTests
     private const string BINDING_PACKAGE = "Wasmtime";
     private const string BINDING_ASSEMBLY = "Wasmtime.Dotnet";
     private const string NOTICES = "THIRD-PARTY-NOTICES.txt";
-    private const string BINDING_LICENSE = "OutWit.Controller.AI.Corpus/Notices/texts/Wasmtime.Dotnet-48.0.2-LICENSE.txt";
+    private const string BINDING_LICENSE = "Notices/texts/Wasmtime.Dotnet-48.0.2-LICENSE.txt";
 
     #endregion
 
@@ -147,7 +147,7 @@ public sealed class SmtProjectTests
     [Test]
     public void TheConsumerTargetsStageTheModuleUnderItsOwnFolderAndResolveItsAssetsTest()
     {
-        var targets = File.ReadAllText(Path.Combine(AiRoot(), SMT, "build", $"{SMT}.targets"));
+        var targets = File.ReadAllText(Path.Combine(Folder(SMT), "build", $"{SMT}.targets"));
         var folders = Regex.Matches(targets, @"@Controllers\\([a-z]+)\.module").Select(match => match.Groups[1].Value).Distinct().ToList();
 
         Assert.Multiple(() =>
@@ -166,10 +166,10 @@ public sealed class SmtProjectTests
     [Test]
     public void TheNoticesNameTheBindingTheBuildRestoredAndGiveItsLicenceTextTest()
     {
-        var bytes = File.ReadAllBytes(Path.Combine(AiRoot(), SMT, NOTICES));
+        var bytes = File.ReadAllBytes(Path.Combine(Folder(SMT), NOTICES));
         var notices = Encoding.UTF8.GetString(bytes);
         var binding = Path.Combine(TestContext.CurrentContext.TestDirectory, $"{BINDING_ASSEMBLY}.dll");
-        var license = File.ReadAllText(Path.Combine(AiRoot(), BINDING_LICENSE.Replace('/', Path.DirectorySeparatorChar))).ReplaceLineEndings("\n");
+        var license = File.ReadAllText(Path.Combine(Folder(CORPUS), BINDING_LICENSE.Replace('/', Path.DirectorySeparatorChar))).ReplaceLineEndings("\n");
 
         Assert.Multiple(() =>
         {
@@ -205,17 +205,18 @@ public sealed class SmtProjectTests
 
     private static XDocument Project(string name)
     {
-        return XDocument.Load(Path.Combine(AiRoot(), name, $"{name}.csproj"));
+        return XDocument.Load(Path.Combine(Folder(name), $"{name}.csproj"));
     }
 
-    private static string AiRoot()
+    /// <summary>A project's folder, under the folder of its controller: OutWit.Controller.AI.<b>Smt</b>.Tests is in Smt/.</summary>
+    private static string Folder(string project)
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, SOLUTION_FILE)))
             directory = directory.Parent;
 
         Assert.That(directory, Is.Not.Null, $"{SOLUTION_FILE} above the test folder");
-        return Path.Combine(directory!.FullName, "AI");
+        return Path.Combine(directory!.FullName, project.Split('.')[3], project);
     }
 
     private static string Sha256(byte[] bytes)

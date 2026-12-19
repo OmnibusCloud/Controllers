@@ -12,7 +12,7 @@ and the settlement of a certificate and of a `check` row; and the documents a la
 writes: their writers, a validator that holds one run's documents to each other, the schemas of
 what a lab writes, and the job document types an application that is not .NET sends and reads. An
 application starts from the controller's
-[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/application.md):
+[`docs/application.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/application.md):
 what it sends, what comes back, and which of this package's types and readers it uses.
 
 ## The pre-check of an export
@@ -653,7 +653,7 @@ every part keeps its lines whatever the budgets are.
 The names `WitProof`, `WitProofChallenge`, `#wit_proof_measure` and `#wit_proof_report`
 (`ProofLangPrelude`) are those of the controller's own Lean module, `Lean/WitProof.lean` in the
 controller's project
-([`OutWit.Controller.AI.Proof`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/README.md)),
+([`OutWit.Controller.AI.Proof`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/README.md)),
 which defines the two commands. Both commands are entries of the table of hash commands, so the
 layer refuses either in every text of an item, glued to more letters or not: the test
 `AnEntryIsRefusedInEveryKindOfTextTest` of `ProofLangHashCommandTests` holds every entry of the
@@ -927,9 +927,9 @@ file.
 The schemas of what a lab writes are under `docs/`: a line of a `check` item set
 (`proof-items.schema.json`), a `replay`'s manifest (`proof-replay-manifest.schema.json`) and its
 challenge (`proof-challenge.schema.json`), with the bounds of `ProofInputLimits`. Each schema's `$id`
-is its place in the repository: a name, not an address that answers. The schemas of what a lab reads,
+is a name, not an address that answers, and stays. The schemas of what a lab reads,
 the pages an application starts from and the examples the writers wrote are in the controller
-package's [`docs/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs).
+package's [`docs/`](https://github.com/OmnibusCloud/Controllers/tree/main/Proof/OutWit.Controller.AI.Proof/docs).
 
 ### The job documents
 

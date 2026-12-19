@@ -32,7 +32,7 @@ public sealed class SmtDataAssetTests
     {
         var root = SmtRigModules.SolutionRoot()!;
         var pins = Pins(root);
-        var asset = SmtPackagedAssets.Project(Path.Combine(root, "AI", "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.csproj")).Single(one => one.Id == ASSET);
+        var asset = SmtPackagedAssets.Project(Path.Combine(root, "Smt", "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.csproj")).Single(one => one.Id == ASSET);
 
         Assert.Multiple(() =>
         {
@@ -53,7 +53,7 @@ public sealed class SmtDataAssetTests
         if (module == null || !File.Exists(Path.Combine(module, "controller.json")))
             SmtRigModules.Missing($"the build staged no {SmtRigModules.SMT} under '{staged}'");
 
-        var project = SmtPackagedAssets.Project(Path.Combine(SmtRigModules.SolutionRoot()!, "AI", "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.csproj")).Single(one => one.Id == ASSET);
+        var project = SmtPackagedAssets.Project(Path.Combine(SmtRigModules.SolutionRoot()!, "Smt", "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.csproj")).Single(one => one.Id == ASSET);
         var declared = SmtPackagedAssets.Declared(module!).Single(one => one.Id == ASSET);
 
         Assert.That(declared, Is.EqualTo(project), "the manifest a node reads says what the project pins");
@@ -63,7 +63,7 @@ public sealed class SmtDataAssetTests
     public void TheArchiveOfTheReleasePutsThePinnedModuleWhereTheControllerLooksTest()
     {
         var root = SmtRigModules.SolutionRoot()!;
-        var asset = SmtPackagedAssets.Project(Path.Combine(root, "AI", "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.csproj")).Single(one => one.Id == ASSET);
+        var asset = SmtPackagedAssets.Project(Path.Combine(root, "Smt", "OutWit.Controller.AI.Smt", "OutWit.Controller.AI.Smt.csproj")).Single(one => one.Id == ASSET);
         var module = Path.Combine(TestContext.CurrentContext.TestDirectory, "@Rig", "asset", Guid.NewGuid().ToString("N"));
 
         try
@@ -99,7 +99,7 @@ public sealed class SmtDataAssetTests
 
     private static Dictionary<string, string> Pins(string root)
     {
-        return File.ReadAllLines(Path.Combine(root, "AI", "OutWit.Controller.AI.Smt.Assets", "toolchain", "pins.env"))
+        return File.ReadAllLines(Path.Combine(root, "Smt", "OutWit.Controller.AI.Smt.Assets", "toolchain", "pins.env"))
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && line[0] != '#' && line.Contains('='))
             .Select(line => line.Split('=', 2))

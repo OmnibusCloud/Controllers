@@ -4,9 +4,9 @@ This page is for the author of an application that runs SMT problems through the
 controller: a lab's own tool, a command line, an MCP server, a web page of results. It starts
 from the job and goes in the order an application is built: submitting a job, what can be known
 before a run, reading what a run gives, and what is promised. Each part is short and links to the
-reference: [`capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/capabilities.md)
+reference: [`capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/capabilities.md)
 states the guarantees and the limits, the schemas beside it are the contract of the documents,
-and the model package's [README](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt.Model/README.md)
+and the model package's [README](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt.Model/README.md)
 is the problem set, the reader, the sanitizer and the evaluator.
 
 Written for **Smt 1.0.0** (with Smt.Model 1.0.0 and Smt.Scripts 1.0.1). The examples on this
@@ -326,7 +326,7 @@ Asking compiles nothing. Which Grid the server has is not among them (part 4).
 ### The capabilities document
 
 `SmtRuntimeDiagnostics` gives beside it the capabilities document (`capabilities`, a JSON blob,
-[`smt-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/smt-capabilities.schema.json)):
+[`smt-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/smt-capabilities.schema.json)):
 the profile, the queries, the defaults and the ceilings of the options and of a problem, the words
 of every document of a run, the size of a package, the degree rule and the least memory of a node,
 the benchmark's unit, the platforms, and, when the server can say, the pool as totals (`nodes`,
@@ -457,10 +457,10 @@ characters, 8,388,608 tokens: the README's *Settling*).
 
 | Variable | Document | Schema |
 |---|---|---|
-| `results` | one JSON line a row of the set, in the set's order, refused rows included | [`smt-results.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/smt-results.schema.json) |
-| `report` | what the run ran with, and the counts of its rows | [`smt-report.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/smt-report.schema.json), `smt-report/1` |
-| `integrity` | what the server did with what the nodes returned | [`smt-integrity.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/smt-integrity.schema.json), `smt-integrity/1` |
-| `provenance` | what the run ran with: the profile, the module, the engine, the controller and its model package, the options, the set | [`smt-provenance.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/smt-provenance.schema.json), `smt-provenance/1` |
+| `results` | one JSON line a row of the set, in the set's order, refused rows included | [`smt-results.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/smt-results.schema.json) |
+| `report` | what the run ran with, and the counts of its rows | [`smt-report.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/smt-report.schema.json), `smt-report/1` |
+| `integrity` | what the server did with what the nodes returned | [`smt-integrity.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/smt-integrity.schema.json), `smt-integrity/1` |
+| `provenance` | what the run ran with: the profile, the module, the engine, the controller and its model package, the options, the set | [`smt-provenance.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/smt-provenance.schema.json), `smt-provenance/1` |
 | `ledger` | the server's own blob: the four documents and the full models of the rows the results cut. **Not for labs**: its format is the controller's and may change with any version | none |
 
 ### A row of the results and the row of the set
@@ -560,10 +560,10 @@ controller version and the platform: none of them is in the results.
 | `disputed` | `surplus_copies` | the leading answer does not lead by two machines once the answers that may be one machine's second are left out |
 
 The codes of a refusal in full, with what is looked at first, are the model package's
-[*Refusal codes*](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt.Model/README.md#refusal-codes)
-and [*The codes of a row*](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt.Model/README.md#the-codes-of-a-row).
+[*Refusal codes*](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt.Model/README.md#refusal-codes)
+and [*The codes of a row*](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt.Model/README.md#the-codes-of-a-row).
 `validation_reason` has words of its own: the model package's
-[*What is partial*](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt.Model/README.md#what-is-partial),
+[*What is partial*](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt.Model/README.md#what-is-partial),
 `assertion_false` and `value_mismatch` of a failed class, and the server's `output_exceeded` and
 `budget_package`.
 

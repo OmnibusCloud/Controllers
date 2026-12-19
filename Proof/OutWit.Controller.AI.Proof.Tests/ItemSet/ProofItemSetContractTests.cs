@@ -19,7 +19,7 @@ public sealed class ProofItemSetContractTests
 {
     #region Constants
 
-    private const string EXAMPLE = "AI/OutWit.Controller.AI.Proof/docs/examples/items.jsonl";
+    private const string EXAMPLE = "Proof/OutWit.Controller.AI.Proof/docs/examples/items.jsonl";
 
     private static readonly string[] NEEDED = ["id", "challenge", "solution"];
 
@@ -91,7 +91,7 @@ public sealed class ProofItemSetContractTests
     [Test]
     public void TheSchemaStatesTheSetsLimitsTest()
     {
-        var description = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI/OutWit.Controller.AI.Proof.Model/docs/proof-items.schema.json"))).RootElement.GetProperty("description").GetString();
+        var description = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "Proof/OutWit.Controller.AI.Proof.Model/docs/proof-items.schema.json"))).RootElement.GetProperty("description").GetString();
 
         Assert.That(description, Does.Contain($"at most {ProofInputLimits.ITEMS:N0} items and {ProofInputLimits.ITEM_SET_BYTES >> 30} GiB").And.Contain($"a line at most {ProofInputLimits.ITEM_LINE_BYTES >> 20} MiB"));
     }

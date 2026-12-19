@@ -20,7 +20,7 @@ public sealed class ProofLeanPreludeTests
     public void TheAssemblyCarriesTheModulesSourceTest()
     {
         var source = ProofLeanPrelude.Source();
-        var file = File.ReadAllText(Path.Combine(Mock.ProofTestPaths.SolutionRoot(), "AI", "OutWit.Controller.AI.Proof", "Lean", ProofLangPrelude.MODULE + ".lean"));
+        var file = File.ReadAllText(Path.Combine(Mock.ProofTestPaths.SolutionRoot(), "Proof", "OutWit.Controller.AI.Proof", "Lean", ProofLangPrelude.MODULE + ".lean"));
 
         Assert.That(source, Is.EqualTo(file.ReplaceLineEndings("\n")));
     }

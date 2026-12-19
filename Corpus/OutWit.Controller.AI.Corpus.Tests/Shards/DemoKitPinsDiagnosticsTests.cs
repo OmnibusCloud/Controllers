@@ -91,7 +91,7 @@ public sealed class DemoKitPinsDiagnosticsTests
         while (dir != null && !File.Exists(Path.Combine(dir, "OutWit.slnx")))
             dir = Path.GetDirectoryName(dir);
 
-        var path = Path.Combine(dir!, "AI", "OutWit.Controller.AI.Corpus.Live", "demo", "01-common-crawl", "shards.tsv");
+        var path = Path.Combine(dir!, "Corpus", "OutWit.Controller.AI.Corpus.Live", "demo", "01-common-crawl", "shards.tsv");
         return File.ReadAllLines(path).Skip(1).Where(line => line.Length > 0).Select(line => line.Split('\t')).ToDictionary(
             columns => columns[1],
             columns => (columns[4], columns[5], Number(columns[6]), Number(columns[7]), Number(columns[8]), Number(columns[9])),

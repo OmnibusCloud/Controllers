@@ -45,7 +45,7 @@ public sealed class CorpusModelWireLayoutTests
     public void L1TheWireLayoutIsTheBaselinesMemberByMemberTest()
     {
         var root = SolutionRoot();
-        var path = Path.Combine(root, "AI", "OutWit.Controller.AI.Corpus.Tests", "Model", "wire-layout.baseline.json");
+        var path = Path.Combine(root, "Corpus", "OutWit.Controller.AI.Corpus.Tests", "Model", "wire-layout.baseline.json");
         var current = CorpusModelWireLayout.Describe(ModelVersion(root));
 
         if (Environment.GetEnvironmentVariable(WRITE_BASELINE_VARIABLE) is { Length: > 0 } target)
@@ -88,7 +88,7 @@ public sealed class CorpusModelWireLayoutTests
         // differs from it means a wire change: update the baseline AND bump the Model's <Version>
         // in the same commit, then publish the Model before the controller depends on it.
         var root = SolutionRoot();
-        using var baseline = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "AI", "OutWit.Controller.AI.Corpus.Tests", "Model", "wire-layout.baseline.json")));
+        using var baseline = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "Corpus", "OutWit.Controller.AI.Corpus.Tests", "Model", "wire-layout.baseline.json")));
 
         Assert.That(ModelVersion(root), Is.EqualTo(baseline.RootElement.GetProperty("modelVersion").GetString()), "the Model csproj version and the baseline's modelVersion must agree");
     }
@@ -265,7 +265,7 @@ public sealed class CorpusModelWireLayoutTests
 
     private static string ModelVersion(string root)
     {
-        var csproj = File.ReadAllText(Path.Combine(root, "AI", "OutWit.Controller.AI.Corpus.Model", "OutWit.Controller.AI.Corpus.Model.csproj"));
+        var csproj = File.ReadAllText(Path.Combine(root, "Corpus", "OutWit.Controller.AI.Corpus.Model", "OutWit.Controller.AI.Corpus.Model.csproj"));
         return System.Text.RegularExpressions.Regex.Match(csproj, @"<Version>([^<]+)</Version>").Groups[1].Value;
     }
 

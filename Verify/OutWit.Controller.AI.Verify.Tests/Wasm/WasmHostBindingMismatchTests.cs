@@ -140,8 +140,8 @@ public sealed class WasmHostBindingMismatchTests
         var testDirectory = TestContext.CurrentContext.TestDirectory;
         var framework = Path.GetFileName(testDirectory);
         var configuration = Path.GetFileName(Path.GetDirectoryName(testDirectory)!);
-        var aiRoot = Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "..", ".."));
-        var bin = Path.Combine(aiRoot, HOST, "bin", configuration, framework);
+        var verifyFolder = Path.GetFullPath(Path.Combine(testDirectory, "..", "..", "..", ".."));
+        var bin = Path.Combine(verifyFolder, HOST, "bin", configuration, framework);
         var start = new ProcessStartInfo(OperatingSystem.IsWindows() ? Path.Combine(bin, $"{HOST}.exe") : "dotnet");
         if (!OperatingSystem.IsWindows())
             start.ArgumentList.Add(Path.Combine(bin, $"{HOST}.dll"));

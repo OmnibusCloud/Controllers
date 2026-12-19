@@ -13,7 +13,7 @@ public sealed class SmtLiveExitCodesTests
 {
     #region Constants
 
-    private const string README = "AI/OutWit.Controller.AI.Smt.Live/README.md";
+    private const string README = "Smt/OutWit.Controller.AI.Smt.Live/README.md";
 
     #endregion
 

@@ -38,7 +38,7 @@ internal static class ProofRigModules
 
     private static readonly IReadOnlyDictionary<string, string> PROJECTS = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [PROOF] = Path.Combine("AI", "OutWit.Controller.AI.Proof"),
+        [PROOF] = Path.Combine("Proof", "OutWit.Controller.AI.Proof"),
         [VARIABLES] = Path.Combine("Variables", "OutWit.Controller.Variables"),
         [GRID] = Path.Combine("Grid", "OutWit.Controller.Grid")
     };

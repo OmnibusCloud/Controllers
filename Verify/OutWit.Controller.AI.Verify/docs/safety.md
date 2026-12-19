@@ -157,7 +157,7 @@ change:
   not the pinned one keeps the sandbox off, and another controller without its engine library,
   or with another one, loaded first, does not stop the sandbox.
 
-`dotnet test AI/OutWit.Controller.AI.Verify.Tests` runs them on your machine.
+`dotnet test Verify/OutWit.Controller.AI.Verify.Tests` runs them on your machine.
 
 ## What an answer rests on
 

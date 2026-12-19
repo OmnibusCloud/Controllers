@@ -25,7 +25,7 @@ public sealed class SmtLiveLocalTests
     #region Constants
 
     /// <summary>The kit's expected result, whose last table records the rows the test fleet gave.</summary>
-    private const string QUEENS_EXPECTED = "AI/OutWit.Controller.AI.Smt.Live/demo/02-eight-queens/EXPECTED.md";
+    private const string QUEENS_EXPECTED = "Smt/OutWit.Controller.AI.Smt.Live/demo/02-eight-queens/EXPECTED.md";
 
     /// <summary>The kit's rows, in the set's order.</summary>
     private static readonly string[] QUEENS = ["eight-queens", "latin-5x5"];

@@ -16,7 +16,7 @@ tasks, four test cases each, one budget for all (20 G fuel).
 
 ## Run
 
-From `AI/OutWit.Controller.AI.Verify.Live`, with a `wit_sk_` key in `WITAI_VERIFY_LIVE_KEY`:
+From `Verify/OutWit.Controller.AI.Verify.Live`, with a `wit_sk_` key in `WITAI_VERIFY_LIVE_KEY`:
 
 ```
 dotnet build -c Release

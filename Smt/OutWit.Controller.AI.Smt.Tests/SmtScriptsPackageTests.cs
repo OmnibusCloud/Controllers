@@ -16,8 +16,8 @@ public sealed class SmtScriptsPackageTests
 {
     #region Constants
 
-    private const string SCRIPTS_PROJECT = "AI/OutWit.Controller.AI.Smt.Scripts/OutWit.Controller.AI.Smt.Scripts.csproj";
-    private const string SCRIPTS_FOLDER = "AI/OutWit.Controller.AI.Smt/Scripts";
+    private const string SCRIPTS_PROJECT = "Smt/OutWit.Controller.AI.Smt.Scripts/OutWit.Controller.AI.Smt.Scripts.csproj";
+    private const string SCRIPTS_FOLDER = "Smt/OutWit.Controller.AI.Smt/Scripts";
     private const string CONTROLLER_PACKAGE = "OutWit.Controller.AI.Smt";
 
     private static readonly Version FIRST_RELEASE = new(1, 0, 0);
@@ -74,7 +74,7 @@ public sealed class SmtScriptsPackageTests
             Assert.That(scripts, Is.EqualTo(SCRIPTS));
             Assert.That(text, Does.Contain("<None Include=\"..\\OutWit.Controller.AI.Smt\\Scripts\\*.wit\""));
             Assert.That(text, Does.Contain("PackagePath=\"content/scripts/\""));
-            Assert.That(File.Exists(Path.Combine(root, "AI", "OutWit.Controller.AI.Smt.Scripts", "build", "OutWit.Controller.AI.Smt.Scripts.targets")), Is.True, "the consumer's targets that stage the scripts");
+            Assert.That(File.Exists(Path.Combine(root, "Smt", "OutWit.Controller.AI.Smt.Scripts", "build", "OutWit.Controller.AI.Smt.Scripts.targets")), Is.True, "the consumer's targets that stage the scripts");
         });
     }
 

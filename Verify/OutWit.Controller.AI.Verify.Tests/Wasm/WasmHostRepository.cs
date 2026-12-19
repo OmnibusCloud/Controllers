@@ -4,7 +4,7 @@ using System.Xml.Linq;
 namespace OutWit.Controller.AI.Verify.Tests.Wasm;
 
 /// <summary>
-/// Reads the repository the tests run in: the AI projects, the <c>Wasmtime</c> package each
+/// Reads the repository the tests run in: the AI controllers' projects, the <c>Wasmtime</c> package each
 /// references, which of them compile the shared wasm host, and the engine pins of the asset tool.
 /// </summary>
 internal static class WasmHostRepository
@@ -15,30 +15,43 @@ internal static class WasmHostRepository
     public const string WASMTIME_PACKAGE = "Wasmtime";
 
     private const string SOLUTION_FILE = "OutWit.slnx";
-    private const string AI_FOLDER = "AI";
+    private const string AI_PROJECTS = "OutWit.Controller.AI.*";
     private const string SHARED_HOST_FOLDER = "Shared\\Wasm";
 
     #endregion
 
     #region Functions
 
-    /// <summary>The repository's AI folder.</summary>
+    /// <summary>The repository's root: the folder of the solution file.</summary>
     /// <returns>The full path.</returns>
-    public static string AiRoot()
+    public static string Root()
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, SOLUTION_FILE)))
             directory = directory.Parent;
 
         Assert.That(directory, Is.Not.Null, $"{SOLUTION_FILE} above the test folder");
-        return Path.Combine(directory!.FullName, AI_FOLDER);
+        return directory!.FullName;
     }
 
-    /// <summary>Every project file under the AI folder, build output left out.</summary>
+    /// <summary>
+    /// The project folders of every AI controller. Each controller has a folder of its own at the
+    /// repository's top; its projects are known by their names, so a new controller is seen too.
+    /// </summary>
+    /// <returns>The full paths.</returns>
+    public static IReadOnlyList<string> AiProjectFolders()
+    {
+        return Directory.GetDirectories(Root())
+            .SelectMany(folder => Directory.GetDirectories(folder, AI_PROJECTS))
+            .ToList();
+    }
+
+    /// <summary>Every project file of the AI controllers, build output left out.</summary>
     /// <returns>Path and parsed document of each, by path.</returns>
     public static IReadOnlyList<(string Path, XDocument Project)> AiProjects()
     {
-        return Directory.GetFiles(AiRoot(), "*.csproj", SearchOption.AllDirectories)
+        return AiProjectFolders()
+            .SelectMany(folder => Directory.GetFiles(folder, "*.csproj", SearchOption.AllDirectories))
             .Where(path => !IsBuildOutput(path))
             .OrderBy(path => path, StringComparer.Ordinal)
             .Select(path => (path, XDocument.Load(path)))
@@ -119,7 +132,7 @@ internal static class WasmHostRepository
 
     private static string ToolchainFile(string name)
     {
-        return Path.Combine(AiRoot(), "OutWit.Controller.AI.Verify.Assets", "toolchain", name);
+        return Path.Combine(Root(), "Verify", "OutWit.Controller.AI.Verify.Assets", "toolchain", name);
     }
 
     private static bool IsBuildOutput(string path)

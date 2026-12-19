@@ -87,7 +87,7 @@ public abstract class SmtRunTestBase
     /// <returns>Its text.</returns>
     protected static string Script(string fileName)
     {
-        var path = Path.Combine(SmtRigModules.SolutionRoot()!, "AI", "OutWit.Controller.AI.Smt", SCRIPTS_FOLDER, fileName);
+        var path = Path.Combine(SmtRigModules.SolutionRoot()!, "Smt", "OutWit.Controller.AI.Smt", SCRIPTS_FOLDER, fileName);
         if (!File.Exists(path))
             SmtRigModules.Missing($"{fileName} not found at {path}");
 

@@ -7,10 +7,10 @@ candidate proofs against a pinned Mathlib and has every accepted one confirmed o
 and `replay` certifies a built Lean project by replaying its export in two kernels. The page goes
 in the order an application is built: what a lab can rely on, submitting a job, what can be known
 before a run, reading what a run gives, and what is promised; its last part says what a WitLab
-module consumes. [`capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/capabilities.md)
+module consumes. [`capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/capabilities.md)
 states what Proof is for, the machines and the times it needs, the limits and every list of words;
 the schemas beside it are the contract of the documents; the model package's
-[README](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/README.md)
+[README](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
 Written for **Proof 1.0.8** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
@@ -328,7 +328,7 @@ value document.
 ### What a lab writes for a check
 
 The item set: JSON lines, one item a line, blank lines skipped and not counted
-([`proof-items.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/docs/proof-items.schema.json)).
+([`proof-items.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/docs/proof-items.schema.json)).
 `id` names the item, unique in its set; `challenge` is the trusted statement, exactly one
 `theorem … := sorry` (or `:= by sorry`); `solution` is the candidate, a proof body or a full declaration of
 the challenge's name; `open` the namespaces opened for the item after the profile's own, one open
@@ -353,12 +353,12 @@ each with its code (*Every code of a row*). The model package's README lists the
 ### What a lab writes for a replay
 
 Three blobs. The manifest is the submitter's declaration of what was built
-([`proof-replay-manifest.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/docs/proof-replay-manifest.schema.json)):
+([`proof-replay-manifest.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/docs/proof-replay-manifest.schema.json)):
 the form, the Lean version and build, the Mathlib commit that selects the profile, the project as
 declared, the main theorems, and the export or the compiled files by their digests. The challenge
 is the trusted statement, the job owner's, apart from the manifest because its author may not be
 the submitter
-([`proof-challenge.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof.Model/docs/proof-challenge.schema.json)):
+([`proof-challenge.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/docs/proof-challenge.schema.json)):
 its modules in elaboration order, the theorems it declares with `sorry`, and the Lean options and
 thread stack it is elaborated with. It may be the project's own challenge file, verbatim, Lean's
 module system included. The project is the export (NDJSON, plain or compressed with zstd) or the
@@ -658,7 +658,7 @@ none:
 ### The capabilities document
 
 `ProofRuntimeDiagnostics` gives beside it the capabilities document (`capabilities`, a JSON blob,
-[`proof-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-capabilities.schema.json)):
+[`proof-capabilities.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-capabilities.schema.json)):
 the sentence on trusted machines, the profiles, the kernels, the defaults and the ceilings of both
 options, the limits, the caps' rule, every list of words, per activity the least memory a machine
 must report, the benchmark's unit, the platforms, and, when the server can say, the pool in totals.
@@ -851,15 +851,15 @@ not held.
 
 | Variable | Document | Schema |
 |---|---|---|
-| `results` | one JSON line an item, in the set's order, refused items included | [`proof-results.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-results.schema.json), named by the report |
-| `report` | what the run ran with, and the counts of its rows | [`proof-report.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-report.schema.json), `proof-report/1` |
-| `integrity` | what the server did with what the machines returned: copies, disputes, lies, failures, the binding, the alarms | [`proof-integrity.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-integrity.schema.json), `proof-integrity/1` |
-| `provenance` | what the run ran with: the profile, the toolchain, the kernels, the options as resolved, the inputs by digest, the sandboxes | [`proof-provenance.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-provenance.schema.json), `proof-provenance/1` |
+| `results` | one JSON line an item, in the set's order, refused items included | [`proof-results.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-results.schema.json), named by the report |
+| `report` | what the run ran with, and the counts of its rows | [`proof-report.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-report.schema.json), `proof-report/1` |
+| `integrity` | what the server did with what the machines returned: copies, disputes, lies, failures, the binding, the alarms | [`proof-integrity.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-integrity.schema.json), `proof-integrity/1` |
+| `provenance` | what the run ran with: the profile, the toolchain, the kernels, the options as resolved, the inputs by digest, the sandboxes | [`proof-provenance.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-provenance.schema.json), `proof-provenance/1` |
 
-A `proof-profile/1` ([`proof-profile.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-profile.schema.json))
+A `proof-profile/1` ([`proof-profile.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-profile.schema.json))
 is a trusted environment of a Mathlib revision: its Lean, its Mathlib commit, its files by digest,
 and how many machines agreed on it
-([`profile.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/profile.json)
+([`profile.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/profile.json)
 is the `check` profile, its cache in short).
 
 Numbers are written as numbers: sizes and memory in bytes, times in seconds with at most three
@@ -1390,17 +1390,17 @@ and an axiom refused, which their re-checks agreed with.
 ### The example files
 
 The same examples are files under
-[`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/AI/OutWit.Controller.AI.Proof/docs/examples),
+[`examples/`](https://github.com/OmnibusCloud/Controllers/tree/main/Proof/OutWit.Controller.AI.Proof/docs/examples),
 which the packages carry too; a test holds each file to what the writers write:
 
 | File | What it is |
 |---|---|
-| [`items.jsonl`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/items.jsonl) | the item set of part 2 |
-| [`preflight-check.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/preflight-check.json) | its preflight, as a document of the platform carries it (`proof.checkPreflight@1`) |
-| [`results.jsonl`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/results.jsonl) | its results |
-| [`report-check.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/report-check.json) | its report |
-| [`certificate-pfr.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/certificate-pfr.json) | the certificate of the PFR kit (its main theorem, the export form, the full stage) in short |
-| [`profile.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/profile.json) | the check profile, its cache in short |
+| [`items.jsonl`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/items.jsonl) | the item set of part 2 |
+| [`preflight-check.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/preflight-check.json) | its preflight, as a document of the platform carries it (`proof.checkPreflight@1`) |
+| [`results.jsonl`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/results.jsonl) | its results |
+| [`report-check.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/report-check.json) | its report |
+| [`certificate-pfr.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/certificate-pfr.json) | the certificate of the PFR kit (its main theorem, the export form, the full stage) in short |
+| [`profile.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/profile.json) | the check profile, its cache in short |
 
 Values a kit or the profile pins in this repository are theirs: PFR's export (its size, its SHA-256
 after decompression, its Lean build, the project's commit, the pre-check's counts but the largest
@@ -1412,10 +1412,10 @@ other digests are the SHA-256 of a label, and the other sizes and times are made
 ### The documents of a replay
 
 A replay gives four documents: `certificate`
-([`proof-certificate.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/proof-certificate.schema.json),
+([`proof-certificate.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/proof-certificate.schema.json),
 `proof-certificate/1`), the one a lab can publish; and `report`, `integrity` and `provenance`, of the
 schemas of part 4, with their replay members filled and their check members null.
-[`certificate-pfr.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Proof/docs/examples/certificate-pfr.json)
+[`certificate-pfr.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/examples/certificate-pfr.json)
 is the certificate of the PFR kit (its main theorem, the export form, the full stage), written by the
 controller's writer.
 

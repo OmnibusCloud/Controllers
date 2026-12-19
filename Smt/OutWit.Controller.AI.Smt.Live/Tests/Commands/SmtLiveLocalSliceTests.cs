@@ -67,7 +67,7 @@ public sealed class SmtLiveLocalSliceTests
     [Test]
     public async Task AHandfulOfTheSliceGetsTheVerdictsOfTheListTest()
     {
-        var tests = Path.Combine(SmtLiveFixtures.RepositoryRoot(), "AI", "OutWit.Controller.AI.Smt.Tests");
+        var tests = Path.Combine(SmtLiveFixtures.RepositoryRoot(), "Smt", "OutWit.Controller.AI.Smt.Tests");
         var slice = Path.Combine(tests, "@Data", "slice");
         var chosen = Choose(Path.Combine(tests, "Slice", "fetch-list.tsv"));
 

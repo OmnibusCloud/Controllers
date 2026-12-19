@@ -227,7 +227,7 @@ Console.WriteLine($"{reader.Summary.Accepted} taken, {reader.Summary.Refused} re
 {"id": "vc-17", "query": "prove", "smt2": "(declare-const x Int)(assert (> x 1))", "goal": "(> (* x x) x)"}
 ```
 
-The schema of a row is [`docs/smt-problems.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt.Model/docs/smt-problems.schema.json), packed
+The schema of a row is [`docs/smt-problems.schema.json`](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt.Model/docs/smt-problems.schema.json), packed
 with the package under `docs/`. Its `$id`
 (`https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Smt.Model/docs/smt-problems.schema.json`)
 is the schema's name, not an address that answers. A row is taken exactly when the schema allows
@@ -318,7 +318,7 @@ element.
 `max_models`, `seed`, `rlimit`, `hard_cap_s`, `memory_mb` and `sampling_rate`. Their table, with the
 least value of each, what 0 means, the default, the greatest and the sentence each is refused with,
 is the controller's
-[application page, *The options*](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/application.md#the-options).
+[application page, *The options*](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/application.md#the-options).
 This package carries the profile's id and does not know its numbers: the default resource limit
 is the profile's, and the controller turns the hard cap into a budget of the solver's work that is
 the same on every node.
@@ -681,5 +681,5 @@ types, and `smt_documents.py` and `smt_documents.hpp`, bindings for Python and C
 written from these types by the build (`OutWit.Cloud.Documents.Generator`, a build-time package and
 no dependency of this one). The request with its options, and what the server refuses, are the
 controller's
-[application page, *The request as a document*](https://github.com/OmnibusCloud/Controllers/blob/main/AI/OutWit.Controller.AI.Smt/docs/application.md#the-request-as-a-document).
+[application page, *The request as a document*](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/docs/application.md#the-request-as-a-document).
 A type id keeps its members; a type whose members change is published under the next major (`@2`).

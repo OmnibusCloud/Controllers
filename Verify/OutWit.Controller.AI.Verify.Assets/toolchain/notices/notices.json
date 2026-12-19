@@ -213,7 +213,7 @@
 
   "documents": [
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6/THIRD-PARTY-NOTICES.txt",
       "title": "python-3.14.6/ of the language runtimes of the OmnibusCloud Verify controller",
       "module": "python.wasm",
       "about": [
@@ -245,7 +245,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/THIRD-PARTY-NOTICES.txt",
       "title": "python-3.14.6-numpy-2.5.4/ of the language runtimes of the OmnibusCloud Verify controller",
       "module": "python.wasm and python-plain.wasm",
       "about": [
@@ -297,7 +297,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/quickjs-0.15.1/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/quickjs-0.15.1/THIRD-PARTY-NOTICES.txt",
       "title": "qjs-wasi.wasm of the language runtimes of the OmnibusCloud Verify controller",
       "module": "qjs-wasi.wasm",
       "about": [
@@ -316,7 +316,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/lua-5.4.8/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/lua-5.4.8/THIRD-PARTY-NOTICES.txt",
       "title": "lua-5.4.8/ of the language runtimes of the OmnibusCloud Verify controller",
       "module": "lua.wasm",
       "about": [
@@ -341,7 +341,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/typescript-sucrase-3.35.1/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/typescript-sucrase-3.35.1/THIRD-PARTY-NOTICES.txt",
       "title": "typescript-sucrase-3.35.1/ of the language runtimes of the OmnibusCloud Verify controller",
       "module": "sucrase.js",
       "about": [
@@ -365,7 +365,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/ruby-3.4.1/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/ruby-3.4.1/THIRD-PARTY-NOTICES.txt",
       "title": "ruby-3.4.1/ of the language runtimes of the OmnibusCloud Verify controller",
       "module": "ruby.wasm",
       "about": [
@@ -444,7 +444,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/clang-22.1.0/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/clang-22.1.0/THIRD-PARTY-NOTICES.txt",
       "title": "clang-22.1.0/ of the language runtimes of the OmnibusCloud Verify controller",
       "module": "llvm.wasm",
       "about": [
@@ -493,7 +493,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify.Assets/modules/wasmtime-48.0.8/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify.Assets/modules/wasmtime-48.0.8/THIRD-PARTY-NOTICES.txt",
       "title": "The native wasmtime library the OmnibusCloud controllers carry",
       "module": "the library",
       "about": [
@@ -530,7 +530,7 @@
     },
 
     {
-      "path": "AI/OutWit.Controller.AI.Verify/THIRD-PARTY-NOTICES.txt",
+      "path": "Verify/OutWit.Controller.AI.Verify/THIRD-PARTY-NOTICES.txt",
       "title": "The module of the OmnibusCloud Verify controller",
       "module": "Wasmtime.Dotnet.dll",
       "about": [

@@ -6,7 +6,7 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 #
 # The asset is Mathlib's compiled files in one archive: the files of Mathlib's own cache for the
 # pinned commit, as the cache serves them, with the manifest of what Lean reads of them, Mathlib's
-# licence and the notices (AI/OutWit.Controller.AI.Proof.Assets/mathlib). Two jobs build it, on two
+# licence and the notices (Proof/OutWit.Controller.AI.Proof.Assets/mathlib). Two jobs build it, on two
 # runner images, in two different folders; the bytes are compared and held to the pins of pins.env.
 # Three jobs then take the archive apart as a node does (the official Lean release of the platform,
 # its own leantar) on Linux, Windows and macOS, and hold every file to the one manifest: the same
@@ -55,7 +55,7 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # main that passed (its compare job held the archive to pins.env):
 #
 #   gh run download <run id> --repo OmnibusCloud/Controllers --name proof-mathlib --dir asset
-#   . AI/OutWit.Controller.AI.Proof.Assets/mathlib/pins.env
+#   . Proof/OutWit.Controller.AI.Proof.Assets/mathlib/pins.env
 #   echo "$ASSET_SHA256  asset/$ASSET_FILE" | sha256sum -c -
 #   test "$(wc -c < "asset/$ASSET_FILE")" -eq "$ASSET_BYTES"
 #   gh release create "$ASSET_RELEASE" "asset/$ASSET_FILE" asset/LICENSE asset/THIRD-PARTY-NOTICES.txt \
@@ -72,22 +72,22 @@ on:
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Proof.Assets/**'
-      - 'AI/OutWit.Controller.AI.Proof/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Node/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Run/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Assets/**'
+      - 'Proof/OutWit.Controller.AI.Proof/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Node/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Run/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/**'
       - '.github/workflows/ai-proof-profile.yml'
   # The same paths as above.
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Proof.Assets/**'
-      - 'AI/OutWit.Controller.AI.Proof/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Profile/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Node/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Run/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Assets/**'
+      - 'Proof/OutWit.Controller.AI.Proof/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Profile/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Node/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Run/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/**'
       - '.github/workflows/ai-proof-profile.yml'
 
 # A newer commit of a pull request makes the run of the older one pointless.
@@ -102,10 +102,10 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
-  RECIPE: AI/OutWit.Controller.AI.Proof.Assets/mathlib
-  TESTS: AI/OutWit.Controller.AI.Proof.Tests
-  KITS: AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real
-  DATA: AI/OutWit.Controller.AI.Proof.Tests/@Data/compiled
+  RECIPE: Proof/OutWit.Controller.AI.Proof.Assets/mathlib
+  TESTS: Proof/OutWit.Controller.AI.Proof.Tests
+  KITS: Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real
+  DATA: Proof/OutWit.Controller.AI.Proof.Tests/@Data/compiled
 
 defaults:
   run:
@@ -247,7 +247,7 @@ jobs:
       # gives the top folder of their commit; that the commit has that folder is git's word, asked here.
       - name: The commit the loop's sources are from has the folder the test names
         run: |
-          commit="$(sed -n 's/.*const string COMMIT = "\([0-9a-f]*\)".*/\1/p' AI/OutWit.Controller.AI.Proof/Profile/ProofProfileLoopSource.cs)"
+          commit="$(sed -n 's/.*const string COMMIT = "\([0-9a-f]*\)".*/\1/p' Proof/OutWit.Controller.AI.Proof/Profile/ProofProfileLoopSource.cs)"
           tree="$(sed -n 's/.*const string TREE = "\([0-9a-f]*\)".*/\1/p' "$TESTS/Profile/ProofProfileLoopSourceTests.cs")"
           git init -q "$RUNNER_TEMP/repl"
           git -C "$RUNNER_TEMP/repl" fetch -q --depth 1 https://github.com/leanprover-community/repl "$commit"
@@ -361,7 +361,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: profile-golden-items
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
 
       - name: Free disk
         if: runner.os == 'Linux'
@@ -558,7 +558,7 @@ jobs:
         if: matrix.golden
         with:
           name: profile-golden-items
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
 
       - name: Free disk
         if: runner.os == 'Linux'
@@ -684,7 +684,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: profile-golden-items
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:

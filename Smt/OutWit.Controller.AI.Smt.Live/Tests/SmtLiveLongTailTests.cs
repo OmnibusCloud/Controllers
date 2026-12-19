@@ -16,8 +16,8 @@ public sealed class SmtLiveLongTailTests
 {
     #region Constants
 
-    private const string KIT = "AI/OutWit.Controller.AI.Smt.Live/demo/03-long-tail";
-    private const string SAMPLE_TEST = "AI/OutWit.Controller.AI.Smt.Tests/Kit/SmtLongTailSampleTests.cs";
+    private const string KIT = "Smt/OutWit.Controller.AI.Smt.Live/demo/03-long-tail";
+    private const string SAMPLE_TEST = "Smt/OutWit.Controller.AI.Smt.Tests/Kit/SmtLongTailSampleTests.cs";
 
     private const int MAX_BYTES = 512 * 1024;
     private const int FAMILY_CAP = 200;

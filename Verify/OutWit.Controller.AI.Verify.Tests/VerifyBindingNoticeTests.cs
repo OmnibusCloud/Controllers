@@ -102,7 +102,7 @@ public sealed class VerifyBindingNoticeTests
 
             // Where the Corpus controller's notices are in the tree, they name the same package,
             // the same commit and the same text.
-            var corpus = Path.Combine(SolutionRoot(), "AI", CORPUS_FOLDER, "Notices", CORPUS_NOTICES);
+            var corpus = Path.Combine(SolutionRoot(), "Corpus", CORPUS_FOLDER, "Notices", CORPUS_NOTICES);
             if (!File.Exists(corpus))
                 return;
 
@@ -153,7 +153,7 @@ public sealed class VerifyBindingNoticeTests
     /// <summary>The committed notices of the module, with line feeds whatever the checkout.</summary>
     private static string Notices()
     {
-        return File.ReadAllText(Path.Combine(SolutionRoot(), "AI", PROJECT_FOLDER, NOTICES)).Replace("\r\n", "\n");
+        return File.ReadAllText(Path.Combine(SolutionRoot(), "Verify", PROJECT_FOLDER, NOTICES)).Replace("\r\n", "\n");
     }
 
     private static string StagedModule()

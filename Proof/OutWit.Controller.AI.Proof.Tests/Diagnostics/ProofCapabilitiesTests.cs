@@ -50,7 +50,7 @@ public sealed class ProofCapabilitiesTests
     public void TheVersionsAreThoseOfThisBuildTest()
     {
         var document = Document(null);
-        var model = File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI", "OutWit.Controller.AI.Proof.Model", "OutWit.Controller.AI.Proof.Model.csproj"));
+        var model = File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "Proof", "OutWit.Controller.AI.Proof.Model", "OutWit.Controller.AI.Proof.Model.csproj"));
 
         Assert.That(document.GetProperty("controller").GetString(), Is.EqualTo(ControllerBuildInfo.VERSION));
         Assert.That(document.GetProperty("model").GetString(), Is.EqualTo(Regex.Match(model, "<Version>(?<version>[^<]+)</Version>").Groups["version"].Value));

@@ -24,7 +24,7 @@ public sealed class ProofExamplesTests
     /// <summary>Set to anything to have the examples written from the code.</summary>
     private const string WRITE_VARIABLE = "WITAI_PROOF_WRITE_EXAMPLES";
 
-    private const string FOLDER = "AI/OutWit.Controller.AI.Proof/docs/examples";
+    private const string FOLDER = "Proof/OutWit.Controller.AI.Proof/docs/examples";
 
     private static readonly JsonWriterOptions INDENTED = new() { Indented = true, NewLine = "\n" };
 

@@ -84,7 +84,7 @@ public sealed class ProofLangReadmeTests
 
     private static string Readme()
     {
-        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "AI", MODEL, README)).Replace("\r\n", "\n");
+        return File.ReadAllText(Path.Combine(ProofTestPaths.SolutionRoot(), "Proof", MODEL, README)).Replace("\r\n", "\n");
     }
 
     #endregion

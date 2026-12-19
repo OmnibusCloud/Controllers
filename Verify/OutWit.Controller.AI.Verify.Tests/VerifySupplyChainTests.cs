@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using OutWit.Controller.AI.Verify.Tests.Mock;
+using OutWit.Controller.AI.Verify.Tests.Wasm;
 
 namespace OutWit.Controller.AI.Verify.Tests;
 
@@ -23,9 +24,9 @@ public sealed class VerifySupplyChainTests
     private const string ARCHIVES_WORKFLOW = "ai-verify-archives.yml";
     private const string TESTS_WORKFLOW = "ai-verify.yml";
 
-    private const string TOOLCHAIN = "AI/OutWit.Controller.AI.Verify.Assets/toolchain";
+    private const string TOOLCHAIN = "Verify/OutWit.Controller.AI.Verify.Assets/toolchain";
     private const string CONTROLLER_PROPS = "Build/OutWit.Controller.props";
-    private const string SCRIPTS_PROJECT = "AI/OutWit.Controller.AI.Verify.Scripts/OutWit.Controller.AI.Verify.Scripts.csproj";
+    private const string SCRIPTS_PROJECT = "Verify/OutWit.Controller.AI.Verify.Scripts/OutWit.Controller.AI.Verify.Scripts.csproj";
 
     private const string ASSETS_PACKAGE = "OutWit.Engine.Assets.MSBuild";
     private const string CONTROLLER_PACKAGE = "OutWit.Controller.AI.Verify";
@@ -100,10 +101,10 @@ public sealed class VerifySupplyChainTests
         {
             Assert.That(pullRequest, Is.Not.Empty, "the toolchain workflow does not run on pull requests: a change that replaces a module and moves its pins is merged unchecked");
             Assert.That(pullRequest, Is.EqualTo(push), "a pull request is held to what a merge is held to");
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify.Assets/modules/**"), "the committed modules");
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify.Assets/toolchain/**"), "what builds them, and its pins");
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs"), "the asset tool's pins of the modules");
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify/Runtimes/VerifyRuntimeCatalog.cs"), "the controller's pins of the modules");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify.Assets/modules/**"), "the committed modules");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify.Assets/toolchain/**"), "what builds them, and its pins");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs"), "the asset tool's pins of the modules");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify/Runtimes/VerifyRuntimeCatalog.cs"), "the controller's pins of the modules");
 
             // The step that fails a committed module that is not what the sources build to.
             Assert.That(workflow, Does.Contain("for item in lua-5.4.8/lua.wasm lua-5.4.8/LICENSE-lua.txt quickjs-0.15.1/qjs.wasm"));
@@ -132,8 +133,8 @@ public sealed class VerifySupplyChainTests
         Assert.Multiple(() =>
         {
             Assert.That(pullRequest, Is.EqualTo(Paths(workflow, "push")));
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**"));
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs"), "the archive's own pin (the project file's is held to it by a test)");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**"));
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs"), "the archive's own pin (the project file's is held to it by a test)");
 
             // The compare job reads the pin from the project file and fails on another archive.
             Assert.That(workflow, Does.Contain("<ControllerDataAsset Include=\"verify-python-numpy\">"));
@@ -153,8 +154,8 @@ public sealed class VerifySupplyChainTests
         Assert.Multiple(() =>
         {
             Assert.That(pullRequest, Is.EqualTo(Paths(workflow, "push")));
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj"), "the pins");
-            Assert.That(pullRequest, Does.Contain("AI/OutWit.Controller.AI.Verify.Assets/**"), "what the archives are built from");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj"), "the pins");
+            Assert.That(pullRequest, Does.Contain("Verify/OutWit.Controller.AI.Verify.Assets/**"), "what the archives are built from");
 
             Assert.That(workflow, Does.Contain("toolchain/archives.sh \"$RUNNER_TEMP/archives\" \"$RUNNER_TEMP/work\" --check"), "the archives are rebuilt and held to the project file's pins");
             Assert.That(workflow, Does.Contain("toolchain/notices/notices.py check ."), "the committed notices are held to what the tool writes");
@@ -174,10 +175,12 @@ public sealed class VerifySupplyChainTests
     public void M8NoPackageVersionFloatsInTheBuildFilesTest()
     {
         var root = Root();
+        var projects = WasmHostRepository.AiProjectFolders();
         var files = Directory.GetFiles(Path.Combine(root, "Build"), "*.props")
             .Concat(Directory.GetFiles(Path.Combine(root, "Build"), "*.targets"))
-            .Concat(Directory.GetFiles(Path.Combine(root, "AI"), "*.csproj", SearchOption.AllDirectories))
-            .Concat(Directory.GetFiles(Path.Combine(root, "AI"), "*.targets", SearchOption.AllDirectories))
+            .Concat(Directory.GetFiles(Path.Combine(root, "Shared"), "*.targets"))
+            .Concat(projects.SelectMany(folder => Directory.GetFiles(folder, "*.csproj", SearchOption.AllDirectories)))
+            .Concat(projects.SelectMany(folder => Directory.GetFiles(folder, "*.targets", SearchOption.AllDirectories)))
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .ToList();
 

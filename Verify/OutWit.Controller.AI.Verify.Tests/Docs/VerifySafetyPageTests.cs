@@ -143,7 +143,7 @@ public sealed class VerifySafetyPageTests
         if (root == null)
             Mock.VerifyRigModules.Missing("Solution root not found");
 
-        var path = Path.GetFullPath(Path.Combine(root, "AI", "OutWit.Controller.AI.Verify", "docs", relativePath));
+        var path = Path.GetFullPath(Path.Combine(root, "Verify", "OutWit.Controller.AI.Verify", "docs", relativePath));
         Assert.That(File.Exists(path), Is.True, $"missing: {path}");
         return File.ReadAllText(path);
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The solver module under the pinned wasmtime command line, with the exception-handling
-# proposal on and every other option as the sandbox's engine has it (AI/Shared/Wasm). Each
+# proposal on and every other option as the sandbox's engine has it (Shared/Wasm). Each
 # case prints what Z3 answered and how it ended; a case fails when it ends with another exit
 # code than expected or a text it must answer is missing.
 #

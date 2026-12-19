@@ -40,7 +40,7 @@ internal static class SmtRigModules
 
     private static readonly IReadOnlyDictionary<string, string> PROJECTS = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [SMT] = Path.Combine("AI", "OutWit.Controller.AI.Smt"),
+        [SMT] = Path.Combine("Smt", "OutWit.Controller.AI.Smt"),
         [VARIABLES] = Path.Combine("Variables", "OutWit.Controller.Variables"),
         [GRID] = Path.Combine("Grid", "OutWit.Controller.Grid")
     };

@@ -132,6 +132,8 @@ PARTS = [
 
 TITLE = "{module}, the solver module of the OmnibusCloud Smt controller"
 
+# The folder this text names is where the toolchain lay when the archive was released: the text is in the
+# archive, which is pinned by its bytes, so it changes with the next archive and not with the folder.
 ABOUT = [
     "What this file is about: {module}, the command line of Z3 {z3} built for WASI (wasm32-wasip1) by the "
     "controller's toolchain with wasi-sdk {sdk}, from the source archive of Z3's release. The C library, the C++ "

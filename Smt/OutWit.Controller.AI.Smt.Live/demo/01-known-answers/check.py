@@ -8,7 +8,7 @@ provenance.json). Held:
 
 - the run is of the kit's set (its SHA-256, which make_set.py holds the set to), with the module
   the toolchain's pins.env pins, under the options of SCRIPT.md (OPTIONS);
-- every one of the 469 problems of the list (AI/OutWit.Controller.AI.Smt.Tests/Slice/
+- every one of the 469 problems of the list (Smt/OutWit.Controller.AI.Smt.Tests/Slice/
   fetch-list.tsv) has its row, answered (ok, or output_exceeded: the model is more than a
   session may write, the verdict stands), with the list's verdict, and no row is of a problem
   the list does not name;
@@ -43,12 +43,12 @@ SETTLED_BY = {"copies": 469}
 CLEAN = ("lies", "evaluator_solver_disagreements", "no_result", "disputed")
 
 
-def ai_folder():
+def smt_folder():
     return os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 
 
 def tests_folder():
-    return os.path.join(ai_folder(), "OutWit.Controller.AI.Smt.Tests")
+    return os.path.join(smt_folder(), "OutWit.Controller.AI.Smt.Tests")
 
 
 def load_make_set():
@@ -63,7 +63,7 @@ SET_SHA256 = load_make_set().SET_SHA256
 
 def module_sha256():
     """The module the toolchain's pins.env pins: the one every run of this controller solves with."""
-    path = os.path.join(ai_folder(), "OutWit.Controller.AI.Smt.Assets", "toolchain", "pins.env")
+    path = os.path.join(smt_folder(), "OutWit.Controller.AI.Smt.Assets", "toolchain", "pins.env")
     with open(path, encoding="utf-8") as handle:
         for line in handle:
             if line.startswith("Z3_MODULE_SHA256="):

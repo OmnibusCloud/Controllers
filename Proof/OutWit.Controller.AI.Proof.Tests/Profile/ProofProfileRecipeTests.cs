@@ -156,7 +156,7 @@ public sealed class ProofProfileRecipeTests
 
     private (int Exit, string Output, string Error) Run(string program, params string[] arguments)
     {
-        return ProofHostPrograms.Run(m_python, ["-I", Path.Combine(ProofTestPaths.SolutionRoot(), "AI", "OutWit.Controller.AI.Proof.Assets", "mathlib", program), .. arguments]);
+        return ProofHostPrograms.Run(m_python, ["-I", Path.Combine(ProofTestPaths.SolutionRoot(), "Proof", "OutWit.Controller.AI.Proof.Assets", "mathlib", program), .. arguments]);
     }
 
     #endregion

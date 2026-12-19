@@ -31,17 +31,17 @@ public sealed class SmtDocumentsTests
 {
     #region Constants
 
-    private const string CONTROLLER_PROJECT = "AI/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj";
-    private const string MODEL_PROJECT = "AI/OutWit.Controller.AI.Smt.Model/OutWit.Controller.AI.Smt.Model.csproj";
-    private const string SCRIPTS_PROJECT = "AI/OutWit.Controller.AI.Smt.Scripts/OutWit.Controller.AI.Smt.Scripts.csproj";
+    private const string CONTROLLER_PROJECT = "Smt/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj";
+    private const string MODEL_PROJECT = "Smt/OutWit.Controller.AI.Smt.Model/OutWit.Controller.AI.Smt.Model.csproj";
+    private const string SCRIPTS_PROJECT = "Smt/OutWit.Controller.AI.Smt.Scripts/OutWit.Controller.AI.Smt.Scripts.csproj";
     private const string MODEL_PROPS = "Build/OutWit.Controller.Model.props";
 
-    private const string README = "AI/OutWit.Controller.AI.Smt/README.md";
-    private const string CAPABILITIES = "AI/OutWit.Controller.AI.Smt/docs/capabilities.md";
-    private const string APPLICATION = "AI/OutWit.Controller.AI.Smt/docs/application.md";
-    private const string MODEL_README = "AI/OutWit.Controller.AI.Smt.Model/README.md";
-    private const string SCRIPTS_README = "AI/OutWit.Controller.AI.Smt.Scripts/README.md";
-    private const string LIVE_README = "AI/OutWit.Controller.AI.Smt.Live/README.md";
+    private const string README = "Smt/OutWit.Controller.AI.Smt/README.md";
+    private const string CAPABILITIES = "Smt/OutWit.Controller.AI.Smt/docs/capabilities.md";
+    private const string APPLICATION = "Smt/OutWit.Controller.AI.Smt/docs/application.md";
+    private const string MODEL_README = "Smt/OutWit.Controller.AI.Smt.Model/README.md";
+    private const string SCRIPTS_README = "Smt/OutWit.Controller.AI.Smt.Scripts/README.md";
+    private const string LIVE_README = "Smt/OutWit.Controller.AI.Smt.Live/README.md";
     private const string ROOT_README = "README.md";
 
     private const long MIB = 1L << 20;

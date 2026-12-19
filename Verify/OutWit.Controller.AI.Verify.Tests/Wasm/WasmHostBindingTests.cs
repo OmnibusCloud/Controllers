@@ -25,7 +25,7 @@ public sealed class WasmHostBindingTests
     [Test]
     public void TheBuiltAgainstVersionIsTheControllersPackageReferenceTest()
     {
-        var project = Path.Combine(WasmHostRepository.AiRoot(), CONTROLLER_PROJECT, $"{CONTROLLER_PROJECT}.csproj");
+        var project = Path.Combine(WasmHostRepository.Root(), "Verify", CONTROLLER_PROJECT, $"{CONTROLLER_PROJECT}.csproj");
 
         Assert.That(WasmHostRepository.WasmtimeVersion(XDocument.Load(project)), Is.EqualTo(WasmHostBinding.BUILT_AGAINST));
     }

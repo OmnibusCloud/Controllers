@@ -38,7 +38,7 @@ internal static class CorpusRigModules
     /// <summary>The assembly each module is built around, and the project that builds it (from the solution root).</summary>
     private static readonly IReadOnlyDictionary<string, (string Assembly, string Project)> BUILT = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
     {
-        ["corpus.module"] = ("OutWit.Controller.AI.Corpus.dll", "AI/OutWit.Controller.AI.Corpus"),
+        ["corpus.module"] = ("OutWit.Controller.AI.Corpus.dll", "Corpus/OutWit.Controller.AI.Corpus"),
         ["grid.module"] = ("OutWit.Controller.Grid.dll", "Grid/OutWit.Controller.Grid"),
         ["special.module"] = ("OutWit.Controller.Special.dll", "Special/OutWit.Controller.Special"),
         ["variables.module"] = ("OutWit.Controller.Variables.dll", "Variables/OutWit.Controller.Variables")
