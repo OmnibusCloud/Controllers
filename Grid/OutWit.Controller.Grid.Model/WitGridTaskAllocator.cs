@@ -13,6 +13,12 @@ public static class WitGridTaskAllocator
 
     private const string ERROR_NO_NODES = "There are no nodes to place the tasks on.";
 
+    /// <summary>The rate of a node when neither its own nor anybody else's can be used: the engine's default.</summary>
+    private const double DEFAULT_RATE = 1.0;
+
+    /// <summary>The work of a task when no task of the call has an estimate: they count as equal.</summary>
+    private const double DEFAULT_WORK = 1.0;
+
     private static readonly IReadOnlyDictionary<int, HashSet<Guid>> NO_HOLDERS = new Dictionary<int, HashSet<Guid>>();
 
     #endregion
@@ -21,19 +27,23 @@ public static class WitGridTaskAllocator
 
     /// <summary>
     /// Splits the tasks over the nodes: longest tasks first, each to the node that finishes it
-    /// earliest by its planning rate, then the node count is trimmed while the makespan does not
-    /// grow beyond the threshold. Tasks that are copies of one item land on different nodes.
+    /// earliest by its planning rate, then nodes are left out, the slowest first, while the makespan
+    /// stays within the threshold of the plan that uses them all. Tasks that are copies of one item
+    /// land on different nodes.
     /// </summary>
     /// <remarks>
-    /// A node without a measured benchmark for the activity (a default row, zero iterations)
+    /// <para>A node without a measured benchmark for the activity (a default row, zero iterations)
     /// ranks after every measured node and is planned with the slowest measured rate, never with
     /// the default of exactly 1.0: a machine nobody has timed must not outrank one that was
     /// measured slow. When nothing is measured, every node keeps its own rate. The engine's
-    /// dispatch selector ranks unmeasured nodes last in the same way.
+    /// dispatch selector ranks unmeasured nodes last in the same way.</para>
+    /// <para>An estimate is taken as it is when it is a number from zero up. When no task of the call
+    /// has any work to its name the tasks count as equal; one whose estimate is no number counts as
+    /// the longest task that has one.</para>
     /// </remarks>
     /// <param name="nodes">Candidate nodes with their benchmark result for the activity.</param>
     /// <param name="tasks">The tasks to place.</param>
-    /// <param name="improvementThresholdPct">How much makespan a smaller node count may cost (0.02 = 2%).</param>
+    /// <param name="improvementThresholdPct">How much makespan all the nodes that are left out may cost together (0.02 = 2%).</param>
     /// <returns>One group per node that received work.</returns>
     /// <exception cref="InvalidOperationException">An item has more copies than there are machines for them.</exception>
     public static IReadOnlyList<WitGridTaskGroup> Allocate(IReadOnlyList<IWitEngineActivityNode> nodes, IReadOnlyList<WitGridTask> tasks,
@@ -49,7 +59,7 @@ public static class WitGridTaskAllocator
     /// <param name="nodes">Candidate nodes with their benchmark result for the activity.</param>
     /// <param name="tasks">The tasks to place.</param>
     /// <param name="holders">For each item, the machines that already returned a copy of it.</param>
-    /// <param name="improvementThresholdPct">How much makespan a smaller node count may cost (0.02 = 2%).</param>
+    /// <param name="improvementThresholdPct">How much makespan all the nodes that are left out may cost together (0.02 = 2%).</param>
     /// <returns>One group per node that received work.</returns>
     /// <exception cref="InvalidOperationException">There are tasks and no nodes, or an item has more copies than there are machines for them.</exception>
     public static IReadOnlyList<WitGridTaskGroup> Allocate(IReadOnlyList<IWitEngineActivityNode> nodes, IReadOnlyList<WitGridTask> tasks,
@@ -60,32 +70,27 @@ public static class WitGridTaskAllocator
         if (candidates.Count == 0 && tasks.Count > 0)
             throw new InvalidOperationException(ERROR_NO_NODES);
 
-        tasks = tasks.OrderByDescending(task => task.Work).ToList();
+        IReadOnlyList<(WitGridTask Task, double Work)> planned = PlannedWork(tasks);
 
         // With copies every machine stays a candidate: a machine free of an item may be the slowest one.
         int maxNodesToUse = tasks.Any(task => task.ReplicaOf != null)
             ? candidates.Count
             : Math.Min(candidates.Count, tasks.Count);
 
-        IReadOnlyList<WitGridTaskGroup> optimalAllocation = Allocate(maxNodesToUse, candidates, tasks, holders)
+        IReadOnlyList<WitGridTaskGroup> optimalAllocation = Allocate(maxNodesToUse, candidates, planned, holders)
             ?? throw new InvalidOperationException(ERROR_NO_MACHINE_FOR_COPY);
-        double bestMakespan = optimalAllocation.Max(group => group.Eta.TotalSeconds);
+
+        // Every smaller plan is held to the plan with all the nodes, not to the one taken before it:
+        // otherwise each node left out may cost the threshold once more.
+        double longestMakespan = Makespan(optimalAllocation) * (1.0 + improvementThresholdPct);
 
         for (int nodeCount = maxNodesToUse - 1; nodeCount >= 1; nodeCount--)
         {
-            IReadOnlyList<WitGridTaskGroup>? currentAllocation = Allocate(nodeCount, candidates, tasks, holders);
-            if (currentAllocation == null)
+            IReadOnlyList<WitGridTaskGroup>? currentAllocation = Allocate(nodeCount, candidates, planned, holders);
+            if (currentAllocation == null || !(Makespan(currentAllocation) <= longestMakespan))
                 break;
 
-            double currentMakespan = currentAllocation.Max(group => group.Eta.TotalSeconds);
-
-            if (currentMakespan <= bestMakespan * (1.0 + improvementThresholdPct))
-            {
-                optimalAllocation = currentAllocation;
-                bestMakespan = currentMakespan;
-            }
-            else
-                break;
+            optimalAllocation = currentAllocation;
         }
 
         return optimalAllocation;
@@ -94,27 +99,63 @@ public static class WitGridTaskAllocator
     /// <summary>
     /// Orders the nodes for planning and fixes the rate each one is planned with.
     /// </summary>
+    /// <remarks>
+    /// A rate is what a node reports, and it is used only when it is a number. A node that reports an
+    /// infinite rate, or none, counts as not measured and is planned with the slowest measured rate.
+    /// A rate of zero is an answer: the benchmark could not run there. Such a node comes last and
+    /// gets a task only when no other may take it.
+    /// </remarks>
     /// <param name="nodes">Candidate nodes.</param>
     /// <returns>Measured nodes by rate, then unmeasured nodes by rate, each with its planning rate.</returns>
     public static IReadOnlyList<(IWitEngineActivityNode Node, double Rate)> Rank(IReadOnlyList<IWitEngineActivityNode> nodes)
     {
         var measured = nodes.Where(IsMeasured).OrderByDescending(node => node.BenchmarkResult.Rate).ToList();
-        var unmeasured = nodes.Where(node => !IsMeasured(node)).OrderByDescending(node => node.BenchmarkResult.Rate).ToList();
 
-        double? floor = measured.Count > 0 ? measured.Min(node => node.BenchmarkResult.Rate) : null;
+        double? floor = measured.Count > 0 ? measured[^1].BenchmarkResult.Rate : null;
+
+        var unmeasured = nodes.Where(node => !IsMeasured(node))
+            .Select(node => (Node: node, Rate: double.IsFinite(node.BenchmarkResult.Rate) ? node.BenchmarkResult.Rate : floor ?? DEFAULT_RATE))
+            .OrderByDescending(entry => entry.Rate)
+            .Select(entry => (entry.Node, floor.HasValue ? Math.Min(entry.Rate, floor.Value) : entry.Rate));
 
         return measured.Select(node => (node, node.BenchmarkResult.Rate))
-            .Concat(unmeasured.Select(node => (node, floor.HasValue ? Math.Min(node.BenchmarkResult.Rate, floor.Value) : node.BenchmarkResult.Rate)))
+            .Concat(unmeasured)
             .ToList();
     }
 
     private static bool IsMeasured(IWitEngineActivityNode node)
     {
-        return node.BenchmarkResult.Iterations > 0;
+        return node.BenchmarkResult.Iterations > 0
+               && double.IsFinite(node.BenchmarkResult.Rate)
+               && node.BenchmarkResult.Rate > 0;
+    }
+
+    /// <summary>The tasks, longest first, each with the work the plan counts for it.</summary>
+    private static IReadOnlyList<(WitGridTask Task, double Work)> PlannedWork(IReadOnlyList<WitGridTask> tasks)
+    {
+        double longest = tasks.Where(task => double.IsFinite(task.Work)).Select(task => task.Work).DefaultIfEmpty(0).Max();
+
+        return tasks
+            .Select(task => (Task: task, Work: PlannedWork(task.Work, longest)))
+            .OrderByDescending(entry => entry.Work)
+            .ToList();
+    }
+
+    private static double PlannedWork(double work, double longest)
+    {
+        if (longest <= 0)
+            return DEFAULT_WORK;
+
+        return double.IsFinite(work) ? Math.Max(work, 0) : longest;
+    }
+
+    private static double Makespan(IReadOnlyList<WitGridTaskGroup> groups)
+    {
+        return groups.Select(group => group.Seconds).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>Places the tasks on the first <paramref name="k"/> nodes; null when a copy has no machine there.</summary>
-    private static List<WitGridTaskGroup>? Allocate(int k, IReadOnlyList<(IWitEngineActivityNode Node, double Rate)> nodes, IReadOnlyList<WitGridTask> tasks,
+    private static List<WitGridTaskGroup>? Allocate(int k, IReadOnlyList<(IWitEngineActivityNode Node, double Rate)> nodes, IReadOnlyList<(WitGridTask Task, double Work)> tasks,
         IReadOnlyDictionary<int, HashSet<Guid>> holders)
     {
         IReadOnlyList<WitGridTaskGroup> groups
@@ -122,7 +163,7 @@ public static class WitGridTaskAllocator
 
         var placed = new Dictionary<int, HashSet<Guid>>();
 
-        foreach (var task in tasks)
+        foreach (var (task, work) in tasks)
         {
             WitGridTaskGroup? bestGroup = null;
             double minCompletionTime = double.MaxValue;
@@ -132,7 +173,7 @@ public static class WitGridTaskAllocator
                 if (HoldsItem(group, task, holders) || HoldsItem(group, task, placed))
                     continue;
 
-                double completionTime = (group.TotalWork + task.Work) / group.Rate;
+                double completionTime = group.SecondsWith(work);
 
                 if (bestGroup == null || completionTime < minCompletionTime)
                 {
@@ -144,7 +185,7 @@ public static class WitGridTaskAllocator
             if (bestGroup == null)
                 return null;
 
-            bestGroup.Add(task);
+            bestGroup.Add(task, work);
 
             if (task.ReplicaOf is int item)
             {

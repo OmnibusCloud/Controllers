@@ -99,12 +99,13 @@ namespace OutWit.Controller.Grid.Adapters
             bool exactNode = tasks.Any(task => task.ReplicaOf != null);
 
             var resultList = new List<object?>();
+            var cancellationToken = ProcessingManager.CancellationToken(status.JobId);
 
             try
             {
                 if (options.Strategy == ProcessingStrategy.Queued)
                 {
-                    var (queuedStatus, queuedVariables) = await NodesManager.ProcessQueued(nodes, tasks, status.JobId, values, LogWarning);
+                    var (queuedStatus, queuedVariables) = await NodesManager.ProcessQueued(nodes, tasks, status.JobId, values, LogWarning, cancellationToken);
                     status.AddChild(queuedStatus);
 
                     foreach (var variable in queuedVariables)
@@ -123,29 +124,13 @@ namespace OutWit.Controller.Grid.Adapters
                     var outcome = await GridReassignment.DistributeAsync(
                         nodes,
                         tasks,
-                        async (group, _) =>
-                        {
-                            try
-                            {
-                                (IWitProcessingStatus groupStatus, IReadOnlyList<IWitVariable> groupVariables)
-                                    = await NodesManager.Process(group, status.JobId, canRunInParallelOnClient, exactNode);
-
-                                bool succeeded = groupStatus.Result != WitProcessingResult.Failed;
-                                return new GridReassignment.GroupProcessResult(succeeded, groupStatus, groupVariables);
-                            }
-                            catch (OperationCanceledException)
-                            {
-                                throw;
-                            }
-                            catch (Exception ex)
-                            {
-                                Logger.LogWarning(ex, "Node {NodeId} threw while processing its task batch; treating it as a node failure.", group.Node.NodeId);
-                                return new GridReassignment.GroupProcessResult(false, null, Array.Empty<IWitVariable>());
-                            }
-                        },
+                        (group, token) => ProcessingUtils.AttemptAsync(
+                            () => NodesManager.Process(group, status.JobId, canRunInParallelOnClient, exactNode),
+                            exception => Logger.LogWarning(exception, "Node {NodeId} threw while processing its task batch; treating it as a node failure.", group.Node.NodeId),
+                            token),
                         LogWarning,
                         values,
-                        ProcessingManager.CancellationToken(status.JobId));
+                        cancellationToken);
 
                     foreach (var groupStatus in outcome.CompletedStatuses)
                         status.AddChild(groupStatus);

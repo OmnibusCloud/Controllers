@@ -124,6 +124,34 @@ public sealed class CorpusSharePlannerTests
         }
     }
 
+    /// <summary>
+    /// The same for what nodes may report beside an ordinary rate: none (a benchmark that could not run says zero), one
+    /// that is no number, and an infinite one, alone and beside ordinary ones.
+    /// </summary>
+    [Test]
+    public void ThePlanIsTheAllocatorsForOddRatesTest()
+    {
+        double[] odd = [0, double.NaN, double.PositiveInfinity];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var rate in odd)
+            foreach (var measured in new[] { true, false })
+            foreach (var others in new[] { 0, 1, 3 })
+            {
+                var nodes = Enumerable.Range(1, others).Select(index => Node(10 * index)).Append(new CorpusShareNode(rate, measured)).ToList();
+                var name = $"a rate of {rate}, {(measured ? "measured" : "not measured")}, beside {others}";
+                var sizes = Sizes(30, 64 * MIB);
+
+                var plan = CorpusSharePlanner.Plan(nodes, sizes, 0);
+                var (planned, busiest) = Allocator(nodes, sizes, 0);
+
+                Assert.That(plan.PlannedNodes, Is.EqualTo(planned), name);
+                Assert.That(plan.BusiestShare, Is.EqualTo(busiest).Within(1e-9), name);
+            }
+        });
+    }
+
     #endregion
 
     #region Tools

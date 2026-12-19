@@ -8,9 +8,10 @@ namespace OutWit.Controller.AI.Corpus.Diagnostics;
 /// the pool now. The allocator (<c>WitGridTaskAllocator</c> of the Grid controller) is not a
 /// dependency of this controller, so its rule is followed here, step for step, and a test holds the
 /// two together: the nodes ranked by benchmark rate (a node that has not measured itself after every
-/// one that has, at the slowest measured rate); the tasks largest first, each to the node that
-/// finishes it earliest; the two executions of a sampled shard never on one node; then the node count
-/// trimmed while the longest share grows by no more than 2 %. A task's work is its shard's size in
+/// one that has, at the slowest measured rate, and one whose rate is no number like one that has not);
+/// the tasks largest first, each to the node that finishes it earliest; the two executions of a sampled
+/// shard never on one node; then nodes left out, the slowest first, while the longest share takes no
+/// more than 2 % longer than with all of them. A task's work is its shard's size in
 /// megabytes, as <c>Corpus.ProcessPackage</c> estimates it (a package is one shard up to the most packages a round has). Which packages the platform samples is random;
 /// the plan takes the largest ones, as the storage estimate does. Every node counts as a machine of
 /// its own here. The answer is a share and counts: no node is named.
@@ -19,7 +20,7 @@ public static class CorpusSharePlanner
 {
     #region Constants
 
-    /// <summary>How much longer the longest share may get when the plan uses one node fewer (the allocator's default, 2 %).</summary>
+    /// <summary>How much longer the longest share may get for all the nodes the plan leaves out together (the allocator's default, 2 %).</summary>
     public const double IMPROVEMENT_THRESHOLD = 0.02;
 
     /// <summary>The work of a shard whose size is not known: one typical Common Crawl WET file, in megabytes (as <c>Corpus.ProcessPackage</c> estimates it).</summary>
@@ -32,6 +33,9 @@ public static class CorpusSharePlanner
 
     /// <summary>The slowest rate the allocator plans a node with.</summary>
     private const double MIN_RATE = 1e-7;
+
+    /// <summary>The rate of a node that reports no number when no other node has a usable one.</summary>
+    private const double DEFAULT_RATE = 1.0;
 
     #endregion
 
@@ -58,19 +62,15 @@ public static class CorpusSharePlanner
         if (best == null)
             return CorpusSharePlan.NONE with { PoolNodes = nodes.Count };
 
-        var bestMakespan = Makespan(best);
+        // Every smaller plan is held to the plan with all the nodes, not to the one taken before it.
+        var longestMakespan = Makespan(best) * (1.0 + IMPROVEMENT_THRESHOLD);
         for (var count = maxNodes - 1; count >= 1; count--)
         {
             var current = Allocate(count, ranked, tasks);
-            if (current == null)
-                break;
-
-            var makespan = Makespan(current);
-            if (makespan > bestMakespan * (1.0 + IMPROVEMENT_THRESHOLD))
+            if (current == null || Makespan(current) > longestMakespan)
                 break;
 
             best = current;
-            bestMakespan = makespan;
         }
 
         var planned = best.Where(group => group.Count > 0).ToList();
@@ -132,16 +132,27 @@ public static class CorpusSharePlanner
         return tasks.OrderByDescending(task => task.Work).ToList();
     }
 
-    /// <summary>Measured nodes by rate, then the others by rate at the slowest measured rate (their own when none has measured itself).</summary>
+    /// <summary>
+    /// Measured nodes by rate, then the others by rate at the slowest measured rate (their own when none has measured
+    /// itself). A rate that is no number is none; one of zero says the benchmark could not run, and such a node comes last.
+    /// </summary>
     private static List<(double Rate, bool Measured)> Rank(IReadOnlyList<CorpusShareNode> nodes)
     {
-        var measured = nodes.Where(node => node.Measured).OrderByDescending(node => node.Rate).ToList();
-        var unmeasured = nodes.Where(node => !node.Measured).OrderByDescending(node => node.Rate).ToList();
-        double? floor = measured.Count > 0 ? measured.Min(node => node.Rate) : null;
+        var measured = nodes.Where(IsMeasured).OrderByDescending(node => node.Rate).ToList();
+        double? floor = measured.Count > 0 ? measured[^1].Rate : null;
+
+        var unmeasured = nodes.Where(node => !IsMeasured(node))
+            .Select(node => double.IsFinite(node.Rate) ? node.Rate : floor ?? DEFAULT_RATE)
+            .OrderByDescending(rate => rate);
 
         return measured.Select(node => (node.Rate, true))
-            .Concat(unmeasured.Select(node => (floor.HasValue ? Math.Min(node.Rate, floor.Value) : node.Rate, false)))
+            .Concat(unmeasured.Select(rate => (floor.HasValue ? Math.Min(rate, floor.Value) : rate, false)))
             .ToList();
+    }
+
+    private static bool IsMeasured(CorpusShareNode node)
+    {
+        return node.Measured && double.IsFinite(node.Rate) && node.Rate > 0;
     }
 
     /// <summary>Places the tasks on the first <paramref name="count"/> nodes; null when a copy has no node left without its item.</summary>

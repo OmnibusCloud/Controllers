@@ -83,8 +83,11 @@ on:
   pull_request:
     paths:
       - 'Proof/**'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Variables/**'
+      - '!Variables/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       - 'global.json'
@@ -93,8 +96,11 @@ on:
     branches: [main]
     paths:
       - 'Proof/**'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Variables/**'
+      - '!Variables/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       - 'global.json'

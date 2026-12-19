@@ -18,6 +18,16 @@ namespace OutWit.Controller.Grid.Tests.Mock
                 : WitBenchmarkResult.Default;
         }
 
+        /// <summary>
+        /// A node of its own machine with exactly this benchmark result, whatever it says.
+        /// </summary>
+        /// <param name="result">What the node reported.</param>
+        public MockActivityNode(IWitBenchmarkResult result)
+        {
+            NodeId = Guid.NewGuid();
+            BenchmarkResult = result;
+        }
+
         public Guid NodeId { get; }
 
         public IWitBenchmarkResult BenchmarkResult { get; }
