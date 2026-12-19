@@ -13,6 +13,8 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
 
     private readonly List<WitGridTask> m_tasks = new ();
 
+    private double m_plannedWork;
+
     #endregion
 
     #region Constructors
@@ -39,11 +41,31 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
 
     #region Functions
 
-    internal void Add(WitGridTask task)
+    /// <summary>
+    /// Gives the node one more task.
+    /// </summary>
+    /// <param name="task">The task.</param>
+    /// <param name="work">The work the plan counts for it: the task's own estimate, or what stands for it when it has none.</param>
+    internal void Add(WitGridTask task, double work)
     {
         m_tasks.Add(task);
         TotalWork += task.Work;
-        Eta = TimeSpan.FromSeconds(TotalWork / Rate);
+        m_plannedWork += work;
+    }
+
+    /// <summary>
+    /// How long the node would take with one more task.
+    /// </summary>
+    /// <param name="work">The work the plan counts for the task.</param>
+    /// <returns>The time in seconds.</returns>
+    internal double SecondsWith(double work)
+    {
+        return (m_plannedWork + work) / Rate;
+    }
+
+    private static TimeSpan ToTime(double seconds)
+    {
+        return seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.MaxValue;
     }
 
     #endregion
@@ -67,12 +89,23 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
     public IWitEngineActivityNode Node { get; }
     
     public double TotalWork { get; private set; }
-    
-    public TimeSpan Eta { get; private set; }
+
+    /// <summary>
+    /// How long the plan thinks the node will take; the longest time there is when the plan thinks
+    /// of more.
+    /// </summary>
+    public TimeSpan Eta => ToTime(Seconds);
     
     public int Count => m_tasks.Count;
 
     public double Rate { get; }
+
+    /// <summary>
+    /// The same in seconds. Plans are compared by it and not by <see cref="Eta"/>, which counts in
+    /// ticks of 100 ns and ends after 29,000 years: a call of very little work would last no time at
+    /// all whatever its plan, and one of very much could not be planned.
+    /// </summary>
+    internal double Seconds => m_plannedWork / Rate;
 
     #endregion
 }

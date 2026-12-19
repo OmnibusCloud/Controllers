@@ -4,21 +4,14 @@
 
   <PropertyGroup>
     <ControllerName>Grid</ControllerName>
-    <Version>1.1.1</Version>
-    <Description>Shared task and allocator types for the OutWit.Controller.Grid controller — host-side in adapters, node-side in distributed batch processing.</Description>
+    <Version>1.1.2</Version>
+    <Description>Shared task and allocator types for the OutWit.Controller.Grid controller — used on the host; nothing of them travels to a node.</Description>
     <PackageTags>grid;layout;foreach;witengine;witcloud;controller;data-types</PackageTags>
   </PropertyGroup>
 
   <!-- Grid.Model also needs OutWit.Engine.Interfaces on top of the common Model deps. -->
   <ItemGroup>
     <PackageReference Include="OutWit.Engine.Interfaces" Version="1.1.4" />
-  </ItemGroup>
-
-  <!-- Builders subtree is host-only and excluded from the published Model assembly. -->
-  <ItemGroup>
-    <Compile Remove="Builders\**" />
-    <EmbeddedResource Remove="Builders\**" />
-    <None Remove="Builders\**" />
   </ItemGroup>
 
   <Import Project="..\..\Build\OutWit.Controller.Model.targets" />
