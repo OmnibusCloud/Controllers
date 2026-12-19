@@ -6,6 +6,7 @@ using OutWit.Math.Simulation.Numerics;
 using OutWit.Math.Simulation.Parareal;
 using OutWit.Controller.Simulation.Parareal.Tests.Mock;
 using OutWit.Controller.Simulation.Parareal.Tests.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -37,19 +38,9 @@ public class PararealSolveDistributedTests
     [OneTimeSetUp]
     public void Setup()
     {
-        var solutionRoot = SimulationTestPaths.FindSolutionRoot();
-        if (solutionRoot == null)
-            Assert.Ignore("Solution root not found");
+        m_pararealScript = SimulationTestPaths.ReadScript();
 
-        var scriptPath = SimulationTestPaths.GetPararealSolveScriptPath(solutionRoot);
-        if (!File.Exists(scriptPath))
-            Assert.Ignore($"PararealSolve.wit not found at {scriptPath}");
-
-        m_pararealScript = File.ReadAllText(scriptPath);
-
-        var controllersPath = SimulationTestPaths.FindControllersPath();
-        if (controllersPath == null)
-            Assert.Ignore("@Controllers not found");
+        var controllersPath = SimulationTestPaths.ControllersPath();
 
         m_blobStoragePath = Path.Combine(Path.GetTempPath(), $"witcloud_parareal_blobtest_{Guid.NewGuid():N}");
         m_blobService = new SimulationTestBlobService(m_blobStoragePath);
@@ -129,7 +120,7 @@ public class PararealSolveDistributedTests
         for (var slab = 0; slab < state.StateBlobIds.Count; slab++)
         {
             var snapshot = await DownloadStateAsync(state.StateBlobIds[slab]);
-            Assert.That(snapshot.Values, Is.EqualTo(report.SlabStates[slab]), $"slab {slab} state must match bitwise");
+            Fields.AreTheSame(snapshot.Values, report.SlabStates[slab], $"slab {slab} state must match bitwise");
         }
 
         // Timeline: one snapshot per slab (slab-end recomputes from converged states).
@@ -141,15 +132,13 @@ public class PararealSolveDistributedTests
         for (var slab = 0; slab < options.Slabs; slab++)
         {
             var expected = kernel.FinePropagate(report.SlabStates[slab]);
-            Assert.That(timeline.Fields[slab], Is.EqualTo(expected), $"timeline snapshot {slab} must equal F(U_{slab}) bitwise");
+            Fields.AreTheSame(timeline.Fields[slab], expected, $"timeline snapshot {slab} must equal F(U_{slab}) bitwise");
         }
 
         // And the timeline's final state solves the actual problem.
         var serial = PararealInMemorySolver.SolveSerialFine(model, options);
-        var scale = serial.Max(fields => FixedOrderNorms.MaxAbs(fields));
-        var difference = FixedOrderNorms.MaxAbsDifference(timeline.Fields[^1], serial[^1]);
-        TestContext.Out.WriteLine($"iterations: {state.Round}, final deviation from serial fine: {difference / scale:E3} of problem scale");
-        Assert.That(difference / scale, Is.LessThanOrEqualTo(1e-5));
+        TestContext.Out.WriteLine($"iterations: {state.Round}");
+        Fields.AreClose(timeline.Fields[^1], serial[^1], 1e-5, "the final state");
     }
 
     [Test]
@@ -183,7 +172,7 @@ public class PararealSolveDistributedTests
         for (var slab = 0; slab < state.StateBlobIds.Count; slab++)
         {
             var snapshot = await DownloadStateAsync(state.StateBlobIds[slab]);
-            Assert.That(snapshot.Values, Is.EqualTo(report.SlabStates[slab]), $"slab {slab} state must match bitwise");
+            Fields.AreTheSame(snapshot.Values, report.SlabStates[slab], $"slab {slab} state must match bitwise");
         }
     }
 
@@ -224,8 +213,7 @@ public class PararealSolveDistributedTests
         {
             var expected = kernel.FinePropagate(report.SlabStates[slab]);
             var slabEndIndex = slab * options.SnapshotsPerSlab + options.SnapshotsPerSlab - 1;
-            Assert.That(timeline.Fields[slabEndIndex], Is.EqualTo(expected),
-                $"slab {slab} end snapshot must equal F(U_{slab}) bitwise");
+            Fields.AreTheSame(timeline.Fields[slabEndIndex], expected, $"slab {slab} end snapshot must equal F(U_{slab}) bitwise");
         }
     }
 
@@ -274,7 +262,7 @@ public class PararealSolveDistributedTests
         for (var slab = 0; slab < state.StateBlobIds.Count; slab++)
         {
             var snapshot = await DownloadStateAsync(state.StateBlobIds[slab]);
-            Assert.That(snapshot.Values, Is.EqualTo(report.SlabStates[slab]), $"3D slab {slab} state must match bitwise");
+            Fields.AreTheSame(snapshot.Values, report.SlabStates[slab], $"3D slab {slab} state must match bitwise");
         }
     }
 
@@ -303,7 +291,7 @@ public class PararealSolveDistributedTests
 
         Assert.That(secondTimeline.Times, Is.EqualTo(firstTimeline.Times));
         for (var i = 0; i < firstTimeline.Fields.Count; i++)
-            Assert.That(secondTimeline.Fields[i], Is.EqualTo(firstTimeline.Fields[i]), $"snapshot {i} must be bitwise-identical on the warm re-run");
+            Fields.AreTheSame(secondTimeline.Fields[i], firstTimeline.Fields[i], $"snapshot {i} must be bitwise-identical on the warm re-run");
     }
 
     #endregion

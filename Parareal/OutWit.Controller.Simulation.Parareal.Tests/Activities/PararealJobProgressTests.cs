@@ -53,17 +53,7 @@ public class PararealJobProgressTests
     [OneTimeSetUp]
     public async Task Setup()
     {
-        var solutionRoot = SimulationTestPaths.FindSolutionRoot();
-        if (solutionRoot == null)
-            Assert.Ignore("Solution root not found");
-
-        var scriptPath = SimulationTestPaths.GetPararealSolveScriptPath(solutionRoot);
-        if (!File.Exists(scriptPath))
-            Assert.Ignore($"PararealSolve.wit not found at {scriptPath}");
-
-        var controllersPath = SimulationTestPaths.FindControllersPath();
-        if (controllersPath == null)
-            Assert.Ignore("@Controllers not found");
+        var controllersPath = SimulationTestPaths.ControllersPath();
 
         m_blobStoragePath = Path.Combine(Path.GetTempPath(), $"witcloud_parareal_progresstest_{Guid.NewGuid():N}");
         m_blobService = new SimulationTestBlobService(m_blobStoragePath);
@@ -97,7 +87,7 @@ public class PararealJobProgressTests
             SnapshotsPerSlab = 1
         };
 
-        var solve = m_engine.Compile(File.ReadAllText(scriptPath));
+        var solve = m_engine.Compile(SimulationTestPaths.ReadScript());
         var status = await m_engine.ScheduleAndWaitAsync(solve, modelBlobId, options);
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
 

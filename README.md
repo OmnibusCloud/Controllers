@@ -242,7 +242,7 @@ canonical minimal Model shape.
 │   ├── OutWit.Controller.Scripts.props  # Scripts csproj boilerplate (content-only .wit nupkgs)
 │   ├── OutWit.Controller.Scripts.targets # Scripts pack (lib marker; .wit files go to content/scripts/)
 │   └── OutWit.Controller.Tests.props    # Shared test-project boilerplate + module staging
-├── Shared/                          # The wasm sandbox host, compiled as source into Verify, Corpus and Smt; Testing/: what the tests of the base controllers share
+├── Shared/                          # The wasm sandbox host, compiled as source into Verify, Corpus and Smt; Testing/: what the tests of several controllers share
 │
 │   # The base
 │
@@ -441,6 +441,7 @@ See [Tools/OutWit.Controller.Pack/README.md](Tools/OutWit.Controller.Pack/README
 | [`openfoam-oracle.yml`](.github/workflows/openfoam-oracle.yml) | PR touching `OpenFOAM/**`, `workflow_dispatch` | The OpenFOAM controller against the real v2606 kits downloaded from OmnibusCloud/OpenFOAM: pitzDaily through `Foam.Run` serially and on two ranks (Linux, macOS), serially on Windows, plus the whole ordinary test run per platform. |
 | [`base-controllers.yml`](.github/workflows/base-controllers.yml) | PR touching `Variables/**`, `Special/**`, `Matrices/**`, `Grid/**`, `Shared/Testing/**`, `Build/**`; `workflow_dispatch` | The controllers everything else stands on, on Linux and Windows: the activities of Variables, Special and Matrices through the engine, the matrix product over `Grid.ForEach` on in-process nodes, the names and the wire layout held to baselines, the script examples of the READMEs compiled. |
 | [`grid.yml`](.github/workflows/grid.yml) | PR touching `Grid/**`, `Variables/**`, `Special/**`, `Shared/Testing/**`, `Build/**`; `workflow_dispatch` | The Grid controller on Linux and Windows: the allocator, the copies of an item on different machines, the reassignment on synthetic fleets, and `Grid.ForEach`, `Grid.Delegate` and `Grid.Replicas` through the engine on in-process nodes. |
+| [`simulation-controllers.yml`](.github/workflows/simulation-controllers.yml) | PR touching `Schwarz/**`, `Parareal/**`, `Grid/**`, `Variables/**`, `Special/**`, `Shared/Testing/**`, `Build/**`; `workflow_dispatch` | Schwarz and Parareal on Linux and Windows: the bundled scripts solved through the engine on in-process nodes and held to the in-memory algorithm bit for bit, a node lost in a wave, the names and the wire layout held to baselines, the script examples of the READMEs compiled. It needs the token of the private core feed; a pull request from a fork gets none, and the run says so and tests nothing. |
 | [`sweep.yml`](.github/workflows/sweep.yml) | PR touching `Sweep/**`, `CalculiX/**`, `OpenFOAM/**`, `workflow_dispatch` | The sweep and its solver families on Linux, macOS and Windows: the Sweep engine gates for CalculiX and OpenFOAM (fake solvers), the fault gate, the model and family tests, and the CalculiX and OpenFOAM controller tests. |
 | [`ai-smt.yml`](.github/workflows/ai-smt.yml) | PR touching `Smt/**`, `Shared/**`, `Grid/**`, `Variables/**`, `Build/**` (not the tests of Grid and Variables); push to `main` touching the same; `workflow_dispatch` | The Smt controller on Linux, macOS and Windows: the language layer, the solver's outcomes held to one file of digests and fuel on the three platforms, `SmtRun` through the engine with honest and lying in-process nodes, the documents held to the code; the live tool's tests and its self-contained build run where it is unpacked; a slice of the SMT-LIB release solved; the load test of ten thousand problems on Linux. |
 | [`ai-smt-long-tail.yml`](.github/workflows/ai-smt-long-tail.yml) | PR touching the long-tail kit, the controller, its model package, the module's pins or the pinned engine library; `workflow_dispatch` | The long-tail kit of Smt's live tool: the tests of its scripts, every one of its problems streamed from the SMT-LIB release, held to its hash and read by the server's reader, and its sample of forty solved in the controller's sandbox. |
@@ -454,8 +455,8 @@ See [Tools/OutWit.Controller.Pack/README.md](Tools/OutWit.Controller.Pack/README
 A separate external smoke test lives outside this repository: it
 consumes the nuget.org-published controllers in a single `dotnet build`
 and asserts that every expected path lands in the `@Controllers/`
-layout. The organization-feed Simulation packages are covered by their
-own test suites instead.
+layout. It leaves out Schwarz and Parareal, which have a workflow of
+their own above.
 
 ---
 

@@ -2,6 +2,11 @@
 
   <Import Project="..\..\Build\OutWit.Controller.Tests.props" />
 
+  <!-- What the tests of the controllers share: the staged modules, comparing fields, the wire layout, the README's scripts. -->
+  <ItemGroup>
+    <Compile Include="..\..\Shared\Testing\**\*.cs" Link="Testing\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\OutWit.Controller.Simulation.Schwarz\OutWit.Controller.Simulation.Schwarz.csproj" />
   </ItemGroup>
@@ -23,10 +28,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ExcludedControllerModule Include="matrices.module" />
     <ExcludedControllerModule Include="render.module" />
     <ExcludedControllerModule Include="renderdcc.module" />
     <ExcludedControllerModule Include="calculix.module" />
     <ExcludedControllerModule Include="sweep.module" />
+    <ExcludedControllerModule Include="openfoam.module" />
+    <ExcludedControllerModule Include="paraview.module" />
+    <ExcludedControllerModule Include="corpus.module" />
+    <ExcludedControllerModule Include="verify.module" />
+    <ExcludedControllerModule Include="vision.module" />
+    <ExcludedControllerModule Include="smt.module" />
+    <ExcludedControllerModule Include="proof.module" />
   </ItemGroup>
 
 </Project>

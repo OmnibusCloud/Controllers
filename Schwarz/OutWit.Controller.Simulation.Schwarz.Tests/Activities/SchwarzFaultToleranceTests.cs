@@ -3,6 +3,7 @@ using OutWit.Math.Simulation;
 using OutWit.Math.Simulation.Schwarz;
 using OutWit.Controller.Simulation.Schwarz.Tests.Mock;
 using OutWit.Controller.Simulation.Schwarz.Tests.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -36,19 +37,9 @@ public class SchwarzFaultToleranceTests
     [OneTimeSetUp]
     public void Setup()
     {
-        var solutionRoot = SimulationTestPaths.FindSolutionRoot();
-        if (solutionRoot == null)
-            Assert.Ignore("Solution root not found");
+        m_schwarzScript = SimulationTestPaths.ReadScript();
 
-        var scriptPath = SimulationTestPaths.GetSchwarzSolveScriptPath(solutionRoot);
-        if (!File.Exists(scriptPath))
-            Assert.Ignore($"SchwarzSolve.wit not found at {scriptPath}");
-
-        m_schwarzScript = File.ReadAllText(scriptPath);
-
-        var controllersPath = SimulationTestPaths.FindControllersPath();
-        if (controllersPath == null)
-            Assert.Ignore("@Controllers not found");
+        var controllersPath = SimulationTestPaths.ControllersPath();
 
         m_blobStoragePath = Path.Combine(Path.GetTempPath(), $"witcloud_schwarz_faulttest_{Guid.NewGuid():N}");
         m_blobService = new SimulationTestBlobService(m_blobStoragePath);
@@ -113,8 +104,7 @@ public class SchwarzFaultToleranceTests
         var field = SimulationFieldSlice.FromBlobBytes(
             await File.ReadAllBytesAsync(m_blobService.GetStoredPath(fieldBlobId!.Value)));
 
-        Assert.That(field.Values, Is.EqualTo(report.Field),
-            "the recovered run must reproduce the in-memory algorithm bitwise — pure tasks make retries invisible");
+        Fields.AreTheSame(field.Values, report.Field, "the recovered run must reproduce the in-memory algorithm bitwise — pure tasks make retries invisible");
     }
 
     #endregion
