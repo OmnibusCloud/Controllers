@@ -15,11 +15,11 @@ obligations — a shard cap and a traffic estimate the contributor sees before
 opting in, a rule about where a machine fetches from that a job cannot widen
 (see *Where a machine fetches from*), retries with jitter towards the origin.
 
-**Status: 1.0.1 — not on nuget.org or the live network yet.** Its code is the code of 1.0.0,
-the first release: the sandbox host it compiles from shared source has two additions this
-controller does not use (an engine option, and a conversation over stdin), both off by default,
-and 1.0.1 changes nothing of the controller's behaviour, of its documents or of its wire types;
-the documents name the controller version 1.0.1. The code of 1.0.0 is
+**Status: 1.0.2 — not on nuget.org or the live network yet.** It is 1.0.1 but for the
+preflight's estimate of how a job is shared (*What changed in 1.0.2* below). The code of 1.0.1 is
+the code of 1.0.0, the first release: the sandbox host it compiles from shared source has two
+additions this controller does not use (an engine option, and a conversation over stdin), both off
+by default. The documents name the controller version 1.0.2. The code of 1.0.0 is
 the code of 0.9.1, which ran on the test fleet on Windows x64, Linux x64 and macOS arm64 nodes,
 with a node that lied and one that answered nothing among them; 1.0.0 changes the version and
 nothing a node or the server runs. What 1.0.0 is, after the 0.x line on the test server, is
@@ -35,6 +35,16 @@ on the content hash, and the near-duplicate merge found the near-duplicates
 across twenty shards' signatures in seconds. Not measured yet: a run at the
 scale of a crawl segment, and the near-duplicate merge at that size; they are
 to run on the 1.0.0 builds.
+
+## What changed in 1.0.2
+
+The preflight's `BusiestNodeShare` and `PlannedNodes` follow the plan of Grid 1.4.1 (Grid.Model
+1.1.2), which shares a job over more of the pool: the nodes it leaves out cost 2 % of the time in
+all, where each of them could cost 2 % before, and a node whose benchmark rate is no number counts
+as one that has not measured itself. On a small pool the two plans are nearly always the same; on
+one with a few fast nodes and many slow ones the share of the busiest node is smaller now. Nothing
+else differs from 1.0.1: no stage, no product, no document's layout, no script and no wire type.
+With a Grid before 1.4.1 the run itself is still shared the old way.
 
 ## What changed in 1.0.0
 
@@ -1159,9 +1169,9 @@ the Grid controller's allocator does, over the job's packages (a shard each in
 a job of up to 1,024 shards): nodes by benchmark rate (one that has not
 measured itself after every one that has, at the slowest measured rate), the
 packages largest first, each to the node that finishes it earliest, the two
-executions of a sampled package on different nodes, then one node fewer while
-the longest share grows by no more than 2 %. A package's work is its shards'
-size in megabytes. The platform samples packages at random; the plan takes the
+executions of a sampled package on different nodes, then nodes left out, the
+slowest first, while the job takes no more than 2 % longer than with all of
+them. A package's work is its shards' size in megabytes. The platform samples packages at random; the plan takes the
 largest.
 The answer is a share and counts: no node is named. A host without a pool to
 ask leaves both at 0 and says so.
@@ -1482,7 +1492,7 @@ line structure and adds the line stage; 0.4.0 lower-cases the capitals Unicode
 products are those of 0.4.0 byte for byte; 0.9.0 adds three limits — a document is judged in
 full up to 100,000 words, a shard's product is held to its ceiling, a shard's PDFs to 4,096
 runs — that change the product of no Common Crawl file and of no file the tests pin, and moves
-the stage set's fingerprint with them; 0.9.1, 1.0.0 and 1.0.1 leave the stage set as it is), which is why a job runs on one controller
+the stage set's fingerprint with them; 0.9.1, 1.0.0, 1.0.1 and 1.0.2 leave the stage set as it is), which is why a job runs on one controller
 version: a node on another refuses its batch. The tests pin a zstd frame digest and a MinHash signature digest,
 pin the records and the extracted text of a shard (a generated one, and the head
 of a real crawl file) and a pack's language answers to values
