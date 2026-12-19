@@ -34,10 +34,14 @@ on:
     paths:
       - 'Smt/**'
       - 'Shared/**'
+      - '!Shared/Testing/**'
       - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh'
       - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Variables/**'
+      - '!Variables/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       - 'global.json'
@@ -47,10 +51,14 @@ on:
     paths:
       - 'Smt/**'
       - 'Shared/**'
+      - '!Shared/Testing/**'
       - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh'
       - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Variables/**'
+      - '!Variables/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       - 'global.json'

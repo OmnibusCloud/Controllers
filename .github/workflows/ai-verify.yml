@@ -26,10 +26,13 @@ on:
       - 'Corpus/**'
       - 'Proof/**'
       - 'Shared/**'
+      - '!Shared/Testing/**'
       - 'Smt/**'
       - 'Verify/**'
       - 'Vision/**'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       # Every one: the tests of the supply chain read them all.
@@ -41,10 +44,13 @@ on:
       - 'Corpus/**'
       - 'Proof/**'
       - 'Shared/**'
+      - '!Shared/Testing/**'
       - 'Smt/**'
       - 'Verify/**'
       - 'Vision/**'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       # Every one: the tests of the supply chain read them all.
