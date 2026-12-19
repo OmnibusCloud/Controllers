@@ -29,7 +29,7 @@ run-name: "AI Vision: ${{ github.event.pull_request.title || github.ref_name }}"
 # archive to Render's own checker of the format (annotations.read_archive, png_chunks), and holds the
 # committed tolerance vectors to what make_tolerance_pairs.py writes with annotations.compare_rows.
 #
-# The live client, vision-live (AI/OutWit.Controller.AI.Vision.Live), which drives the scripts on a real server: its own
+# The live client, vision-live (Vision/OutWit.Controller.AI.Vision.Live), which drives the scripts on a real server: its own
 # tests (no server: the command line, the rule of what no line, document or archive may name, the check of a run's
 # folder on the golden runs above, on archives made as Render makes them and on copies broken one rule at a time, a
 # kit's expectations, the verbs through a server in memory); the project of the kit's Blender rig built (it renders only
@@ -42,7 +42,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Vision*/**'
+      - 'Vision/**'
       - 'Render/OutWit.Controller.Render/**'
       - 'Render/OutWit.Controller.Render.Model/**'
       - 'Render/OutWit.Controller.Render.Tests/Annotations/**'
@@ -55,7 +55,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Vision*/**'
+      - 'Vision/**'
       - 'Render/OutWit.Controller.Render/**'
       - 'Render/OutWit.Controller.Render.Model/**'
       - 'Render/OutWit.Controller.Render.Tests/Annotations/**'
@@ -104,9 +104,9 @@ jobs:
       - name: Restore and sign the AspectInjector helper (macOS)
         if: runner.os == 'macOS'
         run: |
-          dotnet restore AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj
-          dotnet restore AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj
-          dotnet restore AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj
+          dotnet restore Vision/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj
+          dotnet restore Vision/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj
+          dotnet restore Vision/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj
           for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
             chmod +x "$helper"
             codesign --force -s - "$helper"
@@ -115,7 +115,7 @@ jobs:
 
       - name: Build
         shell: bash
-        run: dotnet build AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release
+        run: dotnet build Vision/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release
 
       # The tests write what the Python step reads into a folder of the runner's.
       - name: Test
@@ -124,7 +124,7 @@ jobs:
           set -o pipefail
           export WITAI_VISION_PYTHON_OUT="$RUNNER_TEMP/vision-python"
           rm -rf "$WITAI_VISION_PYTHON_OUT"
-          dotnet test AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee vision-tests.log
+          dotnet test Vision/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee vision-tests.log
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' vision-tests.log | tail -1)"
           [ "${passed:-0}" -gt 0 ] || { echo "::error::no test ran"; exit 1; }
 
@@ -136,16 +136,16 @@ jobs:
       # archive; the tolerance vectors are held to compare_rows.
       - name: Python
         shell: bash
-        run: python -I AI/OutWit.Controller.AI.Vision.Tests/check_vision.py --out "$RUNNER_TEMP/vision-python" --summary "$GITHUB_STEP_SUMMARY"
+        run: python -I Vision/OutWit.Controller.AI.Vision.Tests/check_vision.py --out "$RUNNER_TEMP/vision-python" --summary "$GITHUB_STEP_SUMMARY"
 
       # The live client's own tests, and the kit's Blender rig built (its cases are ignored without the Blender job).
       - name: The live client
         shell: bash
         run: |
           set -o pipefail
-          dotnet build AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj -c Release
-          dotnet build AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj -c Release
-          dotnet test AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee vision-live-tests.log
+          dotnet build Vision/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj -c Release
+          dotnet build Vision/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj -c Release
+          dotnet test Vision/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee vision-live-tests.log
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' vision-live-tests.log | tail -1)"
           [ "${passed:-0}" -gt 0 ] || { echo "::error::no test ran"; exit 1; }
 
@@ -155,9 +155,9 @@ jobs:
       - name: The kit's numbers, and the live client's check with pycocotools
         shell: bash
         run: |
-          kit=AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
-          tool=AI/OutWit.Controller.AI.Vision.Live/bin/Release/net10.0/vision-live.dll
-          golden=AI/OutWit.Controller.AI.Vision.Tests/Documents/Golden
+          kit=Vision/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
+          tool=Vision/OutWit.Controller.AI.Vision.Live/bin/Release/net10.0/vision-live.dll
+          golden=Vision/OutWit.Controller.AI.Vision.Tests/Documents/Golden
           python -I "$kit/make_expected.py" --check
           python -I "$kit/kit.py"
           dotnet "$tool" check "$golden/clean" --python python
@@ -172,7 +172,7 @@ jobs:
         shell: bash
         run: |
           out="$RUNNER_TEMP/vision-scripts"
-          dotnet pack AI/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$out"
+          dotnet pack Vision/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$out"
           python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/VisionDataset.wit', 'content/scripts/VisionPreview.wit', 'content/scripts/VisionPreflight.wit', 'build/OutWit.Controller.AI.Vision.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$out"/OutWit.Controller.AI.Vision.Scripts.1.0.1.nupkg
 
       # The Model package: its assembly, the schemas under docs/, the job document vocabulary under
@@ -182,7 +182,7 @@ jobs:
         shell: bash
         run: |
           out="$RUNNER_TEMP/vision-model"
-          dotnet pack AI/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj -c Release --no-build -o "$out"
+          dotnet pack Vision/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj -c Release --no-build -o "$out"
           python3 -I - "$out"/OutWit.Controller.AI.Vision.Model.1.0.2.nupkg <<'PY'
           import re, sys, zipfile
           package = zipfile.ZipFile(sys.argv[1])
@@ -219,9 +219,9 @@ jobs:
           modules="$RUNNER_TEMP/vision-consumer-modules"
           mkdir -p "$feed" "$consumer"
           dotnet pack Render/OutWit.Controller.Render.Model/OutWit.Controller.Render.Model.csproj -c Release --no-build -o "$feed"
-          dotnet pack AI/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj -c Release --no-build -o "$feed"
-          dotnet pack AI/OutWit.Controller.AI.Vision/OutWit.Controller.AI.Vision.csproj -c Release --no-build -o "$feed"
-          dotnet pack AI/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$feed"
+          dotnet pack Vision/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj -c Release --no-build -o "$feed"
+          dotnet pack Vision/OutWit.Controller.AI.Vision/OutWit.Controller.AI.Vision.csproj -c Release --no-build -o "$feed"
+          dotnet pack Vision/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$feed"
           cat > "$consumer/nuget.config" << EOF
           <configuration>
             <packageSources>
@@ -258,12 +258,12 @@ jobs:
             </ItemGroup>
           </Project>
           EOF
-          cp AI/OutWit.Controller.AI.Vision.Tests/Consumer/Program.cs "$consumer/Program.cs"
+          cp Vision/OutWit.Controller.AI.Vision.Tests/Consumer/Program.cs "$consumer/Program.cs"
           export NUGET_PACKAGES="$RUNNER_TEMP/vision-consumer-packages"
           dotnet restore "$consumer/VisionConsumer.csproj"
           dotnet build "$consumer/VisionConsumer.csproj" -c Release --no-restore
           out="$consumer/bin/Release/net10.0"
-          diff -r AI/OutWit.Controller.AI.Vision/Scripts "$out/@Scripts"
+          diff -r Vision/OutWit.Controller.AI.Vision/Scripts "$out/@Scripts"
           [ "$(ls "$out/@Controllers")" = "vision.module" ] || { echo "::error::the consumer's @Controllers holds $(ls "$out/@Controllers" | tr '\n' ' '), not vision.module alone"; exit 1; }
           diff -r "@Controllers/Release/vision.module" "$out/@Controllers/vision.module"
           if ls "$out/@Controllers/vision.module" | grep -q "Render"; then echo "::error::the module carries a copy of Render"; exit 1; fi

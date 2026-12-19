@@ -16,30 +16,49 @@ template for authors writing their own controllers.
 All packages live under the `OutWit.Controller.*` namespace. Rows carrying a
 NuGet badge are stable, supported releases on nuget.org; the two Simulation
 rows ship on the OmnibusCloud organization feed instead — see the note under
-the table.
+the tables. Each controller has a folder of its own at the top of the
+repository; the groups below are headings, not folders.
 
-| Package                                                                                            | Latest                                                                                                                                                              | Tier | Purpose                                                                                                                       |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------- |
-| [`OutWit.Controller.Variables`](https://www.nuget.org/packages/OutWit.Controller.Variables)        | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Variables.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Variables)                       | 1    | Primitive types (Int / Bool / String / DateTime / Color / ...) + collections + ranges + tuples.                               |
-| [`OutWit.Controller.Special`](https://www.nuget.org/packages/OutWit.Controller.Special)            | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Special.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Special)                           | 1    | Control-flow activities — `If`, `Loop`, `ForEach`, parallel variants, `Timer`, `Trace`, diagnostics.                          |
-| [`OutWit.Controller.Grid`](https://www.nuget.org/packages/OutWit.Controller.Grid)                  | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Grid.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Grid)                                 | 1    | Distributed execution: `Grid.ForEach` (fan-out over a collection) + `Grid.Delegate` (run one activity on the single best node).                                                                |
-| [`OutWit.Controller.Matrices`](https://www.nuget.org/packages/OutWit.Controller.Matrices)          | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Matrices.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Matrices)                         | 2    | Dense + sparse matrix / vector operations with Gustavson multiplication. Ships benchmark `.smat` data via GitHub Release.     |
-| [`OutWit.Controller.Render.Dcc`](https://www.nuget.org/packages/OutWit.Controller.Render.Dcc)      | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Render.Dcc.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Render.Dcc)                     | 1    | Host-only neutral DCC scene validation and `.blend` build bootstrap, upstream of Render.                                      |
-| [`OutWit.Controller.Render`](https://www.nuget.org/packages/OutWit.Controller.Render)              | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Render.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Render)                             | 2    | Distributed rendering via Blender CLI + FFmpeg, delivering external scene dependencies (libraries, caches, volumes, …) to render nodes. Ships per-platform Blender / FFmpeg / benchmark scenes via GitHub Release.    |
-| `OutWit.Controller.Simulation.Schwarz` ([`Simulation/`](Simulation/))                               | v1.0.1 — nuget.org + OmnibusCloud org feed                                                                                                                                      | 1    | Distributed stationary solves — steady heat / Poisson-class fields on structured Cartesian or axisymmetric (r-z) grids — via overlapping Schwarz domain decomposition. LAN-profile. |
-| `OutWit.Controller.Simulation.Parareal` ([`Simulation/`](Simulation/))                              | v1.0.3 — nuget.org + OmnibusCloud org feed                                                                                                                                      | 1    | Distributed transient solves — heat / diffusion over a time horizon — via parareal parallel-in-time integration. Crowd/WAN-profile. |
-| [`OutWit.Controller.Visualization.ParaView`](https://www.nuget.org/packages/OutWit.Controller.Visualization.ParaView) ([`Visualization/`](Visualization/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Visualization.ParaView.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Visualization.ParaView) | 2    | Headless scientific visualization: validates OmnibusCloud ParaView packages (state + content-addressed data) as untrusted input, splits them into per-timestep tasks with per-task attachment subsets, renders through a controller-owned pvpython runner on the software-rendering baseline. Per-platform ParaView runtimes ship via GitHub Release (runtime-proof milestone). |
+### The base
+
+| Package | Latest | Tier | Purpose |
+| --- | --- | ---- | --- |
+| [`OutWit.Controller.Variables`](https://www.nuget.org/packages/OutWit.Controller.Variables) ([`Variables/`](Variables/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Variables.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Variables)                       | 1    | Primitive types (Int / Bool / String / DateTime / Color / ...) + collections + ranges + tuples.                               |
+| [`OutWit.Controller.Special`](https://www.nuget.org/packages/OutWit.Controller.Special) ([`Special/`](Special/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Special.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Special)                           | 1    | Control-flow activities — `If`, `Loop`, `ForEach`, parallel variants, `Timer`, `Trace`, diagnostics.                          |
+| [`OutWit.Controller.Matrices`](https://www.nuget.org/packages/OutWit.Controller.Matrices) ([`Matrices/`](Matrices/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Matrices.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Matrices)                         | 2    | Dense + sparse matrix / vector operations with Gustavson multiplication. Ships benchmark `.smat` data via GitHub Release.     |
+| [`OutWit.Controller.Grid`](https://www.nuget.org/packages/OutWit.Controller.Grid) ([`Grid/`](Grid/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Grid.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Grid)                                 | 1    | Distributed execution: `Grid.ForEach` (fan-out over a collection) + `Grid.Delegate` (run one activity on the single best node).                                                                |
+
+### Engineering
+
+| Package | Latest | Tier | Purpose |
+| --- | --- | ---- | --- |
 | [`OutWit.Controller.CalculiX`](https://www.nuget.org/packages/OutWit.Controller.CalculiX) ([`CalculiX/`](CalculiX/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.CalculiX.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.CalculiX) | 2    | Whole-deck CalculiX (ccx 2.22) solves on compute nodes, responses extracted on the node. Pinned ccx builds for Windows / Linux / macOS ship as release assets of [OmnibusCloud/CalculiX](https://github.com/OmnibusCloud/CalculiX). |
-| [`OutWit.Controller.Sweep`](https://www.nuget.org/packages/OutWit.Controller.Sweep) ([`Sweep/`](Sweep/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Sweep.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Sweep) | 1    | Host-side parameter studies for every solver family - CalculiX decks and OpenFOAM cases - with one activity vocabulary: the study validated up front, chunks fanned out with `Grid.ForEach`, a manifest of every harvested variant after each chunk (partial results survive cancellation), the `sweep.state@2` document for non-.NET clients; OpenFOAM case sets (every variant its own ready case) from 2.1. |
 | [`OutWit.Controller.OpenFOAM`](https://www.nuget.org/packages/OutWit.Controller.OpenFOAM) ([`OpenFOAM/`](OpenFOAM/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.OpenFOAM.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.OpenFOAM) | 2    | Whole-case OpenFOAM® runs on compute nodes: one case per node through an allow-listed recipe (meshing, decomposition, solver, post step), run-time code refused before anything runs, convergence facts and requested responses read on the node (forces measured during the solve). What it runs and refuses: [SUPPORTED-INPUTS.md](OpenFOAM/SUPPORTED-INPUTS.md). Pinned OpenFOAM v2606 kits for Windows / Linux / macOS ship as release assets of [OmnibusCloud/OpenFOAM](https://github.com/OmnibusCloud/OpenFOAM). |
-| `OutWit.Controller.AI.Verify` ([`AI/`](AI/OutWit.Controller.AI.Verify/))                         | 1.0.1 — not yet published                                                                                                                                                | 2    | Sandboxed, deterministic, fuel-metered execution of untrusted programs against specifications on anonymous nodes (WebAssembly, wasmtime): code against tests (RLVR rewards), generate and check, math with a computer algebra system; Python (also with sympy or numpy), JavaScript, TypeScript, Ruby, Lua, C and C++ compiled on the node, and compiled WASI modules. A share of the work runs twice on different machines and copies that disagree are settled by three. The engine's native library and the language runtimes ship as release assets of this repository. |
-| `OutWit.Controller.AI.Corpus` ([`AI/`](AI/OutWit.Controller.AI.Corpus/))                         | 1.0.1 — not yet published                                                                                                                                                | 2    | Public web data into training-grade text on anonymous nodes: Common Crawl WET and WARC shards fetched by the nodes from the public origin, HTML and PDF (in a wasm sandbox) extracted, language-tagged with a pinned language pack, cleaned, quality-filtered and signed for near-duplicate removal, every stage deterministic; sampled copies compared across machines; what the preflight states of traffic and storage holds whoever wrote the manifest. The engine's native library and the PDF extractor ship as release assets of this repository. |
-| [`OutWit.Controller.AI.Smt`](https://www.nuget.org/packages/OutWit.Controller.AI.Smt) ([`AI/`](AI/OutWit.Controller.AI.Smt/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.AI.Smt.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.AI.Smt) | 2    | SMT problems solved on anonymous nodes by a pinned Z3 built for WebAssembly and run in the controller's own wasm sandbox, under budgets that are counts and not clocks: check, enumerate and prove, with the same verdict, model and cost on every machine. A share of the packages is solved on two machines and copies that disagree are settled by three; every `sat` model is checked on the server by an evaluator that shares nothing with the solver; results, report, provenance and integrity are JSON documents with their schemas. The solver module and the engine's native library ship as release assets of this repository. An application starts from [`docs/application.md`](AI/OutWit.Controller.AI.Smt/docs/application.md). |
-| [`OutWit.Controller.AI.Smt.Model`](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Model) ([`AI/`](AI/OutWit.Controller.AI.Smt.Model/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.AI.Smt.Model.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Model) | —    | The language layer and the wire types of Smt: the strict SMT-LIB 2.6 reader and sanitizer, the problem set and its schema, the options, the model evaluator, the preflight and the words of the documents. What an application references to submit a run and to read and check its answers. |
-| [`OutWit.Controller.AI.Smt.Scripts`](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Scripts) ([`AI/`](AI/OutWit.Controller.AI.Smt.Scripts/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.AI.Smt.Scripts.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Scripts) | —    | The bundled scripts of Smt (content-only): `SmtRun`, `SmtPreflight`, `SmtRuntimeDiagnostics`. |
-| `OutWit.Controller.AI.Proof` ([`AI/`](AI/OutWit.Controller.AI.Proof/)) | built; on the test server; not yet on nuget.org | 2    | Lean 4 proofs checked on the machines of a group that trusts them. `check` elaborates many candidate proofs against a pinned Mathlib and has every acceptance confirmed by the toolchain's comparator on other machines, a share of the rest checked again; `replay` certifies a built project from its export or its compiled files: its theorems held to the job owner's statement, its closure replayed in Lean's kernel and in nanoda, each on two machines, and a certificate a reader re-checks alone. Off by default: a cloud installs it only on the machines it was accepted for, since it runs the code it is given. Results, report, integrity, provenance and the certificate are JSON documents with their schemas; Lean's toolchain and the check profile's Mathlib are fetched by the nodes at run time from pinned addresses. An application starts from [`docs/application.md`](AI/OutWit.Controller.AI.Proof/docs/application.md). |
-| `OutWit.Controller.AI.Proof.Model` ([`AI/`](AI/OutWit.Controller.AI.Proof.Model/)) | built; on the test server; not yet on nuget.org | —    | The data side of Proof: the streaming reader of a Lean export with its structural pre-check, the language layer that sanitizes Lean texts before Lean reads them, the item set and its schema, the options, the wire types, words and settlement of a run, the documents' writers and validator, and the job documents with their Python and C++ bindings. What an application references to submit a run and to read its documents. |
-| `OutWit.Controller.AI.Proof.Scripts` ([`AI/`](AI/OutWit.Controller.AI.Proof.Scripts/)) | built; on the test server; not yet on nuget.org | —    | The bundled scripts of Proof (content-only): `ProofRun`, `ProofPreflight`, `ProofPrepareProfile`, `ProofRuntimeDiagnostics`, `ProofReplay`, `ProofReplayPreflight`. |
+| `OutWit.Controller.Simulation.Schwarz` ([`Schwarz/`](Schwarz/))                               | v1.0.1 — nuget.org + OmnibusCloud org feed                                                                                                                                      | 1    | Distributed stationary solves — steady heat / Poisson-class fields on structured Cartesian or axisymmetric (r-z) grids — via overlapping Schwarz domain decomposition. LAN-profile. |
+| `OutWit.Controller.Simulation.Parareal` ([`Parareal/`](Parareal/))                              | v1.0.3 — nuget.org + OmnibusCloud org feed                                                                                                                                      | 1    | Distributed transient solves — heat / diffusion over a time horizon — via parareal parallel-in-time integration. Crowd/WAN-profile. |
+| [`OutWit.Controller.Sweep`](https://www.nuget.org/packages/OutWit.Controller.Sweep) ([`Sweep/`](Sweep/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Sweep.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Sweep) | 1    | Host-side parameter studies for every solver family - CalculiX decks and OpenFOAM cases - with one activity vocabulary: the study validated up front, chunks fanned out with `Grid.ForEach`, a manifest of every harvested variant after each chunk (partial results survive cancellation), the `sweep.state@2` document for non-.NET clients; OpenFOAM case sets (every variant its own ready case) from 2.1. |
+
+### Rendering
+
+| Package | Latest | Tier | Purpose |
+| --- | --- | ---- | --- |
+| [`OutWit.Controller.Render`](https://www.nuget.org/packages/OutWit.Controller.Render) ([`Render/`](Render/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Render.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Render)                             | 2    | Distributed rendering via Blender CLI + FFmpeg, delivering external scene dependencies (libraries, caches, volumes, …) to render nodes. Ships per-platform Blender / FFmpeg / benchmark scenes via GitHub Release.    |
+| [`OutWit.Controller.Render.Dcc`](https://www.nuget.org/packages/OutWit.Controller.Render.Dcc) ([`Render/`](Render/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Render.Dcc.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Render.Dcc)                     | 1    | Host-only neutral DCC scene validation and `.blend` build bootstrap, upstream of Render.                                      |
+| [`OutWit.Controller.Visualization.ParaView`](https://www.nuget.org/packages/OutWit.Controller.Visualization.ParaView) ([`ParaView/`](ParaView/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Visualization.ParaView.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Visualization.ParaView) | 2    | Headless scientific visualization: validates OmnibusCloud ParaView packages (state + content-addressed data) as untrusted input, splits them into per-timestep tasks with per-task attachment subsets, renders through a controller-owned pvpython runner on the software-rendering baseline. Per-platform ParaView runtimes ship via GitHub Release (runtime-proof milestone). |
+
+### AI
+
+| Package | Latest | Tier | Purpose |
+| --- | --- | ---- | --- |
+| `OutWit.Controller.AI.Verify` ([`Verify/`](Verify/OutWit.Controller.AI.Verify/))                         | 1.0.1 — not yet published                                                                                                                                                | 2    | Sandboxed, deterministic, fuel-metered execution of untrusted programs against specifications on anonymous nodes (WebAssembly, wasmtime): code against tests (RLVR rewards), generate and check, math with a computer algebra system; Python (also with sympy or numpy), JavaScript, TypeScript, Ruby, Lua, C and C++ compiled on the node, and compiled WASI modules. A share of the work runs twice on different machines and copies that disagree are settled by three. The engine's native library and the language runtimes ship as release assets of this repository. |
+| `OutWit.Controller.AI.Corpus` ([`Corpus/`](Corpus/OutWit.Controller.AI.Corpus/))                         | 1.0.1 — not yet published                                                                                                                                                | 2    | Public web data into training-grade text on anonymous nodes: Common Crawl WET and WARC shards fetched by the nodes from the public origin, HTML and PDF (in a wasm sandbox) extracted, language-tagged with a pinned language pack, cleaned, quality-filtered and signed for near-duplicate removal, every stage deterministic; sampled copies compared across machines; what the preflight states of traffic and storage holds whoever wrote the manifest. The engine's native library and the PDF extractor ship as release assets of this repository. |
+| [`OutWit.Controller.AI.Smt`](https://www.nuget.org/packages/OutWit.Controller.AI.Smt) ([`Smt/`](Smt/OutWit.Controller.AI.Smt/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.AI.Smt.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.AI.Smt) | 2    | SMT problems solved on anonymous nodes by a pinned Z3 built for WebAssembly and run in the controller's own wasm sandbox, under budgets that are counts and not clocks: check, enumerate and prove, with the same verdict, model and cost on every machine. A share of the packages is solved on two machines and copies that disagree are settled by three; every `sat` model is checked on the server by an evaluator that shares nothing with the solver; results, report, provenance and integrity are JSON documents with their schemas. The solver module and the engine's native library ship as release assets of this repository. An application starts from [`docs/application.md`](Smt/OutWit.Controller.AI.Smt/docs/application.md). |
+| [`OutWit.Controller.AI.Smt.Model`](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Model) ([`Smt/`](Smt/OutWit.Controller.AI.Smt.Model/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.AI.Smt.Model.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Model) | —    | The language layer and the wire types of Smt: the strict SMT-LIB 2.6 reader and sanitizer, the problem set and its schema, the options, the model evaluator, the preflight and the words of the documents. What an application references to submit a run and to read and check its answers. |
+| [`OutWit.Controller.AI.Smt.Scripts`](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Scripts) ([`Smt/`](Smt/OutWit.Controller.AI.Smt.Scripts/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.AI.Smt.Scripts.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.AI.Smt.Scripts) | —    | The bundled scripts of Smt (content-only): `SmtRun`, `SmtPreflight`, `SmtRuntimeDiagnostics`. |
+| `OutWit.Controller.AI.Proof` ([`Proof/`](Proof/OutWit.Controller.AI.Proof/)) | built; on the test server; not yet on nuget.org | 2    | Lean 4 proofs checked on the machines of a group that trusts them. `check` elaborates many candidate proofs against a pinned Mathlib and has every acceptance confirmed by the toolchain's comparator on other machines, a share of the rest checked again; `replay` certifies a built project from its export or its compiled files: its theorems held to the job owner's statement, its closure replayed in Lean's kernel and in nanoda, each on two machines, and a certificate a reader re-checks alone. Off by default: a cloud installs it only on the machines it was accepted for, since it runs the code it is given. Results, report, integrity, provenance and the certificate are JSON documents with their schemas; Lean's toolchain and the check profile's Mathlib are fetched by the nodes at run time from pinned addresses. An application starts from [`docs/application.md`](Proof/OutWit.Controller.AI.Proof/docs/application.md). |
+| `OutWit.Controller.AI.Proof.Model` ([`Proof/`](Proof/OutWit.Controller.AI.Proof.Model/)) | built; on the test server; not yet on nuget.org | —    | The data side of Proof: the streaming reader of a Lean export with its structural pre-check, the language layer that sanitizes Lean texts before Lean reads them, the item set and its schema, the options, the wire types, words and settlement of a run, the documents' writers and validator, and the job documents with their Python and C++ bindings. What an application references to submit a run and to read its documents. |
+| `OutWit.Controller.AI.Proof.Scripts` ([`Proof/`](Proof/OutWit.Controller.AI.Proof.Scripts/)) | built; on the test server; not yet on nuget.org | —    | The bundled scripts of Proof (content-only): `ProofRun`, `ProofPreflight`, `ProofPrepareProfile`, `ProofRuntimeDiagnostics`, `ProofReplay`, `ProofReplayPreflight`. |
+| `OutWit.Controller.AI.Vision` ([`Vision/`](Vision/OutWit.Controller.AI.Vision/)) | built; not yet on nuget.org | 2    | Labelled synthetic image datasets (COCO: boxes, instance masks, classes) from a Blender template, rendered and labelled on the nodes by Render. |
 
 OpenFOAM® is a registered trademark of OpenCFD Limited. This offering is not
 approved or endorsed by OpenCFD Limited, producer and distributor of the OpenFOAM
@@ -67,7 +86,7 @@ are published to the OmnibusCloud organization feed together with their
 bundled job scripts (`OutWit.Controller.Simulation.Schwarz.Scripts` and
 `OutWit.Controller.Simulation.Parareal.Scripts`, v0.1.1). Per-controller
 scope and the honest v1 limits are documented in each controller's own
-README under [`Simulation/`](Simulation/).
+README, under [`Schwarz/`](Schwarz/) and [`Parareal/`](Parareal/).
 
 ---
 
@@ -223,16 +242,55 @@ canonical minimal Model shape.
 │   ├── OutWit.Controller.Scripts.props  # Scripts csproj boilerplate (content-only .wit nupkgs)
 │   ├── OutWit.Controller.Scripts.targets # Scripts pack (lib marker; .wit files go to content/scripts/)
 │   └── OutWit.Controller.Tests.props    # Shared test-project boilerplate + module staging
+├── Shared/                          # The wasm sandbox host, compiled as source into Verify, Corpus and Smt
+│
+│   # The base
 │
 ├── Variables/                       # Tier-1 controller (primitives + collections)
 │   ├── OutWit.Controller.Variables/         # Activities + adapters + manifest
 │   └── OutWit.Controller.Variables.Model/   # Shared data types
 │
 ├── Special/                         # Tier-1 controller (control flow)
-├── Grid/                            # Tier-1 controller (distributed ForEach + Delegate)
+│
 ├── Matrices/                        # Tier-2 controller (linear algebra + sparse, ships .smat data)
 │   ├── OutWit.Controller.Matrices/Resources/  # The .smat asset sources
 │   └── OutWit.Controller.Matrices.Scripts/    # Bundled .wit scripts (content-only nupkg)
+│
+├── Grid/                            # Tier-1 controller (distributed ForEach + Delegate)
+│
+│   # Engineering
+│
+├── CalculiX/                        # Whole-deck CalculiX solves (Tier-2: pinned ccx from OmnibusCloud/CalculiX releases)
+│   ├── OutWit.Controller.CalculiX/          # Ccx.Solve activity: ccx runtime, response extraction, benchmark
+│   ├── OutWit.Controller.CalculiX.Model/    # Task / result / extraction data types
+│   ├── OutWit.Controller.CalculiX.Tests/
+│   └── OutWit.Controller.CalculiX.Tests.FakeCcx/  # Test-only solver stand-in (never shipped)
+│
+├── OpenFOAM/                        # Whole-case OpenFOAM runs (Tier-2: pinned kits from OmnibusCloud/OpenFOAM releases)
+│   ├── OutWit.Controller.OpenFOAM/          # Foam.Run activity: case inspection, kit runtime, extraction
+│   ├── OutWit.Controller.OpenFOAM.Model/    # Case / task / result / response data types + the case rules (Rules/)
+│   ├── OutWit.Controller.OpenFOAM.Tests/    # Unit + engine-gate tests, plus the real-kit oracle (Category=Kit)
+│   └── OutWit.Controller.OpenFOAM.Tests.FakeFoam/  # Test-only solver stand-in (never shipped)
+│
+├── Schwarz/                         # Distributed stationary solves (domain decomposition; org-feed packages)
+│                                    # model + numerics come from OutWit.Math.Simulation[.Model] (private feed)
+│   ├── OutWit.Controller.Simulation.Schwarz/
+│   ├── OutWit.Controller.Simulation.Schwarz.Scripts/  # Bundled SchwarzSolve.wit (content-only nupkg)
+│   └── OutWit.Controller.Simulation.Schwarz.Tests/
+│
+├── Parareal/                        # Distributed transient solves (parallel-in-time; org-feed packages)
+│                                    # model + numerics come from OutWit.Math.Simulation[.Model] (private feed)
+│   ├── OutWit.Controller.Simulation.Parareal/
+│   ├── OutWit.Controller.Simulation.Parareal.Scripts/  # Bundled PararealSolve.wit (content-only nupkg)
+│   └── OutWit.Controller.Simulation.Parareal.Tests/
+│
+├── Sweep/                           # Parameter studies over every solver family (host-only)
+│   ├── OutWit.Controller.Sweep/             # Sweep.* activities, the solver families (ISweepFamily), the bundled scripts
+│   ├── OutWit.Controller.Sweep.Model/       # Study / plan / state / manifest data types + the sweep.* document vocabulary
+│   ├── OutWit.Controller.Sweep.Scripts/     # SweepCalculiX.wit, SweepOpenFOAM.wit (content-only nupkg)
+│   └── OutWit.Controller.Sweep.Tests/       # Engine gates for both families, the fault gate, model and family tests
+│
+│   # Rendering
 │
 ├── Render/
 │   ├── OutWit.Controller.Render/            # Tier-2 controller (Blender + FFmpeg pipeline)
@@ -242,45 +300,22 @@ canonical minimal Model shape.
 │   ├── OutWit.Controller.Render.Dcc.Model/
 │   └── OutWit.Controller.Render.Dcc.Scripts/ # Bundled RenderDcc*.wit scripts (content-only nupkg)
 │
-├── Visualization/                   # Headless scientific visualization (ParaView)
+├── ParaView/                        # Headless scientific visualization (ParaView)
 │   ├── OutWit.Controller.Visualization.ParaView/        # Tier-2 controller (pvpython runner, allowlist validation, subsetting)
 │   ├── OutWit.Controller.Visualization.ParaView.Model/  # Shared data types + paraview.*@1 document vocabulary
 │   ├── OutWit.Controller.Visualization.ParaView.Scripts/ # Bundled RenderParaView*.wit scripts (content-only nupkg)
 │   ├── OutWit.Controller.Visualization.ParaView.Tests/
 │   └── OutWit.Controller.Visualization.ParaView.Tests.FakePvpython/  # Test-only pvpython stand-in (never shipped)
 │
-├── CalculiX/                        # Whole-deck CalculiX solves (Tier-2: pinned ccx from OmnibusCloud/CalculiX releases)
-│   ├── OutWit.Controller.CalculiX/          # Ccx.Solve activity: ccx runtime, response extraction, benchmark
-│   ├── OutWit.Controller.CalculiX.Model/    # Task / result / extraction data types
-│   ├── OutWit.Controller.CalculiX.Tests/
-│   └── OutWit.Controller.CalculiX.Tests.FakeCcx/  # Test-only solver stand-in (never shipped)
+│   # AI
 │
-├── Sweep/                           # Parameter studies over every solver family (host-only)
-│   ├── OutWit.Controller.Sweep/             # Sweep.* activities, the solver families (ISweepFamily), the bundled scripts
-│   ├── OutWit.Controller.Sweep.Model/       # Study / plan / state / manifest data types + the sweep.* document vocabulary
-│   ├── OutWit.Controller.Sweep.Scripts/     # SweepCalculiX.wit, SweepOpenFOAM.wit (content-only nupkg)
-│   └── OutWit.Controller.Sweep.Tests/       # Engine gates for both families, the fault gate, model and family tests
+├── Verify/                          # Sandboxed, deterministic runs of untrusted programs against their specifications
+│                                    # (OutWit.Controller.AI.Verify with its Model, Scripts, Assets, live tool and Tests)
 │
-├── OpenFOAM/                        # Whole-case OpenFOAM runs (Tier-2: pinned kits from OmnibusCloud/OpenFOAM releases)
-│   ├── OutWit.Controller.OpenFOAM/          # Foam.Run activity: case inspection, kit runtime, extraction
-│   ├── OutWit.Controller.OpenFOAM.Model/    # Case / task / result / response data types + the case rules (Rules/)
-│   ├── OutWit.Controller.OpenFOAM.Tests/    # Unit + engine-gate tests, plus the real-kit oracle (Category=Kit)
-│   └── OutWit.Controller.OpenFOAM.Tests.FakeFoam/  # Test-only solver stand-in (never shipped)
+├── Corpus/                          # Public-corpus processing: text, language, quality, deduplication signatures
+│                                    # (OutWit.Controller.AI.Corpus with its Model, Scripts, Assets, live tool and Tests)
 │
-├── Simulation/                      # Distributed numerical simulation (org-feed packages)
-│                                    # model + numerics come from OutWit.Math.Simulation[.Model] (private feed)
-│   ├── OutWit.Controller.Simulation.Schwarz/  # Stationary solves (domain decomposition)
-│   ├── OutWit.Controller.Simulation.Schwarz.Scripts/  # Bundled SchwarzSolve.wit (content-only nupkg)
-│   ├── OutWit.Controller.Simulation.Parareal/ # Transient solves (parallel-in-time)
-│   └── OutWit.Controller.Simulation.Parareal.Scripts/ # Bundled PararealSolve.wit (content-only nupkg)
-│
-├── AI/                              # The AI controllers (Verify, Corpus, Smt), each with its Model, Scripts, Assets, live tool and Tests
-│   ├── OutWit.Controller.AI.Proof/          # Lean 4 proofs: the nodes' and the host's activities, the profile, the settlement, docs/ (the application page, the reference, the schemas, the examples)
-│   ├── OutWit.Controller.AI.Proof.Model/    # The export reader and pre-check, the language layer, the item set, the wire types, the documents' writers and validator
-│   ├── OutWit.Controller.AI.Proof.Scripts/  # ProofRun, ProofReplay, their preflights, ProofPrepareProfile, ProofRuntimeDiagnostics (content-only nupkg)
-│   ├── OutWit.Controller.AI.Proof.Assets/   # The recipe of the check profile's Mathlib archive, released as an asset
-│   ├── OutWit.Controller.AI.Proof.Live/     # proof-live, the developer's live client (never packed)
-│   ├── OutWit.Controller.AI.Proof.Tests/
+├── Smt/                             # SMT problems decided in a wasm sandbox
 │   ├── OutWit.Controller.AI.Smt/            # SMT problems in a wasm sandbox: activities, the solver profile, the settlement, docs/ (the application page, the reference, the schemas)
 │   ├── OutWit.Controller.AI.Smt.Model/      # The SMT-LIB reader and sanitizer, the model evaluator, the problem set, the options, the wire types
 │   ├── OutWit.Controller.AI.Smt.Scripts/    # SmtRun.wit, SmtPreflight.wit, SmtRuntimeDiagnostics.wit (content-only nupkg)
@@ -288,11 +323,23 @@ canonical minimal Model shape.
 │   ├── OutWit.Controller.AI.Smt.Live/       # smt-live, the developer's live client, and the demo kits (never packed)
 │   └── OutWit.Controller.AI.Smt.Tests/
 │
+├── Proof/                           # Lean 4 proofs checked on the nodes
+│   ├── OutWit.Controller.AI.Proof/          # Lean 4 proofs: the nodes' and the host's activities, the profile, the settlement, docs/ (the application page, the reference, the schemas, the examples)
+│   ├── OutWit.Controller.AI.Proof.Model/    # The export reader and pre-check, the language layer, the item set, the wire types, the documents' writers and validator
+│   ├── OutWit.Controller.AI.Proof.Scripts/  # ProofRun, ProofReplay, their preflights, ProofPrepareProfile, ProofRuntimeDiagnostics (content-only nupkg)
+│   ├── OutWit.Controller.AI.Proof.Assets/   # The recipe of the check profile's Mathlib archive, released as an asset
+│   ├── OutWit.Controller.AI.Proof.Live/     # proof-live, the developer's live client (never packed)
+│   └── OutWit.Controller.AI.Proof.Tests/
+│
+├── Vision/                          # Labelled synthetic image datasets from a Blender template, over the Render controller
+│                                    # (OutWit.Controller.AI.Vision with its Model, Scripts, live tool and Tests)
+│
 ├── Tools/
 │   ├── OutWit.Controller.Pack/              # Path-B author tool: pack module/ -> contributor zip
 │   ├── OutWit.Controller.Pack.Tests/
 │   ├── OutWit.Controller.Assets.Pack/       # Path-A author tool: stage Tier-2 assets + GH Release publish
 │   └── OutWit.Controller.Assets.Pack.Tests/
+├── docs/                                    # The author guide, the decision records, the schema of controller.json
 │
 ├── .github/workflows/
 │   ├── publish.yml                          # Unified publish pipeline (any controller / model / tool)
@@ -393,10 +440,10 @@ See [Tools/OutWit.Controller.Pack/README.md](Tools/OutWit.Controller.Pack/README
 | [`verify-scripts-consumer.yml`](.github/workflows/verify-scripts-consumer.yml) | `workflow_dispatch`             | Cold-build smoke test: PackageReference a published Scripts package, assert the staged `@Scripts/*.wit` layout matches what WitCloud's ScriptSeeder expects. |
 | [`openfoam-oracle.yml`](.github/workflows/openfoam-oracle.yml) | PR touching `OpenFOAM/**`, `workflow_dispatch` | The OpenFOAM controller against the real v2606 kits downloaded from OmnibusCloud/OpenFOAM: pitzDaily through `Foam.Run` serially and on two ranks (Linux, macOS), serially on Windows, plus the whole ordinary test run per platform. |
 | [`sweep.yml`](.github/workflows/sweep.yml) | PR touching `Sweep/**`, `CalculiX/**`, `OpenFOAM/**`, `workflow_dispatch` | The sweep and its solver families on Linux, macOS and Windows: the Sweep engine gates for CalculiX and OpenFOAM (fake solvers), the fault gate, the model and family tests, and the CalculiX and OpenFOAM controller tests. |
-| [`ai-smt.yml`](.github/workflows/ai-smt.yml) | PR touching `AI/OutWit.Controller.AI.Smt*/**`, `AI/Shared/**`, `Grid/**`, `Variables/**`, `Build/**`; push to `main` touching the same; `workflow_dispatch` | The Smt controller on Linux, macOS and Windows: the language layer, the solver's outcomes held to one file of digests and fuel on the three platforms, `SmtRun` through the engine with honest and lying in-process nodes, the documents held to the code; the live tool's tests and its self-contained build run where it is unpacked; a slice of the SMT-LIB release solved; the load test of ten thousand problems on Linux. |
+| [`ai-smt.yml`](.github/workflows/ai-smt.yml) | PR touching `Smt/**`, `Shared/**`, `Grid/**`, `Variables/**`, `Build/**`; push to `main` touching the same; `workflow_dispatch` | The Smt controller on Linux, macOS and Windows: the language layer, the solver's outcomes held to one file of digests and fuel on the three platforms, `SmtRun` through the engine with honest and lying in-process nodes, the documents held to the code; the live tool's tests and its self-contained build run where it is unpacked; a slice of the SMT-LIB release solved; the load test of ten thousand problems on Linux. |
 | [`ai-smt-long-tail.yml`](.github/workflows/ai-smt-long-tail.yml) | PR touching the long-tail kit, the controller, its model package, the module's pins or the pinned engine library; `workflow_dispatch` | The long-tail kit of Smt's live tool: the tests of its scripts, every one of its problems streamed from the SMT-LIB release, held to its hash and read by the server's reader, and its sample of forty solved in the controller's sandbox. |
-| [`ai-smt-toolchain.yml`](.github/workflows/ai-smt-toolchain.yml) | PR or push to `main` touching `AI/OutWit.Controller.AI.Smt.Assets/toolchain/**`; `workflow_dispatch` | Smt's solver module: Z3 built for `wasm32-wasip1` from pinned sources and tools on two runner images, compared byte for byte, held to its pins and run; it releases nothing (the data asset's release is made by hand from a passing run). |
-| [`ai-proof.yml`](.github/workflows/ai-proof.yml) | PR touching `AI/OutWit.Controller.AI.Proof*/**`, `Grid/**`, `Variables/**`, `Build/**`; push to `main` touching the same; `workflow_dispatch` | The Proof controller on Linux, macOS and Windows: the reader of a Lean export and its crafted exports, the language layer and its corpus, the runs of `check` and `replay` through the engine with honest and lying in-process nodes, the documents held to their schemas and to the code; Lean itself on the golden set on Linux and Windows. |
+| [`ai-smt-toolchain.yml`](.github/workflows/ai-smt-toolchain.yml) | PR or push to `main` touching `Smt/OutWit.Controller.AI.Smt.Assets/toolchain/**`; `workflow_dispatch` | Smt's solver module: Z3 built for `wasm32-wasip1` from pinned sources and tools on two runner images, compared byte for byte, held to its pins and run; it releases nothing (the data asset's release is made by hand from a passing run). |
+| [`ai-proof.yml`](.github/workflows/ai-proof.yml) | PR touching `Proof/**`, `Grid/**`, `Variables/**`, `Build/**`; push to `main` touching the same; `workflow_dispatch` | The Proof controller on Linux, macOS and Windows: the reader of a Lean export and its crafted exports, the language layer and its corpus, the runs of `check` and `replay` through the engine with honest and lying in-process nodes, the documents held to their schemas and to the code; Lean itself on the golden set on Linux and Windows. |
 | [`ai-proof-profile.yml`](.github/workflows/ai-proof-profile.yml) | PR or push to `main` touching the Proof assets, the controller, or the tests of the profile and the node; `workflow_dispatch` | Proof's check profile: its Mathlib archive built twice and held to its pins, taken apart as a node does on three platforms, and the profile made on a node. |
 | [`ai-proof-replay.yml`](.github/workflows/ai-proof-replay.yml) | PR or push to `main` touching the controller, its model package or its tests; `workflow_dispatch` | Proof's full stage with Lean itself: the comparator and nanoda on the kits' exports as a node runs them, under caps, and their doctored copies. |
 | [`ai-proof-compiled.yml`](.github/workflows/ai-proof-compiled.yml) | PR or push to `main` touching the controller, its model package or its tests; `workflow_dispatch` | Proof's compiled form: a replay profile made for another Mathlib revision, the export a node makes of a project's compiled files with its statement check, and every module replayed by Lean's kernel. |

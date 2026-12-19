@@ -8,7 +8,7 @@ run-name: "AI Proof compiled: ${{ github.event.pull_request.title || github.ref_
 # module (Proof.ReplayModules).
 #
 # The projects are built here from their pinned commits, as whoever submits a proof would build them,
-# and packed as a node takes them (AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py): PFR on
+# and packed as a node takes them (Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py): PFR on
 # the check profile's revision, Carleson on another one, each with its doctored copies. Nothing of a
 # project is committed; the archives are kept between runs under the hash of their pins.
 
@@ -22,16 +22,16 @@ on:
         default: true
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Proof/**'
-      - 'AI/OutWit.Controller.AI.Proof.Model/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - 'Proof/OutWit.Controller.AI.Proof/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Model/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
       - '.github/workflows/ai-proof-compiled.yml'
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Proof/**'
-      - 'AI/OutWit.Controller.AI.Proof.Model/**'
-      - 'AI/OutWit.Controller.AI.Proof.Tests/**'
+      - 'Proof/OutWit.Controller.AI.Proof/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Model/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
       - '.github/workflows/ai-proof-compiled.yml'
 
 # A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
@@ -47,9 +47,9 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
-  TESTS: AI/OutWit.Controller.AI.Proof.Tests
-  KITS: AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real
-  DATA: AI/OutWit.Controller.AI.Proof.Tests/@Data/compiled
+  TESTS: Proof/OutWit.Controller.AI.Proof.Tests
+  KITS: Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real
+  DATA: Proof/OutWit.Controller.AI.Proof.Tests/@Data/compiled
 
 defaults:
   run:
@@ -78,7 +78,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.DATA }}/${{ matrix.kit }}
-          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', matrix.kit == 'probe' && 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py' || 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', matrix.kit == 'probe' && 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py' || 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
           enableCrossOsArchive: true
 
       - name: Free disk
@@ -138,7 +138,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.DATA }}/probe
-          key: proof-compiled-kit-probe-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py') }}
+          key: proof-compiled-kit-probe-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/probe.py') }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
 
@@ -362,7 +362,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.DATA }}/${{ matrix.kit }}
-          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          key: proof-compiled-kit-${{ matrix.kit }}-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
 
@@ -482,7 +482,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.DATA }}/pfr
-          key: proof-compiled-kit-pfr-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          key: proof-compiled-kit-pfr-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
 
@@ -490,7 +490,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.DATA }}/carleson
-          key: proof-compiled-kit-carleson-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'AI/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
+          key: proof-compiled-kit-carleson-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py', 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/doctor.py') }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
 

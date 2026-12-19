@@ -82,7 +82,7 @@ on:
         default: false
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Proof*/**'
+      - 'Proof/**'
       - 'Grid/**'
       - 'Variables/**'
       - 'Build/**'
@@ -92,7 +92,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Proof*/**'
+      - 'Proof/**'
       - 'Grid/**'
       - 'Variables/**'
       - 'Build/**'
@@ -113,7 +113,7 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
-  TESTS: AI/OutWit.Controller.AI.Proof.Tests
+  TESTS: Proof/OutWit.Controller.AI.Proof.Tests
 
 jobs:
   tests:
@@ -141,7 +141,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
-          dotnet restore AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj
+          dotnet restore Proof/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj
           for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
             chmod +x "$helper"
             codesign --force -s - "$helper"
@@ -173,13 +173,13 @@ jobs:
               codesign --force -s - "$helper"
             done
           }
-          scripts=AI/OutWit.Controller.AI.Proof/Scripts
-          scripts_project=AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj
+          scripts=Proof/OutWit.Controller.AI.Proof/Scripts
+          scripts_project=Proof/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj
           feed="$RUNNER_TEMP/proof-feed"
           consumer="$RUNNER_TEMP/proof-consumer"
           mkdir -p "$feed" "$consumer"
-          dotnet pack AI/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj -c Release --no-build -o "$feed"
-          dotnet pack AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj -c Release --no-build -o "$feed"
+          dotnet pack Proof/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj -c Release --no-build -o "$feed"
+          dotnet pack Proof/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj -c Release --no-build -o "$feed"
           cat > "$consumer/nuget.config" << EOF
           <configuration>
             <packageSources>
@@ -202,7 +202,7 @@ jobs:
           dotnet pack "$scripts_project" -c Release --no-build -o "$feed"
           "$py" -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/ProofPreflight.wit', 'content/scripts/ProofPrepareProfile.wit', 'content/scripts/ProofReplay.wit', 'content/scripts/ProofReplayPreflight.wit', 'content/scripts/ProofRun.wit', 'content/scripts/ProofRuntimeDiagnostics.wit', 'build/OutWit.Controller.AI.Proof.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$feed"/OutWit.Controller.AI.Proof.Scripts.*.nupkg
           version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$scripts_project")"
-          controller="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj)"
+          controller="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Proof/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj)"
           cat > "$consumer/Consumer.csproj" << EOF
           <Project Sdk="Microsoft.NET.Sdk">
             <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
@@ -262,7 +262,7 @@ jobs:
           done
           grep -E "(Passed|Failed)!  - " "$log" || true
 
-      # The live client, proof-live (AI/OutWit.Controller.AI.Proof.Live): its own tests, which need no
+      # The live client, proof-live (Proof/OutWit.Controller.AI.Proof.Live): its own tests, which need no
       # server: the command line, the rule of what no line and no document may name, the schema check
       # against the controller's schemas, the documents of two real runs held to the controller's
       # validator, a kit's expectations, and the verbs against a server in memory. Their project lives
@@ -271,8 +271,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet build AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj -c Release
-          dotnet test AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee proof-live-tests.log
+          dotnet build Proof/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj -c Release
+          dotnet test Proof/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" | tee proof-live-tests.log
           passed="$(sed -n 's/^ *Passed: *\([0-9]*\).*/\1/p' proof-live-tests.log | tail -1)"
           [ "${passed:-0}" -gt 0 ] || { echo "::error::the tests of proof-live ran no test"; exit 1; }
 
@@ -336,8 +336,8 @@ jobs:
         id: kept
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
-          key: proof-exports-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/get.sh') }}
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          key: proof-exports-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/get.sh') }}
 
       # Two Lean releases and two builds of Mathlib need about 20 GB of disk: what the runner's
       # image holds and this job does not use makes room.
@@ -360,7 +360,7 @@ jobs:
         if: steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/exports
           key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Build
@@ -399,8 +399,8 @@ jobs:
         id: kept
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang
-          key: proof-texts-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lang/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Lang/Real/get.sh', 'AI/OutWit.Controller.AI.Proof.Tests/Lang/Real/golden/**', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang
+          key: proof-texts-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Lang/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Lang/Real/get.sh', 'Proof/OutWit.Controller.AI.Proof.Tests/Lang/Real/golden/**', 'Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
 
       # Every .lean file of Mathlib's repository at the pinned commit: a fetch of that one commit.
       - name: Fetch Mathlib's sources
@@ -425,7 +425,7 @@ jobs:
         if: success() && steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang
           key: ${{ steps.kept.outputs.cache-primary-key }}
 
       # The tests run also when a fetch failed: the test of what was fetched still says what it
@@ -469,8 +469,8 @@ jobs:
         id: kept
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
-          key: proof-mathlib-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/get.sh') }}
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          key: proof-mathlib-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/get.sh') }}
 
       # The export and what makes it need about 20 GB of disk: what the runner's image holds and
       # this job does not use makes room.
@@ -489,7 +489,7 @@ jobs:
         if: steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/exports
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/exports
           key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Build
@@ -577,7 +577,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: golden-items
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
 
       # Lean and Mathlib's build need about 12 GB of disk: what the runner's image holds and this
       # job does not use makes room.
@@ -593,7 +593,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/lean/mathlib-cache
-          key: proof-lean-mathlib-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env', 'AI/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
+          key: proof-lean-mathlib-${{ runner.os }}-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
 
       # The read-eval-print loop as the toolchain's lake built it from its pinned sources, with the
       # mark of the pins it was built for, kept between runs under the hash of the pins: built
@@ -604,7 +604,7 @@ jobs:
           path: |
             ${{ runner.temp }}/lean/repl
             ${{ runner.temp }}/lean/repl.ready
-          key: proof-lean-repl-${{ runner.os }}-${{ hashFiles('AI/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env') }}
+          key: proof-lean-repl-${{ runner.os }}-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env') }}
 
       - name: Lean, Mathlib and the read-eval-print loop
         run: |
@@ -787,7 +787,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: golden-items
-          path: AI/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
 
       - name: Restore and sign the AspectInjector helper
         run: |

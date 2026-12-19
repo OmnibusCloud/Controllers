@@ -30,13 +30,15 @@
     <Project Path="Render/OutWit.Controller.Render.Dcc.Tests/OutWit.Controller.Render.Dcc.Tests.csproj" />
     <Project Path="Render/OutWit.Controller.Render.Tests/OutWit.Controller.Render.Tests.csproj" />
   </Folder>
-  <Folder Name="/Simulation/">
-    <Project Path="Simulation/OutWit.Controller.Simulation.Schwarz/OutWit.Controller.Simulation.Schwarz.csproj" />
-    <Project Path="Simulation/OutWit.Controller.Simulation.Schwarz.Scripts/OutWit.Controller.Simulation.Schwarz.Scripts.csproj" />
-    <Project Path="Simulation/OutWit.Controller.Simulation.Schwarz.Tests/OutWit.Controller.Simulation.Schwarz.Tests.csproj" />
-    <Project Path="Simulation/OutWit.Controller.Simulation.Parareal/OutWit.Controller.Simulation.Parareal.csproj" />
-    <Project Path="Simulation/OutWit.Controller.Simulation.Parareal.Scripts/OutWit.Controller.Simulation.Parareal.Scripts.csproj" />
-    <Project Path="Simulation/OutWit.Controller.Simulation.Parareal.Tests/OutWit.Controller.Simulation.Parareal.Tests.csproj" />
+  <Folder Name="/Schwarz/">
+    <Project Path="Schwarz/OutWit.Controller.Simulation.Schwarz/OutWit.Controller.Simulation.Schwarz.csproj" />
+    <Project Path="Schwarz/OutWit.Controller.Simulation.Schwarz.Scripts/OutWit.Controller.Simulation.Schwarz.Scripts.csproj" />
+    <Project Path="Schwarz/OutWit.Controller.Simulation.Schwarz.Tests/OutWit.Controller.Simulation.Schwarz.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Parareal/">
+    <Project Path="Parareal/OutWit.Controller.Simulation.Parareal/OutWit.Controller.Simulation.Parareal.csproj" />
+    <Project Path="Parareal/OutWit.Controller.Simulation.Parareal.Scripts/OutWit.Controller.Simulation.Parareal.Scripts.csproj" />
+    <Project Path="Parareal/OutWit.Controller.Simulation.Parareal.Tests/OutWit.Controller.Simulation.Parareal.Tests.csproj" />
   </Folder>
   <Folder Name="/CalculiX/">
     <Project Path="CalculiX/OutWit.Controller.CalculiX/OutWit.Controller.CalculiX.csproj" />
@@ -56,48 +58,56 @@
     <Project Path="OpenFOAM/OutWit.Controller.OpenFOAM.Tests/OutWit.Controller.OpenFOAM.Tests.csproj" />
     <Project Path="OpenFOAM/OutWit.Controller.OpenFOAM.Tests.FakeFoam/OutWit.Controller.OpenFOAM.Tests.FakeFoam.csproj" />
   </Folder>
-  <Folder Name="/Visualization/">
-    <Project Path="Visualization/OutWit.Controller.Visualization.ParaView/OutWit.Controller.Visualization.ParaView.csproj" />
-    <Project Path="Visualization/OutWit.Controller.Visualization.ParaView.Model/OutWit.Controller.Visualization.ParaView.Model.csproj" />
-    <Project Path="Visualization/OutWit.Controller.Visualization.ParaView.Scripts/OutWit.Controller.Visualization.ParaView.Scripts.csproj" />
-    <Project Path="Visualization/OutWit.Controller.Visualization.ParaView.Tests/OutWit.Controller.Visualization.ParaView.Tests.csproj" />
-    <Project Path="Visualization/OutWit.Controller.Visualization.ParaView.Tests.FakePvpython/OutWit.Controller.Visualization.ParaView.Tests.FakePvpython.csproj" />
+  <Folder Name="/ParaView/">
+    <Project Path="ParaView/OutWit.Controller.Visualization.ParaView/OutWit.Controller.Visualization.ParaView.csproj" />
+    <Project Path="ParaView/OutWit.Controller.Visualization.ParaView.Model/OutWit.Controller.Visualization.ParaView.Model.csproj" />
+    <Project Path="ParaView/OutWit.Controller.Visualization.ParaView.Scripts/OutWit.Controller.Visualization.ParaView.Scripts.csproj" />
+    <Project Path="ParaView/OutWit.Controller.Visualization.ParaView.Tests/OutWit.Controller.Visualization.ParaView.Tests.csproj" />
+    <Project Path="ParaView/OutWit.Controller.Visualization.ParaView.Tests.FakePvpython/OutWit.Controller.Visualization.ParaView.Tests.FakePvpython.csproj" />
   </Folder>
-  <Folder Name="/AI/">
-    <Project Path="AI/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Model/OutWit.Controller.AI.Verify.Model.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Scripts/OutWit.Controller.AI.Verify.Scripts.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Tests.Carrier/OutWit.Controller.AI.Verify.Tests.Carrier.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Tests.ClientHost/OutWit.Controller.AI.Verify.Tests.ClientHost.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Tests.TrapHost/OutWit.Controller.AI.Verify.Tests.TrapHost.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Live/OutWit.Controller.AI.Verify.Live.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision/OutWit.Controller.AI.Vision.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision.Live/OutWit.Controller.AI.Vision.Live.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Corpus.Model/OutWit.Controller.AI.Corpus.Model.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Corpus.Assets/OutWit.Controller.AI.Corpus.Assets.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Corpus.Scripts/OutWit.Controller.AI.Corpus.Scripts.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Corpus.Live/OutWit.Controller.AI.Corpus.Live.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Smt.Model/OutWit.Controller.AI.Smt.Model.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Smt.Scripts/OutWit.Controller.AI.Smt.Scripts.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Smt.Tests/OutWit.Controller.AI.Smt.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Smt.Live/OutWit.Controller.AI.Smt.Live.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Smt.Live/Tests/OutWit.Controller.AI.Smt.Live.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Proof.Tests/OutWit.Controller.AI.Proof.Tests.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Proof.Live/OutWit.Controller.AI.Proof.Live.csproj" />
-    <Project Path="AI/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj" />
+  <Folder Name="/Verify/">
+    <Project Path="Verify/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Model/OutWit.Controller.AI.Verify.Model.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Scripts/OutWit.Controller.AI.Verify.Scripts.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Tests/OutWit.Controller.AI.Verify.Tests.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Tests.Carrier/OutWit.Controller.AI.Verify.Tests.Carrier.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Tests.ClientHost/OutWit.Controller.AI.Verify.Tests.ClientHost.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Tests.TrapHost/OutWit.Controller.AI.Verify.Tests.TrapHost.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Live/OutWit.Controller.AI.Verify.Live.csproj" />
+    <Project Path="Verify/OutWit.Controller.AI.Verify.Assets/OutWit.Controller.AI.Verify.Assets.csproj" />
+  </Folder>
+  <Folder Name="/Corpus/">
+    <Project Path="Corpus/OutWit.Controller.AI.Corpus/OutWit.Controller.AI.Corpus.csproj" />
+    <Project Path="Corpus/OutWit.Controller.AI.Corpus.Model/OutWit.Controller.AI.Corpus.Model.csproj" />
+    <Project Path="Corpus/OutWit.Controller.AI.Corpus.Tests/OutWit.Controller.AI.Corpus.Tests.csproj" />
+    <Project Path="Corpus/OutWit.Controller.AI.Corpus.Assets/OutWit.Controller.AI.Corpus.Assets.csproj" />
+    <Project Path="Corpus/OutWit.Controller.AI.Corpus.Scripts/OutWit.Controller.AI.Corpus.Scripts.csproj" />
+    <Project Path="Corpus/OutWit.Controller.AI.Corpus.Live/OutWit.Controller.AI.Corpus.Live.csproj" />
+  </Folder>
+  <Folder Name="/Smt/">
+    <Project Path="Smt/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj" />
+    <Project Path="Smt/OutWit.Controller.AI.Smt.Model/OutWit.Controller.AI.Smt.Model.csproj" />
+    <Project Path="Smt/OutWit.Controller.AI.Smt.Scripts/OutWit.Controller.AI.Smt.Scripts.csproj" />
+    <Project Path="Smt/OutWit.Controller.AI.Smt.Tests/OutWit.Controller.AI.Smt.Tests.csproj" />
+    <Project Path="Smt/OutWit.Controller.AI.Smt.Live/OutWit.Controller.AI.Smt.Live.csproj" />
+    <Project Path="Smt/OutWit.Controller.AI.Smt.Live/Tests/OutWit.Controller.AI.Smt.Live.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Proof/">
+    <Project Path="Proof/OutWit.Controller.AI.Proof/OutWit.Controller.AI.Proof.csproj" />
+    <Project Path="Proof/OutWit.Controller.AI.Proof.Model/OutWit.Controller.AI.Proof.Model.csproj" />
+    <Project Path="Proof/OutWit.Controller.AI.Proof.Scripts/OutWit.Controller.AI.Proof.Scripts.csproj" />
+    <Project Path="Proof/OutWit.Controller.AI.Proof.Tests/OutWit.Controller.AI.Proof.Tests.csproj" />
+    <Project Path="Proof/OutWit.Controller.AI.Proof.Live/OutWit.Controller.AI.Proof.Live.csproj" />
+    <Project Path="Proof/OutWit.Controller.AI.Proof.Live/Tests/OutWit.Controller.AI.Proof.Live.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Vision/">
+    <Project Path="Vision/OutWit.Controller.AI.Vision/OutWit.Controller.AI.Vision.csproj" />
+    <Project Path="Vision/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj" />
+    <Project Path="Vision/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj" />
+    <Project Path="Vision/OutWit.Controller.AI.Vision.Tests/OutWit.Controller.AI.Vision.Tests.csproj" />
+    <Project Path="Vision/OutWit.Controller.AI.Vision.Live/OutWit.Controller.AI.Vision.Live.csproj" />
+    <Project Path="Vision/OutWit.Controller.AI.Vision.Live/Tests/OutWit.Controller.AI.Vision.Live.Tests.csproj" />
+    <Project Path="Vision/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/OutWit.Controller.Pack/OutWit.Controller.Pack.csproj" />

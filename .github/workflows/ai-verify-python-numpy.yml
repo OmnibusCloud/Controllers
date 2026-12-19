@@ -25,16 +25,16 @@ on:
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
       - '.github/workflows/ai-verify-python-numpy.yml'
   # The same paths as above.
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/modules/python-3.14.6-numpy-2.5.4/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
       - '.github/workflows/ai-verify-python-numpy.yml'
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      TOOLCHAIN: AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy
+      TOOLCHAIN: Verify/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -128,7 +128,7 @@ jobs:
       - name: The asset is the archive the project file pins
         shell: bash
         run: |
-          project=AI/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj
+          project=Verify/OutWit.Controller.AI.Verify/OutWit.Controller.AI.Verify.csproj
           asset=$(sed -n '/<ControllerDataAsset Include="verify-python-numpy">/,/<\/ControllerDataAsset>/p' "$project")
           pin=$(printf '%s\n' "$asset" | sed -n 's:.*<Sha256>\(.*\)</Sha256>.*:\1:p')
           size=$(printf '%s\n' "$asset" | sed -n 's:.*<Size>\(.*\)</Size>.*:\1:p')

@@ -32,7 +32,7 @@ run-name: "AI Smt toolchain: ${{ github.ref_name }}"
 # main that passed (its compare job held the archive to pins.env):
 #
 #   gh run download <run id> --repo OmnibusCloud/Controllers --name smt-z3-wasm --dir asset
-#   . AI/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env
+#   . Smt/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env
 #   echo "$SMT_Z3_WASM_SHA256  asset/smt-z3-wasm.zip" | sha256sum -c -
 #   test "$(wc -c < asset/smt-z3-wasm.zip)" -eq "$SMT_Z3_WASM_SIZE"
 #   gh release create "smt-z3-v$Z3_VERSION" asset/smt-z3-wasm.zip --repo OmnibusCloud/Controllers \
@@ -51,19 +51,19 @@ on:
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Smt.Assets/toolchain/**'
+      - 'Smt/OutWit.Controller.AI.Smt.Assets/toolchain/**'
       - '.github/workflows/ai-smt-toolchain.yml'
   # The same paths as above.
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Smt.Assets/toolchain/**'
+      - 'Smt/OutWit.Controller.AI.Smt.Assets/toolchain/**'
       - '.github/workflows/ai-smt-toolchain.yml'
 
 permissions:
   contents: read
 
 env:
-  TOOLCHAIN: AI/OutWit.Controller.AI.Smt.Assets/toolchain
+  TOOLCHAIN: Smt/OutWit.Controller.AI.Smt.Assets/toolchain
 
 defaults:
   run:
@@ -228,7 +228,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      TESTS: AI/OutWit.Controller.AI.Smt.Assets/toolchain/tests
+      TESTS: Smt/OutWit.Controller.AI.Smt.Assets/toolchain/tests
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -273,7 +273,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      TESTS: AI/OutWit.Controller.AI.Smt.Assets/toolchain/tests
+      TESTS: Smt/OutWit.Controller.AI.Smt.Assets/toolchain/tests
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

@@ -1,7 +1,7 @@
 name: AI Smt long tail
 run-name: "AI Smt long tail: ${{ github.event.pull_request.title || github.ref_name }}"
 
-# The long-tail kit of smt-live (AI/OutWit.Controller.AI.Smt.Live/demo/03-long-tail): about two
+# The long-tail kit of smt-live (Smt/OutWit.Controller.AI.Smt.Live/demo/03-long-tail): about two
 # thousand SMT-LIB problems of QF_LIA and QF_BV that took Z3 from 1 to 60 seconds at past SMT
 # competitions, named by a committed list of paths and hashes and never committed themselves.
 #
@@ -27,16 +27,16 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Smt.Live/demo/03-long-tail/**'
-      - 'AI/OutWit.Controller.AI.Smt.Tests/Kit/**'
-      - 'AI/OutWit.Controller.AI.Smt/**'
-      - 'AI/OutWit.Controller.AI.Smt.Model/**'
-      - 'AI/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env'
-      - 'AI/OutWit.Controller.AI.Smt.Live/Pack/**'
-      - 'AI/OutWit.Controller.AI.Smt.Live/OutWit.Controller.AI.Smt.Live.csproj'
-      - 'AI/Shared/Wasm/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env'
+      - 'Smt/OutWit.Controller.AI.Smt.Live/demo/03-long-tail/**'
+      - 'Smt/OutWit.Controller.AI.Smt.Tests/Kit/**'
+      - 'Smt/OutWit.Controller.AI.Smt/**'
+      - 'Smt/OutWit.Controller.AI.Smt.Model/**'
+      - 'Smt/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env'
+      - 'Smt/OutWit.Controller.AI.Smt.Live/Pack/**'
+      - 'Smt/OutWit.Controller.AI.Smt.Live/OutWit.Controller.AI.Smt.Live.csproj'
+      - 'Shared/Wasm/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env'
       - '.github/workflows/ai-smt-long-tail.yml'
 
 # The jobs read the repository and nothing else: they build and test, and publish nothing.
@@ -46,7 +46,7 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
-  KIT: AI/OutWit.Controller.AI.Smt.Live/demo/03-long-tail
+  KIT: Smt/OutWit.Controller.AI.Smt.Live/demo/03-long-tail
 
 jobs:
   scripts:
@@ -79,7 +79,7 @@ jobs:
 
       - name: Build smt-live
         shell: bash
-        run: dotnet build AI/OutWit.Controller.AI.Smt.Live/OutWit.Controller.AI.Smt.Live.csproj -c Release
+        run: dotnet build Smt/OutWit.Controller.AI.Smt.Live/OutWit.Controller.AI.Smt.Live.csproj -c Release
 
       # A file that is already there with its hash is not fetched again: a stream that breaks
       # leaves its files missing, and the next try fetches only those. The pack prints the set's
@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
-      TESTS: AI/OutWit.Controller.AI.Smt.Tests
+      TESTS: Smt/OutWit.Controller.AI.Smt.Tests
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -126,21 +126,21 @@ jobs:
       - name: Cache the engine downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: AI/OutWit.Controller.AI.Verify.Tests/@Data/natives/.downloads
-          key: verify-engine-natives-${{ hashFiles('AI/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env') }}
+          path: Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives/.downloads
+          key: verify-engine-natives-${{ hashFiles('Verify/OutWit.Controller.AI.Verify.Assets/toolchain/pins.env') }}
 
       - name: The pinned engine library
         shell: bash
-        run: bash AI/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh AI/OutWit.Controller.AI.Verify.Tests/@Data/natives
+        run: bash Verify/OutWit.Controller.AI.Verify.Assets/toolchain/natives.sh Verify/OutWit.Controller.AI.Verify.Tests/@Data/natives
 
       # The archive of the release the project file names, held with the module in it to the pins.
       - name: The solver module under the tests
         shell: bash
         run: |
-          . AI/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env
+          . Smt/OutWit.Controller.AI.Smt.Assets/toolchain/pins.env
           data="$TESTS/@Data"
           zip="$data/.downloads/smt-z3-wasm.zip"
-          url="$(grep -A3 '<ControllerDataAsset Include="smt-z3-wasm">' AI/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj | sed -n 's|.*<Uri>gh-release://\([^/]*\)/\([^/]*\)/\([^/]*\)/\([^<]*\)</Uri>.*|https://github.com/\1/\2/releases/download/\3/\4|p')"
+          url="$(grep -A3 '<ControllerDataAsset Include="smt-z3-wasm">' Smt/OutWit.Controller.AI.Smt/OutWit.Controller.AI.Smt.csproj | sed -n 's|.*<Uri>gh-release://\([^/]*\)/\([^/]*\)/\([^/]*\)/\([^<]*\)</Uri>.*|https://github.com/\1/\2/releases/download/\3/\4|p')"
           [ -n "$url" ] || { echo "::error::the project file names no release of smt-z3-wasm"; exit 1; }
           mkdir -p "$data/.downloads"
           curl -fsSL --retry 3 -o "$zip" "$url"

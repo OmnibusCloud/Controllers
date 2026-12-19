@@ -103,7 +103,7 @@ Migrations/
 @Docs/
 @Archive/
 @AI/
-AI/@Design/
+@Design/
 docs/*.internal.md
 docs/render-controller-scene-support-plan.md
 docs/render-dcc-universality.md

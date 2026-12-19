@@ -41,7 +41,7 @@ run-name: "Render Blender check: ${{ github.event.pull_request.title || github.r
 #   equal label digests, or agrees within the tolerance for copies rendered on different platforms
 #   (compare_annotated.py).
 #
-# - vision-kit: the Vision controller's template kit objects-on-plane (AI/OutWit.Controller.AI.Vision.Live/kit),
+# - vision-kit: the Vision controller's template kit objects-on-plane (Vision/OutWit.Controller.AI.Vision.Live/kit),
 #   built once by its own Blender script (make_kit.py, which holds the scene to the kit's numbers on every frame
 #   of its range: simple drivers only, the objects on the plane exactly the ones kit.py names, no object
 #   covering another or leaving the frame), its manifest and expectations held to the same numbers
@@ -69,8 +69,8 @@ on:
   pull_request:
     paths:
       - 'Render/**'
-      - 'AI/OutWit.Controller.AI.Vision.Live/kit/**'
-      - 'AI/OutWit.Controller.AI.Vision.Live/KitTests/**'
+      - 'Vision/OutWit.Controller.AI.Vision.Live/kit/**'
+      - 'Vision/OutWit.Controller.AI.Vision.Live/KitTests/**'
       - 'Build/**'
       - 'global.json'
       - 'nuget.config'
@@ -79,8 +79,8 @@ on:
     branches: [main]
     paths:
       - 'Render/**'
-      - 'AI/OutWit.Controller.AI.Vision.Live/kit/**'
-      - 'AI/OutWit.Controller.AI.Vision.Live/KitTests/**'
+      - 'Vision/OutWit.Controller.AI.Vision.Live/kit/**'
+      - 'Vision/OutWit.Controller.AI.Vision.Live/KitTests/**'
       - 'Build/**'
       - 'global.json'
       - 'nuget.config'
@@ -477,7 +477,7 @@ jobs:
     timeout-minutes: 30
     env:
       BLENDER_DIR: '@Prerequisites/blender/linux-x64'
-      KIT: AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
+      KIT: Vision/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -545,9 +545,9 @@ jobs:
     timeout-minutes: 90
     env:
       BLENDER_DIR: '@Prerequisites/blender/${{ matrix.folder }}'
-      KIT: AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
-      KIT_TESTS: AI/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj
-      LIVE: AI/OutWit.Controller.AI.Vision.Live/OutWit.Controller.AI.Vision.Live.csproj
+      KIT: Vision/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane
+      KIT_TESTS: Vision/OutWit.Controller.AI.Vision.Live/KitTests/OutWit.Controller.AI.Vision.Live.KitTests.csproj
+      LIVE: Vision/OutWit.Controller.AI.Vision.Live/OutWit.Controller.AI.Vision.Live.csproj
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -647,7 +647,7 @@ jobs:
       - name: vision-live check and leaks
         if: ${{ !cancelled() }}
         run: |
-          tool="AI/OutWit.Controller.AI.Vision.Live/bin/Release/net10.0/vision-live.dll"
+          tool="Vision/OutWit.Controller.AI.Vision.Live/bin/Release/net10.0/vision-live.dll"
           out="$RUNNER_TEMP/vision-kit-out"
           python -c "import getpass, json, os, platform; print('\n'.join(v for v in {platform.node(), getpass.getuser(), os.path.expanduser('~')} if v))" > "$RUNNER_TEMP/vision-kit-names.txt"
           code=0
@@ -689,7 +689,7 @@ jobs:
 
       - name: Compare the operating systems frame by frame
         run: |
-          python AI/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane/compare_kit.py \
+          python Vision/OutWit.Controller.AI.Vision.Live/kit/objects-on-plane/compare_kit.py \
             --runs "$RUNNER_TEMP/vision-kit-runs" \
             --summary "$GITHUB_STEP_SUMMARY" \
             --report "$RUNNER_TEMP/vision-kit-runs/compare-report.json"

@@ -20,30 +20,30 @@ on:
   push:
     branches: [main]
     paths:
-      - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/**'
       # The numpy runtime has a workflow of its own (ai-verify-python-numpy.yml), and the
       # notices and the archives have theirs (ai-verify-archives.yml).
-      - '!AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
-      - '!AI/OutWit.Controller.AI.Verify.Assets/toolchain/notices/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/modules/**'
-      - '!AI/OutWit.Controller.AI.Verify.Assets/modules/**/THIRD-PARTY-NOTICES.txt'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
-      - 'AI/OutWit.Controller.AI.Verify/Runtimes/VerifyRuntimeCatalog.cs'
-      - 'AI/OutWit.Controller.AI.Verify.Tests/Sandbox/Fixtures/**'
-      - 'AI/OutWit.Controller.AI.Verify.Live/demo/03-wasm/**'
+      - '!Verify/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
+      - '!Verify/OutWit.Controller.AI.Verify.Assets/toolchain/notices/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/modules/**'
+      - '!Verify/OutWit.Controller.AI.Verify.Assets/modules/**/THIRD-PARTY-NOTICES.txt'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
+      - 'Verify/OutWit.Controller.AI.Verify/Runtimes/VerifyRuntimeCatalog.cs'
+      - 'Verify/OutWit.Controller.AI.Verify.Tests/Sandbox/Fixtures/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Live/demo/03-wasm/**'
       - '.github/workflows/ai-verify-toolchain.yml'
   # The same paths as above: a list is written twice because a workflow has no way to share one.
   pull_request:
     paths:
-      - 'AI/OutWit.Controller.AI.Verify.Assets/toolchain/**'
-      - '!AI/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
-      - '!AI/OutWit.Controller.AI.Verify.Assets/toolchain/notices/**'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/modules/**'
-      - '!AI/OutWit.Controller.AI.Verify.Assets/modules/**/THIRD-PARTY-NOTICES.txt'
-      - 'AI/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
-      - 'AI/OutWit.Controller.AI.Verify/Runtimes/VerifyRuntimeCatalog.cs'
-      - 'AI/OutWit.Controller.AI.Verify.Tests/Sandbox/Fixtures/**'
-      - 'AI/OutWit.Controller.AI.Verify.Live/demo/03-wasm/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/toolchain/**'
+      - '!Verify/OutWit.Controller.AI.Verify.Assets/toolchain/python-numpy/**'
+      - '!Verify/OutWit.Controller.AI.Verify.Assets/toolchain/notices/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/modules/**'
+      - '!Verify/OutWit.Controller.AI.Verify.Assets/modules/**/THIRD-PARTY-NOTICES.txt'
+      - 'Verify/OutWit.Controller.AI.Verify.Assets/AssetPins.cs'
+      - 'Verify/OutWit.Controller.AI.Verify/Runtimes/VerifyRuntimeCatalog.cs'
+      - 'Verify/OutWit.Controller.AI.Verify.Tests/Sandbox/Fixtures/**'
+      - 'Verify/OutWit.Controller.AI.Verify.Live/demo/03-wasm/**'
       - '.github/workflows/ai-verify-toolchain.yml'
 
 permissions:
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      TOOLCHAIN: AI/OutWit.Controller.AI.Verify.Assets/toolchain
+      TOOLCHAIN: Verify/OutWit.Controller.AI.Verify.Assets/toolchain
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -225,7 +225,7 @@ jobs:
       - name: The committed fixtures are what the toolchain builds
         shell: bash
         run: |
-          FIXTURES=AI/OutWit.Controller.AI.Verify.Tests/Sandbox/Fixtures
+          FIXTURES=Verify/OutWit.Controller.AI.Verify.Tests/Sandbox/Fixtures
           for name in sum.wasm words.wasm; do
             if cmp -s "$RUNNER_TEMP/out/$name" "$FIXTURES/$name"; then
               echo "same bytes: $name  $(sha256sum "$FIXTURES/$name" | cut -d' ' -f1)"
@@ -240,7 +240,7 @@ jobs:
       - name: The raw-wasm demo kit is what the toolchain builds
         shell: bash
         run: |
-          KIT=AI/OutWit.Controller.AI.Verify.Live/demo/03-wasm
+          KIT=Verify/OutWit.Controller.AI.Verify.Live/demo/03-wasm
           mkdir -p "$RUNNER_TEMP/kit-committed"
           cp "$KIT/taskset.jsonl" "$KIT/candidates.csv" "$RUNNER_TEMP/kit-committed/" 2>/dev/null || true
           python3 "$KIT/make_taskset.py" "$RUNNER_TEMP/out"
@@ -269,7 +269,7 @@ jobs:
       - name: The committed interpreters are what the toolchain builds
         shell: bash
         run: |
-          MODULES=AI/OutWit.Controller.AI.Verify.Assets/modules
+          MODULES=Verify/OutWit.Controller.AI.Verify.Assets/modules
           for item in lua-5.4.8/lua.wasm lua-5.4.8/LICENSE-lua.txt quickjs-0.15.1/qjs.wasm quickjs-0.15.1/LICENSE-quickjs-ng.txt typescript-sucrase-3.35.1/sucrase.js typescript-sucrase-3.35.1/LICENSE-sucrase.txt; do
             name="$(basename "$item")"
             if cmp -s "$RUNNER_TEMP/out/$name" "$MODULES/$item"; then
