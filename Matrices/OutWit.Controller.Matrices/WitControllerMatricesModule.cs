@@ -33,6 +33,7 @@ namespace OutWit.Controller.Matrices
             
             services.AddActivityAdapter<WitActivityMatrix, WitActivityAdapterMatrix>();
             services.AddActivityAdapter<WitActivityMatrixSparse, WitActivityAdapterMatrixSparse>();
+            services.AddActivityAdapter<WitActivityMatrixFromRows, WitActivityAdapterMatrixFromRows>();
             services.AddActivityAdapter<WitActivityVector, WitActivityAdapterVector>();
             services.AddActivityAdapter<WitActivityVectorSparse, WitActivityAdapterVectorSparse>();
             
