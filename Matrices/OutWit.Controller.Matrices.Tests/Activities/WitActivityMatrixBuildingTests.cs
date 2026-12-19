@@ -121,6 +121,20 @@ public sealed class WitActivityMatrixBuildingTests
         Assert.That(((IReadOnlyList<WitVectorSparse<double>?>)run["last"]!).Select(column => string.Join(" ", column!)), Is.EqualTo(new[] { "0 2" }));
     }
 
+    [TestCase("Object", "GetColumns")]
+    [TestCase("Object", "GetRows")]
+    [TestCase("ObjectCollection", "GetColumns")]
+    [TestCase("ObjectCollection", "GetRows")]
+    public void AVariableOfObjectsTakesVectorsOfAnyKindTest(string type, string activity)
+    {
+        var run = JobRun.Of($"Job:TestJob(MatrixSparse:sparse, Matrix:dense) {{ {type}:a = Matrix.{activity}(sparse); {type}:b = Matrix.{activity}(dense); }}")
+            .Start(Diagonal(), (WitMatrix<double>)new double[,] { { 1, 2 }, { 3, 4 } }).Finish();
+
+        Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed), run.Status.Message);
+        Assert.That(((System.Collections.IEnumerable)run["a"]!).Cast<object>(), Has.Exactly(2).InstanceOf<WitVectorSparse<double>>());
+        Assert.That(((System.Collections.IEnumerable)run["b"]!).Cast<object>(), Has.Exactly(2).InstanceOf<WitVector<double>>());
+    }
+
     [TestCase("GetRows")]
     [TestCase("GetColumns")]
     public void VectorsOfTheOtherKindAreNotDroppedInSilenceTest(string activity)
