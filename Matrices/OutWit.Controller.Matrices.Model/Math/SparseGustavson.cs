@@ -63,13 +63,14 @@ namespace OutWit.Controller.Matrices.Model.Math
         public static long EstimateSparseGustavsonWork<T>(IWitVector<T> rowA, WitMatrixSparse<T> matrixB)
             where T : INumber<T>
         {
-            int[] nonZeroCountsPerRowB = GetRowNonZeroCounts(matrixB);
+            IReadOnlyList<int> rowPointers = matrixB.RowPointers;
             long totalOperations = 0;
 
+            // Only the rows this row needs are looked at: an estimate is made for every row of a product.
             foreach (var (colIndexA, _) in rowA.GetNonZeroElements())
             {
-                if (colIndexA < nonZeroCountsPerRowB.Length)
-                    totalOperations += nonZeroCountsPerRowB[colIndexA];
+                if (colIndexA < matrixB.RowCount)
+                    totalOperations += rowPointers[colIndexA + 1] - rowPointers[colIndexA];
             }
 
             return totalOperations;

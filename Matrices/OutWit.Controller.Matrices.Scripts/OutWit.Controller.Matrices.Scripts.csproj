@@ -9,7 +9,10 @@
     <PackageTags>matrices;scripts;gustavson;sparse-matrix;witengine;witcloud;controller</PackageTags>
   </PropertyGroup>
 
-  <!-- Compatibility marker (see docs/adr-001-script-controller-version-compatibility.md). -->
+  <!-- Compatibility marker (see docs/adr-001-script-controller-version-compatibility.md).
+       The scripts in the repository call Matrix.FromRows, which Matrices 1.0.7 brings: the next
+       package, 1.0.2, takes that version as its floor. A floor has to be on the feed to restore,
+       so both numbers move when Matrices 1.0.7 is published, not before. -->
   <ItemGroup>
     <PackageReference Include="OutWit.Controller.Matrices" Version="[1.0.3, 2.0.0)" />
   </ItemGroup>

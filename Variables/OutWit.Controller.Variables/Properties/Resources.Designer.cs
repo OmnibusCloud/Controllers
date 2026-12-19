@@ -61,7 +61,7 @@ namespace OutWit.Controller.Variables.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filed to get parameter {0} for activity {1}.
+        ///   Looks up a localized string similar to Failed to get parameter {0} for activity {1}.
         /// </summary>
         internal static string FailedToGetParameterValueError {
             get {
@@ -70,7 +70,7 @@ namespace OutWit.Controller.Variables.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filed to set return value {0} for activity {1}.
+        ///   Looks up a localized string similar to Failed to set return value {0} for activity {1}.
         /// </summary>
         internal static string FailedToSetReturnValueError {
             get {
@@ -97,7 +97,7 @@ namespace OutWit.Controller.Variables.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to expected boolean cnstant or reference to variable.
+        ///   Looks up a localized string similar to expected boolean constant or reference to variable.
         /// </summary>
         internal static string WitActivityExpectedBooleanError {
             get {

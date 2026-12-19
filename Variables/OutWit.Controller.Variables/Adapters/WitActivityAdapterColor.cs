@@ -69,9 +69,11 @@ namespace OutWit.Controller.Variables.Adapters
             if (!pool.TryGetValue(activity.Blue, out byte blue))
                 throw this.FailedToGetParameterValueException(color => color.Blue);
 
-            bool result = pool.TrySetValue(activity.ReturnReference, pool.TryGetValue(activity.Alpha, out byte alpha)
-                ? new WitColor(red, green, blue, alpha)
-                : new WitColor(red, green, blue));
+            byte alpha = byte.MaxValue;
+            if (activity.Alpha != null && !pool.TryGetValue(activity.Alpha, out alpha))
+                throw this.FailedToGetParameterValueException(color => color.Alpha);
+
+            bool result = pool.TrySetValue(activity.ReturnReference, new WitColor(red, green, blue, alpha));
 
             if (!string.IsNullOrEmpty(activity.ReturnReference) && !result)
                 throw this.FailedToSetReturnValueException(activity.ReturnReference);

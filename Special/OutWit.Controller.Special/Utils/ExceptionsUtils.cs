@@ -58,6 +58,13 @@ namespace OutWit.Controller.Special.Utils
             return new WitEngineActivityProcessingException<TActivity>($"{me.FailedToGetParameterValue(parameter.NameOfProperty())}");
         }
 
+        /// <summary>The failure to read one parameter of a list: an expression of its place has no name.</summary>
+        public static WitEngineActivityProcessingException<TActivity> FailedToGetParameterValueException<TActivity>(this IWitActivityAdapter<TActivity> me, string parameter)
+            where TActivity : IWitActivity
+        {
+            return new WitEngineActivityProcessingException<TActivity>(me.FailedToGetParameterValue(parameter));
+        }
+
         public static WitEngineActivityProcessingException<TActivity> FailedToSetReturnValueException<TActivity>(this IWitActivityAdapter<TActivity> me, string? returnReference)
             where TActivity : IWitActivity
         {

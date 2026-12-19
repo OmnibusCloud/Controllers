@@ -41,12 +41,16 @@ This controller adds support for dense and sparse matrix/vector types along with
 
 | Activity | Signature | Description |
 |----------|-----------|-------------|
-| `Matrix` | `Matrix(rows, cols, data)` or `Matrix(data)` | Create dense matrix |
-| `MatrixSparse` | `MatrixSparse(rows, cols, data)` or `MatrixSparse(data)` | Create sparse matrix from tuple data (`[rowIndex, columns]` rows OR `[row, col, value]` elements) |
-| `Vector` | `Vector(data)` | Create dense vector |
-| `VectorSparse` | `VectorSparse(data)` | Create sparse vector |
+| `Matrix` | `Matrix(rows, cols, data)`, `Matrix(rows, cols)` or `Matrix(data)` | Create a dense matrix; every row of `data` has to be as long as the first |
+| `MatrixSparse` | `MatrixSparse(rows, cols, data)` or `MatrixSparse(matrix)` | Create a sparse matrix from tuples: `[row index, row]` for whole rows, or `[row, column, value]` for elements. What is not given is zero |
+| `Matrix.FromRows` | `Matrix.FromRows(rows, cols, data)` | Put the rows of a distributed product together: `[row index, row]` in any order. A missing row is an error |
+| `Vector` | `Vector(data)`, `Vector(data, "Row" or "Column")` or `Vector(size)` | Create a dense vector |
+| `VectorSparse` | `VectorSparse(vector)` | Copy a sparse vector |
 | `VectorCollection` | `VectorCollection(vectors)` | Wrap dense vectors |
 | `VectorSparseCollection` | `VectorSparseCollection(vectors)` | Wrap sparse vectors |
+
+Row and column numbers start at 0. A number outside of the matrix, and a row or an element given twice, are errors.
+`Matrix(data)` takes the vectors of a collection as rows, also when they are columns.
 
 ### Matrix Information
 
@@ -60,15 +64,21 @@ This controller adds support for dense and sparse matrix/vector types along with
 | Activity | Signature |
 |----------|-----------|
 | `Matrix.GetRow` | `Matrix.GetRow(matrix, index) -> Vector or VectorSparse` |
-| `Matrix.GetRows` | `Matrix.GetRows(matrix, startIndex, count) -> VectorCollection / VectorSparseCollection` |
+| `Matrix.GetRows` | `Matrix.GetRows(matrix)` or `Matrix.GetRows(matrix, indices) -> VectorCollection or VectorSparseCollection` |
 | `Matrix.GetColumn` | `Matrix.GetColumn(matrix, index) -> Vector or VectorSparse` |
-| `Matrix.GetColumns` | `Matrix.GetColumns(matrix, startIndex, count) -> VectorCollection / VectorSparseCollection` |
+| `Matrix.GetColumns` | `Matrix.GetColumns(matrix)` or `Matrix.GetColumns(matrix, indices) -> VectorCollection or VectorSparseCollection` |
+
+A dense matrix gives dense vectors, a sparse one sparse vectors.
 
 ### Sparse Operations
 
 | Activity | Signature |
 |----------|-----------|
-| `GustavsonMultiply` | `GustavsonMultiply(rowIndex, rowVector, matrix) -> VectorSparse` |
+| `GustavsonMultiply` | `GustavsonMultiply(rowIndex, row, matrix) -> Tuple` |
+
+Multiplies one row of a first matrix by the whole second one. The result is the tuple `[rowIndex, numbers]`: the index as it
+was given and the row of the product as plain numbers, one for every column of `matrix`. The row has to have as many
+elements as `matrix` has rows.
 
 Annotated `[CanRunInParallelOnClient(true)]` — safe to schedule in parallel branches of the same job.
 
@@ -94,10 +104,10 @@ Job:Inspect(MatrixSparse:matrix)
 Job:ProcessRows(MatrixSparse:matrix)
 {
     Int:rowCount = Matrix.RowCount(matrix);
-    IntCollection:indices = IntRange(0, rowCount);
+    IntCollection:indices = Int.Range(0, rowCount);
 
     VectorSparseCollection:results;
-    results = ForEach(idx in indices) => Matrix.GetRow(matrix, idx);
+    results = Transform.ForEach(idx in indices) => Matrix.GetRow(matrix, idx);
 }
 ```
 
@@ -107,16 +117,21 @@ Job:ProcessRows(MatrixSparse:matrix)
 Job:DistributedMultiply(MatrixSparse:A, MatrixSparse:B)
 {
     Int:rows = Matrix.RowCount(A);
-    IntCollection:rowIndices = IntRange(0, rows);
+    Int:columns = Matrix.ColumnCount(B);
 
-    ~ One Gustavson row-multiply per remote node, results collected as sparse rows ~
-    VectorSparseCollection:resultRows;
-    resultRows = Grid.ForEach(idx in rowIndices) =>
-        GustavsonMultiply(idx, Matrix.GetRow(A, idx), B);
+    IntCollection:rowIndices = Int.Range(0, rows);
+    VectorSparseCollection:rowsOfA = Matrix.GetRows(A);
+    TupleCollection:tasks = Zip(rowIndices, rowsOfA);
+
+    ~ One row of A is multiplied in each task, on the node the task lands on ~
+    TupleCollection:results = Grid.ForEach(task in tasks) => GustavsonMultiply(task.Item1, task.Item2, B);
+
+    MatrixSparse:product = Matrix.FromRows(rows, columns, results);
 }
 ```
 
-`resultRows` is a per-row sparse-vector collection. There's no built-in "reassemble into a single sparse matrix" activity — most consumers continue processing rows in distributed form or aggregate externally.
+This is the bundled script `GustavsonMultiplyDistributed`. Every task carries the whole of `B`, and the rows of the product
+come back as dense numbers: for large matrices mind the traffic.
 
 ### Gustavson row multiply, single-machine
 
@@ -124,7 +139,7 @@ Job:DistributedMultiply(MatrixSparse:A, MatrixSparse:B)
 Job:GustavsonExample(MatrixSparse:matrix)
 {
     VectorSparse:row = Matrix.GetRow(matrix, 0);
-    VectorSparse:result = GustavsonMultiply(0, row, matrix);
+    Tuple:result = GustavsonMultiply(0, row, matrix);
 }
 ```
 
@@ -133,7 +148,7 @@ Job:GustavsonExample(MatrixSparse:matrix)
 The `MatrixGustavsonMultiply` activity includes built-in benchmarking support:
 - Unit: `gustavson-op@v1`
 - Measures operations per second
-- Uses embedded test datasets for consistent benchmarking across nodes
+- Uses the same two test matrices on every node (the `.smat` files of the module)
 
 This allows OmnibusCloud to optimally distribute matrix operations based on node performance.
 
@@ -146,7 +161,8 @@ OutWit.Controller.Matrices/
   Activities/          - Activity DTOs (Matrix.RowCount, Matrix.GetRow, GustavsonMultiply, ...)
   Adapters/            - Activity adapters — parse + execute + benchmark hooks
   Interfaces/          - Internal marker interface shared across adapters
-  Utils/               - Exception-message helpers
+  Utils/               - SparseMatrixBuilder (tuples into a matrix), VectorsUtils, exception-message helpers
+  Scripts/             - The bundled product scripts
   Resources/           - .smat sample data files auto-staged into <module>/Resources/
                        (Tier-2: also declared as ControllerDataAsset for GH-release fetch)
   build/               - Consumer-side MSBuild .targets shipped inside the nupkg
@@ -160,6 +176,26 @@ OutWit.Controller.Matrices.Model/
 ```
 
 The Matrices controller depends on `Variables 1.0.0+` for `Int`, `Double`, `IntCollection`, etc.
+
+## Changes
+
+### 1.0.7 (Model 1.0.1, Scripts 1.0.2)
+
+An existing script may fail where it went on, or run where it failed, than with 1.0.6:
+
+- The bundled scripts build their product with `Matrix.FromRows`, which is new. A row that did not come back from a node
+  fails the job; it was a row of zeros in the product.
+- `GustavsonMultiply` multiplies matrices of any shape. A product with more rows than columns failed. Matrices that do not
+  fit fail: when the second had more rows than the first has columns, the rest of it was left out. The row index may be a
+  constant.
+- `Matrix` refuses rows of different length. When their numbers happened to fill the matrix, they were put in other places.
+- `MatrixSparse` refuses a row or an element outside of the matrix, a row longer than it, and a row or an element given
+  twice. Such numbers were stored and never seen, and an element of row -1 was put in row 0.
+- `Matrix.GetColumns` works on a sparse matrix. It failed. `Matrix.GetRows` and `Matrix.GetColumns` fail when the collection
+  is of the other kind of vectors; the collection kept what it had.
+- `Matrix(rows, cols)` refuses a size no array can hold. `Matrix(65536, 65536)` had no numbers at all.
+- `Grid.ForEach` can distribute `GustavsonMultiply` with a dense second matrix. It failed when the work was planned.
+- A sparse matrix that points outside of its own arrays is not read from the wire or a file.
 
 ## Data Model (OutWit.Controller.Matrices.Model)
 

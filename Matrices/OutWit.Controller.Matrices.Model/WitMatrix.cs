@@ -31,7 +31,7 @@ namespace OutWit.Controller.Matrices.Model
 
         private WitMatrix(int rowCount, int columnCount, T[] data)
         {
-            if (data.Length != rowCount * columnCount)
+            if (data.Length != Size(rowCount, columnCount))
                 throw new ArgumentException("Data array length must match rows * columns.");
 
             RowCount = rowCount;
@@ -92,7 +92,23 @@ namespace OutWit.Controller.Matrices.Model
         /// </summary>
         public static WitMatrix<T> Create(int rows, int columns)
         {
-            return new WitMatrix<T>(rows, columns, new T[rows * columns]);
+            return new WitMatrix<T>(rows, columns, new T[Size(rows, columns)]);
+        }
+
+        /// <summary>
+        /// How many elements a dense matrix has. Counted in more than 32 bits: 65536 by 65536 is not a
+        /// matrix of none.
+        /// </summary>
+        private static int Size(int rows, int columns)
+        {
+            if (rows < 0 || columns < 0)
+                throw new ArgumentException($"A matrix cannot have {rows} rows and {columns} columns.");
+
+            long size = (long)rows * columns;
+
+            return size <= Array.MaxLength
+                ? (int)size
+                : throw new ArgumentException($"A dense matrix of {rows} rows and {columns} columns has more elements than one array holds ({Array.MaxLength}).");
         }
 
         /// <summary>

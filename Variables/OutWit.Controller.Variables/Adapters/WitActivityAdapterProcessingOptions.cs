@@ -85,7 +85,7 @@ namespace OutWit.Controller.Variables.Adapters
                         return CreateActivity(parameters[0], parameters[1]);
 
                     default:
-                        throw this.ParametersCountException(1, 3, 4);
+                        throw this.ParametersCountException(1, 2);
                 }
             }
             catch (Exception e)

@@ -6,16 +6,21 @@ using OutWit.Controller.Matrices.Model;
 using OutWit.Controller.Matrices.Model.Interfaces;
 using OutWit.Controller.Matrices.Utils;
 using OutWit.Engine.Data.ActivityAdapters;
-using OutWit.Engine.Data.Constants;
+using OutWit.Engine.Data.Exceptions;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Interfaces;
-using System.Reflection.Metadata;
 
 namespace OutWit.Controller.Matrices.Adapters
 {
     internal sealed class WitActivityAdapterMatrix : WitActivityAdapterFunction<WitActivityMatrix>, IWitActivityAdapter<WitActivityMatrix>
     {
+        #region Constants
+
+        private const string ERROR_ROW_LENGTH = "Row {0} has {1} element(s), the first row has {2}.";
+
+        #endregion
+
         #region Constructors
 
         public WitActivityAdapterMatrix(IWitProcessingManager processingManager, IResources resources, ILogger logger) :
@@ -76,12 +81,13 @@ namespace OutWit.Controller.Matrices.Adapters
             }
         }
 
-        private WitMatrix<double> BuildFromArray(IWitVariablesCollection pool, IReadOnlyList<IWitArray?>? arrays)
+        private WitMatrix<double> BuildFromArray(IWitVariablesCollection pool, IReadOnlyList<IWitArray?> arrays)
         {
             var rows = new List<double>();
 
             int rowsCount = arrays.Count;
             int columnsCount = arrays[0]?.Count ?? 0;
+            int index = 0;
             foreach (var array in arrays)
             {
                 if (array == null)
@@ -90,7 +96,7 @@ namespace OutWit.Controller.Matrices.Adapters
                 if (!pool.TryGetCollection(array, out IReadOnlyList<double>? values) || values == null)
                     throw this.FailedToGetParameterValueException(activityVector => activityVector.Data);
 
-                rows.AddRange(values);
+                AddRow(rows, values, index++, columnsCount);
             }
 
             return WitMatrix<double>.Create(rowsCount, columnsCount, rows);
@@ -102,15 +108,26 @@ namespace OutWit.Controller.Matrices.Adapters
 
             int rowsCount = vectors.Count;
             int columnsCount = vectors[0]?.Count ?? 0;
+            int index = 0;
             foreach (var vector in vectors)
             {
                 if (vector == null)
                     throw this.FailedToGetParameterValueException(activityVector => activityVector.Data);
 
-                rows.AddRange(vector);
+                AddRow(rows, vector, index++, columnsCount);
             }
 
             return WitMatrix<double>.Create(rowsCount, columnsCount, rows);
+        }
+
+        private static void AddRow(List<double> rows, IReadOnlyList<double> row, int index, int columnsCount)
+        {
+            // Rows of different length could still fill the matrix: every number after the first short
+            // one would then be in another place.
+            if (row.Count != columnsCount)
+                throw new WitEngineActivityProcessingException<WitActivityMatrix>(string.Format(ERROR_ROW_LENGTH, index, row.Count, columnsCount));
+
+            rows.AddRange(row);
         }
 
         #endregion

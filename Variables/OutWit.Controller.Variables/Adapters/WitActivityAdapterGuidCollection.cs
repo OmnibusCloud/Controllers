@@ -40,7 +40,7 @@ namespace OutWit.Controller.Variables.Adapters
                 if (!pool.TryGetCollection(activity.Value, out IReadOnlyList<object?>? value) || value == null)
                     throw this.FailedToGetParameterValueException(activityCollection => activityCollection.Value);
                 
-                collection = BuildCollection(pool, value);
+                collection = BuildCollection(value);
             }
             
             bool result = pool.TrySetCollection(activity.ReturnReference, collection);
@@ -49,7 +49,7 @@ namespace OutWit.Controller.Variables.Adapters
                 throw this.FailedToSetReturnValueException(activity.ReturnReference);
         } 
         
-        private IReadOnlyList<Guid?> BuildCollection(IWitVariablesCollection pool, IReadOnlyList<object?> valueCollection)
+        private IReadOnlyList<Guid?> BuildCollection(IReadOnlyList<object?> valueCollection)
         {
             List<Guid?> collection = new();
             foreach (var value in valueCollection)
@@ -62,11 +62,9 @@ namespace OutWit.Controller.Variables.Adapters
                         else
                             throw this.FailedToGetParameterValueException(activityColor => activityColor.Value);
                         break;
-                    case IWitReference reference:
-                        if (pool.TryGetValue(reference, out Guid? dateTimeObject))
-                            collection.Add(dateTimeObject);
-                        else
-                            throw this.FailedToGetParameterValueException(activityColor => activityColor.Value);
+                    // A variable of the list: the engine has put its value in its place.
+                    case Guid item:
+                        collection.Add(item);
                         break;
                     
                     default:

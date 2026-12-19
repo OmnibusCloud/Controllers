@@ -40,7 +40,7 @@ namespace OutWit.Controller.Special.Adapters
                 IReadOnlyList<object?>? collection = GetCollectionFromArray(activity.Values[i], pool) ??
                                                      GetCollectionFromReference(activity.Values[i], pool);
                 if (collection == null)
-                    throw this.FailedToGetParameterValueException(zip => zip.Values![i]);
+                    throw this.FailedToGetParameterValueException($"Values[{i}]");
 
                 values.Add(collection);
             }

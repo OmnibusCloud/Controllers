@@ -210,6 +210,28 @@ public class SweepOpenFOAMTests
         Assert.That(state.Results[2].Artifacts, Is.Empty);
     }
 
+    [Test]
+    public async Task AStudyHarvestedToItsEndIsFinishedWhenItIsResumedTest()
+    {
+        // The run before ended after its last chunk and before it handed the manifest back: nothing is
+        // left to compute, and the resumed run has only to finish.
+        var study = Study(FakeCase(), "plain", "plain");
+
+        var before = m_engine.Compile(m_script);
+        var status = await m_engine.ScheduleAndWaitAsync(before, study);
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+
+        var resumed = m_engine.Compile(m_script);
+        resumed.Variables["state"].SetValue(before.Variables["state"].Value);
+        resumed.Variables["schedule"].SetValue(before.Variables["schedule"].Value);
+        status = await m_engine.ScheduleAndWaitAsync(resumed, study);
+
+        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        Assert.That(resumed.Variables["chunks"].Value, Is.Zero);
+        Assert.That(resumed.Variables["manifest"].Value, Is.Not.Null.And.EqualTo(before.Variables["manifest"].Value));
+        Assert.That(resumed.Variables["wave"].Value, Is.Empty, "nothing is computed again");
+    }
+
     #endregion
 
     #region Refusal Tests

@@ -47,6 +47,9 @@ namespace OutWit.Controller.Matrices.Model
             IReadOnlyList<int> columnIndices, IReadOnlyList<int> rowPointers)
             : this(rowCount, columnCount, values.ToArray(), columnIndices.ToArray(), rowPointers.ToArray())
         {
+            // What comes from the wire or a file was written elsewhere: a place outside the arrays must
+            // be an error here, not in the middle of a multiplication.
+            CheckLayout();
         }
 
         #endregion
@@ -64,6 +67,7 @@ namespace OutWit.Controller.Matrices.Model
         /// <param name="rows">Total number of rows in the matrix.</param>
         /// <param name="columns">Total number of columns in the matrix.</param>
         /// <param name="nonZeroElements">A collection of tuples representing (rowIndex, columnIndex, value).</param>
+        /// <exception cref="ArgumentException">An element is outside of the matrix, or two are in one place.</exception>
         public static WitMatrixSparse<T> Create(int rows, int columns,
             IEnumerable<(int r, int c, T val)> nonZeroElements)
         {
@@ -79,9 +83,18 @@ namespace OutWit.Controller.Matrices.Model
 
             int currentElement = 0;
             int currentRow = 0;
+            (int Row, int Column) last = (-1, -1);
 
             foreach (var (r, c, val) in elements)
             {
+                if (r < 0 || r >= rows || c < 0 || c >= columns)
+                    throw new ArgumentException($"The element in row {r} and column {c} is outside of a matrix of {rows} rows and {columns} columns.");
+
+                if ((r, c) == last)
+                    throw new ArgumentException($"There are two elements in row {r} and column {c}.");
+
+                last = (r, c);
+
                 while (currentRow < r)
                 {
                     rowPointers[++currentRow] = currentElement;
@@ -114,6 +127,33 @@ namespace OutWit.Controller.Matrices.Model
         public static async Task<WitMatrixSparse<T>?> LoadAsync(Stream stream)
         {
             return await MemoryPackSerializer.DeserializeAsync<WitMatrixSparse<T>>(stream);
+        }
+
+        private void CheckLayout()
+        {
+            if (RowCount < 0 || ColumnCount < 0)
+                throw new ArgumentException($"A matrix cannot have {RowCount} rows and {ColumnCount} columns.");
+
+            if (m_rowPointers.Length != RowCount + 1L)
+                throw new ArgumentException($"A sparse matrix of {RowCount} rows needs {RowCount + 1L} row pointers, got {m_rowPointers.Length}.");
+
+            if (m_columnIndices.Length != m_values.Length)
+                throw new ArgumentException($"A sparse matrix of {m_values.Length} values needs as many column indices, got {m_columnIndices.Length}.");
+
+            int before = 0;
+            foreach (int pointer in m_rowPointers)
+            {
+                if (pointer < before || pointer > m_values.Length)
+                    throw new ArgumentException($"The row pointer {pointer} of a sparse matrix is not between {before} and {m_values.Length}.");
+
+                before = pointer;
+            }
+
+            foreach (int column in m_columnIndices)
+            {
+                if (column < 0 || column >= ColumnCount)
+                    throw new ArgumentException($"The column index {column} of a sparse matrix is outside of its {ColumnCount} columns.");
+            }
         }
 
         #endregion

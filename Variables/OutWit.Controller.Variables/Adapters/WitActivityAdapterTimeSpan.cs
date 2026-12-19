@@ -65,16 +65,15 @@ namespace OutWit.Controller.Variables.Adapters
             if (!pool.TryGetValue(activity.Seconds, out int seconds) || seconds < 0)
                 throw this.FailedToGetParameterValueException(timeSpan => timeSpan.Seconds);
 
-            bool result;
-            
-            if(!pool.TryGetValue(activity.Days, out int days) || days < 0)
-                result = pool.TrySetValue<TimeSpan?>(activity.ReturnReference, new TimeSpan(hours, minutes, seconds));
+            int days = 0, milliseconds = 0;
 
-            else if(!pool.TryGetValue(activity.Milliseconds, out int milliseconds) || milliseconds < 0)
-                result = pool.TrySetValue<TimeSpan?>(activity.ReturnReference, new TimeSpan(days, hours, minutes, seconds));
+            if (activity.Days != null && (!pool.TryGetValue(activity.Days, out days) || days < 0))
+                throw this.FailedToGetParameterValueException(timeSpan => timeSpan.Days);
 
-            else
-                result = pool.TrySetValue<TimeSpan?>(activity.ReturnReference, new TimeSpan(days, hours, minutes, seconds, milliseconds));
+            if (activity.Milliseconds != null && (!pool.TryGetValue(activity.Milliseconds, out milliseconds) || milliseconds < 0))
+                throw this.FailedToGetParameterValueException(timeSpan => timeSpan.Milliseconds);
+
+            bool result = pool.TrySetValue<TimeSpan?>(activity.ReturnReference, new TimeSpan(days, hours, minutes, seconds, milliseconds));
 
             if (!string.IsNullOrEmpty(activity.ReturnReference) && !result)
                 throw this.FailedToSetReturnValueException(activity.ReturnReference);
@@ -101,7 +100,7 @@ namespace OutWit.Controller.Variables.Adapters
                         return CreateActivity(parameters[0], parameters[1], parameters[2], parameters[3], parameters[4]);
 
                     default:
-                        throw this.ParametersCountException(3, 4, 5);
+                        throw this.ParametersCountException(1, 3, 4, 5);
                 }
             }
             catch (Exception e)

@@ -44,9 +44,9 @@ namespace OutWit.Controller.Matrices.Adapters
                 indices = list;
             }
 
-            IReadOnlyList<WitVector<double>> rows = indices.Select(index => matrix.GetColumn(index)).Cast<WitVector<double>>().ToArray();
+            IReadOnlyList<IWitVector<double>> columns = indices.Select(index => matrix.GetColumn(index)).ToArray();
 
-            var result = pool.TrySetValue(activity.ReturnReference, rows);
+            bool result = pool.TrySetVectors(activity.ReturnReference, columns);
 
             if (!string.IsNullOrEmpty(activity.ReturnReference) && !result)
                 throw this.FailedToSetReturnValueException(activity.ReturnReference);
@@ -69,7 +69,7 @@ namespace OutWit.Controller.Matrices.Adapters
                         return CreateActivity(parameters[0], parameters[1]);
 
                     default:
-                        throw this.ParametersCountException(2);
+                        throw this.ParametersCountException(1, 2);
                 }
             }
             catch (Exception e)
@@ -98,7 +98,7 @@ namespace OutWit.Controller.Matrices.Adapters
                 throw this.ExpectedReferenceException(matrix => matrix.Matrix);
 
             if (!indices.IsArrayOrReference())
-                throw this.ExpectedNumericException(matrix => matrix.Indices);
+                throw this.ExpectedArrayException(matrix => matrix.Indices);
 
             return new WitActivityMatrixGetColumns
             {
