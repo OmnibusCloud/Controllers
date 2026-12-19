@@ -1,3 +1,4 @@
+using System.Globalization;
 using OutWit.Controller.Simulation.Parareal.Utils;
 
 namespace OutWit.Controller.Simulation.Parareal.Tests.Activities;
@@ -30,6 +31,32 @@ public class PararealBenchmarkTests
 
         Assert.That(second.Custom!["checksum"], Is.EqualTo(first.Custom!["checksum"]),
             "the benchmark computation must be bitwise-deterministic");
+    }
+
+    [Test]
+    public void TheChecksumReadsTheSameInEveryCultureTest()
+    {
+        // Two machines are compared by it, and half of them write a decimal comma.
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var german = PararealBenchmark.Measure(gridSize: 9, stepCount: 3).Custom!["checksum"];
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+            Assert.That(german, Is.EqualTo(PararealBenchmark.Measure(gridSize: 9, stepCount: 3).Custom!["checksum"]));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Test]
+    public void ACancelledMeasurementEndsTest()
+    {
+        Assert.That(() => PararealBenchmark.Measure(gridSize: 9, stepCount: 3, new CancellationToken(canceled: true)),
+            Throws.InstanceOf<OperationCanceledException>());
     }
 
     [Test]

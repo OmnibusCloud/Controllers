@@ -27,10 +27,7 @@ internal sealed class WitActivityAdapterSchwarzIsConverged : WitActivityAdapterF
         if (!pool.TryGetValue(activity.State, out SchwarzRoundData? state) || state == null)
             throw new InvalidOperationException("Failed to get parameter 'State'.");
 
-        var converged = state.Round > 0
-                        && state.Residual <= state.Eps * state.InitialResidual;
-
-        if (!pool.TrySetValue(activity.ReturnReference, converged))
+        if (!pool.TrySetValue(activity.ReturnReference, state.IsConverged()))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
 
         await Task.CompletedTask;

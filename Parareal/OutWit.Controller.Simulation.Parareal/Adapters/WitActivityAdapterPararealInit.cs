@@ -37,13 +37,17 @@ internal sealed class WitActivityAdapterPararealInit : WitActivityAdapterFunctio
         if (plan.ModelBlobId != modelBlobId)
             throw new InvalidOperationException("Parareal.Init: the model does not match the plan's model blob.");
 
-        var kernel = await PararealKernelCache.GetOrCreateAsync(BlobService, plan);
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+        var kernel = await PararealKernelCache.GetOrCreateAsync(BlobService, plan, cancellation);
 
         // Round 0: serial coarse sweep from u₀ (server-side, cheap on the coarse grid).
         var states = new double[plan.Slabs + 1][];
         states[0] = kernel.BuildInitialField();
         for (var slab = 0; slab < plan.Slabs; slab++)
+        {
+            cancellation.ThrowIfCancellationRequested();
             states[slab + 1] = kernel.CoarsePropagate(states[slab], slab);
+        }
 
         var scale = states.Max(state => FixedOrderNorms.MaxAbs(state));
         if (scale == 0)

@@ -43,6 +43,11 @@ internal sealed class WitActivityAdapterSchwarzDecompose : WitActivityAdapterFun
             throw new InvalidOperationException(
                 "The two-level coarse correction is not available in v1 — run with Coarse=false (a one-level solve cannot materialize the global residual a sound correction needs).");
 
+        // A budget without a round would hand out a field solved against zeros at every cut.
+        SchwarzOptionsValidator.Validate(options);
+
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+
         var modelPath = await BlobService.GetLocalPathAsync(modelBlobId);
         var model = SimulationModelDefinition.FromBlobBytes(await File.ReadAllBytesAsync(modelPath));
 
@@ -51,7 +56,10 @@ internal sealed class WitActivityAdapterSchwarzDecompose : WitActivityAdapterFun
 
         var subdomainBlobIds = new List<Guid>(parts);
         foreach (var definition in definitions)
+        {
+            cancellation.ThrowIfCancellationRequested();
             subdomainBlobIds.Add(await BlobService.UploadBytesAsync(definition.ToBlobBytes(), $"subdomain_{definition.Index}.owsm"));
+        }
 
         var plan = new SchwarzPlanData
         {

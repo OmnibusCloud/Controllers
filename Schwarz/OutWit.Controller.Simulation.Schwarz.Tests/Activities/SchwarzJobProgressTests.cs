@@ -26,12 +26,13 @@ public class SchwarzJobProgressTests
     #region Constants
 
     private const string REPLAY_SCRIPT = """
-                                         Job:SchwarzProgressReplay(SchwarzPlan:plan, SchwarzRound:state, SchwarzResultCollection:wave)
+                                         Job:SchwarzProgressReplay(SchwarzPlan:plan, SchwarzRound:state, SchwarzResultCollection:wave, SchwarzTask:task)
                                          {
                                              SchwarzTaskCollection:tasks = Schwarz.MakeTasks(plan, state);
                                              SchwarzRound:next = Schwarz.Advance(plan, state, wave);
                                              SchwarzTaskCollection:finalTasks = Schwarz.MakeFinalTasks(plan, state);
                                              Blob:field = Schwarz.Assemble(plan, wave, state);
+                                             SchwarzResult:result = Schwarz.SolveSubdomain(task);
                                          }
                                          """;
 
@@ -142,12 +143,39 @@ public class SchwarzJobProgressTests
         await ReplayAsync("WitActivitySchwarzMakeFinalTasks", manager, jobId, m_state);
         await ReplayAsync("WitActivitySchwarzAssemble", manager, jobId, m_state);
 
-        Assert.That(SchwarzProgress.IsConverged(m_state), Is.True);
+        Assert.That(m_state.IsConverged(), Is.True);
         Assert.That(manager.Reports, Is.EqualTo(new[]
         {
             (jobId, SchwarzProgress.BeforeFinalPass(m_state), (string?)"final pass: collecting the field from 3 subdomains"),
             (jobId, 1.0, (string?)"field assembled")
         }));
+    }
+
+    [Test]
+    public async Task AnUnconvergedSolveEndsTheBarWithItsResidualTest()
+    {
+        var manager = new JobProgressRecordingManager();
+        var stopped = m_state.Clone();
+        stopped.Residual = stopped.InitialResidual * 0.5;
+
+        await ReplayAsync("WitActivitySchwarzAssemble", manager, Guid.NewGuid(), stopped);
+
+        var warning = SchwarzProgress.DescribeUnconverged(stopped);
+        Assert.That(warning, Does.StartWith($"NOT converged after {stopped.Round} rounds: residual "));
+        Assert.That(manager.Reports.Single().Stage, Is.EqualTo($"field assembled, {warning}"));
+        Assert.That(manager.Traces, Is.EqualTo(new[] { $"Warning: {warning}" }));
+    }
+
+    [TestCase("WitActivitySchwarzSolveSubdomain")]
+    [TestCase("WitActivitySchwarzAssemble")]
+    public async Task ACancelledJobStopsTheActivityTest(string activityTypeName)
+    {
+        var manager = new JobProgressRecordingManager { Cancellation = new CancellationToken(canceled: true) };
+        var blobs = Directory.GetFiles(m_blobStoragePath).Length;
+
+        await ReplayAsync(activityTypeName, manager, Guid.NewGuid(), m_state, WitProcessingResult.Cancelled);
+
+        Assert.That(Directory.GetFiles(m_blobStoragePath), Has.Length.EqualTo(blobs), "a cancelled activity uploads nothing");
     }
 
     [Test]
@@ -161,10 +189,10 @@ public class SchwarzJobProgressTests
 
     #region Tools
 
-    private async Task<IWitJob> ReplayAsync(string activityTypeName, IWitProcessingManager manager, Guid jobId, SchwarzRoundData state)
+    private async Task<IWitJob> ReplayAsync(string activityTypeName, IWitProcessingManager manager, Guid jobId, SchwarzRoundData state, WitProcessingResult expected = WitProcessingResult.Completed)
     {
         var replay = m_engine.Compile(REPLAY_SCRIPT);
-        replay.UpdateParameters(m_plan, state, m_finalWave);
+        replay.UpdateParameters(m_plan, state, m_finalWave, new SchwarzTaskData { SubdomainBlobId = m_plan.SubdomainBlobIds[0], Dof = m_plan.Dof });
 
         var activity = replay.Activities.Single(candidate => candidate.GetType().Name == activityTypeName);
 
@@ -176,7 +204,7 @@ public class SchwarzJobProgressTests
             : Activator.CreateInstance(adapterType, manager, NullLogger.Instance);
 
         var status = await ((IWitProcessingAdapter)adapter!).Process(Guid.NewGuid(), jobId, activity, null, replay.Variables, false);
-        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        Assert.That(status.Result, Is.EqualTo(expected), status.Message);
 
         return replay;
     }

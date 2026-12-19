@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using OutWit.Math.Simulation;
 using OutWit.Math.Simulation.Numerics;
@@ -28,6 +27,9 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
 
     private const int MAX_CACHED_STEPPERS = 16;
 
+    /// <summary>How long a factorization nobody asks for stays in memory: a job that is over never asks again.</summary>
+    private static readonly TimeSpan CACHE_IDLE_TIME = TimeSpan.FromMinutes(30);
+
     #endregion
 
     #region Fields
@@ -35,10 +37,12 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
     /// <summary>
     /// Per-process fine-stepper cache: adapters are singletons, so the
     /// factorization of M + θδt·A persists across slabs and rounds; keyed by
-    /// (model blob, δt). LRU-bounded (factorizations are large) and
-    /// poison-evicting (a transient build fault must not stick to the key).
+    /// (model blob, δt). Bounded by the machine's memory, since factorizations
+    /// are large, and by time, so that the memory of a job that is over goes back
+    /// to the machine; poison-evicting (a transient build fault must not stick to
+    /// the key).
     /// </summary>
-    private static readonly SimulationComputeCache<string, FdTransientStepper> m_steppers = new(MAX_CACHED_STEPPERS);
+    private static readonly SimulationComputeCache<string, FdTransientStepper> m_steppers = new(MAX_CACHED_STEPPERS, FactorizationMemory.Budget, CACHE_IDLE_TIME);
 
     #endregion
 
@@ -59,7 +63,8 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
         if (!pool.TryGetValue(activity.Task, out PararealTaskData? task) || task == null)
             throw new InvalidOperationException("Failed to get parameter 'Task'.");
 
-        var stepper = await GetOrCreateStepperAsync(task.ModelBlobId, task.TimeStep);
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+        var stepper = await GetOrCreateStepperAsync(task.ModelBlobId, task.TimeStep, cancellation);
 
         var statePath = await BlobService.GetLocalPathAsync(task.StateInBlobId);
         var stateIn = PararealStateSnapshot.FromBlobBytes(await File.ReadAllBytesAsync(statePath));
@@ -70,7 +75,7 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
         if (task.EmitSnapshots)
         {
             var (final, fractions, snapshots) = PararealFinePropagation.PropagateWithSnapshots(
-                stepper, stateIn.Values, task.Steps, task.SnapshotsPerSlab, task.SlabStart);
+                stepper, stateIn.Values, task.Steps, task.SnapshotsPerSlab, task.SlabStart, cancellation);
 
             var pack = new PararealSnapshotPack
             {
@@ -88,7 +93,7 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
         }
         else
         {
-            stateOut = PararealFinePropagation.Propagate(stepper, stateIn.Values, task.Steps, task.SlabStart);
+            stateOut = PararealFinePropagation.Propagate(stepper, stateIn.Values, task.Steps, task.SlabStart, cancellation);
         }
 
         var outSnapshot = new PararealStateSnapshot
@@ -123,7 +128,7 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
 
     public override Task<IWitBenchmarkResult> RunBenchmark(IWitBenchmarkOptions? options, CancellationToken cancellationToken)
     {
-        var result = PararealBenchmark.Measure(PararealBenchmark.REFERENCE_SIZE, PararealBenchmark.STEP_COUNT);
+        var result = PararealBenchmark.Measure(PararealBenchmark.REFERENCE_SIZE, PararealBenchmark.STEP_COUNT, cancellationToken);
 
         Logger.LogInformation(
             "Parareal.Propagate benchmark: {Rate:F2} {Unit} ({Iterations} steps in {Elapsed})",
@@ -132,12 +137,12 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
         return Task.FromResult<IWitBenchmarkResult>(result);
     }
 
-    private async Task<FdTransientStepper> GetOrCreateStepperAsync(Guid modelBlobId, double timeStep)
+    private async Task<FdTransientStepper> GetOrCreateStepperAsync(Guid modelBlobId, double timeStep, CancellationToken cancellation)
     {
         var key = $"{modelBlobId:N}:{timeStep:R}";
         var modelPath = await BlobService.GetLocalPathAsync(modelBlobId);
 
-        return m_steppers.GetOrCreate(key, () =>
+        return m_steppers.GetOrCreate(key, reserve =>
         {
             var model = SimulationModelDefinition.FromBlobBytes(File.ReadAllBytes(modelPath));
 
@@ -145,7 +150,7 @@ internal sealed class WitActivityAdapterPararealPropagate : WitActivityAdapterFu
             // regularizes the operator) — mirrors the kernel's own build.
             var problem = FdOperatorAssembler.BuildProblem(model, requireSolvability: false);
             var sourceFactor = model.SourceCurve.Count > 0 ? model.SourceFactorAt : (Func<double, double>?)null;
-            return new FdTransientStepper(problem, timeStep, theta: 0.5, sourceFactor);
+            return new FdTransientStepper(problem, timeStep, theta: 0.5, sourceFactor, new FactorizationContext(cancellation, reserve));
         });
     }
 

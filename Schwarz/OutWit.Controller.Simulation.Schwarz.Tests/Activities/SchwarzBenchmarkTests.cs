@@ -1,3 +1,4 @@
+using System.Globalization;
 using OutWit.Controller.Simulation.Schwarz.Utils;
 
 namespace OutWit.Controller.Simulation.Schwarz.Tests.Activities;
@@ -31,6 +32,32 @@ public class SchwarzBenchmarkTests
 
         Assert.That(second.Custom!["checksum"], Is.EqualTo(first.Custom!["checksum"]),
             "the benchmark computation must be bitwise-deterministic");
+    }
+
+    [Test]
+    public void TheChecksumReadsTheSameInEveryCultureTest()
+    {
+        // Two machines are compared by it, and half of them write a decimal comma.
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var german = SchwarzBenchmark.Measure(gridSize: 9, solveCount: 3).Custom!["checksum"];
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+            Assert.That(german, Is.EqualTo(SchwarzBenchmark.Measure(gridSize: 9, solveCount: 3).Custom!["checksum"]));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Test]
+    public void ACancelledMeasurementEndsTest()
+    {
+        Assert.That(() => SchwarzBenchmark.Measure(gridSize: 9, solveCount: 3, new CancellationToken(canceled: true)),
+            Throws.InstanceOf<OperationCanceledException>());
     }
 
     [Test]

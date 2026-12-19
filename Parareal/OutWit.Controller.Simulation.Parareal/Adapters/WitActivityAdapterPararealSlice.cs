@@ -46,9 +46,12 @@ internal sealed class WitActivityAdapterPararealSlice : WitActivityAdapterFuncti
         var slabs = options.Slabs > 0 ? options.Slabs : DEFAULT_SLABS;
 
         // Building the kernel validates the model, the time parameters and the
-        // coarsening divisibility, and warms the cache Init/Correct reuse.
+        // coarsening divisibility, and warms the cache Init/Correct reuse: all three
+        // name it by the coarsening that was found.
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+        var coarsening = await PararealKernelCache.ResolveCoarseningAsync(BlobService, modelBlobId, options.Coarsening);
         var kernel = await PararealKernelCache.GetOrCreateAsync(
-            BlobService, modelBlobId, slabs, options.Coarsening, options.TotalTime, options.FineStepsPerSlab);
+            BlobService, modelBlobId, slabs, coarsening, options.TotalTime, options.FineStepsPerSlab, cancellation);
 
         // Closes the silent never-converge hole and bounds the timeline blob
         // BEFORE any propagation is scheduled.
@@ -59,7 +62,11 @@ internal sealed class WitActivityAdapterPararealSlice : WitActivityAdapterFuncti
         // fix (WitCloud P0.1 finding F-9: 28 s before the first wave at 40^3).
         var coarseningWarning = PararealOptionsValidator.DescribeDegenerateCoarsening(kernel.Coarsening, kernel.FineProblem.Geometry.NodeCount);
         if (coarseningWarning != null)
+        {
+            // To the log of the host and to whoever started the job: only the second can change the grid.
             Logger.LogWarning("Parareal.Slice: {Warning}", coarseningWarning);
+            ProcessingManager.Trace(status.JobId, $"Warning: {coarseningWarning}");
+        }
 
         // The last boundary is pinned to TotalTime exactly (TotalTime·N/N may
         // round differently) — task δt and the kernel cache key derive from it.
