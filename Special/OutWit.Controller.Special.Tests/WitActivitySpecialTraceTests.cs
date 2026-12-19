@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.Special.Tests
@@ -193,7 +194,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(mes);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(messages.Single(), Is.EqualTo("text"));
@@ -217,7 +218,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(mes);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(messages.Single(), Is.EqualTo("21"));
@@ -243,7 +244,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(mes);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(messages.Single(), Is.EqualTo("text"));
@@ -267,7 +268,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(mes);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(messages.Single(), Is.EqualTo("text"));
@@ -291,7 +292,7 @@ namespace OutWit.Controller.Special.Tests
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(task.Status.Message, Is.Not.Null);

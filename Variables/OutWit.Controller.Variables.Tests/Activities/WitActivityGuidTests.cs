@@ -9,6 +9,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Data.Constants;
 using OutWit.Engine.Data.References;
 using OutWit.Engine.Interfaces;
@@ -239,7 +240,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myGuid"].Value, Is.EqualTo(Guid.Parse("{BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7}")));
@@ -257,7 +258,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myGuid"].Value, Is.EqualTo(Guid.Parse("{BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7}")));
@@ -275,7 +276,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myGuid"].Value, Is.EqualTo(Guid.Parse("{BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7}")));
@@ -294,7 +295,7 @@ namespace OutWit.Controller.Variables.Tests.Activities
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["myGuid1"].Value, Is.EqualTo(Guid.Parse("{BC12F10D-2B5B-4122-B7D0-AB99CCBBB3B7}")));

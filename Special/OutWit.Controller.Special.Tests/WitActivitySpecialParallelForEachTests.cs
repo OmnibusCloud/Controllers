@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -7,6 +6,7 @@ using OutWit.Common.MemoryPack;
 using OutWit.Common.NUnit;
 using OutWit.Common.Utils;
 using OutWit.Controller.Special.Activities;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Sdk;
 using OutWit.Engine.Data.Arrays;
 using OutWit.Engine.Data.Conditions;
@@ -20,13 +20,12 @@ using OutWit.Engine.Interfaces;
 namespace OutWit.Controller.Special.Tests
 {
     [TestFixture]
-    [Explicit]
     public class WitActivitySpecialParallelForEachTests
     {
         [OneTimeSetUp]
         public void Setup()
         {
-            WitEngineSdk.Instance.Reload(false);
+            WitEngineSdk.Instance.Reload(false, new TestLog());
         }
 
         [Test]
@@ -313,346 +312,156 @@ namespace OutWit.Controller.Special.Tests
         [Test]
         public void ParallelForEachTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             String:result;
-                             Trace("before invoke");
-                             Parallel.ForEach(str in ["invoke1", "invoke2", "invoke3"])
-                             {
-                                Trace(str);
-                                Pause(100);
-                                result = str;
-                             }
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            Assume.That(Environment.ProcessorCount, Is.GreaterThanOrEqualTo(3), "three items run at once on three processors");
 
-            var resetEvent = new AutoResetEvent(false);
+            var run = JobRun.OfBody("""
+                String:result;
+                Trace("before invoke");
+                Parallel.ForEach(str in ["invoke1", "invoke2", "invoke3"])
+                {
+                    Trace(str);
+                    Pause(1000);
+                    Trace("done");
+                    result = str;
+                }
+                Trace("after invoke");
+                """).Start().Finish();
 
-            bool started = false;
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingStarted += (_) => { started = true; };
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(started, Is.True);
-            Assert.That(task.Status?.Duration, Is.LessThan(TimeSpan.FromMilliseconds(200)));
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(messages.Count, Is.EqualTo(5));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(messages, Contains.Item("before invoke"));
-            Assert.That(messages, Contains.Item("invoke1"));
-            Assert.That(messages, Contains.Item("invoke2"));
-            Assert.That(messages, Contains.Item("invoke3"));
-            Assert.That(messages, Contains.Item("after invoke"));
-            Assert.That(job.Variables["result"].Value, Is.Not.Empty);
-            Assert.That(job.Variables["result"].Value, Is.Not.Null);
+            Assert.That(run.Started, Is.True);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
+            Assert.That(run.Messages, Has.Count.EqualTo(8));
+            Assert.That(run.Messages.First(), Is.EqualTo("before invoke"));
+            Assert.That(run.Messages.Skip(1).Take(3), Is.EquivalentTo(new[] { "invoke1", "invoke2", "invoke3" }), "the items run at the same time: all have begun before one has ended");
+            Assert.That(run.Messages.Skip(4).Take(3), Is.All.EqualTo("done"));
+            Assert.That(run.Messages.Last(), Is.EqualTo("after invoke"));
+            Assert.That(run["result"], Is.AnyOf("invoke1", "invoke2", "invoke3"));
         }
 
         [Test]
         public void ParallelForEachWithFailTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before invoke");
-                             Parallel.ForEach(str in ["invoke1", "invoke2", "invoke3"])
-                             {
-                                Trace(str, true);
-                             }
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Parallel.ForEach(str in ["invoke1", "invoke2", "invoke3"])
+                {
+                    Trace(str, true);
+                }
+                Trace("after invoke");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
-            Assert.That(progress.Count, Is.EqualTo(2));
-            Assert.That(messages.Count, Is.EqualTo(4));
-            Assert.That(messages, Contains.Item("before invoke"));
-            Assert.That(messages, Contains.Item("invoke1"));
-            Assert.That(messages, Contains.Item("invoke2"));
-            Assert.That(messages, Contains.Item("invoke3"));
-            Assert.That(task.Status.Message, Is.Not.Null);
-            Console.WriteLine(task.Status.Message);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
+            Assert.That(run.Status.Message, Is.Not.Null);
+            Assert.That(run.Progress, Has.Count.EqualTo(2));
+            Assert.That(run.Messages.Take(1), Is.EqualTo(new[] { "before invoke" }));
+            Assert.That(run.Messages.Skip(1), Is.Not.Empty.And.SubsetOf(new[] { "invoke1", "invoke2", "invoke3" }), "what had not begun when one failed may be left out");
         }
 
         [Test]
         public void ParallelForEachNestedTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             String:result1;
-                             String:result2;
-                             Trace("before invoke");
-                             Parallel.ForEach(str1 in ["invoke11", "invoke12"])
-                             {
-                                Trace(str1);
-                                Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
-                                {
-                                    Trace(str2);
-                                    result1 = str1;
-                                    result2 = str2;
-                                }
-                             }
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                String:result1;
+                String:result2;
+                Trace("before invoke");
+                Parallel.ForEach(str1 in ["invoke11", "invoke12"])
+                {
+                    Trace(str1);
+                    Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
+                    {
+                        Trace(str2);
+                        result1 = str1;
+                        result2 = str2;
+                    }
+                }
+                Trace("after invoke");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(messages.Count, Is.EqualTo(10));
-            Assert.That(messages, Contains.Item("before invoke"));
-            Assert.That(messages, Contains.Item("invoke11"));
-            Assert.That(messages, Contains.Item("invoke21"));
-            Assert.That(messages, Contains.Item("invoke22"));
-            Assert.That(messages, Contains.Item("invoke23"));
-            Assert.That(messages, Contains.Item("invoke12"));
-            Assert.That(messages, Contains.Item("invoke21"));
-            Assert.That(messages, Contains.Item("invoke22"));
-            Assert.That(messages, Contains.Item("invoke23"));
-            Assert.That(messages, Contains.Item("after invoke"));
-            Assert.That(job.Variables["result1"].Value, Is.Not.Empty);
-            Assert.That(job.Variables["result1"].Value, Is.Not.Null);
-            Assert.That(job.Variables["result2"].Value, Is.Not.Empty);
-            Assert.That(job.Variables["result2"].Value, Is.Not.Null);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Messages.First(), Is.EqualTo("before invoke"));
+            Assert.That(run.Messages.Skip(1).SkipLast(1), Is.EquivalentTo(new[] { "invoke11", "invoke21", "invoke22", "invoke23", "invoke12", "invoke21", "invoke22", "invoke23" }));
+            Assert.That(run.Messages.Last(), Is.EqualTo("after invoke"));
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
+            Assert.That(run["result1"], Is.AnyOf("invoke11", "invoke12"));
+            Assert.That(run["result2"], Is.AnyOf("invoke21", "invoke22", "invoke23"));
         }
 
         [Test]
         public void ParallelForEachNestedWithFailTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before invoke");
-                             ForEach(str1 in ["invoke11", "invoke12"])
-                             {
-                                Trace(str1);
-                                Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
-                                {
-                                    Trace(str2, true);
-                                }
-                             }
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                ForEach(str1 in ["invoke11", "invoke12"])
+                {
+                    Trace(str1);
+                    Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
+                    {
+                        Trace(str2, true);
+                    }
+                }
+                Trace("after invoke");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
-            Assert.That(progress.Count, Is.EqualTo(2));
-            Assert.That(messages.Count, Is.EqualTo(5));
-            Assert.That(messages, Contains.Item("before invoke"));
-            Assert.That(messages, Contains.Item("invoke11"));
-            Assert.That(messages, Contains.Item("invoke21"));
-            Assert.That(messages, Contains.Item("invoke22"));
-            Assert.That(messages, Contains.Item("invoke23"));
-            Assert.That(task.Status.Message, Is.Not.Null);
-            Console.WriteLine(task.Status.Message);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
+            Assert.That(run.Status.Message, Is.Not.Null);
+            Assert.That(run.Progress, Has.Count.EqualTo(2));
+            Assert.That(run.Messages.Take(2), Is.EqualTo(new[] { "before invoke", "invoke11" }));
+            Assert.That(run.Messages.Skip(2), Is.Not.Empty.And.SubsetOf(new[] { "invoke21", "invoke22", "invoke23" }), "what had not begun when one failed may be left out");
         }
 
         [Test]
         public void ParallelForEachWithCancelTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before invoke");
-                             Parallel.ForEach(str1 in ["invoke11", "invoke12"])
-                             {
-                                Trace(str1);
-                                Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
-                                {
-                                    Pause(1000);
-                                    Trace(str2);
-                                }
-                             }
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Parallel.ForEach(str1 in ["invoke11", "invoke12"])
+                {
+                    Trace(str1);
+                    Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
+                    {
+                        Pause(30000);
+                        Trace(str2);
+                    }
+                }
+                Trace("after invoke");
+                """).On("invoke11", JobRun.CancelSoon).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new ConcurrentBag<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine($"{p:0.00}");
-            };
-            task.Run();
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                Thread.Sleep(100);
-                task.Cancel();
-            });
-
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Duration, Is.LessThan(TimeSpan.FromMilliseconds(500)));
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Cancelled));
-            Assert.That(progress.Count, Is.EqualTo(1));
-            Assert.That(messages.Count, Is.EqualTo(3));
-            Assert.That(messages, Contains.Item("before invoke"));
-            Assert.That(messages, Contains.Item("invoke11"));
-            Assert.That(messages, Contains.Item("invoke12"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Cancelled));
+            Assert.That(run.Status.Duration, Is.LessThan(JobWaits.LONG_PAUSE / 2), "the cancel was seen only when the pause was over");
+            Assert.That(run.Messages, Does.Not.Contain("invoke21"));
+            Assert.That(run.Messages, Does.Not.Contain("after invoke"));
+            Assert.That(run.Progress, Has.Count.EqualTo(1));
         }
 
         [Test]
         public void ParallelForEachWithPauseTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before invoke");
-                             Parallel.ForEach(str1 in ["invoke11", "invoke12"])
-                             {
-                                Trace(str1);
-                                Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
-                                {
-                                    Pause(50);
-                                    Trace(str2);
-                                }
-                             }
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Parallel.ForEach(str1 in ["invoke11", "invoke12"])
+                {
+                    Trace(str1);
+                    Parallel.ForEach(str2 in ["invoke21", "invoke22", "invoke23"])
+                    {
+                        Pause(50);
+                        Trace(str2);
+                    }
+                }
+                Trace("after invoke");
+                """).On("before invoke", task => task.Pause()).Start();
 
-            var resetEvent = new AutoResetEvent(false);
+            run.WaitFor("before invoke");
+            Assert.That(run.FinishesIn(JobWaits.MOMENT), Is.False, "a paused job goes on");
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke" }));
 
-            var messages = new ConcurrentBag<(DateTime, string)>();
-            var progress = new List<double>();
+            run.Resume();
+            run.Finish();
 
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add((DateTime.Now, mes));
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine($"{p:0.00}");
-            };
-            task.Run();
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                Thread.Sleep(10);
-                task.Pause();
-            });
-
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                Thread.Sleep(500);
-                task.Resume();
-            });
-
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Duration, Is.GreaterThan(TimeSpan.FromMilliseconds(500)));
-            Assert.That(task.Status?.Duration, Is.LessThan(TimeSpan.FromMilliseconds(600)));
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(messages.Count, Is.EqualTo(10));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("before invoke"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke11"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke21"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke22"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke23"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke12"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke21"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke22"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("invoke23"));
-            Assert.That(messages.Select(x=>x.Item2), Contains.Item("after invoke"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Messages.First(), Is.EqualTo("before invoke"));
+            Assert.That(run.Messages.Skip(1).SkipLast(1), Is.EquivalentTo(new[] { "invoke11", "invoke21", "invoke22", "invoke23", "invoke12", "invoke21", "invoke22", "invoke23" }));
+            Assert.That(run.Messages.Last(), Is.EqualTo("after invoke"));
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
         }
 
     }

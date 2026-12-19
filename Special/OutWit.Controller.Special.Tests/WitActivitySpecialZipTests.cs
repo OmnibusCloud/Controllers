@@ -8,6 +8,7 @@ using OutWit.Engine.Interfaces;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Data.Variables;
 
@@ -166,7 +167,7 @@ namespace OutWit.Controller.Special.Tests
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["collection"], Was.EqualTo(new WitVariableTupleCollection("collection", [[1, 4], [2,5], [3,6]])));
@@ -187,7 +188,7 @@ namespace OutWit.Controller.Special.Tests
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["collection"], Was.EqualTo(new WitVariableTupleCollection("collection", [[1, 4], [2,5], [3,6]])));
@@ -205,7 +206,7 @@ namespace OutWit.Controller.Special.Tests
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["collection"], Was.EqualTo(new WitVariableTupleCollection("collection", [[1, 4], [2,5], [3,6]])));
@@ -227,7 +228,7 @@ namespace OutWit.Controller.Special.Tests
 
             task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(job.Variables["collection"], Was.EqualTo(new WitVariableTupleCollection("collection", [[1, 4, 7], [2,5, 8], [3,6, 9]])));

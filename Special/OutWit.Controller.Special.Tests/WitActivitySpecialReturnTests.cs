@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 
 namespace OutWit.Controller.Special.Tests
 {
@@ -186,7 +187,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(string.Join(", ", vals.Select(x=>$"{x}")));
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(values.Single(), Is.EqualTo("text"));
@@ -210,7 +211,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(string.Join(", ", vals.Select(x => $"{x}")));
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(values[0], Is.EqualTo("text"));
@@ -237,7 +238,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(string.Join(", ", vals.Select(x => $"{x}")));
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(values.Single(), Is.EqualTo("text"));
@@ -262,7 +263,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(string.Join(", ", vals.Select(x => $"{x}")));
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(values[0], Is.EqualTo("text"));

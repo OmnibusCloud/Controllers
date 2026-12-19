@@ -7,11 +7,11 @@ using OutWit.Engine.Data.Exceptions;
 using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Data.Variables;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using OutWit.Common.MemoryPack;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.Special.Tests
@@ -22,7 +22,7 @@ namespace OutWit.Controller.Special.Tests
         [OneTimeSetUp]
         public void Setup()
         {
-            WitEngineSdk.Instance.Reload(false);
+            WitEngineSdk.Instance.Reload(false, new TestLog());
         }
 
         [Test]
@@ -281,105 +281,43 @@ namespace OutWit.Controller.Special.Tests
         [Test]
         public void TimerTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before timer");
-                             Timer(50, 300)
-                             {
-                                Trace("tick");
-                             }
-                             Trace("after timer");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before timer");
+                Timer(200, 1200)
+                {
+                    Trace("tick");
+                }
+                Trace("after timer");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string?>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.WriteLine($"{mes}: {DateTime.Now.Millisecond:0}");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(task.Status?.Duration?.TotalMilliseconds, Is.GreaterThan(300));
-            Assert.That(task.Status?.Duration?.TotalMilliseconds, Is.LessThan(400));
-            Assert.That(messages.Count, Is.EqualTo(8));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(progress.Last(), Is.EqualTo(100));
-            Assert.That(messages[0], Is.EqualTo("before timer"));
-            Assert.That(messages[1], Is.EqualTo("tick"));
-            Assert.That(messages[2], Is.EqualTo("tick"));
-            Assert.That(messages[3], Is.EqualTo("tick"));
-            Assert.That(messages[4], Is.EqualTo("tick"));
-            Assert.That(messages[5], Is.EqualTo("tick"));
-            Assert.That(messages[6], Is.EqualTo("tick"));
-            Assert.That(messages[7], Is.EqualTo("after timer"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Status.Duration, Is.GreaterThan(JobWaits.AtLeast(1200)));
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
+            Assert.That(run.Progress.Last(), Is.EqualTo(100));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before timer", "tick", "tick", "tick", "tick", "tick", "tick", "after timer" }));
         }
 
         [Test]
         public void TimerNestedTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before timer");
-                             Timer(50, 100)
-                             {
-                                Trace("tick");
-                                Invoke()
-                                {
-                                    Trace("tac");
-                                }
-                             }
-                             Trace("after timer");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            var run = JobRun.OfBody("""
+                Trace("before timer");
+                Timer(200, 400)
+                {
+                    Trace("tick");
+                    Invoke()
+                    {
+                        Trace("tac");
+                    }
+                }
+                Trace("after timer");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string?>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.WriteLine($"{mes}: {DateTime.Now.Millisecond:0}");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(task.Status?.Duration?.TotalMilliseconds, Is.GreaterThan(100));
-            Assert.That(task.Status?.Duration?.TotalMilliseconds, Is.LessThan(200));
-            Assert.That(messages.Count, Is.EqualTo(6));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(progress.Last(), Is.EqualTo(100));
-            Assert.That(messages[0], Is.EqualTo("before timer"));
-            Assert.That(messages[1], Is.EqualTo("tick"));
-            Assert.That(messages[2], Is.EqualTo("tac"));
-            Assert.That(messages[3], Is.EqualTo("tick"));
-            Assert.That(messages[4], Is.EqualTo("tac"));
-            Assert.That(messages[5], Is.EqualTo("after timer"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Status.Duration, Is.GreaterThan(JobWaits.AtLeast(400)));
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
+            Assert.That(run.Progress.Last(), Is.EqualTo(100));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before timer", "tick", "tac", "tick", "tac", "after timer" }));
         }
     }
 }

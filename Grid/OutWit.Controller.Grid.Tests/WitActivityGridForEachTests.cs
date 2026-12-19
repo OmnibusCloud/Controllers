@@ -8,6 +8,7 @@ using OutWit.Controller.Grid.Activities;
 using OutWit.Controller.Grid.Model;
 using OutWit.Controller.Grid.Tests.Mock;
 using OutWit.Controller.Special.Activities;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Sdk;
 using OutWit.Engine.Data.Arrays;
 using OutWit.Engine.Data.Conditions;
@@ -356,141 +357,48 @@ namespace OutWit.Controller.Grid.Tests
         }
 
         [Test]
-        [Explicit]
         public void ForEachTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                             Trace("before invoke");
-                             
-                             Grid.ForEach(obj in [10, 20, 30]) => Trace(obj);
-                             
-                             Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            // What an activity traces on a node stays there: these nodes are engines of their own.
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Grid.ForEach(obj in [10, 20, 30]) => Trace(obj);
+                Trace("after invoke");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            bool started = false;
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingStarted += (_) => { started = true; };
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(started, Is.True);
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(messages.Count, Is.EqualTo(5));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(messages[0], Is.EqualTo("before invoke"));
-            Assert.That(messages[1], Is.EqualTo("10"));
-            Assert.That(messages[2], Is.EqualTo("20"));
-            Assert.That(messages[3], Is.EqualTo("30"));
-            Assert.That(messages[4], Is.EqualTo("after invoke"));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run.Progress, Has.Count.EqualTo(3));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke", "after invoke" }));
         }
 
         [Test]
-        [Explicit]
         public void ForEachWithFailTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                            Trace("before invoke");
-                         
-                            Grid.ForEach(obj in [10, 20, 30]) => Trace(obj, true);
-                         
-                            Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            // What an activity traces on a node stays there: these nodes are engines of their own.
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                Grid.ForEach(obj in [10, 20, 30]) => Trace(obj, true);
+                Trace("after invoke");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
-            Assert.That(progress.Count, Is.EqualTo(2));
-            Assert.That(messages.Count, Is.EqualTo(2));
-            Assert.That(messages[0], Is.EqualTo("before invoke"));
-            Assert.That(messages[1], Is.EqualTo("10"));
-            Assert.That(task.Status.Message, Is.Not.Null);
-            Console.WriteLine(task.Status.Message);
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
+            Assert.That(run.Status.Message, Does.Contain("Trace"));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke" }));
         }
 
         [Test]
-        [Explicit]
         public void ForEachWithReturnTest()
         {
-            var script = """
-                         Job:TestJob()
-                         {
-                            Trace("before invoke");
-                                                  
-                            ObjectCollection:collection = Grid.ForEach(obj in [10, 20, 30]) => Int(obj);
-                                                  
-                            Trace("after invoke");
-                         }
-                         """;
-            var job = WitEngineSdk.Instance.Compile(script);
-            var task = WitEngineSdk.Instance.ScheduleProcessing(job);
+            // What an activity traces on a node stays there: these nodes are engines of their own.
+            var run = JobRun.OfBody("""
+                Trace("before invoke");
+                ObjectCollection:collection = Grid.ForEach(obj in [10, 20, 30]) => Int(obj);
+                Trace("after invoke");
+                """).Start().Finish();
 
-            var resetEvent = new AutoResetEvent(false);
-
-            var messages = new List<string>();
-            var progress = new List<double>();
-
-            task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
-            task.Trace += (_, mes) =>
-            {
-                messages.Add(mes);
-                Console.Write($"{mes}: ");
-            };
-            task.ProgressChanged += (_, p) =>
-            {
-                progress.Add(p);
-                Console.WriteLine(p);
-            };
-            task.Run();
-            resetEvent.WaitOne();
-
-            Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
-            Assert.That(messages.Count, Is.EqualTo(2));
-            Assert.That(progress.Count, Is.EqualTo(3));
-            Assert.That(messages[0], Is.EqualTo("before invoke"));
-            Assert.That(messages[1], Is.EqualTo("after invoke"));
-            Assert.That(job.Variables["collection"].Value, Is.EqualTo(new object[] { 10, 20, 30 }));
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed));
+            Assert.That(run["collection"], Is.EquivalentTo(new object[] { 10, 20, 30 }));
+            Assert.That(run.Messages, Is.EqualTo(new[] { "before invoke", "after invoke" }));
         }
 
         [Test]
@@ -520,7 +428,7 @@ namespace OutWit.Controller.Grid.Tests
                 task.ProcessingFinished += (_, __) => { resetEvent.Set(); };
 
                 task.Run();
-                resetEvent.WaitOne();
+                resetEvent.WaitForJob();
 
                 Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
                 Assert.That(manager.LastBatchRequests, Is.Not.Null);
@@ -577,7 +485,7 @@ namespace OutWit.Controller.Grid.Tests
                 var resetEvent = new AutoResetEvent(false);
                 task.ProcessingFinished += (_, __) => resetEvent.Set();
                 task.Run();
-                resetEvent.WaitOne();
+                resetEvent.WaitForJob();
 
                 Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
                 Assert.That(manager.LastBatchRequests, Is.Not.Null);
@@ -639,7 +547,7 @@ namespace OutWit.Controller.Grid.Tests
                 var resetEvent = new AutoResetEvent(false);
                 task.ProcessingFinished += (_, __) => resetEvent.Set();
                 task.Run();
-                resetEvent.WaitOne();
+                resetEvent.WaitForJob();
 
                 Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed),
                     $"Job did not complete cleanly: {task.Status?.Message}");

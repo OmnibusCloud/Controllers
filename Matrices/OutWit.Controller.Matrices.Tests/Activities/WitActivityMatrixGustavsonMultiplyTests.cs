@@ -291,6 +291,20 @@ namespace OutWit.Controller.Matrices.Tests.Activities
             var resultMatrix = job.Variables["resultMatrix"].Value as WitMatrixSparse<double>;
 
             Assert.That(resultMatrix, Is.Not.Null);
+
+            var expected = matrix1.ToMathNetMatrix() * matrix2.ToMathNetMatrix();
+            var wrong = new List<string>();
+
+            for (int row = 0; row < expected.RowCount; row++)
+            {
+                for (int column = 0; column < expected.ColumnCount; column++)
+                {
+                    if (Math.Abs(resultMatrix[row, column] - expected[row, column]) > 0.0001)
+                        wrong.Add($"[{row}, {column}]");
+                }
+            }
+
+            Assert.That(wrong, Is.Empty);
         }
     }
 }

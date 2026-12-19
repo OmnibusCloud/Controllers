@@ -6,6 +6,7 @@ using OutWit.Common.MemoryPack;
 using OutWit.Common.NUnit;
 using OutWit.Common.Utils;
 using OutWit.Controller.Special.Activities;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Sdk;
 using OutWit.Engine.Data.Arrays;
 using OutWit.Engine.Data.Conditions;
@@ -338,7 +339,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -392,7 +393,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(started, Is.True);
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
@@ -441,7 +442,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Failed));
             Assert.That(progress.Count, Is.EqualTo(2));
@@ -485,7 +486,7 @@ namespace OutWit.Controller.Special.Tests
                 Console.WriteLine(p);
             };
             task.Run();
-            resetEvent.WaitOne();
+            resetEvent.WaitForJob();
 
             Assert.That(task.Status?.Result, Is.EqualTo(WitProcessingResult.Completed));
             Assert.That(messages.Count, Is.EqualTo(2));
