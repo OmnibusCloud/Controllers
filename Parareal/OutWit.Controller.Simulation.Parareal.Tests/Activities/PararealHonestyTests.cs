@@ -162,31 +162,18 @@ public sealed class PararealHonestyTests
     }
 
     [Test]
-    public void ACoarseProblemAsLargeAsAFineOneIsRefusedTest()
+    public void ACoarseProblemTooLargeForTheServerIsRefusedTest()
     {
-        // 83 cells a side have no factor of 2, 3 or 4: G would run on 600 000 nodes, on the server.
-        var model = new SimulationModelDefinition { Nx = 84, Ny = 84, Nz = 84, Hx = 0.01, Hy = 0.01, Hz = 0.01, SourceConstant = 1 };
+        // 95 cells a side have no factor of 2, 3 or 4: G would run on all 884 736 nodes, on the server.
+        var model = new SimulationModelDefinition { Nx = 96, Ny = 96, Nz = 96, Hx = 0.01, Hy = 0.01, Hz = 0.01, SourceConstant = 1 };
         foreach (var face in Enum.GetValues<SimulationFace>())
             model.Boundaries.Add(new SimulationBoundaryCondition(face, SimulationBcKind.Neumann, 0));
 
         var run = Solve(model, Options());
 
         Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
-        Assert.That(run.Status.Message, Does.Contain("84 x 84 x 84 nodes, coarsening 1").And.Contain("GB on the server").And.Contain("Choose a grid"));
-    }
-
-    [Test]
-    public void AGridTheServerWouldSufferFromIsNamedToTheUserTest()
-    {
-        // 19 cells a side: legal and small enough, and still the one shape that makes the run serial.
-        var model = new SimulationModelDefinition { Nx = 20, Ny = 20, Nz = 20, Hx = 0.05, Hy = 0.05, Hz = 0.05, SourceConstant = 1 };
-        foreach (var face in Enum.GetValues<SimulationFace>())
-            model.Boundaries.Add(new SimulationBoundaryCondition(face, SimulationBcKind.Neumann, 0));
-
-        var run = Solve(model, Options());
-
-        Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed), run.Status.Message);
-        Assert.That(run.Messages, Has.One.StartsWith("Warning: The coarse propagator runs on the fine grid (8000 nodes)"));
+        Assert.That(run.Status.Message, Does.Contain("96 x 96 x 96 nodes, coarsening 1").And.Contain("more than the 12 GB").And.Contain("no common factor"));
+        Assert.That(run.Messages, Is.Empty, "refused, not announced");
     }
 
     #endregion

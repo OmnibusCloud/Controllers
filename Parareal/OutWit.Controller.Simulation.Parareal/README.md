@@ -144,7 +144,7 @@ What is still required:
 | `Slabs` | `0` (auto = 4) | time slab count, ideally about the usable pool size |
 | `Eps` | `1e-6` | relative correction-norm stop |
 | `MaxIterations` | `10` | iteration budget K |
-| `Coarsening` | `0` (auto) | spatial coarsening factor of the coarse propagator; auto takes the first of 2, 3, 4 that divides `(n−1)` on every active axis and falls back to 1 (G on the fine grid) when none does — **size grids so that `(n−1)` has such a factor** (41, 49, 57 … nodes per axis, not 40, 48, 56 with a prime cell count): with factor 1 the server factorizes a full-size operator before the first wave and sweeps the full grid on every iteration. `Slice` warns about it above 4096 nodes, in its log and among the job's traces, and refuses a coarse problem whose factor takes more than 4 GB on the server (a cube of about 72 nodes a side). For a body with thin walls auto also passes over a factor that would leave only loose nodes of them |
+| `Coarsening` | `0` (auto) | spatial coarsening factor of the coarse propagator; auto takes the first of 2, 3, 4 that divides `(n−1)` on every active axis and falls back to 1 (G on the fine grid) when none does — **size grids so that `(n−1)` has such a factor** (41, 49, 57 … nodes per axis, not 40, 48, 56 with a prime cell count): with factor 1 the server factorizes a full-size operator before the first wave and sweeps the full grid on every iteration. `Slice` logs a warning above 4096 nodes. From 4 GB of the coarse factor up (a cube of about 72 nodes a side) the job says among its traces how long it will wait for the server, and above 12 GB (about 90 nodes a side) it is refused. For a body with thin walls auto also passes over a factor that would leave only loose nodes of them |
 | `SliceByBenchmark` | `false` | **RESERVED, not consumed in v1** — benchmark-proportional slab sizing |
 | `TotalTime` | `1` | simulated horizon T |
 | `FineStepsPerSlab` | `10` | Crank–Nicolson steps per slab; `δt = TotalTime / (Slabs · FineStepsPerSlab)` |
@@ -167,7 +167,7 @@ Validation applied before any propagation is scheduled
   must divide `(n−1)` on every active axis.
 - The full spatial grid must stay within `SimulationLimits.MAX_LOCAL_DOF` nodes
   and `SimulationLimits.MAX_FACTOR_ENTRIES` entries of its factor, and the factor
-  of the coarse problem, which the server makes, within 4 GB.
+  of the coarse problem, which the server makes, within 12 GB.
 - Every number that enters the equations must be finite, and so must `Eps` and
   `TotalTime`.
 
