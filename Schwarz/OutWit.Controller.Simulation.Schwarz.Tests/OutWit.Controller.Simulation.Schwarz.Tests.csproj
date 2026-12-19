@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <Import Project="..\..\Build\OutWit.Controller.Tests.props" />
+  <Import Project="..\..\Build\OutWit.Controller.Simulation.props" />
 
   <!-- What the tests of the controllers share: the staged modules, comparing fields, the wire layout, the README's scripts. -->
   <ItemGroup>

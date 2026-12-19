@@ -1,0 +1,34 @@
+<!--
+    Build/OutWit.Controller.Simulation.props
+
+    The numerical core of the two simulation controllers, Schwarz and Parareal, in one place: both
+    controllers and both test projects import this file, so all four take the same version.
+
+    The core lives in the private WitMath repository and is consumed as two packages from that
+    account's feed (see nuget.config): OutWit.Math.Simulation.Model is the contract (the problem model,
+    the wire DTOs, the blob format), OutWit.Math.Simulation the numerics. Building these projects
+    therefore needs GITHUB_USER / GITHUB_TOKEN with read:packages; the rest of this repository builds
+    from nuget.org alone.
+
+    The version is EXACT, and moving it is a commit here. The types that travel between server and
+    nodes are the core's, and so is every number the controllers return: a floating version changed
+    both with the next build, whoever made it and for whatever reason. A host that loads both modules
+    into one context loads one copy of the core for both, so the two controllers are released
+    together whenever this line moves.
+
+    PrivateAssets="all": the core does not become a dependency of the controllers' packages. They
+    carry its assemblies in their module, and nuget.org has no such package, so a dependency would only
+    make them impossible to install from there.
+-->
+<Project>
+
+  <PropertyGroup>
+    <SimulationCoreVersion>0.3.4</SimulationCoreVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OutWit.Math.Simulation.Model" Version="[$(SimulationCoreVersion)]" PrivateAssets="all" />
+    <PackageReference Include="OutWit.Math.Simulation" Version="[$(SimulationCoreVersion)]" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

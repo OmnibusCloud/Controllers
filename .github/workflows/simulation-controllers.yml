@@ -74,6 +74,33 @@ jobs:
           dotnet build Schwarz/OutWit.Controller.Simulation.Schwarz.Tests/OutWit.Controller.Simulation.Schwarz.Tests.csproj -c Debug
           dotnet build Parareal/OutWit.Controller.Simulation.Parareal.Tests/OutWit.Controller.Simulation.Parareal.Tests.csproj -c Debug
 
+      # The core is on a private feed, the packages are public: they carry it in their module and must
+      # not ask for it. An empty package folder, because any other may hold the core already.
+      - name: Both packages install from nuget.org alone
+        if: steps.feed.outputs.open == 'true'
+        shell: bash
+        env:
+          GITHUB_USER: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.WITMATH_PACKAGES_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/consumer/packed"
+          references=""
+          for controller in Schwarz Parareal; do
+            project="$controller/OutWit.Controller.Simulation.$controller/OutWit.Controller.Simulation.$controller.csproj"
+            dotnet pack "$project" -c Debug -o "$RUNNER_TEMP/consumer/packed"
+            version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$project" | head -1)
+            references="$references<PackageReference Include=\"OutWit.Controller.Simulation.$controller\" Version=\"[$version]\" />"
+          done
+
+          unset GITHUB_USER GITHUB_TOKEN
+          cp global.json "$RUNNER_TEMP/consumer/"
+          cd "$RUNNER_TEMP/consumer"
+          echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>$references</ItemGroup></Project>" > Consumer.csproj
+          echo '<configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /><add key="packed" value="packed" /></packageSources><packageSourceMapping><packageSource key="nuget.org"><package pattern="*" /></packageSource><packageSource key="packed"><package pattern="OutWit.Controller.Simulation.*" /></packageSource></packageSourceMapping></configuration>' > nuget.config
+          NUGET_PACKAGES="$RUNNER_TEMP/consumer/cache" dotnet build Consumer.csproj -c Debug
+          test -f bin/Debug/net10.0/@Controllers/schwarz.module/OutWit.Math.Simulation.dll
+          test -f bin/Debug/net10.0/@Controllers/parareal.module/OutWit.Math.Simulation.dll
+
       - name: Schwarz
         if: steps.feed.outputs.open == 'true'
         shell: bash
