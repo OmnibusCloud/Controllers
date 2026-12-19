@@ -90,7 +90,8 @@ internal sealed class WitActivityAdapterRenderSplit :
         Logger.LogInformation("Render.Split: generated {Count} frame tasks for frames {Start}-{End}",
             tasks.Count, startFrame, endFrame);
 
-        pool.TrySetValue(activity.ReturnReference, tasks);
+        if (!pool.TrySetValue(activity.ReturnReference, tasks))
+            throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}' for Render.Split.");
 
         return Task.CompletedTask;
     }
