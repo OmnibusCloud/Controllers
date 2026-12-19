@@ -228,8 +228,10 @@ only the variables that activity actually references are forwarded to the node. 
 task is allocated to the fastest compatible node via the same `WitGridTaskAllocator`.
 
 When that node fails, the next fastest gets the task, and so on to the last one (see *When a node fails*): one bad machine
-does not end the job. A step that fails for its own reasons therefore runs on every compatible node before the job fails.
-Where that costs too much, say how many nodes may try: with `ProcessingOptions("Balanced", 1)` there is one attempt.
+does not end the job. A step that fails for its own reasons therefore runs on every compatible node before the job fails, one
+after another and the slowest last: a long step that fails at its end costs its time once for each node, and more on the slow
+ones. `maxClients` says how many nodes may try, but not which: the host takes the first ones of its own list, not the fastest.
+With `ProcessingOptions("Balanced", 1)` there is one attempt, on a node that may be a slow one.
 
 The node is asked for one value, under the return slot Grid gave the delegated activity; a
 variable of the script is never asked for, whatever its name. The result is the value that comes
@@ -336,7 +338,7 @@ Job:MatrixProcessing(MatrixSparse:matrix)
 | Parameter | Description |
 |-----------|-------------|
 | `strategy` | `"Balanced"` (pre-allocate, the default) or `"Queued"` (pull-based) |
-| `maxClients` | How many nodes the call may use at most |
+| `maxClients` | How many nodes the call may use at most. The host takes the first ones of its own list; they are not chosen by speed |
 
 Whether a node may run the tasks of its batch at once is not an option of the call. The transformer's class says it, with
 the attribute `[CanRunInParallelOnClient]`.
