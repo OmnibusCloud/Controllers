@@ -24,6 +24,17 @@ of its rows and faults) and never ships a copy of it in a module: on a host it i
 No type and no document names a machine, a user, a folder, a ticket or a time of a machine. Machines are
 counts.
 
+**1.0.3** changes no document, word or wire layout. It adds:
+
+- two sizes the preflight refuses with the word `frames`: more than 140 million frames times labelled objects
+  (`VisionOptionsRules.MAX_FRAME_OBJECTS`), which the host could not keep, and images and copies that may take more than
+  the server lets one job store, for a caller that says how much (the `VisionPreflightRules.Evaluate` with a
+  `storageRoom`, `VisionOptionsRules.StorageUpperBound`);
+- in the cross-document validator, the four alarms it did not hold: `category_absent`, `category_rare`,
+  `count_mismatch` and `blender_versions`;
+- `VisionManifestData.CategoryMap`, the class of every `pass_index`: the writers look an object's class up where they
+  searched the manifest for it.
+
 **1.0.2** takes at most 100,000 frames a run (200,000 before): every frame of it fits the one message a server sends a
 machine, whatever share of the run the machine gets. The limit is in `vision-capabilities/2` (`ceilings.frames`), whose schema
 holds its value.
@@ -199,12 +210,17 @@ and no range is warned about.
 | `manifest_invalid` | the manifest is refused (its word in `manifestWord`) |
 | `index_unmapped` | an object carries a non-zero `pass_index` the manifest does not list |
 | `category_unused` | an instance no object carries, or a category no instance names |
-| `frames`, `resolution`, `samples`, `sampling_rate`, `batch_size` | an option out of range; `resolution` and `samples` also when the options leave them to the scene and the scene's are |
+| `frames`, `resolution`, `samples`, `sampling_rate`, `batch_size` | an option out of range; `resolution` and `samples` also when the options leave them to the scene and the scene's are; `frames` also when the run is too large: more than 140 million frames times labelled objects, or images and copies that may take more than the server lets one job store |
 
 | Warning | When |
 |---|---|
 | `index_shared` | two or more rendered objects carry one `pass_index` |
 | `frames_outside_scene` | the frames the run renders leave the scene's frame range |
+
+**The preflight speaks in this closed list of words, and has none for what `Render.ValidateBlend` says in sentences**: a
+missing texture, font or library, a simulation that is not baked (`IsValid` false, its `Issues`), depth of field, motion
+blur, half-transparent materials or copies of one object (its `Warnings`). A caller reads them in the inventory itself,
+the job's variable `inventory`. `VisionDataset` refuses a template whose `IsValid` is false (from Vision 1.0.3 on).
 
 ## Reading what Render returns
 
@@ -291,7 +307,7 @@ changes within the rule, and pairs crafted to break each clause alone.
 ## A shard's COCO file
 
 `VisionCocoWriter` writes standard COCO `instances` over a shard's own images: `info` with the
-manifest's description, version `"1"`, the controller and the job's completion date from the server;
+manifest's description, version `"1"`, the controller and the day the dataset was assembled, from the server;
 one licence, the manifest's; an image a frame (its id the frame number, its file the archive's entry); an
 annotation an object (its id frame × 65,536 + `pass_index`, its class from the manifest, `bbox` integer
 `[x, y, w, h]` of the visible pixels, `area` the pixel count, `segmentation` the compressed RLE with
@@ -307,7 +323,7 @@ server loads every COCO file the tests write in pycocotools and round-trips ever
     "url": "",
     "version": "1",
     "year": 2026,
-    "contributor": "OutWit.Controller.AI.Vision 1.0.2",
+    "contributor": "OutWit.Controller.AI.Vision 1.0.3",
     "date_created": "2026-12-11"
   },
   "licenses": [
@@ -486,7 +502,7 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
       "images_sha256": "bda82852f26a53d17f1f77ffadf5e831d8714a290973fe1dfc1575e7554a7c83",
       "images_bytes": 40032,
       "annotations_file": "shard-00000.json",
-      "annotations_sha256": "d7f207eb77f37285eb9c0f8665166e3bf5c8c877500c672a1e9ddc6e82e74346"
+      "annotations_sha256": "6f278f4620688f526fdba3e14c469b972eea07d0c43108e225f46a4cd0a0dcc6"
     },
     {
       "name": "shard-00001",
@@ -497,7 +513,7 @@ The examples below are a clean run of 64 frames in two chunks of 32, the first s
       "images_sha256": "bb100c91009d85a274af5b59af8bafebc6a606004320a5d9cdb76cb7e42bbc2e",
       "images_bytes": 41032,
       "annotations_file": "shard-00001.json",
-      "annotations_sha256": "544cc023d29bb7babe1b130edd14308832fa25cefec2b37eec5a9db7a1ed038a"
+      "annotations_sha256": "69ea595c8bd5d364229f44a0f5e8b3ea589c77015be04859c9b54257a675817d"
     }
   ],
   "excluded": {"structural": 0, "disputed": 0, "no_result": 0},
@@ -704,8 +720,8 @@ the tolerance rule: where the lie is).
 {
   "schema": "vision-provenance/2",
   "versions": {
-    "vision": "1.0.2",
-    "vision_model": "1.0.2",
+    "vision": "1.0.3",
+    "vision_model": "1.0.3",
     "render": "1.24.0",
     "render_model": "1.9.0",
     "grid": "1.4.0"
@@ -748,7 +764,7 @@ the tolerance rule: where the lie is).
 ```json
 {
   "schema": "vision-capabilities/2",
-  "controller_version": "1.0.2",
+  "controller_version": "1.0.3",
   "engines": ["cycles"],
   "reader": "TinyEXR.NET 1.3.0",
   "ceilings": {

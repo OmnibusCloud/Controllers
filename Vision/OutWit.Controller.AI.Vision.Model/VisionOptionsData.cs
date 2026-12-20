@@ -12,8 +12,8 @@ namespace OutWit.Controller.AI.Vision.Model;
 /// samples, the batch size by the number of frames (<see cref="VisionOptionsRules"/> holds the defaults
 /// and the ranges). The frame range has no default. The one exception is <see cref="SamplingRate"/>: a
 /// new instance holds the default rate there. Everything else that reaches Render is pinned by Vision
-/// and Render, not offered: Cycles on the CPU, a multilayer EXR of half floats with ZIP, the object
-/// index, every stamp off, the PNG 8-bit RGB.
+/// and Render, not offered: Cycles on the node's GPU when it has one, else on its CPU, a multilayer EXR
+/// of half floats with ZIP, the object index, every stamp off, the PNG 8-bit RGB.
 /// <para>
 /// Published into the platform's job document vocabulary as <c>vision.options@1</c>: an application
 /// that is not .NET sends the options of a run as a document of this type, each member by its name in

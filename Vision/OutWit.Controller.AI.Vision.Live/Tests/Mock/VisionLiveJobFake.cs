@@ -44,6 +44,20 @@ internal sealed class VisionLiveJobFake : IVisionLiveJob
 
     #endregion
 
+    #region Functions
+
+    /// <summary>
+    /// Sets a variable of the job.
+    /// </summary>
+    /// <param name="variable">Its name.</param>
+    /// <param name="value">Its value.</param>
+    public void Set(string variable, object? value)
+    {
+        m_variables[variable] = value;
+    }
+
+    #endregion
+
     #region IVisionLiveJob
 
     /// <inheritdoc />

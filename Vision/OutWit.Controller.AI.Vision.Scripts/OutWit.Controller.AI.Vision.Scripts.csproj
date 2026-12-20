@@ -4,7 +4,7 @@
 
   <PropertyGroup>
     <ControllerName>Vision</ControllerName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Description>Bundled .wit scripts for the OutWit Vision controller: VisionDataset (a labelled synthetic image dataset rendered and labelled by Render.FrameBatch.Annotated on the nodes, a sampled share of chunks rendered twice on different machines, a repair round, a recheck round of every chunk left on one copy once a lie is caught, a dispute round, the settlement of the copies bit for bit or within the tolerance, the dataset in shards with a COCO file each, and the samples, report, integrity and provenance documents), VisionPreview (the first 32 frames, without copies) and VisionPreflight (what a template, its manifest and a run's options come to before anything is rendered).</Description>
     <PackageTags>vision;synthetic-data;coco;dataset;render;scripts;witengine;witcloud;controller</PackageTags>
   </PropertyGroup>
@@ -19,13 +19,14 @@
        Vision.Preview, Vision.RenderOptions, Vision.FirstFrame, Vision.LastFrame, Vision.SamplingRate,
        Vision.Repairs, Vision.Disputes, Vision.Settle, Vision.Assemble, Vision.Samples, Vision.Report,
        Vision.Integrity, Vision.Provenance, Vision.Forget) and its VisionAnswerCollection, and from 1.0.1
-       on Vision.Rechecks, with the recheck round's and the inventory's arguments of Vision.Disputes and Vision.Settle. The
-       lower bound is 1.0.1; the upper bound is the next major, exclusive.
+       on Vision.Rechecks, with the recheck round's and the inventory's arguments of Vision.Disputes and Vision.Settle, and
+       from 1.0.3 on the inventory's and the scene's arguments of Vision.RenderOptions. The
+       lower bound is 1.0.3; the upper bound is the next major, exclusive.
        The reference keeps NuGet's default private assets, as every scripts package of the repository
        does: it states which controllers the scripts work with, and a consumer takes the controller's
        package itself, whose targets stage the module.
   <ItemGroup>
-    <PackageReference Include="OutWit.Controller.AI.Vision" Version="[1.0.1, 2.0.0)" />
+    <PackageReference Include="OutWit.Controller.AI.Vision" Version="[1.0.3, 2.0.0)" />
   </ItemGroup>
   -->
 

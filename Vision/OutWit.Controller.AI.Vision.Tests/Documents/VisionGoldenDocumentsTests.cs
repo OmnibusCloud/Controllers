@@ -84,7 +84,7 @@ public sealed partial class VisionGoldenDocumentsTests
                 foreach (Match date in Date().Matches(text))
                 {
                     Assert.That(file, Does.StartWith("shard-"), $"{name}/{file} holds a date");
-                    Assert.That(text[..date.Index], Does.EndWith("\"date_created\":\""), $"{name}/{file}: a date that is not the job's completion date from the server");
+                    Assert.That(text[..date.Index], Does.EndWith("\"date_created\":\""), $"{name}/{file}: a date that is not the day the dataset was assembled, from the server");
                 }
             }
         });

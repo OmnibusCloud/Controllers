@@ -170,6 +170,12 @@ internal sealed class VisionDocumentsValidatorRules
         var structural = m_samples.Count(sample => sample.Status == VisionRunWords.STRUCTURAL);
         Alarm(alarms, VisionRunWords.ALARM_STRUCTURAL, m_samples.Count > 0 && structural > m_samples.Count * VisionRunWords.STRUCTURAL_ALARM_SHARE, "the structural failures");
 
+        var held = Items(report, "categories").Select(category => Number(category, "frames")).ToList();
+        Alarm(alarms, VisionRunWords.ALARM_CATEGORY_ABSENT, held.Any(frames => frames == 0), "a class the report counts in no frame");
+        Alarm(alarms, VisionRunWords.ALARM_CATEGORY_RARE, held.Any(frames => frames > 0 && frames < m_ok.Count * VisionRunWords.RARE_CATEGORY_SHARE), "a class the report counts in fewer than 1 % of the frames");
+        var range = Number(m_dataset, "frames", "last") - Number(m_dataset, "frames", "first") + 1;
+        Alarm(alarms, VisionRunWords.ALARM_COUNT_MISMATCH, Number(report, "frames", "total") != range, "the report's frames against the range");
+
         if (Text(summary, "sampling") != Text(report, "sampling", "state") || Real(summary, "sampling_rate") != Real(report, "sampling", "rate"))
             Add(INTEGRITY_SAMPLING, "integrity's sampling is not the report's");
 
@@ -200,6 +206,8 @@ internal sealed class VisionDocumentsValidatorRules
         if (Number(provenance, "render_options", "resolutionX") != Number(report, "options", "resolutionX")
             || Number(provenance, "render_options", "resolutionY") != Number(report, "options", "resolutionY"))
             Add(PROVENANCE_OPTIONS, "the Render options' resolution is not the run's");
+
+        Alarm(Strings(report, "alarms").ToHashSet(StringComparer.Ordinal), VisionRunWords.ALARM_BLENDER_VERSIONS, Strings(provenance, "blender", "versions").Count() > 1, "the provenance's Blender versions");
 
         if (templateSha256 != null && Text(provenance, "template_sha256") != templateSha256)
             Add(PROVENANCE_TEMPLATE, "the provenance's template is not the one the run was given (SHA-256)");

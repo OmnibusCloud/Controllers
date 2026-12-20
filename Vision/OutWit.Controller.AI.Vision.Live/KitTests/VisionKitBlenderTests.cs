@@ -151,12 +151,15 @@ public sealed class VisionKitBlenderTests
 
         var preflight = (VisionPreflightData)job.Variables["result"].Value!;
         File.WriteAllText(Path.Combine(m_out, "preflight.json"), JsonSerializer.Serialize(preflight, JSON));
+        var template = JsonSerializer.Deserialize<RenderValidateBlendData>((string)job.Variables["inventory"].Value!)!;
         TestContext.Out.WriteLine($"preflight: runnable {preflight.Runnable}, frames {preflight.Frames}, chunks {preflight.Chunks}, copies {preflight.CopiesExpected}, bound {preflight.BytesUpperBound} bytes");
 
         Assert.Multiple(() =>
         {
             Assert.That(preflight.Runnable, Is.True, string.Join("; ", preflight.Refusals.Select(refusal => $"{refusal.Code}: {refusal.Detail}")));
             Assert.That(preflight.Refusals, Is.Empty);
+            Assert.That(template.IsValid, Is.True, $"VisionDataset refuses it otherwise: {string.Join(" ", template.Issues)}");
+            Assert.That(template.Warnings, Is.Empty, "Render has nothing to say of the kit: sharp, opaque, no copies");
             Assert.That(preflight.Warnings.Select(warning => warning.Code), Is.Empty, "the frames of the 10k run lie in the scene's range, and no pass_index is shared");
             Assert.That(preflight.Engine, Is.EqualTo("CYCLES"));
             Assert.That(preflight.ViewLayers, Has.Count.EqualTo(1));

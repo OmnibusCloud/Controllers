@@ -8,7 +8,7 @@ namespace OutWit.Controller.AI.Vision.Live.Leaks;
 /// machine or of its user, the id of a node, a path of a machine, a time of a machine. The names are the ones the
 /// command line's names file lists, and this machine's, as whole words in any case; a node's id is a GUID, and no
 /// document holds one; a path is an absolute path of any platform's shape; a time is a time of day or a date, and the
-/// only date a document may hold is a COCO file's <c>info.date_created</c>, the job's completion date from the server.
+/// only date a document may hold is a COCO file's <c>info.date_created</c>, the day the dataset was assembled, from the server.
 /// A mask's RLE is text of its own alphabet (digits, letters, ':', a backslash), held by the format to the mask's runs:
 /// it is neither a name, a path nor a time, and is not looked at. What the tool itself may print (the ids of its own jobs
 /// and blobs, the files and folders it was given) is allowed, and taken out of a line before the line is looked at. A
@@ -51,7 +51,7 @@ internal sealed class VisionLiveLeaks
     /// <summary>The masks of a COCO file: compressed RLE, of its own alphabet.</summary>
     private static readonly Regex RLE_PLACE = new(@"^\$\.annotations\[\d+\]\.segmentation\.counts$", RegexOptions.CultureInvariant);
 
-    /// <summary>The one place a document may hold a date: a COCO file's completion date from the server.</summary>
+    /// <summary>The one place a document may hold a date: a COCO file's day of assembly, from the server.</summary>
     private const string DATE_PLACE = "$.info.date_created";
 
     #endregion

@@ -42,9 +42,9 @@ internal static class VisionGoldenRuns
     public const string BLENDER = "Blender 5.1.0";
 
     /// <summary>The controller's version the documents name.</summary>
-    public const string CONTROLLER_VERSION = "1.0.2";
+    public const string CONTROLLER_VERSION = "1.0.3";
 
-    /// <summary>The job's completion date, from the server.</summary>
+    /// <summary>The day the dataset was assembled, from the server.</summary>
     public static readonly DateOnly COMPLETED = new(2026, 12, 11);
 
     /// <summary>Every run, in the order the README names them.</summary>

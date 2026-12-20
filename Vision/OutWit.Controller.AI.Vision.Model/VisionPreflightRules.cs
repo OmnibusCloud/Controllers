@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Vision.Model.Annotations;
 using OutWit.Controller.Render.Model;
 
 namespace OutWit.Controller.AI.Vision.Model;
@@ -35,6 +36,23 @@ public static class VisionPreflightRules
     /// <returns>The preflight.</returns>
     /// <exception cref="ArgumentNullException">There is no inventory or no manifest reading.</exception>
     public static VisionPreflightData Evaluate(RenderValidateBlendData inventory, VisionManifestReading manifest, VisionOptionsData? options)
+    {
+        return Evaluate(inventory, manifest, options, storageRoom: 0);
+    }
+
+    /// <summary>
+    /// The preflight of a run on a server that says how much one job may store. What a run may be beyond its own
+    /// limits is said with the word <c>frames</c>, as fewer frames are the remedy: more frames times labelled objects
+    /// than the host can keep (<see cref="VisionOptionsRules.MAX_FRAME_OBJECTS"/>), and images that may take more than
+    /// the server's room (<see cref="VisionOptionsRules.StorageUpperBound"/>).
+    /// </summary>
+    /// <param name="inventory">The template's inventory, as <c>Render.ValidateBlend</c> reports it.</param>
+    /// <param name="manifest">The manifest as <see cref="VisionManifestReader"/> read it.</param>
+    /// <param name="options">The options as given; null for none.</param>
+    /// <param name="storageRoom">The bytes one job may store on the server; 0 when the server does not say.</param>
+    /// <returns>The preflight.</returns>
+    /// <exception cref="ArgumentNullException">There is no inventory or no manifest reading.</exception>
+    public static VisionPreflightData Evaluate(RenderValidateBlendData inventory, VisionManifestReading manifest, VisionOptionsData? options, long storageRoom)
     {
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(manifest);
@@ -112,7 +130,10 @@ public static class VisionPreflightRules
                 refusals.Add(VisionRefusalData.Of(VisionPreflightWords.CATEGORY_UNUSED, $"no instance of the manifest is of category {id}"));
         }
 
-        refusals.AddRange(VisionOptionsRules.Check(given));
+        var outOfRange = VisionOptionsRules.Check(given);
+        refusals.AddRange(outOfRange);
+        if (outOfRange.Count == 0)
+            refusals.AddRange(TooLarge(resolved, entries.Count, storageRoom));
 
         var order = VisionPreflightWords.REFUSALS;
         preflight.Refusals = [.. refusals.Select((refusal, index) => (refusal, index)).OrderBy(item => IndexOf(order, item.refusal.Code)).ThenBy(item => item.index).Select(item => item.refusal)];
@@ -145,6 +166,24 @@ public static class VisionPreflightRules
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// What a run in its options' ranges may still be too large for. The objects are the distinct indices of the scene,
+    /// as many as a frame may hold: which of them a frame shows is known only once it is rendered.
+    /// </summary>
+    private static IEnumerable<VisionRefusalData> TooLarge(VisionOptionsData resolved, int indices, long storageRoom)
+    {
+        var frames = VisionOptionsRules.Frames(resolved);
+        var objects = Math.Min(indices, VisionAnnotationsReader.MAX_OBJECTS);
+        if ((long)frames * objects > VisionOptionsRules.MAX_FRAME_OBJECTS)
+            yield return VisionRefusalData.Of(VisionPreflightWords.FRAMES,
+                $"{frames} frames of up to {objects} labelled objects are more than the server keeps of one run: at most {VisionOptionsRules.MAX_FRAME_OBJECTS / objects} frames of them a run");
+
+        var bound = VisionOptionsRules.StorageUpperBound(resolved);
+        if (storageRoom > 0 && bound > storageRoom)
+            yield return VisionRefusalData.Of(VisionPreflightWords.FRAMES,
+                $"the images and their copies may take {bound} bytes, and the server gives a job {storageRoom}: render fewer frames a run, or a smaller resolution");
+    }
 
     private static int IndexOf(IReadOnlyList<string> words, string word)
     {

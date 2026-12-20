@@ -108,13 +108,32 @@ public sealed class VisionDocumentsValidatorTests
         Assert.That(Rules(Check(documents)), Is.EqualTo(new[] { VisionDocumentsValidator.SHARD_NAMES }));
     }
 
-    [Test]
-    public void AnAlarmTheCountsDoNotCallForIsFoundTest()
+    [TestCase(VisionRunWords.ALARM_LIES)]
+    [TestCase(VisionRunWords.ALARM_CATEGORY_ABSENT)]
+    [TestCase(VisionRunWords.ALARM_CATEGORY_RARE)]
+    [TestCase(VisionRunWords.ALARM_COUNT_MISMATCH)]
+    [TestCase(VisionRunWords.ALARM_BLENDER_VERSIONS)]
+    public void AnAlarmTheCountsDoNotCallForIsFoundTest(string alarm)
     {
         var documents = Documents(VisionGoldenRuns.CLEAN);
-        documents.Report["alarms"] = new JsonArray("lies");
+        documents.Report["alarms"] = new JsonArray(alarm);
 
         Assert.That(Rules(Check(documents)), Is.EqualTo(new[] { VisionDocumentsValidator.REPORT_ALARMS }));
+    }
+
+    [Test]
+    public void AnAlarmThatIsNotRaisedIsFoundTest()
+    {
+        var versions = Documents(VisionGoldenRuns.CLEAN);
+        versions.Provenance["blender"]!["versions"] = new JsonArray("Blender 5.1.0", "Blender 5.1.1");
+        var absent = Documents(VisionGoldenRuns.CLEAN);
+        absent.Report["categories"]![0]!["frames"] = 0;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Rules(Check(versions)), Does.Contain(VisionDocumentsValidator.REPORT_ALARMS), "two versions of Blender");
+            Assert.That(Rules(Check(absent)), Does.Contain(VisionDocumentsValidator.REPORT_ALARMS), "a class in no frame");
+        });
     }
 
     [Test]

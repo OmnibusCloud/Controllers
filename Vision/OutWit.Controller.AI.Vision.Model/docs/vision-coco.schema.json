@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/OmnibusCloud/Controllers/AI/OutWit.Controller.AI.Vision.Model/docs/vision-coco.schema.json",
   "title": "Vision COCO shard",
-  "description": "The COCO file of one shard (shard-NNNNN.json): standard COCO instances over the shard's own images, closed to what Vision writes. info carries the manifest's description, version \"1\", the controller and the job's completion date from the server; one licence, the manifest's; an image a frame; an annotation an object; the manifest's categories. pycocotools loads it as it is.",
+  "description": "The COCO file of one shard (shard-NNNNN.json): standard COCO instances over the shard's own images, closed to what Vision writes. info carries the manifest's description, version \"1\", the controller and the day the dataset was assembled, from the server; one licence, the manifest's; an image a frame; an annotation an object; the manifest's categories. pycocotools loads it as it is.",
   "type": "object",
   "required": [
     "info",
@@ -48,7 +48,7 @@
         "date_created": {
           "type": "string",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-          "description": "The job's completion date, from the server: no time of a machine."
+          "description": "The day the dataset was assembled, from the server: no time of a machine."
         }
       }
     },

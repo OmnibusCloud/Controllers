@@ -38,6 +38,20 @@ public sealed partial class VisionManifestData : ModelBase
         return null;
     }
 
+    /// <summary>
+    /// The class of every <c>pass_index</c> the manifest lists: what a reader of many frames looks objects up in,
+    /// where <see cref="CategoryOf"/> walks the list for each.
+    /// </summary>
+    /// <returns>The category's id by <c>pass_index</c>.</returns>
+    public IReadOnlyDictionary<int, int> CategoryMap()
+    {
+        var map = new Dictionary<int, int>(Instances.Count);
+        foreach (var instance in Instances)
+            map.TryAdd(instance.PassIndex, instance.CategoryId);
+
+        return map;
+    }
+
     #endregion
 
     #region Model Base

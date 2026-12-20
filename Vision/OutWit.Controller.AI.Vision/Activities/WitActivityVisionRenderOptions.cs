@@ -10,7 +10,8 @@ namespace OutWit.Controller.AI.Vision.Activities;
 /// <summary>
 /// Host-side: the Render options a run sends with every chunk: Cycles, a multilayer EXR of half floats with the
 /// object index pass, and the run's resolution, samples, denoiser and chunk size. The manifest and the options are
-/// held first: a run they refuse sends nothing.
+/// held first, and, for a call that gives them, the template by its inventory and the scene it came in: a run they
+/// refuse sends nothing.
 /// </summary>
 [Activity("Vision.RenderOptions")]
 [MemoryPackable]
@@ -22,7 +23,7 @@ public sealed partial class WitActivityVisionRenderOptions : WitActivityFunction
     /// <returns>The references it is given.</returns>
     protected override string InnerString()
     {
-        return string.Join(", ", new object?[] { Manifest, Options }.OfType<object>());
+        return string.Join(", ", new object?[] { Manifest, Options, Inventory, Scene }.OfType<object>());
     }
 
     #endregion
@@ -40,7 +41,9 @@ public sealed partial class WitActivityVisionRenderOptions : WitActivityFunction
 
         return base.Is(activity, tolerance)
                && Manifest.Check(activity.Manifest)
-               && Options.Check(activity.Options);
+               && Options.Check(activity.Options)
+               && Inventory.Check(activity.Inventory)
+               && Scene.Check(activity.Scene);
     }
 
     /// <summary>Deep copy of the activity's own part.</summary>
@@ -50,7 +53,9 @@ public sealed partial class WitActivityVisionRenderOptions : WitActivityFunction
         return new WitActivityVisionRenderOptions
         {
             Manifest = Manifest?.Clone() as IWitReference,
-            Options = Options?.Clone() as IWitReference
+            Options = Options?.Clone() as IWitReference,
+            Inventory = Inventory?.Clone() as IWitReference,
+            Scene = Scene?.Clone() as IWitReference
         };
     }
 
@@ -65,6 +70,14 @@ public sealed partial class WitActivityVisionRenderOptions : WitActivityFunction
     /// <summary>Reference to the 'Options' argument of the activity: the run's options: a <c>VisionOptions</c>.</summary>
     [MemoryPackAllowSerialize]
     public IWitReference? Options { get; init; }
+
+    /// <summary>Reference to the 'Inventory' argument of the activity: the template's inventory, the text <c>Render.ValidateBlend</c> returns; null for a call without it.</summary>
+    [MemoryPackAllowSerialize]
+    public IWitReference? Inventory { get; init; }
+
+    /// <summary>Reference to the 'Scene' argument of the activity: the <c>RenderSceneRef</c> the template came in; null for a call without it.</summary>
+    [MemoryPackAllowSerialize]
+    public IWitReference? Scene { get; init; }
 
     #endregion
 }

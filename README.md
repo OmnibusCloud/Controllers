@@ -359,6 +359,7 @@ canonical minimal Model shape.
 ├── OutWit.slnx                              # Solution file (SLNX format, .NET 10)
 ├── global.json                              # The exact .NET SDK every build uses (no roll-forward)
 ├── LICENSE                                  # MIT
+├── ROADMAP.md                               # What is known, wanted and not built yet
 └── README.md                                # this file
 ```
 
