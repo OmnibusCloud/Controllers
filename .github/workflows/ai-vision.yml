@@ -173,7 +173,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/vision-scripts"
           dotnet pack Vision/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$out"
-          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/VisionDataset.wit', 'content/scripts/VisionPreview.wit', 'content/scripts/VisionPreflight.wit', 'build/OutWit.Controller.AI.Vision.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$out"/OutWit.Controller.AI.Vision.Scripts.1.0.1.nupkg
+          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/VisionDataset.wit', 'content/scripts/VisionPreview.wit', 'content/scripts/VisionPreflight.wit', 'build/OutWit.Controller.AI.Vision.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$out"/OutWit.Controller.AI.Vision.Scripts.1.0.2.nupkg
 
       # The Model package: its assembly, the schemas under docs/, the job document vocabulary under
       # documents/, its README; a dependency on Render.Model and no copy of it.

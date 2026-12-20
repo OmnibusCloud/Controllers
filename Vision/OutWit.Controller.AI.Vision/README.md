@@ -130,8 +130,10 @@ has none for them, so a template with `IsValid` false can be `runnable` there: r
   [Render's README](../../Render/OutWit.Controller.Render/README.md#what-labels-do-not-follow).
 - **Without copies of one object, where each needs its own label.** An instanced collection, Geometry Nodes, particles and
   instancing on vertices or faces give every copy the `pass_index` of the object it is a copy of: twenty mugs scattered
-  from one are one annotation, with one mask and one box around them all. Make them real objects (Object > Apply > Make
-  Instances Real) and number them. The `pass_index` of what places the copies is in no label.
+  from one are one annotation, with one mask and one box around them all. (Shapes Geometry Nodes makes itself have the
+  `pass_index` of the object with the modifier.) Make them real objects (Object > Apply > Make Instances Real) and number
+  them. A labelled object that renders only as a copy, from a collection outside the scene, is in the inventory from
+  Render 1.25.2 on; with an earlier one the run is refused (`category_unused`).
 - **Without a compositor of its own**: the image is the render through the scene's view transform. What the template's
   compositor would do to it (glare, grading, a background) is not applied.
 - **Different from frame to frame.** Sample *i* is frame *i*, so a driver that moves slowly with the frame number makes
