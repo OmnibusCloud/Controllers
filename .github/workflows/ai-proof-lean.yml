@@ -1,0 +1,382 @@
+name: AI Proof Lean
+run-name: "AI Proof Lean: ${{ github.event.pull_request.title || github.ref_name }}"
+
+# Lean itself on the golden items, on Linux and on Windows, in three parts on each, each a job of
+# its own under 90 minutes, on the official Lean release and Mathlib of the check profile
+# (Mathlib's compiled files from Mathlib's own cache) and the controller's own Lean module built
+# by the controller's code. The fresh part: the 646 golden items, each sanitized and assembled by
+# the language layer and run through a fresh Lean process by the controller's code, held to the
+# verdicts of the committed list, every accepted item exported by the toolchain's exporter and
+# its export held to the pre-check; beside them, items written for the report's form, and a
+# message that names the machine's folders kept without them. The pool part: first what one, two
+# and three pooled processes hold of the runner, measured before any other Lean work there, and what
+# it costs that imports of the profile begin only as the commit free then holds them; then
+# the same items through the controller's pool of long-lived Lean processes (Lean's community
+# read-eval-print loop, built from its pinned sources by the toolchain's lake and kept under the
+# hash of its pins), as many at once as the runner's figures give, each held to the list, and the
+# accepted ones exported as the pool path exports them; a pooled process is ended from outside in
+# the middle of a part of the set; the loop's answers are held to the committed fixtures, and the
+# items of one pooled process to not seeing each other. The challenges part: the challenge of
+# every key of the golden set elaborated alone and exported once. Every part keeps its rows, and
+# the job "lean-platforms" sets them side by side: the pool against the fresh path, Linux against
+# Windows, the exports' digests; it fails on any difference. On macOS the hosted runner holds the
+# profile only by paging, so a job somebody starts by hand runs a few items there on the fresh
+# path (the pool needs 16 GB).
+#
+# The confirmations part (on Windows in two jobs, each every other item): every golden item the
+# list holds to accepted checked and exported, its challenge exported once for its key, and the
+# item's export judged against the challenge's by the toolchain's comparator through the
+# controller's code; then the drills: a changed statement, an axiom outside the policy, a proof of
+# another type, a cut export, a challenge's export of another policy and another valid proof in
+# place of an item's, each judged by the comparator alone (its ending held to the committed
+# fixtures the table of endings is pinned to) and by a confirmation. The job "lean-confirmations"
+# counts the parts' rows: every such item confirmed on Linux and on Windows, flips at the budget
+# aside.
+#
+# These jobs reach the folders that put a text into Lean and read what it says, and no others: the paths below are
+# those, and not the engine's controllers or the settlement. "AI Proof round" runs them all the same once a night when main
+# moved.
+#
+# A job that runs tests by a filter fails when the filter ran none, or skipped one (tests.sh).
+
+on:
+  workflow_dispatch:
+    inputs:
+      lean_macos:
+        description: "Also run a few golden items through Lean on macOS"
+        type: boolean
+        default: false
+  # From "AI Proof round".
+  workflow_call:
+    inputs:
+      lean_macos:
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      # The programs, how many of them a machine runs, what they are given and what is read of what they say.
+      - 'Proof/OutWit.Controller.AI.Proof/Challenge/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Check/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Confirm/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Degree/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Lean/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Pool/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Processes/**'
+      - 'Proof/OutWit.Controller.AI.Proof/Profile/ProofProfilePins.cs'
+      - 'Proof/OutWit.Controller.AI.Proof/Profile/ProofProfileTree.cs'
+      - 'Proof/OutWit.Controller.AI.Proof/*.csproj'
+      # The language layer, the pre-check, the keys, and the words and rules at the root of the model.
+      - 'Proof/OutWit.Controller.AI.Proof.Model/*.cs'
+      - 'Proof/OutWit.Controller.AI.Proof.Model/*.csproj'
+      - 'Proof/OutWit.Controller.AI.Proof.Model/Export/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Model/Keys/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Model/Lang/**'
+      # The tests that run Lean, what they read and what they stand on.
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Confirm/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Lang/Real/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Lean/**'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Mock/ProofLang*'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Mock/ProofLean*'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/Mock/ProofPool*'
+      - 'Proof/OutWit.Controller.AI.Proof.Tests/tests.sh'
+      - 'global.json'
+      - '.github/workflows/ai-proof-lean.yml'
+
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Any other run has a group of
+# its own.
+concurrency:
+  group: ai-proof-lean-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The jobs read the repository and nothing else: they build and test, and publish nothing.
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  TESTS: Proof/OutWit.Controller.AI.Proof.Tests
+
+jobs:
+  # The golden items, rebuilt once from the pinned file of the dataset to the hashes of the list,
+  # and handed to the jobs that run Lean on them.
+  golden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch the golden items
+        shell: bash
+        run: bash "$TESTS/Lang/Real/get.sh" "$RUNNER_TEMP/lang" golden
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-items
+          path: ${{ runner.temp }}/lang/golden/items.jsonl
+          retention-days: 3
+          if-no-files-found: error
+
+  # Lean itself, in four parts on each platform, each a job of its own. The profile is fetched and
+  # made ready by its pins (Lean/Real/get.sh: the release, Mathlib's commit, Mathlib's own cache, the
+  # read-eval-print loop built from its sources), the controller's module is built by the
+  # controller's code, and the tests of the part's category run the items through the controller's
+  # code: the fresh path (LeanFresh), the pool (LeanPool, after the measurement of LeanMemory), the
+  # challenges (LeanChallenges), the confirmations (LeanConfirm, with the drills of
+  # LeanConfirmDrills in one job of each platform). The log states the counts by verdict and by execution, the flips,
+  # the time, the pool's rate, imports, recycles and memory, what the exports cost, what the
+  # module's build and the loop's build gave; the rows of every item and every challenge key are
+  # kept for the comparison of the paths and the platforms, the loop's answers for its fixtures.
+  # On Windows the fresh part runs in two jobs, each every other item of the mixed order (the whole
+  # set took 71-81 minutes there), and the pool part exports the first 200 of the accepted items on
+  # the pool path (all of them took 36-54 minutes); the fresh parts export every accepted item.
+  lean:
+    needs: golden
+    name: lean ${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: fresh, category: LeanFresh }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: pool, category: LeanPool }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: challenges, category: LeanChallenges }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: fresh, category: LeanFresh, shard: '1/2', suffix: '.1' }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: fresh, category: LeanFresh, shard: '2/2', suffix: '.2' }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: pool, category: LeanPool, pool_exports: 200 }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: challenges, category: LeanChallenges }
+          - { os: ubuntu-24.04, platform: linux-x64, degree: 4, part: confirm, category: LeanConfirm, drills: true }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: confirm, category: LeanConfirm, shard: '1/2', suffix: '.1', drills: true }
+          - { os: windows-2022, platform: win-x64, degree: 4, part: confirm, category: LeanConfirm, shard: '2/2', suffix: '.2' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: golden-items
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      # Lean and Mathlib's build need about 12 GB of disk: what the runner's image holds and this
+      # job does not use makes room.
+      - name: Free disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h / || true
+
+      # Mathlib's compressed build, as Mathlib's cache serves it (0.46 GB, the same bytes on every
+      # platform), kept between runs under the hash of its pins: Mathlib's tool unpacks it again.
+      - name: Mathlib's cache kept from an earlier run
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/lean/mathlib-cache
+          key: proof-lean-mathlib-${{ runner.os }}-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env', 'Proof/OutWit.Controller.AI.Proof.Tests/Export/Real/pins.env') }}
+
+      # The read-eval-print loop as the toolchain's lake built it from its pinned sources, with the
+      # mark of the pins it was built for, kept between runs under the hash of the pins: built
+      # again only when they change (the log of a build states its time).
+      - name: The read-eval-print loop kept from an earlier run
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ runner.temp }}/lean/repl
+            ${{ runner.temp }}/lean/repl.ready
+          key: proof-lean-repl-${{ runner.os }}-${{ hashFiles('Proof/OutWit.Controller.AI.Proof.Tests/Lean/Real/pins.env') }}
+
+      - name: Lean, Mathlib and the read-eval-print loop
+        run: |
+          started=$(date +%s)
+          bash "$TESTS/Lean/Real/get.sh" "$RUNNER_TEMP/lean"
+          echo "the profile was ready in $(( $(date +%s) - started )) s"
+          {
+            echo "PROOF_LEAN_WORK=$RUNNER_TEMP/lean-work"
+            echo "PROOF_LEAN_DEGREE=${{ matrix.degree }}"
+            echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}${{ matrix.suffix }}.jsonl"
+            echo "PROOF_LEAN_SHARD=${{ matrix.shard }}"
+            echo "PROOF_LEAN_POOL_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-pool.jsonl"
+            echo "PROOF_LEAN_CHALLENGE_ROWS=$RUNNER_TEMP/rows/${{ matrix.platform }}-challenges.jsonl"
+            echo "PROOF_LEAN_POOL_EXPORTS=${{ matrix.pool_exports || 0 }}"
+            echo "PROOF_LEAN_REPL_ANSWERS=$RUNNER_TEMP/repl-answers/${{ matrix.platform }}"
+            echo "PROOF_LEAN_CONFIRM_ROWS=$RUNNER_TEMP/confirm-rows/${{ matrix.platform }}${{ matrix.suffix }}.jsonl"
+            echo "PROOF_LEAN_CONFIRM_ENDINGS=$RUNNER_TEMP/confirm-endings/${{ matrix.platform }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      # Before any other Lean work on the runner: what one, two and three pooled processes hold of it, and the wall
+      # time of processes asked for at once, under the admission's rule of imports and under the one before it.
+      - name: Measure the memory of pooled processes
+        if: matrix.part == 'pool'
+        run: bash "$TESTS/tests.sh" "LeanMemory" 2
+
+      # The drills of a confirmation, before the long part: the comparator's endings on inputs made
+      # wrong on purpose, held to the committed fixtures, and the words a confirmation gives them. The
+      # endings as the comparator wrote them are kept at once, for the fixtures.
+      - name: Drills of the confirmation
+        id: drills
+        if: matrix.drills
+        run: bash "$TESTS/tests.sh" "LeanConfirmDrills" all
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.drills }}
+        with:
+          name: confirm-endings-${{ matrix.platform }}
+          path: ${{ runner.temp }}/confirm-endings
+          retention-days: 14
+          if-no-files-found: warn
+
+      # Also after drills that failed: the golden part says what it says on its own.
+      - name: Test
+        if: ${{ success() || (failure() && steps.drills.outcome == 'failure') }}
+        run: bash "$TESTS/tests.sh" "${{ matrix.category }}" all
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.part == 'confirm' }}
+        with:
+          name: lean-confirm-rows-${{ matrix.platform }}${{ matrix.suffix }}
+          path: ${{ runner.temp }}/confirm-rows
+          retention-days: 14
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.part != 'confirm' }}
+        with:
+          name: lean-rows-${{ matrix.platform }}-${{ matrix.part }}${{ matrix.suffix }}
+          path: ${{ runner.temp }}/rows
+          retention-days: 14
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && matrix.part == 'pool' }}
+        with:
+          name: repl-answers-${{ matrix.platform }}
+          path: ${{ runner.temp }}/repl-answers
+          retention-days: 14
+          if-no-files-found: warn
+
+  # The paths and the platforms side by side, item by item and key by key: the pool against the
+  # fresh path, Linux against Windows, every export's digest on both paths and both platforms, every
+  # challenge's export on both platforms. Any difference, or a part whose rows are missing, fails.
+  lean-platforms:
+    needs: lean
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: lean-rows-*
+          path: ${{ runner.temp }}/rows
+          merge-multiple: true
+
+      - name: Compare
+        shell: bash
+        run: |
+          shopt -s nullglob
+          rows=("$RUNNER_TEMP"/rows/*.jsonl)
+          python3 -I "$TESTS/Lean/Real/compare.py" --platforms linux-x64,win-x64 --items 646 "${rows[@]}"
+
+  # The golden confirmations of every part, counted per platform: every item the list holds to
+  # accepted has one row on Linux and one on Windows, and is confirmed, flips at the budget aside.
+  # A part whose rows are missing fails.
+  lean-confirmations:
+    needs: lean
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: lean-confirm-rows-*
+          path: ${{ runner.temp }}/confirm-rows
+          merge-multiple: true
+
+      - name: Count
+        shell: bash
+        run: |
+          shopt -s nullglob
+          rows=("$RUNNER_TEMP"/confirm-rows/*.jsonl)
+          python3 -I "$TESTS/Confirm/Real/confirmations.py" --platforms linux-x64,win-x64 --accepted 333 "${rows[@]}"
+
+  # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
+  # process takes minutes to import it), so a few golden items run here, in the same mixed order as
+  # everywhere, one at a time, under the ceiling of an item's hard cap, on the fresh path only: the
+  # pool's degree on a Mac below 16 GB is 0.
+  lean-macos:
+    needs: golden
+    if: inputs.lean_macos
+    runs-on: macos-15
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROOF_LEAN_DEGREE: 1
+      PROOF_LEAN_LIMIT: 12
+      PROOF_LEAN_HARD_CAP: 600
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: golden-items
+          path: Proof/OutWit.Controller.AI.Proof.Tests/@Data/lang/golden
+
+      - name: Restore and sign the AspectInjector helper
+        run: |
+          dotnet restore "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj"
+          for helper in "$HOME"/.nuget/packages/aspectinjector/*/build/_bin/osx-arm64/AspectInjector; do
+            chmod +x "$helper"
+            codesign --force -s - "$helper"
+            codesign --verify --verbose "$helper"
+          done
+
+      - name: Lean and Mathlib
+        run: |
+          bash "$TESTS/Lean/Real/get.sh" "$RUNNER_TEMP/lean"
+          {
+            echo "PROOF_LEAN_WORK=$RUNNER_TEMP/lean-work"
+            echo "PROOF_LEAN_ROWS=$RUNNER_TEMP/rows/osx-arm64.jsonl"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build "$TESTS/OutWit.Controller.AI.Proof.Tests.csproj" -c Release
+
+      - name: Test
+        run: bash "$TESTS/tests.sh" LeanFresh all
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: lean-rows-osx-arm64
+          path: ${{ runner.temp }}/rows
+          retention-days: 14
+          if-no-files-found: warn

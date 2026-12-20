@@ -11,6 +11,8 @@ run-name: "AI Proof compiled: ${{ github.event.pull_request.title || github.ref_
 # and packed as a node takes them (Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/kits.py): PFR on
 # the check profile's revision, Carleson on another one, each with its doctored copies. Nothing of a
 # project is committed; the archives are kept between runs under the hash of their pins.
+#
+# A pull request starts it, and "AI Proof round" once a night when main moved.
 
 on:
   # By hand: the large project alone (built in the job, about two hours), or everything with it.
@@ -20,22 +22,31 @@ on:
         description: The large project alone
         type: boolean
         default: true
+      large:
+        description: With everything, the large project too
+        type: boolean
+        default: true
+  # From "AI Proof round": everything, with the large project when it is asked for.
+  workflow_call:
+    inputs:
+      large:
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'Proof/OutWit.Controller.AI.Proof/**'
       - 'Proof/OutWit.Controller.AI.Proof.Model/**'
       - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
-      - '.github/workflows/ai-proof-compiled.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'Proof/OutWit.Controller.AI.Proof/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Model/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
+      # What the jobs do not reach: the documents, and what the server makes of the answers.
+      - '!Proof/**/*.md'
+      - '!Proof/**/docs/**'
+      - '!Proof/**/Certify/**'
+      - '!Proof/**/Ledger/**'
+      - '!Proof/**/Settlement/**'
       - '.github/workflows/ai-proof-compiled.yml'
 
-# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
-# main have a group each and never end one another.
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Any other run has a group of
+# its own.
 concurrency:
   group: ai-proof-compiled-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -61,7 +72,7 @@ jobs:
   # form every platform restores (a Windows runner takes no cache a Linux one saved without it).
   kits:
     name: kit ${{ matrix.kit }}
-    if: github.event_name != 'workflow_dispatch' || !inputs.large_only
+    if: ${{ !inputs.large_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -246,7 +257,7 @@ jobs:
   # one without a git, which fetches the pinned portable one from its publisher.
   make:
     name: make (${{ matrix.name }})
-    if: github.event_name != 'workflow_dispatch' || !inputs.large_only
+    if: ${{ !inputs.large_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -543,7 +554,7 @@ jobs:
   # once (about two hours, with swap), its revision's replay profile made, the export from its compiled files held
   # to the published one, the statement check, and every module replayed.
   grh:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.large || inputs.large_only
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:

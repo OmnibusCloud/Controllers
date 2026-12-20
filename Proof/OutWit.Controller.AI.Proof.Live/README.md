@@ -209,4 +209,4 @@ controller's own schemas, keyword by keyword; the folder check with the controll
 the documents of two real runs on the build server (`Tests/Fixtures`: a check run of nine golden
 items, and a replay of a small project of core Lean, its documents written compactly again) and on
 copies of them changed to break one rule each; the expectations of a kit; and the verbs driven
-through a server in memory. The workflow "AI Proof" runs them on Windows, Linux and macOS.
+through a server in memory. The workflow "AI Proof live" runs them on Windows, Linux and macOS.
