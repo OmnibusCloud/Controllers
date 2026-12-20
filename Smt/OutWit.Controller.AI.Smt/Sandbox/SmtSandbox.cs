@@ -72,7 +72,7 @@ internal sealed class SmtSandbox : IDisposable
         try
         {
             var clock = Stopwatch.StartNew();
-            m_module = WasmModule.FromBytes(m_host.Engine, MODULE_NAME, bytes);
+            m_module = m_host.Compile(MODULE_NAME, bytes);
             CompileMs = clock.ElapsedMilliseconds;
 
             m_ioDirectory = ioDirectory ?? Path.Combine(Path.GetTempPath(), $"{IO_FOLDER_PREFIX}{Guid.NewGuid():N}");

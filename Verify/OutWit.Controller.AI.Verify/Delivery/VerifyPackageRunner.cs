@@ -74,6 +74,7 @@ public static class VerifyPackageRunner
         try
         {
             using var writer = new VerifyResultPackageWriter(path);
+            using var lot = node.EnterLot();
 
             foreach (var batch in batches)
             {

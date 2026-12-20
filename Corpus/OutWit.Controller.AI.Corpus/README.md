@@ -15,11 +15,12 @@ obligations — a shard cap and a traffic estimate the contributor sees before
 opting in, a rule about where a machine fetches from that a job cannot widen
 (see *Where a machine fetches from*), retries with jitter towards the origin.
 
-**Status: 1.0.2 — not on nuget.org or the live network yet.** It is 1.0.1 but for the
-preflight's estimate of how a job is shared (*What changed in 1.0.2* below). The code of 1.0.1 is
+**Status: 1.0.3 — not on nuget.org or the live network yet.** It is 1.0.1 but for the
+preflight's estimate of how a job is shared (*What changed in 1.0.2* below) and the memory a node keeps
+(*What changed in 1.0.3*). The code of 1.0.1 is
 the code of 1.0.0, the first release: the sandbox host it compiles from shared source has two
 additions this controller does not use (an engine option, and a conversation over stdin), both off
-by default. The documents name the controller version 1.0.2. The code of 1.0.0 is
+by default. The documents name the controller version 1.0.3. The code of 1.0.0 is
 the code of 0.9.1, which ran on the test fleet on Windows x64, Linux x64 and macOS arm64 nodes,
 with a node that lied and one that answered nothing among them; 1.0.0 changes the version and
 nothing a node or the server runs. What 1.0.0 is, after the 0.x line on the test server, is
@@ -35,6 +36,12 @@ on the content hash, and the near-duplicate merge found the near-duplicates
 across twenty shards' signatures in seconds. Not measured yet: a run at the
 scale of a crawl segment, and the near-duplicate merge at that size; they are
 to run on the 1.0.0 builds.
+
+## What changed in 1.0.3
+
+The PDF extractor is compiled on an engine of its own, which goes afterwards. A node keeps its machine code,
+25 MB, and no longer the memory its compiler worked in: 620 MB in all on a machine of 32 threads. A text, a
+verdict, a hash, a document and a wire type are those of 1.0.2.
 
 ## What changed in 1.0.2
 

@@ -7,14 +7,17 @@ against specifications — on anonymous volunteer nodes. One primitive
 problem generation with CAS checking — generation and verification are the
 same activity with different programs.
 
-**Status: 1.0.2 (Verify.Model 1.0.0, Verify.Scripts 1.0.0) — not on nuget.org or the live
-network yet.** Its code is the code of 1.0.0, the first release, with one fix: a transfer of a
+**Status: 1.0.3 (Verify.Model 1.0.0, Verify.Scripts 1.0.0) — not on nuget.org or the live
+network yet.** Its code is the code of 1.0.0, the first release, with two fixes. Since 1.0.2 a transfer of a
 package that ran out of its time is waited for before another attempt is made, so that no second
-download of the blob runs beside the first and no second upload leaves a blob nobody names. The
+download of the blob runs beside the first and no second upload leaves a blob nobody names. Since 1.0.3 a
+node keeps the machine code of a runtime and not the memory its compiler worked in: about 0.5 GB for C
+in place of 1.2 to 2.3 GB, for as long as the node's process lives (*What a runtime takes on a node*
+below). The
 sandbox host it compiles from shared source has two additions this controller does not use (an
 engine option, and a conversation over stdin), both off by default. Nothing else of the
 controller's behaviour, and nothing of its documents or of its wire types, changed since 1.0.0;
-the documents name the controller version 1.0.2. The code of 1.0.0 is the code of 0.17.0, which ran on the test
+the documents name the controller version 1.0.3. The code of 1.0.0 is the code of 0.17.0, which ran on the test
 fleet on Windows x64, Linux x64 and macOS arm64 nodes, with a node that lied and one that
 answered nothing among them, and one change more: what compiling a task's own module may take
 in memory is estimated anew, and a module estimated over 1,536 MiB is refused before it
@@ -876,6 +879,24 @@ node without runtimes, or with one that fails its pin, reports the default
 (unranked) score: it would refuse the packages it was given. `Grid.ForEach`
 allocates packages with the engine's `Balanced` strategy (pre-partitioned by
 rate), which the package work estimate (task count) matches.
+
+### What a runtime takes on a node
+
+A runtime's module is compiled when the first task wants it, once for the life of the process, and stays. It is
+compiled on an engine of its own, which goes afterwards (`WasmHostCompiler`), so what stays is the machine
+code: an engine that lives on keeps its compiler's working memory for the next compile, and the more threads the
+machine has, the more of it. Measured on Windows x64, private memory of the process:
+
+| Runtime | Kept: the machine code | Kept by an engine that lives on, 8 and 32 compiler threads | The most while it is compiled |
+|---|---|---|---|
+| `clang-22.1.0` (C, C++) | 454 MB | 1,216 and 2,295 MB | 4.2 GB with 8 threads, 4.9 GB with 32 |
+| `ruby-3.4.1` | 99 MB | -, 1,362 MB | 1.8 GB with 32 |
+| `python-3.14.6` | 32 MB | 241, 454 MB | 0.4 GB with 8, 0.7 GB with 32 |
+| `quickjs-0.15.1` | 7 MB | -, 230 MB | 0.3 GB with 32 |
+
+A node for C therefore needs about 5 GB free once, for the half minute the compiler itself is compiled, and half a
+gigabyte after it. The programs of the tasks are small beside that: some 0.1 MB of code each, 64 of them kept at
+most; they are compiled on an engine that lasts as long as their packages do.
 
 ## Runtimes
 

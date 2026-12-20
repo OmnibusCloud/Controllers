@@ -11,15 +11,15 @@ Every number on this page is a constant of the code or was measured, in the cont
 or on a test fleet; the [README](../README.md) explains how things work inside, and the JSON
 schemas in this folder are the documents' contracts.
 
-Version described: **Corpus 1.0.2** (Model 1.0.0, Scripts 1.0.0). It differs from 1.0.1 in the
-preflight's estimate of how a job is shared (section 14). The code of 1.0.1 is the code of
+Version described: **Corpus 1.0.3** (Model 1.0.0, Scripts 1.0.0). It differs from 1.0.1 in the
+preflight's estimate of how a job is shared and in the memory a node keeps (section 14). The code of 1.0.1 is the code of
 1.0.0, the first release: the sandbox host it compiles from shared source has two additions this
 controller does not use (an engine option, and a conversation over stdin), both off by default.
 The code of 1.0.0 is the code of 0.9.1, which ran on the test fleet on Windows x64, Linux x64 and macOS
 arm64 nodes: the hardening of the 0.x line (what the server accepts from a node, what a run does
 when nodes disagree or fail, what hostile input costs, what a run promises before it starts,
 what a lab can and cannot read off a document) is in sections 7 to 12, and what changed for an
-application is listed in section 14. 1.0.2 is not on nuget.org or on the live network yet.
+application is listed in section 14. 1.0.3 is not on nuget.org or on the live network yet.
 
 ## Contents
 
@@ -1028,7 +1028,7 @@ and a merge over the first 12 of the 24 shards finds 7,292: why no figure "so fa
 
 | Part | Version | Where it comes from |
 |---|---|---|
-| The controller | 1.0.2 | `OutWit.Controller.AI.Corpus` (nuget.org once released; no earlier version is there) |
+| The controller | 1.0.3 | `OutWit.Controller.AI.Corpus` (nuget.org once released; no earlier version is there) |
 | The wire types | 1.0.0 | `OutWit.Controller.AI.Corpus.Model` (the layout of 0.2.0): the server restores it from the feed, so it is published before a controller that needs it |
 | The scripts | 1.0.0 | `OutWit.Controller.AI.Corpus.Scripts` |
 | The PDF extractor | pdftext 1.0.0 (pdf_oxide 0.3.78) | `corpus-pdftext-wasm.zip`, release `pdftext-v1.0.0` (5.9 MB, extracted to `wasm/` beside the controller) |
@@ -1045,6 +1045,9 @@ LLVM-exception), FineWeb-2's stop-word lists (Apache-2.0) and the Unicode Charac
 `LICENSE-unicode.txt` and the controller's own `LICENSE.txt`: twelve files, held to that list by
 a test. The two data assets carry their own notices (`LICENSE-wasmtime.txt` and `NOTICE.txt`
 beside each native library, `wasm/LICENSE-pdftext.txt` beside the extractor).
+
+**What changed for an application in 1.0.3** (from 1.0.2): nothing but the version in the documents. A node
+keeps the machine code of the PDF extractor, 25 MB, and gives back what compiling it took.
 
 **What changed for an application in 1.0.2** (from 1.0.1): the preflight's `BusiestNodeShare` and
 `PlannedNodes` may differ. They follow the plan of Grid 1.4.1, in which the nodes left out cost 2 %

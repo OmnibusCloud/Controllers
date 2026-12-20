@@ -386,7 +386,7 @@ public sealed class VerifyCompileMemoryTests
     public void M3TheKeptModulesAreBoundedByTheirBytesTest()
     {
         // Every module here is taken to hold 400 KiB; the cache may hold a mebibyte of idle ones.
-        using var cache = new VerifyTaskModuleCache(m_host.Engine, m_host.CompiledCodeKey, capacity: 64, byteCapacity: MEBIBYTE, sizeOf: (_, _) => 400 * 1024);
+        using var cache = new VerifyTaskModuleCache(m_host, capacity: 64, byteCapacity: MEBIBYTE, sizeOf: (_, _) => 400 * 1024);
 
         for (var index = 0; index < 10; index++)
         {
@@ -403,7 +403,7 @@ public sealed class VerifyCompileMemoryTests
     [Test]
     public void M3AModuleLargerThanTheBoundIsNotKeptOnceNobodyHoldsItTest()
     {
-        using var cache = new VerifyTaskModuleCache(m_host.Engine, m_host.CompiledCodeKey, capacity: 64, byteCapacity: MEBIBYTE, sizeOf: (_, bytes) => bytes > 200 ? 8 * MEBIBYTE : 1024);
+        using var cache = new VerifyTaskModuleCache(m_host, capacity: 64, byteCapacity: MEBIBYTE, sizeOf: (_, bytes) => bytes > 200 ? 8 * MEBIBYTE : 1024);
 
         var small = cache.Lease("s", ShapeModules.Calls(1, 4));
         small.Dispose();
