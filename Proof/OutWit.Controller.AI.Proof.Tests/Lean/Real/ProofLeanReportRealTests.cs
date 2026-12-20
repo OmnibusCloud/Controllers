@@ -148,7 +148,7 @@ public sealed class ProofLeanReportRealTests
             HardCap = ProofLeanData.HardCap()
         };
 
-        var result = ProofLeanRun.Check(m_setup, item);
+        var result = ProofLeanRun.Check(m_setup, item, admission: ProofLeanData.Admission());
         TestContext.Out.WriteLine($"{challenge.Value.Name}: {ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}, {result.Cause}, "
             + $"axioms [{string.Join(", ", result.Axioms)}], heartbeats {result.ChallengeHeartbeats} and {result.SolutionHeartbeats}, Lean {result.Lean}, "
             + $"{result.Seconds:F1} s, {result.PeakMemory >> 20} MiB; first error: {result.FirstError.ReplaceLineEndings(" ")}");
