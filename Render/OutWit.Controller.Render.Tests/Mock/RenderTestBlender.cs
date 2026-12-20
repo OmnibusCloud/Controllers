@@ -111,6 +111,11 @@ internal sealed class RenderTestBlender
                 return Task.FromResult((RenderAnnotatedCommandLine.REFUSED_EXIT_CODE, Refused(markers, RenderAnnotatedCommandLine.REFUSED_LAYERS), string.Empty));
             case RenderTestBlenderOutcome.RefusesDevice:
                 return Task.FromResult((RenderAnnotatedCommandLine.REFUSED_EXIT_CODE, Refused(markers, RenderAnnotatedCommandLine.REFUSED_DEVICE), string.Empty));
+            case RenderTestBlenderOutcome.ReportsADeviceError:
+                Write(exrBase, first, last);
+                return Task.FromResult((0, markers + pinned, $"Illegal address in CUDA queue enqueue\n\n{BlenderInvocationParser.DEVICE_ERROR_MARKER}:\n"));
+            case RenderTestBlenderOutcome.Stalls:
+                return Task.FromResult((BlenderProcess.STALLED_EXIT_CODE, markers + pinned, string.Empty));
             case RenderTestBlenderOutcome.LosesAFrame:
                 Write(exrBase, first, last - 1);
                 return Task.FromResult((0, markers + pinned, string.Empty));

@@ -10,7 +10,8 @@ namespace OutWit.Controller.Render.Annotations;
 /// task's resolution: the index is then not read), <see cref="RenderAnnotationStatus.INDEX_NOT_INTEGRAL"/>,
 /// <see cref="RenderAnnotationStatus.INDEX_OUT_OF_RANGE"/>, <see cref="RenderAnnotationStatus.IMAGE_INVALID"/>,
 /// <see cref="RenderAnnotationStatus.LABELS_TOO_LARGE"/> (more than 4,096 objects; a row over 1 MiB is
-/// held to it when it is written). Per non-zero value of an ok frame: the pixel count, the box and the
+/// held to it when it is written). A PNG that is not whole (the disk filled up, the write was cut short) is a node
+/// fault, as an EXR that is not: another render of the frame would be good. Per non-zero value of an ok frame: the pixel count, the box and the
 /// compressed COCO RLE (<see cref="RenderRle"/>). What the file's checks or the reader refuse is a node
 /// fault, not a row (<see cref="RenderExrIndexReader"/>).
 /// </summary>
@@ -27,10 +28,13 @@ internal static class RenderFrameAnnotator
     /// <param name="exr">The EXR's bytes.</param>
     /// <param name="png">The PNG's bytes.</param>
     /// <returns>The row, and the PNG for the archive (null unless the row is ok).</returns>
-    /// <exception cref="RenderAnnotatedFaultException">The EXR was refused, or has no single float object index channel.</exception>
+    /// <exception cref="RenderAnnotatedFaultException">The PNG is not whole, the EXR was refused, or it has no single float object index channel.</exception>
     public static (RenderAnnotationRow Row, byte[]? Png) Annotate(int frame, int width, int height, byte[] exr, byte[] png)
     {
         var image = RenderPngFilter.Filter(png, width, height);
+        if (image.Damaged)
+            throw new RenderAnnotatedFaultException(RenderAnnotatedFault.BLENDER_FAILED);
+
         if (image.Status == RenderAnnotationStatus.SIZE_MISMATCH)
             return (Unread(frame, width, height), null);
 

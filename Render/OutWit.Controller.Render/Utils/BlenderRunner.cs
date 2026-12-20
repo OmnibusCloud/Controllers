@@ -15,8 +15,9 @@ public sealed class BlenderRunner
 
     // Bounded, headless Blender probes (version, scene-resolution read, open-validate) finish in
     // seconds; a wall-clock watchdog on top of job cancellation stops a wedged one (stuck filesystem,
-    // driver stall) from pinning the host activity forever when nobody cancels. Renders pass no timeout
-    // (unbounded, cancellation-only). The simulation bake is legitimately long but not unbounded — it
+    // driver stall) from pinning the host activity forever when nobody cancels. Renders pass no timeout:
+    // a render takes what it takes, and is ended only when it has stopped working (BlenderStallWatch: it
+    // prints nothing and uses no processor time). The simulation bake is legitimately long but not unbounded — it
     // carries a generous absolute ceiling as a backstop: the node keeps the job alive with progress
     // pings while it works, so a wedged bake that never returns would otherwise never be reaped.
     private static readonly TimeSpan HOST_PROBE_WALL_CLOCK_LIMIT = TimeSpan.FromMinutes(15);
@@ -370,7 +371,7 @@ public sealed class BlenderRunner
         try
         {
             var args = $"{BlenderRenderArgsBuilder.BuildBackgroundArgs()} --python-exit-code 1 --python \"{scriptPath}\"";
-            var (exitCode, stdout, stderr) = await m_process.RunAsync(args, cancellationToken);
+            var (exitCode, stdout, stderr) = await m_process.RunAsync(args, cancellationToken, stallWatch: BlenderStallWatch.For(engine));
             var invocation = BlenderInvocationParser.Parse(exitCode, stdout, stderr);
             LogInvocationDiagnostics(invocation);
 
@@ -498,7 +499,7 @@ public sealed class BlenderRunner
         var args = BuildFrameRangeArgs(blendFilePath, startFrame, endFrame, outputBase, options, forcedDevice);
         m_logger.LogDebug("Blender animation args: {Args}", args);
 
-        return await RunBlenderAsync(args, cancellationToken);
+        return await RunBlenderAsync(args, options.Engine, cancellationToken);
     }
 
     private async Task<RenderBlenderInvocationResult> RunRenderAttemptAsync(
@@ -513,12 +514,12 @@ public sealed class BlenderRunner
         var args = BuildFrameArgs(blendFilePath, frame, outputPath, options, task, forcedDevice);
         m_logger.LogDebug("Blender args: {Args}", args);
 
-        return await RunBlenderAsync(args, cancellationToken);
+        return await RunBlenderAsync(args, options.Engine, cancellationToken);
     }
 
-    private async Task<RenderBlenderInvocationResult> RunBlenderAsync(string args, CancellationToken cancellationToken)
+    private async Task<RenderBlenderInvocationResult> RunBlenderAsync(string args, RenderEngine engine, CancellationToken cancellationToken)
     {
-        var (exitCode, stdout, stderr) = await m_process.RunAsync(args, cancellationToken);
+        var (exitCode, stdout, stderr) = await m_process.RunAsync(args, cancellationToken, stallWatch: BlenderStallWatch.For(engine));
         var result = BlenderInvocationParser.Parse(exitCode, stdout, stderr);
 
         LogInvocationDiagnostics(result);

@@ -15,6 +15,8 @@ namespace OutWit.Controller.Render.Annotations;
 /// <item>a multilayer EXR, half float, ZIP, with the object index pass on every view layer;</item>
 /// <item>Cycles' denoiser set explicitly to the task's <see cref="RenderOptionsData.Denoise"/>, either way;</item>
 /// <item>the dither 0, so the PNG holds the render's own values;</item>
+/// <item>every sample from the first one on (<see cref="BuildSamplingPython"/>): no subset of them, no time limit, and
+/// the scene's number, not a view layer's;</item>
 /// <item>exactly one rendered view layer, else Blender ends before it renders;</item>
 /// <item>the beauty pass written as an 8-bit RGB PNG by the compositor's File Output node in the same
 /// process, from the same render (Blender 5.1: the node's item is created first; no Group Output, which
@@ -144,6 +146,7 @@ internal static class RenderAnnotatedCommandLine
         if (options.Samples > 0)
             lines.Add($"scene.cycles.samples = {options.Samples}");
 
+        lines.AddRange(BuildSamplingPython());
         lines.Add($"scene.cycles.use_denoising = {denoise}");
 
         if (options.ResolutionX > 0)
@@ -183,6 +186,8 @@ internal static class RenderAnnotatedCommandLine
             "    ('index', bool(getattr(_outwit_layer, 'use_pass_object_index', False))),",
             $"    ('denoise', bool(scene.cycles.use_denoising) == {denoise}),",
             "    ('dither', scene.render.dither_intensity == 0.0),",
+            "    ('sampling', not bool(getattr(scene.cycles, 'use_sample_subset', False)) and float(getattr(scene.cycles, 'time_limit', 0.0)) == 0.0",
+            "        and str(getattr(scene.cycles, 'use_layer_samples', 'IGNORE')) == 'IGNORE'),",
             "    ('png', _outwit_png_linked)]",
             "_outwit_refused.extend(name for name, held in _outwit_checks if not held)",
             "if len(_outwit_refused) > 0:",
@@ -197,6 +202,23 @@ internal static class RenderAnnotatedCommandLine
         ]);
 
         return lines;
+    }
+
+    /// <summary>
+    /// The scene's sampling settings that would change what a frame is without a word in its row. Cycles writes the
+    /// object index with the first sample alone: a subset that starts later leaves every label empty. A time limit
+    /// gives a slower machine a noisier image. A view layer may carry a number of samples of its own, beside the one
+    /// <c>Render.ValidateBlend</c> reports and the task names.
+    /// </summary>
+    /// <returns>The script lines.</returns>
+    public static IReadOnlyList<string> BuildSamplingPython()
+    {
+        return
+        [
+            "for _outwit_name, _outwit_value in (('use_sample_subset', False), ('time_limit', 0.0), ('use_layer_samples', 'IGNORE')):",
+            "    if hasattr(scene.cycles, _outwit_name):",
+            "        setattr(scene.cycles, _outwit_name, _outwit_value)"
+        ];
     }
 
     /// <summary>

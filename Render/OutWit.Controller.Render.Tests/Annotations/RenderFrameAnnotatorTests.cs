@@ -116,6 +116,17 @@ public sealed class RenderFrameAnnotatorTests
     }
 
     [Test]
+    public void APngCutShortIsAFaultNotARowTest()
+    {
+        var png = RenderTestPng.Build(64, 64);
+
+        var exception = Assert.Throws<RenderAnnotatedFaultException>(() =>
+            RenderFrameAnnotator.Annotate(1, 64, 64, RenderAnnotationFixtures.Read("crafted-objects.exr"), png[..(png.Length / 2)]));
+
+        Assert.That(exception!.Fault, Is.EqualTo(RenderAnnotatedFault.BLENDER_FAILED), "another render of the frame is good: the chunk is sent again, the frame is not lost");
+    }
+
+    [Test]
     public void ARefusedExrIsAFaultNotARowTest()
     {
         var exr = RenderAnnotationFixtures.Read("rig-64-linux.exr");

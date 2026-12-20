@@ -36,6 +36,8 @@ public sealed class BlenderRunnerObjectIndexTests
 
     private const string RIG_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/ObjectIndex/make_index_rig.py";
 
+    private const string LABEL_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/ObjectIndex/make_label_rig.py";
+
     private const string DRIVEN_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/ObjectIndex/read_driven.py";
 
     private const string BATCH = "index-batch";
@@ -206,11 +208,41 @@ public sealed class BlenderRunnerObjectIndexTests
         Assert.That((validation.FrameStart, validation.FrameEnd, validation.FrameStep), Is.EqualTo(((int?)FIRST_FRAME, (int?)LAST_FRAME, (int?)1)));
         Assert.That((validation.ResolutionX, validation.ResolutionY, validation.ResolutionPercentage), Is.EqualTo(((int?)SIZE, (int?)SIZE, (int?)100)));
         Assert.That(validation.CyclesSamples, Is.EqualTo(SAMPLES));
+        Assert.That(validation.Warnings, Has.None.Contains(BlenderValidationLabelsScript.SUBJECT), "a sharp, opaque scene without copies: its labels are exact");
         foreach (var message in validation.Issues.Concat(validation.Warnings))
         {
             Assert.That(message, Does.Not.Contain(m_rootDir!), "A message names the work folder.");
             Assert.That(message, Does.Not.Contain(m_rootDir!.Replace('\\', '/')), "A message names the work folder.");
         }
+    }
+
+    [Test]
+    public async Task ValidateBlendNamesWhatLabelsDoNotFollowTest()
+    {
+        var blend = Path.Combine(m_workDir, "labels.blend");
+        var startInfo = CreateBlenderStartInfo();
+        foreach (var argument in new[] { "-b", "--factory-startup", "--python-exit-code", "1", "--python", Script(LABEL_SCRIPT_SUBPATH), "--", blend })
+            startInfo.ArgumentList.Add(argument);
+
+        var (exitCode, output) = await RunBlenderAsync(startInfo);
+        Assert.That(exitCode, Is.EqualTo(0), $"The label rig was not built:\n{Tail(output)}");
+
+        using var timeout = new CancellationTokenSource(BLENDER_TIMEOUT);
+        var validation = await m_runner.ValidateBlendDetailedAsync(blend, timeout.Token);
+        var said = validation.Warnings.Where(me => me.Contains(BlenderValidationLabelsScript.SUBJECT, StringComparison.Ordinal)).ToList();
+        TestContext.Progress.WriteLine(string.Join("\n", said));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(validation.IsValid, Is.True, string.Join(" ", validation.Issues));
+            Assert.That(said, Has.Count.EqualTo(5), string.Join("\n", said));
+            Assert.That(said, Has.One.StartsWith("Camera 'Lens' has depth of field"));
+            Assert.That(said, Has.One.StartsWith("The scene has motion blur"));
+            Assert.That(said, Has.One.StartsWith("Object 'Mug' is rendered as several copies"));
+            Assert.That(said, Has.One.StartsWith("Material 'Veil' can be half-transparent"));
+            Assert.That(said, Has.One.StartsWith("Material 'Leaf' can be half-transparent"));
+            Assert.That(validation.Objects.Single(me => me.Name == "Mug").PassIndex, Is.EqualTo(5), "labelled, and in no list of the scene's objects");
+        });
     }
 
     #endregion
