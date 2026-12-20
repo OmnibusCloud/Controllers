@@ -8,13 +8,6 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// <summary><c>Proof.Verify</c> on a node: the comparator or nanoda, as the package asks, under the caps (<see cref="Node.ProofVerificationTask"/>).</summary>
 internal sealed class WitActivityAdapterProofVerify : WitActivityAdapterProofVerification<WitActivityProofVerify>
 {
-    #region Constants
-
-    /// <summary>The bytes of the two exports the comparator reads in the time of one confirmation of the benchmark: the kits' 0.55 GB took about 20 of them.</summary>
-    private const double BYTES_PER_UNIT = 25e6;
-
-    #endregion
-
     #region Constructors
 
     /// <summary>Makes the adapter of a host or a node.</summary>
@@ -57,9 +50,6 @@ internal sealed class WitActivityAdapterProofVerify : WitActivityAdapterProofVer
 
     /// <summary>The verification a package that asks for neither of the full stage's is held to, and refused by its rules.</summary>
     protected override string Verification => ProofResultWords.COMPARE;
-
-    /// <inheritdoc />
-    protected override double BytesPerUnit => BYTES_PER_UNIT;
 
     #endregion
 }

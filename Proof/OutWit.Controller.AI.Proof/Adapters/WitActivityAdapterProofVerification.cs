@@ -95,8 +95,8 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
     }
 
     /// <summary>
-    /// The work of a package in the benchmark's unit, a small confirmation: by the bytes the program
-    /// reads, at the rate the kits were measured at against the benchmark's pair.
+    /// The work of a package in the benchmark's unit, a small confirmation, by the verification it asks for
+    /// (<see cref="ProofVerificationUnits"/>).
     /// </summary>
     /// <param name="activity">The activity.</param>
     /// <param name="pool">The job's variables.</param>
@@ -104,7 +104,7 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
     protected sealed override double EstimateWork(TActivity activity, IWitVariablesCollection pool)
     {
         return pool.TryGetValue(PackageOf(activity), out ProofVerificationPackageData? package) && package != null
-            ? Math.Max(1, (package.ExportBytes + (VerificationOf(package) == ProofResultWords.COMPARE ? package.ChallengeExportBytes : 0)) / BytesPerUnit)
+            ? ProofVerificationUnits.Of(VerificationOf(package), package)
             : 1.0;
     }
 
@@ -175,9 +175,6 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
 
     /// <summary>What the activity makes: <c>compare</c> or <c>kernel</c>.</summary>
     protected abstract string Verification { get; }
-
-    /// <summary>The bytes the program reads for one unit of the benchmark's work.</summary>
-    protected abstract double BytesPerUnit { get; }
 
     /// <summary>The host's blobs.</summary>
     protected IWitBlobService BlobService { get; }
