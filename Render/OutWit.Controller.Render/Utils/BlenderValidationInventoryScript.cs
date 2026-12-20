@@ -8,7 +8,9 @@ namespace OutWit.Controller.Render.Utils;
 /// host needs to know about the scene that renders before it renders it, and the reading of that part of
 /// the payload into <see cref="RenderValidateBlendData"/>:
 /// <list type="bullet">
-///   <item>the objects of the scene, by name, with their Blender type, <c>pass_index</c> and <c>hide_render</c>;</item>
+///   <item>the objects of the scene, by name, with their Blender type, <c>pass_index</c> and <c>hide_render</c>, and
+///   with them the labelled objects that render only as copies from a collection outside the scene
+///   (<see cref="BlenderValidationLabelsScript"/>);</item>
 ///   <item>the drivers whose expression needs Python (not a simple expression), which render nodes do not run;</item>
 ///   <item>the view layers that render;</item>
 ///   <item>the scene's render engine;</item>
@@ -76,6 +78,7 @@ internal static class BlenderValidationInventoryScript
             "def _outwit_inventory():",
             "    inventory_scene = bpy.context.scene",
             "    objects = [{'name': obj.name, 'type': str(obj.type), 'passIndex': int(obj.pass_index), 'hideRender': bool(obj.hide_render)} for obj in sorted(inventory_scene.objects, key=lambda item: item.name)]",
+            $"    objects = sorted(objects + {BlenderValidationLabelsScript.SOURCES_VARIABLE}, key=lambda item: item['name'])",
             "    layers = [layer.name for layer in inventory_scene.view_layers if bool(getattr(layer, 'use', True))]",
             "    if not layers:",
             "        layers = [layer.name for layer in inventory_scene.view_layers]",

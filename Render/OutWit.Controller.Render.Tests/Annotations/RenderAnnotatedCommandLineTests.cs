@@ -132,6 +132,19 @@ public sealed class RenderAnnotatedCommandLineTests
         });
     }
 
+    [Test]
+    public void EverySampleFromTheFirstIsRenderedWhateverTheSceneSaysTest()
+    {
+        var lines = Lines(denoise: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines, Does.Contain("for _outwit_name, _outwit_value in (('use_sample_subset', False), ('time_limit', 0.0), ('use_layer_samples', 'IGNORE')):"),
+                "the index comes with the first sample, and the samples are the ones the task names");
+            Assert.That(lines, Has.Some.StartsWith("    ('sampling', not bool(getattr(scene.cycles, 'use_sample_subset', False))"), "and what was set is checked");
+        });
+    }
+
     [TestCase(false, "False")]
     [TestCase(true, "True")]
     public void TheDenoiserIsSetExplicitlyEitherWayTest(bool denoise, string python)

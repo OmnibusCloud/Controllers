@@ -372,6 +372,7 @@ internal static class BlenderValidationScript
             "        if node_group_has_simulation_zone(getattr(mod, 'node_group', None), set()):",
             "            add_unique(issues, f\"Geometry nodes simulation zone on '{obj.name}' is not yet portable to remote rendering in the current v1 flow. Bake it to a cache or Alembic and re-submit.\")",
         });
+        lines.AddRange(BlenderValidationLabelsScript.BuildScript());
         lines.AddRange(BlenderValidationInventoryScript.BuildScript());
         lines.Add("payload = {'isValid': len(issues) == 0, 'issues': issues, 'warnings': warnings}");
         lines.Add($"payload.update({BlenderValidationInventoryScript.PAYLOAD_VARIABLE})");

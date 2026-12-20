@@ -50,7 +50,7 @@ internal static class RenderPngFilter
     {
         var dropped = new List<string>();
         if (png.Length < SIGNATURE.Length || !png[..SIGNATURE.Length].SequenceEqual(SIGNATURE))
-            return Invalid(dropped);
+            return Damaged(dropped);
 
         using var output = new MemoryStream(png.Length);
         output.Write(SIGNATURE);
@@ -64,35 +64,35 @@ internal static class RenderPngFilter
         while (position < png.Length)
         {
             if (ended || png.Length - position < 12)
-                return Invalid(dropped);
+                return Damaged(dropped);
 
             var length = BinaryPrimitives.ReadUInt32BigEndian(png[position..]);
             if (length > (uint)(png.Length - position - 12))
-                return Invalid(dropped);
+                return Damaged(dropped);
 
             var chunk = png.Slice(position, 12 + (int)length);
             var type = chunk.Slice(4, 4);
             var data = chunk.Slice(8, (int)length);
             var crc = BinaryPrimitives.ReadUInt32BigEndian(chunk[(8 + (int)length)..]);
             if (!IsChunkType(type) || RenderCrc32.Compute(chunk.Slice(4, 4 + (int)length)) != crc)
-                return Invalid(dropped);
+                return Damaged(dropped);
 
             var name = System.Text.Encoding.ASCII.GetString(type);
             if (index == 0)
             {
                 if (name != "IHDR" || length != IHDR_LENGTH)
-                    return Invalid(dropped);
+                    return Damaged(dropped);
                 status = CheckHeader(data, width, height);
                 if (status == RenderAnnotationStatus.IMAGE_INVALID)
                     return Invalid(dropped);
             }
             else if (name == "IHDR")
-                return Invalid(dropped);
+                return Damaged(dropped);
 
             if (name == "IDAT")
             {
                 if (idatEnded)
-                    return Invalid(dropped);
+                    return Damaged(dropped);
                 idatSeen = true;
             }
             else if (idatSeen)
@@ -101,7 +101,7 @@ internal static class RenderPngFilter
             if (name == "IEND")
             {
                 if (length != 0 || !idatSeen)
-                    return Invalid(dropped);
+                    return Damaged(dropped);
                 ended = true;
             }
 
@@ -117,7 +117,7 @@ internal static class RenderPngFilter
         }
 
         if (!ended)
-            return Invalid(dropped);
+            return Damaged(dropped);
 
         if (status != RenderAnnotationStatus.OK)
             return new RenderPngImage(status, null, dropped);
@@ -163,9 +163,20 @@ internal static class RenderPngFilter
         return char.IsUpper(name[0]);
     }
 
+    /// <summary>
+    /// A whole PNG of a format the archive does not take.
+    /// </summary>
     private static RenderPngImage Invalid(List<string> dropped)
     {
         return new RenderPngImage(RenderAnnotationStatus.IMAGE_INVALID, null, dropped);
+    }
+
+    /// <summary>
+    /// A file that is no whole PNG.
+    /// </summary>
+    private static RenderPngImage Damaged(List<string> dropped)
+    {
+        return new RenderPngImage(RenderAnnotationStatus.IMAGE_INVALID, null, dropped, Damaged: true);
     }
 
     #endregion

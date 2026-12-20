@@ -169,6 +169,61 @@ public sealed class RenderAnnotatorTests
     }
 
     [Test]
+    public async Task AFileAnotherProcessHoldsIsAFaultTest()
+    {
+        var logger = new RenderCapturingLogger();
+        FileStream? held = null;
+        try
+        {
+            var result = await AnnotateAsync(logger, new RenderTestBlobService(Path.Combine(m_root, "blobs")),
+                exrDir => held = new FileStream(Path.Combine(exrDir, "f_0002.exr"), FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Fault, Is.EqualTo(RenderAnnotatedFault.BLENDER_FAILED), "an exception would cost the node every chunk of its share");
+                Assert.That(result.ImagesBlobId, Is.EqualTo(Guid.Empty));
+                Assert.That(result.LabelDigest, Is.Empty);
+                Assert.That(logger.Lines, Has.Some.Contains("IOException"), "the node's log says what happened");
+                foreach (var value in Forbidden(m_root))
+                    Assert.That(logger.Lines, Has.None.Contains(value).IgnoreCase, $"a line names {value}");
+            });
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ATransferThatTimesOutIsAFaultAndNoCancelTest()
+    {
+        var blobs = new TimingOutBlobs(Path.Combine(m_root, "blobs"));
+
+        var result = await AnnotateAsync(new RenderCapturingLogger(), blobs, _ => { });
+
+        Assert.That(result.Fault, Is.EqualTo(RenderAnnotatedFault.UPLOAD_FAILED), "a TaskCanceledException nobody asked for");
+    }
+
+    [Test]
+    public void ACancelIsACancelTest()
+    {
+        using var cancel = new CancellationTokenSource();
+
+        Assert.That(async () => await AnnotateAsync(new RenderCapturingLogger(), new RenderTestBlobService(Path.Combine(m_root, "blobs")), _ => cancel.Cancel(), cancel.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+    }
+
+    [Test]
+    public void ANodeWithoutBlenderGivesItsShareBackTest()
+    {
+        var blobs = new RenderTestBlobService(Path.Combine(m_root, "blobs"));
+        var annotator = new RenderAnnotator(blobs, new WitTempStorageDefault(m_root), new RenderCapturingLogger(), () => throw new InvalidOperationException("no Blender here"));
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => annotator.AnnotateAsync(Batch(blobs), Guid.NewGuid(), CancellationToken.None),
+            "a fault for every chunk would leave them all to the next round");
+    }
+
+    [Test]
     public void AChunkWithATileIsRefusedTest()
     {
         var annotator = new RenderAnnotator(new RenderTestBlobService(Path.Combine(m_root, "blobs")), new WitTempStorageDefault(m_root), new RenderCapturingLogger(), () => null!);
@@ -180,6 +235,52 @@ public sealed class RenderAnnotatorTests
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// A chunk of three frames on a node whose Blender renders them; <paramref name="rendered"/> is called with the
+    /// folder of the EXRs before they are read.
+    /// </summary>
+    private async Task<RenderAnnotatedBatchData> AnnotateAsync(
+        RenderCapturingLogger logger, IWitBlobService blobs, Action<string> rendered, CancellationToken cancellationToken = default)
+    {
+        BlenderDeviceLadder.ForgetBackends();
+        var blender = new RenderTestBlender([]);
+        var annotator = new RenderAnnotator(blobs, new WitTempStorageDefault(m_root), logger, () => async (args, token) =>
+        {
+            var output = await blender.RunAsync(args, token);
+            rendered(Path.GetDirectoryName(Directory.GetFiles(m_root, "f_0002.exr", SearchOption.AllDirectories).Single())!);
+            return output;
+        });
+        return await annotator.AnnotateAsync(Batch(blobs), Guid.NewGuid(), cancellationToken);
+    }
+
+    private RenderTaskBatchData Batch(IWitBlobService blobs)
+    {
+        var scene = Path.Combine(m_root, "scene.blend");
+        File.WriteAllText(scene, string.Empty);
+        return new RenderTaskBatchData
+        {
+            SceneBlobId = blobs.UploadFileAsync(scene).Result,
+            Options = new RenderOptionsData { ResolutionX = SIZE, ResolutionY = SIZE },
+            Tasks = [.. Enumerable.Range(1, 3).Select(frame => new RenderTaskData { Frame = frame, TaskIndex = frame - 1 })]
+        };
+    }
+
+    /// <summary>
+    /// A store whose upload of an archive times out, as a transfer does: with the exception of a cancel.
+    /// </summary>
+    private sealed class TimingOutBlobs(string folder) : IWitBlobService
+    {
+        private readonly RenderTestBlobService m_blobs = new(folder);
+
+        public Task<string> GetLocalPathAsync(Guid blobId) => m_blobs.GetLocalPathAsync(blobId);
+
+        public Task<Guid> UploadBytesAsync(byte[] data, string fileName) => m_blobs.UploadBytesAsync(data, fileName);
+
+        public Task<Guid> UploadFileAsync(string localFilePath) => localFilePath.EndsWith(RenderAnnotator.ARCHIVE_FILE, StringComparison.Ordinal)
+            ? throw new TaskCanceledException("the request timed out")
+            : m_blobs.UploadFileAsync(localFilePath);
+    }
 
     private (int Rows, string Digest, byte[] Archive, byte[] Annotations, string WorkDir) Collect(string name)
     {

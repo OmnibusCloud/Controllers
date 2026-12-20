@@ -16,6 +16,12 @@ internal static class BlenderInvocationParser
 
     public const string SELECTION_MESSAGE_PREFIX = "OUTWIT_RENDER_MESSAGE=";
 
+    /// <summary>
+    /// What Cycles prints once, after the message of the first error of a compute device (CUDA, OptiX, HIP, Metal),
+    /// and at no other time.
+    /// </summary>
+    public const string DEVICE_ERROR_MARKER = "Refer to the Cycles GPU rendering documentation for possible solutions";
+
     private const string RIGID_BODY_DISK_CACHE_MARKER = "RigidBodyDiskCache:";
 
     #endregion
@@ -39,7 +45,8 @@ internal static class BlenderInvocationParser
             SelectedRenderBackend = ParseSelectedRenderDevice(stdout),
             AvailableGpuBackends = ParseAvailableGpuBackends(stdout),
             SelectionMessage = ParseMarker(stdout, SELECTION_MESSAGE_PREFIX),
-            StampsRefused = ParseMarker(stdout, BlenderStampScript.REFUSED_MARKER)
+            StampsRefused = ParseMarker(stdout, BlenderStampScript.REFUSED_MARKER),
+            DeviceFailed = stdout.Contains(DEVICE_ERROR_MARKER, StringComparison.Ordinal) || stderr.Contains(DEVICE_ERROR_MARKER, StringComparison.Ordinal)
         };
     }
 

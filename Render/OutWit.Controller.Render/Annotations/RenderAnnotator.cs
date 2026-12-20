@@ -18,7 +18,11 @@ namespace OutWit.Controller.Render.Annotations;
 /// (<see cref="RenderImageArchive"/>); then its EXR is deleted;</item>
 /// <item>both blobs are uploaded and named in the result by id and SHA-256, with the package's label digest.</item>
 /// </list>
-/// A node fault ends the chunk with its word and no blobs. What is checked, and what is written, is the same
+/// A node fault ends the chunk with its word and no blobs. So does every other failure of the chunk (a full disk, a
+/// file another process holds, memory): it is <see cref="RenderAnnotatedFault.BLENDER_FAILED"/>, its type in the
+/// node's log. A node returns its whole share at once, and one chunk that ended in an exception would cost every
+/// chunk it had finished. Two things still end in an exception: a cancel, and a node without Blender, which renders
+/// none of its share and should give all of it back. What is checked, and what is written, is the same
 /// whatever rendered the frames: nothing of the device is in a row, an archive or the result. Nothing the chunk
 /// logs on the node carries a path, a message of Blender or of an exception, or a time: the chunk's frames,
 /// counts, words (the render backend's among them) and exit codes only.
@@ -105,6 +109,7 @@ internal sealed class RenderAnnotator
 
         var workDir = Path.Combine(m_tempStorage.RootPath, "witcloud_render", jobId.ToString("N"), $"annotated_{Guid.NewGuid():N}");
         string? sceneWorkingDir = null;
+        var hasBlender = true;
         try
         {
             Directory.CreateDirectory(workDir);
@@ -119,12 +124,16 @@ internal sealed class RenderAnnotator
                         m_blobService, m_tempStorage.RootPath, blendPath, batch.Attachments, jobId, batch.Tasks[0].TaskIndex, cancellationToken);
                 }
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 return Faulted(result, RenderAnnotatedFault.DOWNLOAD_FAILED, exception);
             }
 
-            var rendered = await RenderAnnotatedRender.RenderAsync(m_blender(), blendPath, batch.Options, frames, workDir, m_logger, cancellationToken);
+            hasBlender = false;
+            var blender = m_blender();
+            hasBlender = true;
+
+            var rendered = await RenderAnnotatedRender.RenderAsync(blender, blendPath, batch.Options, frames, workDir, m_logger, cancellationToken);
             result.BlenderVersion = rendered.BlenderVersion;
 
             var archivePath = Path.Combine(workDir, ARCHIVE_FILE);
@@ -138,7 +147,7 @@ internal sealed class RenderAnnotator
                 result.ImagesBlobId = await m_blobService.UploadFileAsync(archivePath);
                 result.AnnotationsBlobId = await m_blobService.UploadFileAsync(annotationsPath);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 return Faulted(result, RenderAnnotatedFault.UPLOAD_FAILED, exception);
             }
@@ -151,6 +160,10 @@ internal sealed class RenderAnnotator
         catch (RenderAnnotatedFaultException fault)
         {
             return Faulted(result, fault.Fault, null);
+        }
+        catch (Exception exception) when (hasBlender && !cancellationToken.IsCancellationRequested)
+        {
+            return Faulted(result, RenderAnnotatedFault.BLENDER_FAILED, exception);
         }
         finally
         {
