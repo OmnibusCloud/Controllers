@@ -1,0 +1,97 @@
+name: "Spike: silence and labels"
+
+# A measurement, never merged: what the pinned Blender prints while it works (a long render, one long sample, a heavy
+# scene's preparation, the denoiser, Eevee), how long it is silent and what CPU it uses meanwhile, and the same for a
+# render that does not end (a virtual Mac's GPU); and what Cycles' object index holds with a lens, motion blur,
+# half-transparent surfaces and copies of one object.
+
+on:
+  push:
+    branches: ['spike/render-silence-and-labels']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RENDER_PROJECT: Render/OutWit.Controller.Render/OutWit.Controller.Render.csproj
+  METADATA: Render/OutWit.Controller.Render.Tests/Metadata
+
+jobs:
+  measure:
+    name: measure (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, runner: linux, asset: blender-linux-x64 }
+          - { os: windows-2022, runner: windows, asset: blender-win-x64 }
+          - { os: macos-15, runner: macos, asset: blender-osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - id: pin
+        run: |
+          read -r sha size url < <(python "$METADATA/fetch_blender.py" pin "$RENDER_PROJECT" "${{ matrix.asset }}")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/blender-asset
+          key: render-metadata-${{ matrix.asset }}-${{ steps.pin.outputs.sha }}
+
+      - name: Fetch and unpack Blender
+        run: |
+          python "$METADATA/fetch_blender.py" fetch "$RENDER_PROJECT" "${{ matrix.asset }}" "$RUNNER_TEMP/blender-asset/blender.zip"
+          dir="$RUNNER_TEMP/blender"; mkdir -p "$dir"
+          case "${{ matrix.runner }}" in
+            windows) 7z x -y -bso0 -bsp0 "-o$dir" "$RUNNER_TEMP/blender-asset/blender.zip"; exe="$dir/blender.exe" ;;
+            macos) unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$dir"; chmod -R u+x "$dir/Blender.app/Contents/MacOS"; exe="$dir/Blender.app/Contents/MacOS/Blender" ;;
+            *) unzip -q "$RUNNER_TEMP/blender-asset/blender.zip" -d "$dir"; chmod u+x "$dir/blender"; exe="$dir/blender" ;;
+          esac
+          echo "BLENDER=$exe" >> "$GITHUB_ENV"
+
+      - name: Linux libraries for Blender
+        if: matrix.runner == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libxrandr2 libxinerama1 \
+            libxcursor1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 libgomp1
+
+      - run: python -m pip install --disable-pip-version-check -q psutil==7.2.2
+
+      - name: Build the scenes
+        run: '"$BLENDER" -b --factory-startup --python Render/Spike/silence-and-labels/build_cases.py -- "$RUNNER_TEMP/cases"'
+
+      - name: Measure
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          more=""
+          [ "${{ matrix.runner }}" = linux ] && more="--eevee"
+          [ "${{ matrix.runner }}" = macos ] && more="--eevee --metal"
+          python Render/Spike/silence-and-labels/measure.py --blender "$BLENDER" --cases "$RUNNER_TEMP/cases" --out "$RUNNER_TEMP/out" $more
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: silence-and-labels-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/out/report.json
+            ${{ runner.temp }}/out/*log.txt
+            ${{ runner.temp }}/out/*cpu.json
+            ${{ runner.temp }}/cases/notes.json
+          retention-days: 14
