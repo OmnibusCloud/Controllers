@@ -71,7 +71,8 @@ internal sealed class ProofCompiledLaunch
             LineCap = request.LineCap,
             OutputCap = request.OutputCap,
             ErrorTail = request.ErrorTail,
-            Input = request.Input
+            Input = request.Input,
+            Watcher = request.Watcher
         }, launch, launch.Sandbox);
     }
 

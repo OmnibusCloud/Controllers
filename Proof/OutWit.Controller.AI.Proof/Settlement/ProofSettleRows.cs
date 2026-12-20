@@ -10,7 +10,8 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 
 /// <summary>
 /// The rows of a run's results, one by one as the set is read: each from what the set says of the item and what the
-/// ledger says of the machines' answers to it, and from nothing else.
+/// ledger says of the machines' answers to it, and from nothing else. A row that a fan-out was to ask more machines about
+/// and that it never sent ends the settlement: such a run would say of itself that it looked where it did not.
 /// </summary>
 internal sealed class ProofSettleRows
 {
@@ -33,6 +34,8 @@ internal sealed class ProofSettleRows
 
     private readonly ProofConfirmPolicy m_policy;
 
+    private readonly bool m_reviews;
+
     #endregion
 
     #region Constructors
@@ -50,6 +53,7 @@ internal sealed class ProofSettleRows
         m_confirmations = confirmations;
         m_counts = counts;
         m_policy = ProofConfirmPolicy.Of(options.PermittedAxioms, options.AllowNative);
+        m_reviews = options.Confirm != ProofConfirm.Sample;
     }
 
     #endregion
@@ -60,18 +64,23 @@ internal sealed class ProofSettleRows
     /// <param name="row">The item as the set has it.</param>
     /// <param name="ruling">What the machines said of it.</param>
     /// <returns>What the row is written from.</returns>
+    /// <exception cref="InvalidOperationException">A fan-out of the run was to send the item and did not.</exception>
     public ProofResultsRowData Taken(ProofItemSetRow row, ProofRowRuling ruling)
     {
         var state = ruling.State();
         state.Expected = row.Expected;
 
+        // A row re-checked that no sample chose was re-checked for the export it shares with another.
+        var sample = m_samples.Of(row.Index);
+        var confirmation = ConfirmationOf(row, ruling);
+        if (Missed(ruling, sample, confirmation) is { } missed)
+            throw new InvalidOperationException($"The run cannot be settled: row {row.Index} was to be sent in '{missed.Word}' and was not. The packages the plan made did not reach the script's fan-out.");
+
         var settled = ProofRowSettlement.Settle(state);
-        m_counts.Add(ruling, settled, ConfirmationLied(row, ruling));
+        m_counts.Add(ruling, settled, confirmation != null && m_confirmations.HasLies(confirmation));
         if (settled.Verdict == ProofResultWords.ACCEPTED)
             Confirm(state, row, ruling.Exports(settled));
 
-        // A row re-checked that no sample chose was re-checked for the export it shares with another.
-        var sample = m_samples.Of(row.Index);
         return new ProofResultsRowData
         {
             Index = row.Index,
@@ -118,14 +127,30 @@ internal sealed class ProofSettleRows
     }
 
     /// <summary>
-    /// Whether a machine lied in the confirmation the row was asked about: that of the export its answer had once the
-    /// third opinions were in, before any review.
+    /// The key of the confirmation the row was asked about: that of the export its answer had once the third opinions were
+    /// in, before any review; null when it was asked about none.
     /// </summary>
-    private bool ConfirmationLied(ProofItemSetRow row, ProofRowRuling ruling)
+    private string? ConfirmationOf(ProofItemSetRow row, ProofRowRuling ruling)
     {
         var before = ruling.WithoutReview();
         var exports = before.Exports(ProofRowSettlement.Settle(before.State()));
-        return exports.Count > 0 && m_asked.IsAsked(row.Index) && m_confirmations.HasLies(m_policy.ConfirmationKey(row.Key!, exports[0].Sha256));
+        return exports.Count > 0 && m_asked.IsAsked(row.Index) ? m_policy.ConfirmationKey(row.Key!, exports[0].Sha256) : null;
+    }
+
+    /// <summary>The fan-out that was to send the item, by what the ledger says of it, and has no record of it; null: none.</summary>
+    private ProofFanOut? Missed(ProofRowRuling ruling, string sample, string? confirmation)
+    {
+        if (ruling.NeedsRepair && ruling.Repair == null)
+            return ProofFanOut.REPAIRS;
+
+        if (sample.Length > 0 && ruling.Recheck == null)
+            return ProofFanOut.RECHECKS;
+
+        // A review is a cause of its own, and no dispute's: what the disputes were chosen by is the ruling before it.
+        if (ruling.WithoutReview().Cause != null && ruling.Dispute == null)
+            return ProofFanOut.DISPUTES;
+
+        return m_reviews && ruling.Review == null && confirmation != null && m_confirmations.IsRefusedAtPrecheck(confirmation) ? ProofFanOut.REVIEWS : null;
     }
 
     private static ProofResultData? Answer(ProofCheckRowData? row)

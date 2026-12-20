@@ -6,7 +6,9 @@ whose name is the module's or begins with the module's name and a dot. Replaying
 reading its .olean, which holds the name of the module it was made for, and writing that name
 into a file of its own in the log's folder (processes that run at once never share a file); an
 .olean that holds "reject:" before the name is rejected as the kernel rejects a declaration, and
-one that holds "unreadable" cannot be loaded.
+one that holds "unreadable" cannot be loaded. A file "short" in the log's folder stands for a machine
+short of memory: while it holds a number above 0 the checker takes one off it, says that it could not
+read a file of the library and ends with 1, whatever it was asked for.
 """
 
 import os
@@ -32,6 +34,16 @@ def modules(roots):
 def main():
     log, target = sys.argv[1], sys.argv[2]
     roots = os.environ.get("LEAN_PATH", "").split(os.pathsep)
+    short = os.path.join(log, "short")
+    if os.path.isfile(short):
+        with open(short, "r", encoding="utf-8") as handle:
+            left = int(handle.read())
+        if left > 0:
+            with open(short, "w", encoding="utf-8") as handle:
+                handle.write(str(left - 1))
+            sys.stderr.write("uncaught exception: failed to read file '" + os.path.join(roots[0], "Lib", "Algebra.olean.private") + "'\n")
+            return 1
+
     roots.append(os.path.join(os.environ.get("LEAN_SYSROOT", ""), "lib", "lean"))
     found = modules(roots)
     chosen = sorted(module for module in found if module == target or module.startswith(target + "."))

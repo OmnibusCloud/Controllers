@@ -113,44 +113,54 @@ internal static class ProofCompiledReplay
                 target = alias;
             }
 
-            using var share = admission.Enter(token);
-            if (!share.IsAdmitted)
-                return NotRun(module, share.Outcome == ProofDegreeShareOutcome.Cancelled ? ProofResultWords.CANCELLED : ProofResultWords.UNSUPPORTED, share.Reason);
-
-            // A stranger's compiled files, which Lean maps and trusts: in the sandbox and the scope where the machine has them.
-            var launch = ProofCompiledLaunch.Of(request.Means, revision, new ProofProcessRequest
-            {
-                Program = revision.Checker.Length == 0 ? revision.LeanChecker : revision.Checker,
-                Arguments = revision.Checker.Length == 0 ? [target] : [.. revision.CheckerArguments, target],
-                Folder = folder,
-                Environment = Environment(revision, folder),
-                WallCap = request.Left(),
-                MemoryCap = request.MemoryCap,
-                ErrorTail = ERROR_TAIL
-            }, revision.SearchPath);
-            var process = launch.Read(ProofProcessRunner.Run(launch.Request, new ProofCompiledDrain(), token));
-
-            var (execution, outcome, refusal, message) = ProofCompiledEndings.Checker(process);
             var roots = ProofCheckRoots.Of(request.Files, [.. request.Revision.SearchPath, request.Revision.Profile], request.Revision.Root, [folder]);
-            return new ProofModuleReplay
-            {
-                Module = module,
-                Execution = execution,
-                Outcome = outcome,
-                Refusal = refusal,
-                Message = ProofCheckMessages.Normalise(alias == null ? message : message.Replace(alias, module, StringComparison.Ordinal), roots),
-                ExitCode = process.Ending == ProofProcessEnding.Exited ? process.ExitCode : null,
-                Signal = process.Signal,
-                Seconds = process.Seconds,
-                PeakMemory = process.PeakMemory,
-                Aliased = alias != null,
-                Sandbox = launch.Sandbox
-            };
+            return ProofLeanRetry.Run(() => Attempt(request, module, target, revision, folder, roots, admission, token),
+                replay => replay.Execution == ProofResultWords.CRASHED && request.Left() > TimeSpan.FromSeconds(replay.Seconds ?? 0), admission, token);
         }
         finally
         {
             ProofNodeFolders.Remove(folder);
         }
+    }
+
+    /// <summary>One run of the checker on a module, under its own name or the one of its own it was given.</summary>
+    private static ProofModuleReplay Attempt(ProofCompiledReplayRequest request, string module, string target, ProofLeanSetup revision, string folder, ProofCheckRoots roots,
+        ProofDegreeAdmission admission, CancellationToken token)
+    {
+        using var share = revision.EnterImport(admission, token);
+        if (!share.IsAdmitted)
+            return share.Outcome == ProofDegreeShareOutcome.Cancelled ? NotRun(module, ProofResultWords.CANCELLED) : throw ProofNodeFaults.Memory();
+
+        // A stranger's compiled files, which Lean maps and trusts: in the sandbox and the scope where the machine has them.
+        var launch = ProofCompiledLaunch.Of(request.Means, revision, new ProofProcessRequest
+        {
+            Program = revision.Checker.Length == 0 ? revision.LeanChecker : revision.Checker,
+            Arguments = revision.Checker.Length == 0 ? [target] : [.. revision.CheckerArguments, target],
+            Folder = folder,
+            Environment = Environment(revision, folder),
+            WallCap = Positive(request.Left()),
+            MemoryCap = request.MemoryCap,
+            ErrorTail = ERROR_TAIL,
+            Watcher = share
+        }, revision.SearchPath);
+        var process = launch.Read(ProofProcessRunner.Run(launch.Request, new ProofCompiledDrain(), token));
+
+        var (execution, outcome, refusal, message) = ProofCompiledEndings.Checker(process, roots);
+        var aliased = target != module;
+        return new ProofModuleReplay
+        {
+            Module = module,
+            Execution = execution,
+            Outcome = outcome,
+            Refusal = refusal,
+            Message = ProofCheckMessages.Normalise(aliased ? message.Replace(target, module, StringComparison.Ordinal) : message, roots),
+            ExitCode = process.Ending == ProofProcessEnding.Exited ? process.ExitCode : null,
+            Signal = process.Signal,
+            Seconds = process.Seconds,
+            PeakMemory = process.PeakMemory,
+            Aliased = aliased,
+            Sandbox = launch.Sandbox
+        };
     }
 
     /// <summary>The environment of a checker: that of a Lean process, with the toolchain's root, so that it does not ask <c>lean</c> for it.</summary>
@@ -161,6 +171,12 @@ internal static class ProofCompiledReplay
             [ProofLeanEnvironment.LEAN_SYSROOT] = revision.Root
         };
         return variables;
+    }
+
+    /// <summary>A wall-clock cap for a program: what is left of the copy's, and at least a second.</summary>
+    private static TimeSpan Positive(TimeSpan left)
+    {
+        return left > TimeSpan.FromSeconds(1) ? left : TimeSpan.FromSeconds(1);
     }
 
     private static ProofModuleReplay NotRun(string module, string execution, string message = "")

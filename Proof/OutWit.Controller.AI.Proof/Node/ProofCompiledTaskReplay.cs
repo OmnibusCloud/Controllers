@@ -48,7 +48,6 @@ internal sealed class ProofCompiledTaskReplay : ProofCompiledTask<ProofReplayMod
     {
         var package = run.Package;
         var batch = package.Batch.Select(index => run.Inputs.Modules[index].Module).ToList();
-        var degree = Node.Admission.Ask();
         var clock = Stopwatch.StartNew();
         var replays = ProofCompiledReplay.Run(new ProofCompiledReplayRequest
         {
@@ -58,7 +57,7 @@ internal sealed class ProofCompiledTaskReplay : ProofCompiledTask<ProofReplayMod
             Folder = Path.Combine(run.Folder, "replay"),
             MemoryCap = run.MemoryCap,
             WallCap = run.Left(),
-            Places = Math.Clamp(degree.Degree, 1, batch.Count),
+            Places = Math.Clamp(Node.Admission.Places(), 1, batch.Count),
             Means = run.Means
         }, Node.Admission, token);
         token.ThrowIfCancellationRequested();
@@ -84,7 +83,7 @@ internal sealed class ProofCompiledTaskReplay : ProofCompiledTask<ProofReplayMod
         var sha256 = ProofPackageCodec.HashFile(path);
         var blobId = ProofPackageTransfer.UploadAsync(Blobs, path, $"{rows.Count} module rows", Logger, token, Node.Retries).GetAwaiter().GetResult();
 
-        var answer = Aggregate(run, rows);
+        var answer = Aggregate(package, run.Steps, rows);
         answer.Sandbox = replays.Select(replay => replay.Sandbox).FirstOrDefault(word => word.Length > 0) ?? "";
         answer.RowsBlobId = blobId;
         answer.RowsSha256 = sha256;
@@ -126,12 +125,14 @@ internal sealed class ProofCompiledTaskReplay : ProofCompiledTask<ProofReplayMod
     /// What a batch came to: <c>completed</c> when every module's process ended by itself, else the execution of a
     /// module that did not, by <see cref="PRECEDENCE"/>; <c>kernel_rejected</c> when the kernel rejected a module,
     /// <c>accepted</c> when it accepted every one, <c>undetermined</c> otherwise; <c>load_error</c> when Lean could not
-    /// load a module's files.
+    /// load a module's files. The message of a batch that did not complete names its first module that did not, and how:
+    /// two copies ended alike only when the same module ended alike in both.
     /// </summary>
-    /// <param name="run">The package at work.</param>
+    /// <param name="package">The package.</param>
+    /// <param name="steps">What its steps took.</param>
     /// <param name="rows">Every module's row.</param>
     /// <returns>The answer, without its blob.</returns>
-    internal static ProofReplayModulesData Aggregate(ProofCompiledRun run, IReadOnlyList<ProofModuleRowData> rows)
+    internal static ProofReplayModulesData Aggregate(ProofCompiledPackageData package, List<ProofCompiledStepData> steps, IReadOnlyList<ProofModuleRowData> rows)
     {
         var completed = rows.Count(row => row.Execution == ProofResultWords.COMPLETED);
         var rejected = rows.Count(row => row.Outcome == ProofResultWords.KERNEL_REJECTED);
@@ -143,20 +144,26 @@ internal sealed class ProofCompiledTaskReplay : ProofCompiledTask<ProofReplayMod
         var outcome = rejected > 0 ? ProofResultWords.KERNEL_REJECTED : accepted == rows.Count ? ProofResultWords.ACCEPTED : ProofResultWords.UNDETERMINED;
         return new ProofReplayModulesData
         {
-            Ticket = run.Package.Ticket,
+            Ticket = package.Ticket,
             Execution = execution,
             Outcome = outcome,
             Refusal = loads > 0 ? ProofCompiledEndings.LOAD_ERROR : "",
+            Message = rows.Where(row => row.Execution != ProofResultWords.COMPLETED).MinBy(row => row.Index) is { } first ? ProofCheckMessages.Cut(Said(first)) : "",
             Modules = rows.Count,
             Accepted = accepted,
             Rejected = rejected,
             LoadErrors = loads,
             NotCompleted = rows.Count - completed,
-            Steps = run.Steps,
-            Seconds = run.Steps.Sum(step => step.Seconds),
+            Steps = steps,
+            Seconds = steps.Sum(step => step.Seconds),
             PeakBytes = rows.Max(row => row.PeakBytes),
-            Caps = run.Package.Caps?.Clone()
+            Caps = package.Caps?.Clone()
         };
+    }
+
+    private static string Said(ProofModuleRowData row)
+    {
+        return $"{row.Module}: {row.Execution}" + (row.Message.Length > 0 ? ": " + row.Message : "");
     }
 
     #endregion

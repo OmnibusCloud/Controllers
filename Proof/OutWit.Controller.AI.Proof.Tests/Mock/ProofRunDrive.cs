@@ -70,6 +70,9 @@ internal sealed class ProofRunDrive
             await Step(fanOut == ProofFanOut.ITEMS ? "Split" : $"Plan {fanOut.Word}", async () => Sent[fanOut] = fanOut == ProofFanOut.ITEMS
                 ? (await ProofSplit.RunAsync(await m_rig.Blobs.GetLocalPathAsync(items), m_rig.Options, m_rig.Blobs, m_rig.Folder)).Packages
                 : await ProofPlan.RunAsync(Run, fanOut, m_rig.Call));
+            if (Unsent.Contains(fanOut))
+                Sent[fanOut] = [];
+
             Sections[fanOut] = await AnswerAsync(fanOut, Sent[fanOut]);
         }
 
@@ -218,6 +221,9 @@ internal sealed class ProofRunDrive
 
     /// <summary>Whether a machine's answer to a package never comes.</summary>
     public Func<ProofFanOut, int, int, bool> Lost { get; set; } = (_, _, _) => false;
+
+    /// <summary>The fan-outs whose packages never reach the script: its variable kept the empty collection it had.</summary>
+    public HashSet<ProofFanOut> Unsent { get; } = [];
 
     /// <summary>How many answers more than were asked for come for a package.</summary>
     public Func<ProofFanOut, int, int> More { get; set; } = (_, _) => 0;

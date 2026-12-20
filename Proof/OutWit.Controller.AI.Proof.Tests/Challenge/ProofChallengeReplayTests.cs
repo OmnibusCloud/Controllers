@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OutWit.Controller.AI.Proof.Challenge;
 using OutWit.Controller.AI.Proof.Confirm;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Challenge;
@@ -209,6 +210,41 @@ public sealed class ProofChallengeReplayTests
             Assert.That((result.Execution, result.Refusal), Is.EqualTo((ProofResultWords.COMPLETED, ProofResultWords.CHALLENGE_ERROR)));
             Assert.That(result.Message, Does.Contain("unknown identifier"));
         });
+    }
+
+    [TestCase("short", ProofResultWords.CRASHED, "", 2, TestName = "{m}(twice short of memory: no answer)")]
+    [TestCase("shortonce", ProofResultWords.COMPLETED, "", 1, TestName = "{m}(once: the second run answers)")]
+    [TestCase("quotes", ProofResultWords.COMPLETED, ProofResultWords.CHALLENGE_ERROR, 0, TestName = "{m}(the same words of a line of the challenge are the challenge's)")]
+    public void AMachineShortOfMemoryForTheLibrarySaysNothingOfTheChallengeTest(string order, string execution, string refusal, int runs)
+    {
+        var result = Run(Request((CHALLENGE, CHALLENGE_TEXT.Replace("public import Sample.Basic\n", "") + $"-- fake: {order}\n")));
+
+        var before = Path.Combine(m_folder, "challenge", "ran_before");
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.Execution, result.Refusal), Is.EqualTo((execution, refusal)), result.Message);
+            Assert.That(File.Exists(before) ? File.ReadAllText(before).Length : 0, Is.EqualTo(runs), "the runs that could not read the library");
+            if (order == "short")
+                Assert.That(result.Message, Does.Contain("<profile>").And.Not.Contain(m_folder), "it says which file, and no folder of the machine");
+        });
+    }
+
+    [Test]
+    public void AMachineThatCannotHoldLeanIsTheNodesFaultTest()
+    {
+        var fault = Assert.Throws<ProofPackageException>(() => ProofChallengeReplay.Run(m_revision, Request((CHALLENGE, CHALLENGE_TEXT)),
+            new ProofDegreeFake(ProofDegreeFake.Linux(cores: 8, total: 4, available: 3)).Admission(), CancellationToken.None))!;
+
+        Assert.That(fault.Code, Is.EqualTo(ProofResultWords.MEMORY_INSUFFICIENT));
+    }
+
+    [TestCase("import Mathlib\n\ntheorem t : True := sorry\n", 1)]
+    [TestCase("module\n\npublic import Mathlib\nimport Mathlib.Order /- here -/\n\ntheorem t : True := sorry\n", 4)]
+    [TestCase("/- a\ncomment -/\n-- another\nimport Mathlib", 4)]
+    [TestCase("theorem t : True := sorry\n", 1, TestName = "{m}(a file without an import)")]
+    public void TheLinesOfAHeaderTest(string text, int lines)
+    {
+        Assert.That(ProofChallengeModules.HeaderLines(text), Is.EqualTo(lines));
     }
 
     [Test]

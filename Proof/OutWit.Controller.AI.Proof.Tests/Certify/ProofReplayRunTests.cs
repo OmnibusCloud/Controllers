@@ -73,6 +73,20 @@ public sealed class ProofReplayRunTests
         });
     }
 
+    // The kernels a run ran, as its provenance names them: those of the stages it was asked for, and no other.
+    [TestCase(ProofRunWords.EXPORT, ProofStages.Full, "lake comparator, nanoda_bin")]
+    [TestCase(ProofRunWords.COMPILED, ProofStages.Fast, "leanchecker")]
+    [TestCase(ProofRunWords.COMPILED, ProofStages.Both, "leanchecker, lake comparator, nanoda_bin")]
+    public async Task TheProvenanceNamesTheKernelsThatRanTest(string form, ProofStages stages, string programs)
+    {
+        using var drive = new ProofReplayDrive();
+        await drive.RunAsync(await drive.SubmitAsync(form), new ProofReplayOptionsData { Stages = stages });
+        await Certified(drive);
+
+        var kernels = (await drive.DocumentAsync("provenance")).GetProperty("kernels").EnumerateArray().Select(kernel => kernel.GetProperty("program").GetString());
+        Assert.That(string.Join(", ", kernels), Is.EqualTo(programs));
+    }
+
     [Test]
     public async Task TheFastStageGoesInBatchesAcrossTheWidthTest()
     {

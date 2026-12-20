@@ -87,35 +87,20 @@ internal static class ProofChallengeModules
     /// <returns>The names, in their order.</returns>
     public static IReadOnlyList<string> HeaderImports(string text)
     {
-        var names = new List<string>();
-        var at = SkipBlanks(text, 0);
-        if (at >= 0 && IsWord(text, at, MODULE))
-            at += MODULE.Length;
+        return Header(text).Names;
+    }
 
-        while (true)
-        {
-            at = SkipBlanks(text, at);
-            if (at >= 0 && IsWord(text, at, PUBLIC))
-                at = SkipBlanks(text, at + PUBLIC.Length);
+    /// <summary>
+    /// The lines of a text's header, from the first to that of its last import: where Lean places an error of the import
+    /// itself.
+    /// </summary>
+    /// <param name="text">The module's text.</param>
+    /// <returns>How many lines; 1 at the least.</returns>
+    public static int HeaderLines(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
 
-            if (at < 0 || !IsWord(text, at, IMPORT))
-                return names;
-
-            at += IMPORT.Length;
-            var start = at;
-            while (start < text.Length && text[start] is ' ' or '\t')
-                start++;
-
-            var end = start;
-            while (end < text.Length && !char.IsWhiteSpace(text[end]) && !text.AsSpan(end).StartsWith("--") && !text.AsSpan(end).StartsWith("/-"))
-                end++;
-
-            if (end == start || start == at)
-                return names;
-
-            names.Add(text[start..end]);
-            at = end;
-        }
+        return 1 + text.AsSpan(0, Header(text).End).Count('\n');
     }
 
     /// <summary>
@@ -163,6 +148,41 @@ internal static class ProofChallengeModules
     #endregion
 
     #region Tools
+
+    /// <summary>The imports of a text's header, and where the last of them ends.</summary>
+    private static (List<string> Names, int End) Header(string text)
+    {
+        var names = new List<string>();
+        var last = 0;
+        var at = SkipBlanks(text, 0);
+        if (at >= 0 && IsWord(text, at, MODULE))
+            at += MODULE.Length;
+
+        while (true)
+        {
+            at = SkipBlanks(text, at);
+            if (at >= 0 && IsWord(text, at, PUBLIC))
+                at = SkipBlanks(text, at + PUBLIC.Length);
+
+            if (at < 0 || !IsWord(text, at, IMPORT))
+                return (names, last);
+
+            at += IMPORT.Length;
+            var start = at;
+            while (start < text.Length && text[start] is ' ' or '\t')
+                start++;
+
+            var end = start;
+            while (end < text.Length && !char.IsWhiteSpace(text[end]) && !text.AsSpan(end).StartsWith("--") && !text.AsSpan(end).StartsWith("/-"))
+                end++;
+
+            if (end == start || start == at)
+                return (names, last);
+
+            names.Add(text[start..end]);
+            at = last = end;
+        }
+    }
 
     /// <summary>A name as a refusal shows it: at most 64 characters.</summary>
     private static string Shown(string name)
