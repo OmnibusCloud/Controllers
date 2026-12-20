@@ -125,9 +125,9 @@ internal static partial class ProofReplayManifestReader
         if (!match.Success)
             return false;
 
-        var major = int.Parse(match.Groups[1].ValueSpan, provider: System.Globalization.CultureInfo.InvariantCulture);
-        var minor = int.Parse(match.Groups[2].ValueSpan, provider: System.Globalization.CultureInfo.InvariantCulture);
-        return major > 4 || (major == 4 && minor >= 35);
+        var least = new Version(ProofDocumentWords.LEAN_MIN);
+        return new Version(int.Parse(match.Groups[1].ValueSpan, provider: System.Globalization.CultureInfo.InvariantCulture), int.Parse(match.Groups[2].ValueSpan, provider: System.Globalization.CultureInfo.InvariantCulture))
+               >= new Version(least.Major, least.Minor);
     }
 
     /// <summary>Whether a text is a commit: 40 lower-case hexadecimal digits.</summary>

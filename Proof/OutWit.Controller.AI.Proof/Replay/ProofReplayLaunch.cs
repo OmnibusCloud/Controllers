@@ -72,12 +72,11 @@ internal sealed class ProofReplayLaunch
     /// <param name="environment">Its whole environment.</param>
     /// <param name="caps">The caps of the whole tree.</param>
     /// <param name="sink">What takes the program's standard output.</param>
-    /// <param name="freeCommit">On Windows, reads the machine's free commit in place of the system; null: the system's.</param>
     /// <param name="reads">More files and folders the program reads, bound read-only beside the toolchain's (the compiled form's
     /// programs: the revision's library, the unpacked files, the exports); null: none.</param>
     /// <returns>The start.</returns>
     public static ProofReplayLaunch Of(ProofReplayMeans means, ProofLeanSetup setup, string folder, string program, IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, IProofProcessSink? sink = null, Func<long>? freeCommit = null, IReadOnlyList<string>? reads = null)
+        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, IProofProcessSink? sink = null, IReadOnlyList<string>? reads = null)
     {
         ArgumentNullException.ThrowIfNull(means);
         ArgumentNullException.ThrowIfNull(setup);
@@ -86,11 +85,10 @@ internal sealed class ProofReplayLaunch
         var wall = TimeSpan.FromSeconds(caps.WallSeconds);
         if (OperatingSystem.IsWindows())
         {
-            var growth = Math.Max(0, ProofDegreeMachine.Current().PageFileGrowth);
             return new ProofReplayLaunch(new ProofProcessRequest
             {
                 Program = program, Arguments = arguments, Folder = folder, Environment = environment, WallCap = wall, MemoryCap = caps.MemoryBytes,
-                Meter = new ProofProcessMeterCommit(ProofReplayCaps.WINDOWS_FREE_COMMIT_FLOOR, growth, freeCommit)
+                Meter = new ProofProcessMeterCommit(ProofReplayCaps.WINDOWS_FREE_COMMIT_FLOOR, static () => ProofDegreeMachine.Current().PageFileGrowth)
             }, ProofResultWords.NONE, null, "");
         }
 

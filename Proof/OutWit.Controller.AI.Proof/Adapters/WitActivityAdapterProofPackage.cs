@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Benchmark;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Engine.Data.ActivityAdapters;
@@ -16,7 +17,8 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// token and progress; a working folder removed at the end; the result set as the return value. A package
 /// the node cannot work on comes back with the code of why and no blob
 /// (<see cref="ProofResultBatchData.FaultCode"/>); a cancelled package returns nothing; a failure of the
-/// node's own that has no code is reported in fixed words, and what happened is in the node's log.
+/// node's own that nobody foresaw comes back as a fault too, in fixed words, and what happened is in the
+/// node's log.
 /// </summary>
 /// <typeparam name="TActivity">The activity.</typeparam>
 internal abstract class WitActivityAdapterProofPackage<TActivity> : WitActivityAdapterFunction<TActivity>
@@ -56,10 +58,11 @@ internal abstract class WitActivityAdapterProofPackage<TActivity> : WitActivityA
         {
             result = await WorkAsync(package, status.JobId, ProcessingManager.CancellationToken(status.JobId)).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (ProofAdapterTools.IsOwn(exception, ProcessingManager.CancellationToken(status.JobId)))
         {
             Logger.LogError(exception, "Proof: a package failed on this node");
-            throw new InvalidOperationException(ProofAdapterTools.NODE_FAILURE);
+            var own = ProofNodeFaults.Own();
+            result = new ProofResultBatchData { Ticket = ProofTickets.IsWellFormed(package.Ticket) ? package.Ticket : "", FaultCode = own.Code, FaultMessage = own.Message };
         }
 
         if (!pool.TrySetValue(activity.ReturnReference, result))

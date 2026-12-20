@@ -31,7 +31,7 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
     /// <summary>The folder of the project's unpacked files, in the package's.</summary>
     private const string FILES = "files";
 
-    /// <summary>How many times the archive's size a package's folder needs free: the archive, its files, the export and its packed form.</summary>
+    /// <summary>How many times the archive's size a package's folder needs free before the archive is fetched: the archive and its files, three times as large in the projects that were measured.</summary>
     private const int DISK_RATIO = 4;
 
     #endregion
@@ -76,6 +76,7 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
         {
             ProofCompiledRules.Ensure(package, Verification);
             EnsureMachine();
+            EnsureDisk(folder, package.ArchiveBytes * DISK_RATIO);
             var inputs = await ProofCompiledInputs.FetchAsync(package, Blobs, Logger, Node.Retries, token).ConfigureAwait(false);
             // Were files of too long a path unpacked, Lean would not find their modules: a refusal of the project, load_error.
             ProofNodeFaults.EnsureDepth(Path.Combine(folder, FILES), inputs.Files.Paths.Max(path => path.Length), ProofResultWords.PACKAGE_UNREADABLE, Logger);
@@ -88,8 +89,7 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
                     throw ProofNodeFaults.Of(profile, ProofProfileUse.Compiled);
 
                 progress?.Prepared();
-                if (Node.Free(folder) is >= 0 and var free && free < package.ArchiveBytes * DISK_RATIO)
-                    throw ProofNodeFaults.Disk();
+                EnsureDisk(folder, package.ArchiveBytes * DISK_RATIO);
 
                 var run = new ProofCompiledRun
                 {
@@ -142,6 +142,14 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
     /// <returns>The answer.</returns>
     protected abstract TResult Fault(ProofCompiledPackageData package, ProofPackageException refused);
 
+    /// <summary>The disk the work on the unpacked files needs beside them, asked for before any program runs.</summary>
+    /// <param name="bytes">The files' bytes.</param>
+    /// <returns>The bytes; 0: next to nothing.</returns>
+    protected virtual long DiskOf(long bytes)
+    {
+        return 0;
+    }
+
     /// <summary>Fetches what the activity needs beside the inputs every package has, before the package's turn.</summary>
     /// <param name="package">The package.</param>
     /// <param name="folder">The package's folder.</param>
@@ -168,6 +176,7 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
             ProofCompiledHeldModules.Ensure(run.Inputs.Files, run.Revision);
             var (files, bytes) = ProofCompiledArchive.Unpack(run.Inputs.Archive, run.Inputs.Files, run.Files, token);
             Logger.LogInformation("Proof: the compiled files unpacked: {Files} files, {Bytes} bytes, {Seconds:F1} s", files, bytes, clock.Elapsed.TotalSeconds);
+            EnsureDisk(run.Folder, DiskOf(bytes));
         }
         catch (ProofCompiledRefusal refusal)
         {
@@ -178,6 +187,16 @@ internal abstract class ProofCompiledTask<TResult> where TResult : class
 
         run.Steps.Add(new ProofCompiledStepData { Step = ProofCompiledWords.STEP_UNPACK, Seconds = clock.Elapsed.TotalSeconds });
         return Work(run, token);
+    }
+
+    /// <summary>Holds the disk of the package's folder to what the work needs of it.</summary>
+    private void EnsureDisk(string folder, long needed)
+    {
+        if (Node.Free(folder) is not (>= 0 and var free) || free >= needed)
+            return;
+
+        Logger.LogWarning("Proof: {Free} bytes are free where a package of the compiled form needs {Needed}", free, needed);
+        throw ProofNodeFaults.Disk();
     }
 
     /// <summary>

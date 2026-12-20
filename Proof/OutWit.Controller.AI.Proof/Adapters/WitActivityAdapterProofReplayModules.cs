@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Interfaces;
@@ -35,6 +36,12 @@ internal sealed class WitActivityAdapterProofReplayModules : WitActivityAdapterP
     protected override Task<ProofReplayModulesData> RunAsync(ProofNode node, ProofCompiledPackageData package, string folder, ProofNodeProgress progress, CancellationToken token)
     {
         return new ProofCompiledTaskReplay(node, BlobService, Logger).RunAsync(package, folder, progress, token);
+    }
+
+    /// <inheritdoc />
+    protected override ProofReplayModulesData Fault(ProofCompiledPackageData package, ProofPackageException own)
+    {
+        return new ProofReplayModulesData { Ticket = ProofTickets.IsWellFormed(package.Ticket) ? package.Ticket : "", FaultCode = own.Code, FaultMessage = own.Message };
     }
 
     /// <inheritdoc />

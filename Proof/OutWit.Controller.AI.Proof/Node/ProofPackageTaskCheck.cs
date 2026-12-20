@@ -118,7 +118,7 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
                 var accepted = result.Verdict == ProofCheckVerdict.Accepted;
                 run.Progress.Checked(accepted);
                 var export = accepted ? Export(run, items[index], Node.Lean.Written(run.Setup, item, result, ending), ending) : null;
-                rows[index] = ProofCheckRows.Of(items[index], run.Package.Ticket, result, ProofResultWords.FRESH, export);
+                rows[index] = ProofCheckRows.Of(items[index], run.Package.Ticket, result, ProofResultWords.FRESH, export, run.Options.MaxHeartbeats);
             }
             finally
             {
@@ -161,7 +161,7 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
             if (row.Result.Verdict == ProofCheckVerdict.Accepted)
                 accepted.Add((index, row));
             else
-                rows[index] = ProofCheckRows.Of(items[index], run.Package.Ticket, row.Result, Word(row.Path), null);
+                rows[index] = ProofCheckRows.Of(items[index], run.Package.Ticket, row.Result, Word(row.Path), null, run.Options.MaxHeartbeats);
         }
 
         ProofNodePlaces.Run(accepted.Count, Places(run), (at, ending) =>
@@ -171,7 +171,7 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
             try
             {
                 var export = Export(run, items[index], Node.Lean.Again(run.Setup, item, ending), ending);
-                rows[index] = ProofCheckRows.Of(items[index], run.Package.Ticket, row.Result, Word(row.Path), export);
+                rows[index] = ProofCheckRows.Of(items[index], run.Package.Ticket, row.Result, Word(row.Path), export, run.Options.MaxHeartbeats);
             }
             finally
             {

@@ -288,6 +288,26 @@ public sealed class ProofSettleTests
 
     #endregion
 
+    #region Plan Tests
+
+    // What the machines say, and the fan-out whose packages the script never had: a run that was to look again and did not is not settled as one that did.
+    [TestCase("t; repairs r r", "repairs")]
+    [TestCase("a0", "rechecks")]
+    [TestCase("r", "rechecks")]
+    [TestCase("r; rechecks r i", "disputes")]
+    [TestCase("a0; confirmations j j", "reviews")]
+    public async Task ARunThatDidNotSendWhatItsPlanMadeIsNotSettledTest(string script, string unsent)
+    {
+        m_run.Unsent.Add(ProofFanOut.ALL.Single(fanOut => fanOut.Word == unsent));
+
+        var fault = Assert.ThrowsAsync<InvalidOperationException>(() => PlayAsync(script))!;
+
+        Assert.That(fault.Message, Does.Contain($"'{unsent}'").And.Contain("row 0"));
+        await Task.CompletedTask;
+    }
+
+    #endregion
+
     #region Order Tests
 
     [Test]

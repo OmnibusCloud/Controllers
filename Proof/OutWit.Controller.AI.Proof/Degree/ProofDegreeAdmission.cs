@@ -143,6 +143,20 @@ internal sealed class ProofDegreeAdmission
     }
 
     /// <summary>
+    /// Asks for a share for one process that begins with the import of the profile and may hold more than that, a share of
+    /// its own size, and waits for one when the machine holds no more now, or no more imports at once.
+    /// </summary>
+    /// <param name="bytes">What the process may hold; 0: no more than one of the profile.</param>
+    /// <param name="token">Cancels the wait.</param>
+    /// <returns>A share to dispose when the process's tree has ended; or a refusal, or a cancel, with the reason.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The bytes are negative.</exception>
+    public ProofDegreeShare EnterImport(long bytes, CancellationToken token = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+        return Enter(bytes, import: true, token);
+    }
+
+    /// <summary>
     /// Asks for a share for one process that does not hold the profile, of a size of its own, and waits
     /// for one when the machine holds no more now.
     /// </summary>
@@ -165,6 +179,24 @@ internal sealed class ProofDegreeAdmission
 
         lock (m_lock)
             return Answer(m_machine(), bytes);
+    }
+
+    /// <summary>
+    /// How many processes of a kind the machine holds at once when every share that is out now has been given back: how
+    /// many may ask for one at a time. What begins while other work holds the machine is so given as many places as it
+    /// can use later, and the admission holds each back until there is room for it.
+    /// </summary>
+    /// <param name="bytes">What a process may hold; 0: one of the profile.</param>
+    /// <returns>The processes; 0 when the machine holds none.</returns>
+    public int Places(long bytes = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+
+        lock (m_lock)
+        {
+            var beside = Answer(m_machine(), bytes).Degree;
+            return Out == 0 ? beside : Math.Max(beside, m_readings.Max(reading => Alone(reading, bytes)));
+        }
     }
 
     /// <summary>A process has ended its import, and the requests that wait for it are woken. Called by its share.</summary>
@@ -288,6 +320,12 @@ internal sealed class ProofDegreeAdmission
     private ProofDegreeAnswer Answer(ProofDegreeMachine reading, long bytes)
     {
         return bytes == 0 ? ProofDegree.Of(reading, m_growth, m_held, m_beside) : ProofDegree.Small(reading, bytes, m_growth, m_held, m_beside);
+    }
+
+    /// <summary>What a reading taken while no share was out, or after it, says of one kind of process on a machine with no share out.</summary>
+    private int Alone(ProofDegreeMachine reading, long bytes)
+    {
+        return (bytes == 0 ? ProofDegree.Of(reading, m_growth) : ProofDegree.Small(reading, bytes, m_growth)).Degree;
     }
 
     private ProofDegreeShare Give(long bytes, bool import)

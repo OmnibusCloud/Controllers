@@ -13,7 +13,8 @@ namespace OutWit.Controller.AI.Proof.Certify;
 /// input digests than its package's is refused and counted by word; a copy the node did not work on is its fault,
 /// counted by code and no answer; a copy that brought nothing back is lost. More answers to a package than it was asked
 /// for are kept and marked: the package is then settled as a dispute. A fast stage's answer comes with its modules' rows,
-/// read from their blob and held to the batch. Once the revision's profile settles, its <c>proof-profile/1</c> is
+/// read from their blob and held to the batch. An answer that is not of the form a node gives it
+/// (<see cref="ProofReplayAnswerRules"/>) is refused before anything of it is read. Once the revision's profile settles, its <c>proof-profile/1</c> is
 /// written as a blob and every later package names the profile by it.
 /// </summary>
 internal static class ProofReplayTake
@@ -93,6 +94,9 @@ internal static class ProofReplayTake
         if (!seen.Add(result))
             return (null, ProofRunRefusals.DUPLICATE, null);
 
+        if (!ProofReplayAnswerRules.IsWellFormed(result))
+            return (null, ProofRunRefusals.UNREADABLE, null);
+
         var (ticket, fault) = TicketOf(result);
         var record = round.Packages.Find(package => package.Ticket == ticket);
         if (record is null)
@@ -146,11 +150,11 @@ internal static class ProofReplayTake
     {
         return result switch
         {
-            ProofProfileMadeData made => (made.Ticket ?? "", made.FaultCode ?? ""),
-            ProofChallengeExportData exported => (exported.Ticket ?? "", exported.FaultCode ?? ""),
-            ProofCompiledExportData exported => (exported.Ticket ?? "", exported.FaultCode ?? ""),
-            ProofReplayModulesData replayed => (replayed.Ticket ?? "", replayed.FaultCode ?? ""),
-            ProofVerificationResultData verified => (verified.Ticket ?? "", verified.FaultCode ?? ""),
+            ProofProfileMadeData made => (made.Ticket, made.FaultCode),
+            ProofChallengeExportData exported => (exported.Ticket, exported.FaultCode),
+            ProofCompiledExportData exported => (exported.Ticket, exported.FaultCode),
+            ProofReplayModulesData replayed => (replayed.Ticket, replayed.FaultCode),
+            ProofVerificationResultData verified => (verified.Ticket, verified.FaultCode),
             _ => ("", "")
         };
     }
@@ -178,7 +182,7 @@ internal static class ProofReplayTake
             var path = await call.Blobs.GetLocalPathAsync(replayed.RowsBlobId).ConfigureAwait(false);
             ProofPackageRules.EnsureFile(path, replayed.RowsBytes, replayed.RowsSha256, "the rows of a replay of modules");
             var rows = ProofPackageReader.Read<ProofModuleRowData>(path, ProofPackageKind.ModuleRows, record.Batch.Count, ProofCompiledRules.MAX_MODULE_FRAME_BYTES);
-            return rows.Select(row => row.Index).SequenceEqual(record.Batch) ? rows : null;
+            return rows.All(ProofReplayAnswerRules.IsWellFormed) && rows.Select(row => row.Index).SequenceEqual(record.Batch) ? rows : null;
         }
         catch (Exception exception) when (exception is ProofPackageException or IOException or InvalidDataException)
         {

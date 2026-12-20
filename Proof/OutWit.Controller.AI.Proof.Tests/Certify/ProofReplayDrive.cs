@@ -132,7 +132,7 @@ internal sealed class ProofReplayDrive : IDisposable
             var (step, again) = ProofReplayStep.Of(word)!.Value;
             var ledger = await ProofReplayLedger.OpenAsync(Run, Blobs);
             var (packages, _) = ProofReplayPlan.Run(ledger, step, again, machines);
-            Sent[word] = packages;
+            Sent[word] = packages = word == Unsent ? [] : packages;
             var copies = again ? ProofReplayStep.AGAIN_COPIES : ProofReplayStep.FIRST_COPIES;
             var returned = new List<object?>();
             foreach (var (package, place) in packages.Select((package, place) => (package, place)))
@@ -347,6 +347,9 @@ internal sealed class ProofReplayDrive : IDisposable
 
     /// <summary>The test's answer to a copy: a round's word, the package and the copy's place give a result (null: nothing came back); null: the honest machine's.</summary>
     public Func<string, object, int, Said?>? Answer { get; set; }
+
+    /// <summary>The round whose packages never reach the script: its variable kept the empty collection it had; null: none.</summary>
+    public string? Unsent { get; set; }
 
     /// <summary>Whether the platform binds every answer to its package (Grid 1.4.0 and later).</summary>
     public bool Bound { get; set; } = true;

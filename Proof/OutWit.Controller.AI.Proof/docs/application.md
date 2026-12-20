@@ -13,7 +13,7 @@ the schemas beside it are the contract of the documents; the model package's
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
-Written for **Proof 1.0.8** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
+Written for **Proof 1.0.9** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
 on this page is written or read by the controller's own code in a test, which holds the page to
 what the code writes.
 
@@ -36,9 +36,12 @@ Proof is off by default. It runs only on machines whose platform admin or own us
 and it runs there the code it is given: a `check` candidate and a challenge are elaborated by Lean
 with the client's rights, and a compiled form's files are loaded by Lean (a crafted file can take
 over the machine that loads it). An export is data, read by the structural pre-check and the
-kernels. On Linux the comparator's whole process tree and nanoda run inside the controller's own
-bubblewrap (no network, the toolchain read-only, one job folder); on Windows and macOS every
-program runs under caps on its process tree and without a sandbox. The language layer refuses the
+kernels. **A `check` has no sandbox on any system**: the candidates, the challenges, the exporter
+and the comparator of a confirmation run under caps on their process trees and nothing else. The
+programs of a `replay` (the challenge's elaboration and export, the compiled files' exporter and
+checker, the comparator and nanoda) run on Linux inside the controller's own bubblewrap (no
+network, the toolchain read-only, one job folder), where the machine has one; on Windows and macOS
+under caps alone. The language layer refuses the
 commands and words that run code while Lean reads a text, but it is defence in depth, not a
 sandbox. Accept Proof only on machines you would let run your team's own Lean code: an office, a
 team's computers. Proof does not check who owns a machine or where a job came from: the accept is
@@ -51,8 +54,10 @@ starts a run.
 No document names a machine, a user, a folder, a node or a ticket, and none gives the platform a
 copy ran on (a platform and a time narrow a machine down in a small group). Machines are counts:
 how many copies answered and how many agreed, never which. The provenance names the sandboxes the
-run's copies ran in, and a certificate the sandbox of each verification's copies (`bwrap` or
-`none`).
+run's copies ran in (a check's always `none`), and a certificate the sandbox of each verification's
+copies (`bwrap` or `none`). A machine is a client of the platform: two clients on one computer are
+two machines to a run, and a copy on each counts as two machines' word. A team that wants two
+computers behind every answer runs one client on each.
 
 ### What a confirmation judges
 
@@ -472,6 +477,17 @@ controller, not of the set.
 server's activities stop at their next package or row and write nothing, their working files going
 with them; machines end every process of their packages.
 
+### How long a run may take
+
+Two things end a run that is only long. **A restart of the server ends it**: nothing takes a run up
+again from where it stood, and what its machines had done is lost; it is started again whole. And
+**the server keeps what a machine uploads for 24 hours** (a server's admin can set it longer): the
+exports of a `check` are made in its first fan-outs and fetched again in its last, so a run that
+takes longer than that finds the first ones gone, and their rows end accepted and `unverified` with
+the alarm `machines_below_two`, though no machine did anything wrong. A set that the group would
+work on for more than a day is sent as several sets; what a set takes, in numbers, is in
+capabilities.md, *The times it takes*. A `replay` is not touched by the second.
+
 ## 3. Before a run
 
 ### What an application knows without the server
@@ -522,7 +538,7 @@ counted; `Id` is the item's id (empty when it could not be read); `Field` the te
 whose sentence says which entry it is); `Line` the line inside the text; `Construct` what was refused, never more of the text; `Code` a fixed word; `Reason` a
 sentence a person can act on. The messages are these sentences and no other: the nominal bound's,
 always; what a run would move if every taken item were accepted, and the typical sizes behind it,
-always; and, when they apply, `The item set has no row: a run would be refused.`, `Every row of the
+where at least one item is taken; and, when they apply, `The item set has no row: a run would be refused.`, `Every row of the
 item set is refused: a run would send nothing to a machine, and its results would say why for each
 row.`, `The set is larger than a run reads: the row that crosses the limit is refused with its
 code, and nothing behind it is read.`, and one for naming `sorryAx`, for naming a native-evaluation
@@ -667,7 +683,10 @@ it: a machine that has prepared the profile and was not measured is not counted,
 measured may have lost its files since. An application must not read it as "has Lean and Mathlib in
 place"; what is in place on each machine asked is what `ProofPrepareProfile` gives back.
 Every list of words is the list the controller writes the documents with: a legend or a filter
-built from it meets no word it does not list. The document of this version, without a pool:
+built from it meets no word it does not list. A few fields have words of their own that `words`
+does not hold, and their schemas do: the outcome of a certificate's statement check (`passed`,
+`statement_mismatch`, `axioms_refused`), what a statement was checked by, the mode of a document,
+the names and the programs of the kernels, and the field an input's refusal is about. The document of this version, without a pool:
 
 <details><summary>The capabilities document</summary>
 
@@ -675,7 +694,7 @@ built from it meets no word it does not list. The document of this version, with
 ```json
 {
   "schema": "proof-capabilities/1",
-  "controller": "1.0.8",
+  "controller": "1.0.9",
   "model": "1.0.0",
   "trusted_machines": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code.",
   "profiles": {
@@ -843,7 +862,9 @@ It names no machine, so it is a plan and not a promise: a machine that comes or 
 be given two, the second of which finds everything there, and another none, which then prepares
 with its first package. A machine too small for the library is given the toolchain alone, with
 which it confirms. `result` has one entry a preparation: what is held, what it took, or why it is
-not held.
+not held. Its type is the controller's own and not one of the model package, so an application
+reads it on the server's side or by the job's variables there; as a document
+(`GetVariableDocument`) it is refused in this version.
 
 ## 4. Reading a check run
 
@@ -889,7 +910,7 @@ counted).
 | `confirmation` | `result` (`confirmed`, `refused`, `disputed`, `unavailable`, `not_asked`, or `none` for a row that is not accepted), `scope` (`artifact`), `code` (for `refused`: `statement_mismatch`, `axioms_refused` or `kernel_rejected`), `copies`, `machines`, `settled_by` |
 | `counted` | what a metric reads: `verified`, `unverified`, `none` |
 | `recheck` | null, or the re-check: `reason` (`sample`, `shared_export`), `result` (`agree`, `disagree`, `disputed`), `verdict`, `copies`, `machines` |
-| `copies`, `settled_by` | the copies that answered, and how the answer was settled: `one_copy` (one machine's word, nothing contradicting it), `copies` (two that agreed), `dispute` (three more machines) |
+| `copies`, `settled_by` | the copies that gave the settled answer, and how it was settled: `one_copy` (one machine's word, nothing contradicting it), `copies` (two that agreed), `dispute` (three more machines) |
 | `assurance` | `complete` for an accepted item confirmed by two bound copies, a non-accepted item whose verdict two machines gave, or a refused row (the refusal policy ran in full, not that a proof was verified); `partial` for a verdict on one machine's word; `disputed` |
 | `expected_agreement` | a settled mathematical verdict (`accepted`, `rejected`, `incomplete`, `axioms_refused`, `statement_mismatch`) against the label: `agree`, `disagree`, or `n/a` (no label, or no such verdict: a missing answer is never a disagreement) |
 
@@ -1036,7 +1057,7 @@ writes it, and the report and the integrity document are written from that count
 | `no_result` | `upload_failed` | the last machine could not upload its rows |
 | `no_result` | `node_refused` | every machine given the item refused it, which an honest machine never does |
 | `no_result` | `cancelled` | the job was cancelled |
-| `no_result` | `host_fault` | the server could not settle the item |
+| `no_result` | `host_fault` | the server could not settle the item. Reserved: this version ends a run it cannot settle, and writes it nowhere |
 | `no_result` | `unknown_ticket` | the last result came under a ticket the server never gave out |
 | `no_result` | `duplicate` | the last result was one the server had already |
 | `no_result` | `unreadable` | the last result could not be read |
@@ -1100,7 +1121,7 @@ and an axiom refused, which their re-checks agreed with.
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.8",
+    "controller": "1.0.9",
     "model": "1.0.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
@@ -1344,7 +1365,7 @@ and an axiom refused, which their re-checks agreed with.
 ```json
 {
   "schema": "proof-provenance/1",
-  "controller": "1.0.8",
+  "controller": "1.0.9",
   "model": "1.0.0",
   "profile": {
     "id": "lean-4.36.0-mathlib-fc4f59e5",
@@ -1352,7 +1373,7 @@ and an axiom refused, which their re-checks agreed with.
     "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
     "asset_sha256": "e8cdabdc9cbedc4143a05a3f0fa89e0eac840cd5ab2f70cce60a4d1537bf24e5",
     "asset_bytes": 474778624,
-    "manifest_sha256": "64b418d15ba3d0b9fc574a66ce592c0bfc0befcc75c86b182e38e6438f284c18",
+    "manifest_sha256": "e51aee6f95830d74f1a247f177812caff9813077f5767735f6b67142eacfdf96",
     "reproduced_from_source": true
   },
   "toolchain": {
@@ -1381,7 +1402,7 @@ and an axiom refused, which their re-checks agreed with.
     "bytes_read_sha256": "0983988a1be1b112c4c24324aad2b6f7d54c13c5cc736f9bb687bb3307c15bb7",
     "rows": 5
   },
-  "sandboxes": ["bwrap", "none"]
+  "sandboxes": ["none"]
 }
 ```
 
@@ -1471,7 +1492,9 @@ did not give, no measurement nobody made. A stage that never started is its `sta
 `claim.challenge.source` says who the job says wrote the challenge: `job_owner`, `submitter`, or
 `catalogue` (taken verbatim from a catalogue entry, which the claim names). `claim.theorems[].axioms`
 is null: the nodes audit the axioms of the whole export in one pass, which keeps no theorem's own
-closure; their union is `axiom_integrity.used`.
+closure; their union is `axiom_integrity.used`. `versions.profile.machines_agreed` is how many machines
+made the revision's profile alike in this run; it is 0 for the `check` profile's revision, which the
+controller pins and nobody makes in a run.
 
 ### Every refusal of a certificate
 
@@ -1562,7 +1585,7 @@ alarm the certificate states.
 
 | A certificate says | What the user can do |
 |---|---|
-| `refusal` with a code of `precheck` | export again with the toolchain's `lean4export` as the manifest says (no `--export-mdata`), and check the manifest's digests and sizes |
+| `refusal` with a code of `precheck` | export again with the toolchain's `leanexport` as the manifest says (no `--export-mdata`), and check the manifest's digests and sizes |
 | `cap_over_ceiling` | nothing in the options: the export is past what this version holds |
 | `profile_unavailable` | a revision Mathlib's cache no longer serves, or machines that made different profiles: run again; report a repeat. Where the message says that the store's folder is too deep: a shorter "Activity temp folder" in the client's settings on the group's Windows machines. Where it says that git is not on this machine: `git` on the group's Linux machines, or Apple's developer tools on its macOS ones (a Windows machine fetches its own) |
 | `challenge_error` | fix the challenge: it does not elaborate on the revision's profile |
@@ -1586,7 +1609,7 @@ application shows each loudly:
 |---|---|---|
 | `lies` | a completed copy answered against the settled answer | trust the settled answers, which outvoted it, and read the integrity document's `disputes` for the rows or verifications it touched; the group's admin decides whether the group still trusts its machines (Proof is accepted per machine). Where it is a rejection, run the `partial` rows again with `recheck_rate: 1` |
 | `disputed` | a dispute stands | the disputed rows or the certificate have no answer: run them again, and report it if it repeats |
-| `kernels_disagree` | two kernels disagree on an export that passed the pre-check | report it, with the certificate: a kernel bug, or an input the pre-check should refuse; the outcome is `undetermined`, neither an acceptance nor a rejection |
+| `kernels_disagree` | two kernels disagree on an export that passed the pre-check | report it, with the certificate: a kernel bug, or an input the pre-check should refuse. Where Lean's kernel rejects what nanoda accepts the outcome is `undetermined`, neither an acceptance nor a rejection; where nanoda rejects what Lean's kernel accepts it is `kernel_rejected` |
 | `stages_disagree` | the fast stage and the full stage settled opposite answers | report it; the full stage's rejection stands, an acceptance beside a fast rejection is `undetermined`; run `stages: full` |
 | `profile_disagree`, `challenge_export_disagree` | two machines made a profile, or a challenge's export, that differ | read `lies` beside it: a check whose three more machines settled the challenge counts the other export as a lie, and its rows stand; where nothing settled it, the rows of that challenge are `unverified`, or the certificate is `undetermined`: run again, and report it if it repeats, since honest machines make the same bytes |
 | `cap_on_passed_export` | a verification hit a cap or crashed on an export that passed the pre-check | raise `memory_cap_mb` or `wall_cap_min` within their ceilings, or accept Proof on machines with more memory; report a crash |
@@ -1672,7 +1695,8 @@ job's error, when it failed, is one of the sentences of *How a job ends*, shown 
 
 ### The words to show
 
-Every word a document is written with is in the capabilities document's `words`, by list; a module
+Every word a document is written with is in the capabilities document's `words`, by list, but for the
+few its section names (*The capabilities document*), which the schemas hold; a module
 gives each its own words for people, and a word it meets that it has no words for is shown as it is.
 Shown as they are, and loudly where this page says so:
 

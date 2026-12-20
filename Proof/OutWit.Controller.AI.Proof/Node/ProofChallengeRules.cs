@@ -4,6 +4,7 @@ using OutWit.Controller.AI.Proof.Challenge;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
+using OutWit.Controller.AI.Proof.Model.Lang;
 using OutWit.Controller.AI.Proof.Replay;
 
 namespace OutWit.Controller.AI.Proof.Node;
@@ -20,7 +21,7 @@ internal static partial class ProofChallengeRules
     #region Constants
 
     /// <summary>The most bytes of a module's text.</summary>
-    public const int MAX_MODULE_BYTES = 64 << 10;
+    public const int MAX_MODULE_BYTES = ProofLangLimits.MODULE_BYTES;
 
     #endregion
 

@@ -24,7 +24,7 @@ internal static class ProofLiveUsage
         output.WriteLine("proof-live fetch     <job id> [--out <folder>]");
         output.WriteLine("proof-live expect    <folder> <EXPECTED.json>");
         output.WriteLine();
-        output.WriteLine("check options, by the names of the options document (absent or 0: the default):");
+        output.WriteLine("check options, by the names of the options document (absent: the default; 0 is the default too, but for the two rates, where it is none):");
         output.WriteLine($"  {PROFILE} <id>            profile         the check profile (absent: {ProofCheckOptionsRules.DEFAULT_PROFILE})");
         output.WriteLine($"  {MAX_HEARTBEATS} N      max_heartbeats  Lean's budget of an item (absent: {ProofCheckOptionsRules.DEFAULT_MAX_HEARTBEATS}; at most {ProofCheckOptionsRules.MAX_HEARTBEATS})");
         output.WriteLine($"  {HARD_CAP} S             hard_cap_s      the wall cap of an item (absent: {ProofCheckOptionsRules.DEFAULT_HARD_CAP_SECONDS}; at most {ProofCheckOptionsRules.MAX_HARD_CAP_SECONDS})");

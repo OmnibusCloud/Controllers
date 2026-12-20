@@ -41,8 +41,9 @@ internal static class ProofReplayPlan
     /// <summary>
     /// The round the script sent, as the ledger keeps it: every package it sent held to what a plan of this run makes of
     /// the ledger (the step's verifications, tickets of their form and each once, the fast stage's batches a run of the
-    /// manifest's modules covering each once, a package sent again only when it is short or differs), each recorded with
-    /// its key, its batch, its caps and the digests a copy must name; the caps' refusal when nothing was sent.
+    /// manifest's modules covering each once, a package sent again only when it is short or differs, and none left out),
+    /// each recorded with its key, its batch, its caps and the digests a copy must name; the caps' refusal when nothing was
+    /// to be sent.
     /// </summary>
     /// <param name="ledger">The run's ledger.</param>
     /// <param name="step">The step.</param>
@@ -57,15 +58,15 @@ internal static class ProofReplayPlan
 
         ledger.EnsureNext(step, again);
         var round = Empty(step, again);
-        if (sent.Count == 0)
-        {
-            // Nothing sent: the plan says whether the host refused it.
-            if (!again)
-                First(ledger, step, round, machines: null);
+        // What the plan makes of the ledger, and whether the host refused it. The batches of the modules are the width's, which is another by now: they are held to the manifest below.
+        var planned = (again ? Again(ledger, step, round) : First(ledger, step, round, machines: null)).Count;
+        round.Packages = [];
+        var isBatches = step == ProofReplayStep.MODULES && !again;
+        if (isBatches ? (sent.Count == 0) != (planned == 0) : sent.Count != planned)
+            throw new InvalidOperationException($"The script sent {sent.Count} package(s) for '{round.Word}' where its plan makes {planned}: what the plan made did not reach the script's fan-out.");
 
-            round.Packages = [];
+        if (sent.Count == 0)
             return round;
-        }
 
         var first = again ? ledger.Round(step, again: false)! : null;
         var place = 0;
@@ -91,7 +92,7 @@ internal static class ProofReplayPlan
             }
         }
 
-        if (step == ProofReplayStep.MODULES && !again && !round.Packages.SelectMany(package => package.Batch).SequenceEqual(Enumerable.Range(0, ledger.Data.Inputs.Manifest.Compiled?.Modules.Count ?? 0)))
+        if (isBatches && !round.Packages.SelectMany(package => package.Batch).SequenceEqual(Enumerable.Range(0, ledger.Data.Inputs.Manifest.Compiled?.Modules.Count ?? 0)))
             throw new InvalidOperationException("The batches the script sent do not hold every module of the manifest once, in its order.");
 
         return round;

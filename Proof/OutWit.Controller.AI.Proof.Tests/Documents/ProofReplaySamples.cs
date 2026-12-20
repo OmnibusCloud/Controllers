@@ -106,7 +106,7 @@ internal static class ProofReplaySamples
             {
                 Lean = $"{LEAN} ({LEAN_GITHASH})",
                 Mathlib = MATHLIB,
-                Profile = new ProofCertificateProfileData { Id = ProofCheckOptionsRules.DEFAULT_PROFILE, ManifestSha256 = CheckProfile().Environment.ManifestSha256, MachinesAgreed = 2, ReproducedFromSource = true },
+                Profile = new ProofCertificateProfileData { Id = ProofCheckOptionsRules.DEFAULT_PROFILE, ManifestSha256 = CheckProfile().Environment.ManifestSha256, MachinesAgreed = 0, ReproducedFromSource = true },
                 Toolchain = new ProofCertificateToolchainData { Lean = LEAN, Archives = [.. CheckProfile().Lean.Archives] },
                 Controller = CONTROLLER,
                 Model = MODEL

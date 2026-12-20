@@ -8,13 +8,6 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// <summary><c>Proof.Compare</c> on a node: the comparator on two exports under the caps (<see cref="Node.ProofVerificationTask"/>).</summary>
 internal sealed class WitActivityAdapterProofCompare : WitActivityAdapterProofVerification<WitActivityProofCompare>
 {
-    #region Constants
-
-    /// <summary>The bytes of the two exports the comparator reads in the time of one confirmation of the benchmark: the kits' 0.55 GB took about 20 of them.</summary>
-    private const double BYTES_PER_UNIT = 25e6;
-
-    #endregion
-
     #region Constructors
 
     /// <summary>Makes the adapter of a host or a node.</summary>
@@ -49,9 +42,6 @@ internal sealed class WitActivityAdapterProofCompare : WitActivityAdapterProofVe
 
     /// <inheritdoc />
     protected override string Verification => ProofResultWords.COMPARE;
-
-    /// <inheritdoc />
-    protected override double BytesPerUnit => BYTES_PER_UNIT;
 
     #endregion
 }

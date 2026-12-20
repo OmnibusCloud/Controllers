@@ -53,7 +53,7 @@ internal static class ProofRunFaults
                                                  + (codes.Exists(code => code.Name == ProofResultWords.VERSION_MISMATCH)
                                                      ? $"They run another version of the Proof controller than the server ({ControllerBuildInfo.VERSION}); the run can be started again once both have the same."
                                                      : "It is a fault of the Proof controller on the server, whose log has more; please report it.")
-            : ofTheServer == 0 ? "The machines could not do such work now: the items have nothing to do with it. 'Proof.Preflight' says what a machine needs, and the run can be started again once there are such machines."
+            : ofTheServer == 0 ? "The machines could not do such work now: the items have nothing to do with it. 'Proof.Capabilities' says what a machine needs, and the run can be started again once there are such machines."
             : "Some of it is the server's matter and some the machines'; the items have nothing to do with it. The server's log has more.";
 
         throw new InvalidOperationException($"No machine could work on this run: not one of its {items.Entries} items has an answer, and every package came back with a fault, "

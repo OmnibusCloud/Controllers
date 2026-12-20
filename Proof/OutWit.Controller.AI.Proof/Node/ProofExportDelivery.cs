@@ -56,9 +56,9 @@ internal sealed class ProofExportDelivery
     {
         var packed = export.Path + PACKED;
         var (bytes, sha256) = ProofExportPacking.Pack(export.Path, packed, token);
-        File.Delete(export.Path);
+        ProofNodeFolders.RemoveFile(export.Path);
         var blobId = ProofPackageTransfer.UploadAsync(m_blobs, packed, "an export", m_logger, token, m_retries).GetAwaiter().GetResult();
-        File.Delete(packed);
+        ProofNodeFolders.RemoveFile(packed);
         return new ProofExportBlobData { BlobId = blobId, BlobSha256 = sha256, BlobBytes = bytes, Sha256 = export.Sha256, Bytes = export.Bytes };
     }
 

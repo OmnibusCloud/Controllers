@@ -63,7 +63,7 @@
       "enum": ["unknown_identifier", "type_mismatch", "unsolved_goals", "tactic_failed", "syntax", "other", ""],
       "description": "The first error's class; empty without one."
     },
-    "errors": { "type": "integer", "minimum": 0, "description": "Lean's error messages about the item (Lean stops a file after 100)." },
+    "errors": { "type": "integer", "minimum": 0, "description": "Lean's error messages about the item (Lean stops a file after 10,000)." },
     "axioms": {
       "type": "array",
       "items": { "type": "string" },

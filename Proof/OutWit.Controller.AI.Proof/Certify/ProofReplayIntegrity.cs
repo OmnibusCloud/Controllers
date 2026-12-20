@@ -111,7 +111,7 @@ internal static class ProofReplayIntegrity
         {
             Controller = ControllerBuildInfo.VERSION,
             Model = ProofCapabilities.ModelVersion,
-            Kernels = [ProofCapabilities.Kernel, ProofCapabilities.Nanoda],
+            Kernels = Kernels(ledger),
             Sandboxes = [.. ProofResultWords.SANDBOXES.Where(word => sandboxes.Contains(word, StringComparer.Ordinal))],
             Manifest = new ProofDigestData { Sha256 = inputs.ManifestSha256, Bytes = inputs.ManifestBytes },
             Challenge = new ProofDigestData { Sha256 = inputs.Challenge.Sha256, Bytes = inputs.ChallengeBytes },
@@ -122,6 +122,26 @@ internal static class ProofReplayIntegrity
     #endregion
 
     #region Tools
+
+    /// <summary>
+    /// The kernels the run's copies ran, by the packages it sent: Lean's by the revision's own checker in the fast stage,
+    /// by the comparator in the full one, and nanoda. A run that ended before its kernels ran none.
+    /// </summary>
+    private static List<ProofKernelData> Kernels(ProofReplayLedger ledger)
+    {
+        var sent = ledger.Data.Rounds.SelectMany(round => round.Packages).Select(package => package.Verification).ToHashSet(StringComparer.Ordinal);
+        var kernels = new List<ProofKernelData>();
+        if (sent.Contains(ProofResultWords.FAST))
+            kernels.Add(ProofCapabilities.Checker(ledger.Data.Inputs.Manifest.Lean));
+
+        if (sent.Contains(ProofResultWords.COMPARE))
+            kernels.Add(ProofCapabilities.Kernel);
+
+        if (sent.Contains(ProofResultWords.KERNEL))
+            kernels.Add(ProofCapabilities.Nanoda);
+
+        return kernels;
+    }
 
     /// <summary>Every package of every step with its ruling, the statement check read apart from the export it rode with.</summary>
     private static List<ProofReplayEntry> Entries(ProofReplayLedger ledger)

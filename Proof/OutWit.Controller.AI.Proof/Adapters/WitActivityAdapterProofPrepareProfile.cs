@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
+using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
+using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
@@ -57,10 +59,11 @@ internal sealed class WitActivityAdapterProofPrepareProfile : WitActivityAdapter
                 ? await ProofNodePreparation.RunAsync(node, reference!, BlobService, progress, Logger, token).ConfigureAwait(false)
                 : await ProofNodePreparation.RunAsync(node, profile ?? "", progress, Logger, token).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (ProofAdapterTools.IsOwn(exception, ProcessingManager.CancellationToken(status.JobId)))
         {
             Logger.LogError(exception, "Proof: the preparation failed on this node");
-            throw new InvalidOperationException(ProofAdapterTools.NODE_FAILURE);
+            var own = ProofNodeFaults.Own();
+            prepared = new ProofPreparationData { ProfileId = reference?.Id ?? ProofProfilePins.ID, Prepared = ProofResultWords.NONE, FaultCode = own.Code, FaultMessage = own.Message };
         }
         finally
         {

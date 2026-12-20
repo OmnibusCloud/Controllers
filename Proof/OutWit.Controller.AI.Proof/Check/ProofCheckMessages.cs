@@ -1,4 +1,5 @@
 using System.Text;
+using OutWit.Controller.AI.Proof.Model;
 
 namespace OutWit.Controller.AI.Proof.Check;
 
@@ -16,15 +17,22 @@ namespace OutWit.Controller.AI.Proof.Check;
 /// </list>
 /// A root is replaced wherever it stands; a path is cut only where a path can start (after a
 /// blank, a quote, a bracket). Reading stops once the kept text is past its bound, so a message
-/// of megabytes costs no more than its first part. The text that comes out is normalised again
-/// unchanged.
+/// of megabytes costs no more than its first part.
+/// <para>
+/// What a cut leaves can read as a path again (<c>//C:/x</c> leaves <c>C:/x</c>), so the text is made so until nothing
+/// of it changes any more: the host takes a row only when its message, made fit to keep once more, is the same
+/// (<see cref="Settlement.ProofRowTexts"/>).
+/// </para>
 /// </summary>
 internal static class ProofCheckMessages
 {
     #region Constants
 
-    /// <summary>The most characters of a message that are kept.</summary>
-    public const int CAP = 1024;
+    /// <summary>The most characters of a message that are kept: as many as the host takes.</summary>
+    public const int CAP = ProofResultWords.MAX_MESSAGE_CHARACTERS;
+
+    /// <summary>How often a text is gone through at the most: each time takes a path's prefix off, and a text that still changes after so many is made of nothing else.</summary>
+    private const int PASSES = 64;
 
     #endregion
 
@@ -45,6 +53,41 @@ internal static class ProofCheckMessages
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentOutOfRangeException.ThrowIfLessThan(cap, 1);
 
+        var kept = Pass(text, roots, cap);
+        for (var pass = 1; pass < PASSES; pass++)
+        {
+            var again = Pass(kept, roots, cap);
+            if (string.Equals(again, kept, StringComparison.Ordinal))
+                return kept;
+
+            kept = again;
+        }
+
+        // Without a separator there is no path in it.
+        return kept.Replace('/', ' ').Replace('\\', ' ');
+    }
+
+    /// <summary>
+    /// Cuts a text to a number of characters, never between the two halves of a surrogate pair:
+    /// a pair that would be cut is left out whole.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="cap">The most characters kept.</param>
+    /// <returns>The text, or its first part.</returns>
+    public static string Cut(string text, int cap = CAP)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return text.Length <= cap ? text : text[..Boundary(text, cap)];
+    }
+
+    #endregion
+
+    #region Tools
+
+    /// <summary>The text gone through once: its roots by their tokens, its other absolute paths cut to their last parts, and then the whole to its length.</summary>
+    private static string Pass(string text, ProofCheckRoots roots, int cap)
+    {
         var kept = new StringBuilder(Math.Min(text.Length, cap) + 16);
         var at = 0;
         while (at < text.Length && kept.Length <= cap)
@@ -73,24 +116,6 @@ internal static class ProofCheckMessages
 
         return Cut(kept, cap);
     }
-
-    /// <summary>
-    /// Cuts a text to a number of characters, never between the two halves of a surrogate pair:
-    /// a pair that would be cut is left out whole.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="cap">The most characters kept.</param>
-    /// <returns>The text, or its first part.</returns>
-    public static string Cut(string text, int cap = CAP)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        return text.Length <= cap ? text : text[..Boundary(text, cap)];
-    }
-
-    #endregion
-
-    #region Tools
 
     /// <summary>Whether a root stands at a place, behind any prefix a path may carry, and how much of the text it takes.</summary>
     private static bool Root(string text, int at, ProofCheckRoots roots, out int length, out string token)

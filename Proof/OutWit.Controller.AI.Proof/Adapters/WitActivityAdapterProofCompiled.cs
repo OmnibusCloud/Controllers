@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Benchmark;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.ActivityAdapters;
@@ -15,8 +16,8 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// What the activities of the compiled form on a node share: one parameter, the package (a
 /// <c>ProofCompiledPackage</c>); the job's token and progress; a working folder removed at the end; the answer as the
 /// return value. A package the node cannot work on comes back with the code of why; a cancelled package returns
-/// nothing; a failure of the node's own that has no code is reported in fixed words, and what happened is in the
-/// node's log. The machine's rate is the one a check gives: the same profile's programs, the same memory.
+/// nothing; a failure of the node's own that nobody foresaw comes back as a fault too, in fixed words, and what happened
+/// is in the node's log. The machine's rate is the one a check gives: the same profile's programs, the same memory.
 /// </summary>
 /// <typeparam name="TActivity">The activity.</typeparam>
 /// <typeparam name="TResult">What it returns.</typeparam>
@@ -65,10 +66,11 @@ internal abstract class WitActivityAdapterProofCompiled<TActivity, TResult> : Wi
         {
             result = await WorkAsync(package, status.JobId, ProcessingManager.CancellationToken(status.JobId)).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (ProofAdapterTools.IsOwn(exception, ProcessingManager.CancellationToken(status.JobId)))
         {
             Logger.LogError(exception, "Proof: a package of the compiled form failed on this node");
-            throw new InvalidOperationException(ProofAdapterTools.NODE_FAILURE);
+            var own = ProofNodeFaults.Own();
+            result = Fault(package, own);
         }
 
         if (!pool.TrySetValue(activity.ReturnReference, result))
@@ -136,6 +138,12 @@ internal abstract class WitActivityAdapterProofCompiled<TActivity, TResult> : Wi
     /// <param name="activity">The activity.</param>
     /// <returns>The reference.</returns>
     protected abstract IWitReference? PackageOf(TActivity activity);
+
+    /// <summary>The answer of a package that failed on this node: no work, and why.</summary>
+    /// <param name="package">The package.</param>
+    /// <param name="own">Why.</param>
+    /// <returns>The answer.</returns>
+    protected abstract TResult Fault(ProofCompiledPackageData package, ProofPackageException own);
 
     /// <summary>Works on a package.</summary>
     /// <param name="node">The node.</param>

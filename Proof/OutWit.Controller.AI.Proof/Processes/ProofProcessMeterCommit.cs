@@ -19,10 +19,11 @@ internal sealed class ProofProcessMeterCommit : IProofProcessMeter
     #region Fields
 
     private readonly long m_floor;
-    private readonly long m_growth;
-    private readonly Func<long>? m_free;
+    private readonly Func<long> m_readGrowth;
+    private readonly Func<(long Limit, long Charge)?> m_read;
+    private long m_limit = -1;
+    private long m_growth;
     private bool m_capActed;
-    private long m_least = long.MaxValue;
 
     #endregion
 
@@ -32,30 +33,39 @@ internal sealed class ProofProcessMeterCommit : IProofProcessMeter
     /// Makes the watch.
     /// </summary>
     /// <param name="floor">The commit the machine keeps free, in bytes.</param>
-    /// <param name="growth">What the page files may still grow by, in bytes, read once before the run.</param>
-    /// <param name="free">Reads the free commit in place of the system; null: the system's figures.</param>
-    public ProofProcessMeterCommit(long floor, long growth, Func<long>? free = null)
+    /// <param name="growth">Reads what the page files may still grow by, in bytes.</param>
+    /// <param name="commit">Reads the commit's limit and what is charged of it, in bytes, in place of the system; null: the system's figures.</param>
+    public ProofProcessMeterCommit(long floor, Func<long> growth, Func<(long Limit, long Charge)?>? commit = null)
     {
+        ArgumentNullException.ThrowIfNull(growth);
+
         m_floor = floor;
-        m_growth = Math.Max(0, growth);
-        m_free = free;
+        m_readGrowth = growth;
+        m_read = commit ?? Read;
     }
 
     #endregion
 
     #region Functions
 
-    /// <summary>The commit the machine can still charge now: the limit, the growth of the page files, less the charge; -1 when unknown.</summary>
-    /// <param name="growth">What the page files may still grow by.</param>
+    /// <summary>
+    /// The commit the machine can still charge now: the limit, the growth of the page files, less the charge; -1 when
+    /// unknown. Where a page file grew, the limit has what it grew by, and what it may still grow by is less by as much:
+    /// the growth is read again whenever the limit is another than it was.
+    /// </summary>
     /// <returns>The bytes, or -1.</returns>
-    public static long Free(long growth)
+    public long Free()
     {
-        var info = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
-        if (!K32GetPerformanceInfo(ref info, info.cb))
+        if (m_read() is not { } commit)
             return -1;
 
-        var page = (long)info.PageSize;
-        return ((long)info.CommitLimit - (long)info.CommitTotal) * page + growth;
+        if (commit.Limit != m_limit)
+        {
+            m_growth = Math.Max(0, m_readGrowth());
+            m_limit = commit.Limit;
+        }
+
+        return commit.Limit - commit.Charge + m_growth;
     }
 
     #endregion
@@ -67,13 +77,8 @@ internal sealed class ProofProcessMeterCommit : IProofProcessMeter
     {
         ArgumentNullException.ThrowIfNull(tree);
 
-        var free = m_free?.Invoke() ?? Free(m_growth);
-        if (free >= 0)
-        {
-            m_least = Math.Min(m_least, free);
-            if (free < m_floor)
-                m_capActed = true;
-        }
+        if (Free() is >= 0 and var free && free < m_floor)
+            m_capActed = true;
 
         return tree.SampleMemory();
     }
@@ -90,6 +95,20 @@ internal sealed class ProofProcessMeterCommit : IProofProcessMeter
 
     #endregion
 
+    #region Tools
+
+    private static (long Limit, long Charge)? Read()
+    {
+        var info = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
+        if (!K32GetPerformanceInfo(ref info, info.cb))
+            return null;
+
+        var page = (long)info.PageSize;
+        return ((long)info.CommitLimit * page, (long)info.CommitTotal * page);
+    }
+
+    #endregion
+
     #region Properties
 
     /// <inheritdoc />
@@ -97,9 +116,6 @@ internal sealed class ProofProcessMeterCommit : IProofProcessMeter
 
     /// <inheritdoc />
     public long Peak => 0;
-
-    /// <summary>The least free commit seen during the run, in bytes; <see cref="long.MaxValue"/> when none was read.</summary>
-    public long LeastFree => m_least;
 
     /// <summary>The floor the watch holds the machine to.</summary>
     public long Floor => m_floor;
