@@ -323,7 +323,8 @@ jobs:
   # macOS, on request. The hosted runner (3 cores, 7 GB) holds the profile only by paging (a Lean
   # process takes minutes to import it), so a few golden items run here, in the same mixed order as
   # everywhere, one at a time, under the ceiling of an item's hard cap, on the fresh path only: the
-  # pool's degree on a Mac below 16 GB is 0.
+  # pool's degree on a Mac below 16 GB is 0. A node refuses the profile on such a machine, and the tests would refuse
+  # with it: PROOF_LEAN_PAGED lets their programs run all the same.
   lean-macos:
     needs: golden
     if: inputs.lean_macos
@@ -336,6 +337,7 @@ jobs:
       PROOF_LEAN_DEGREE: 1
       PROOF_LEAN_LIMIT: 12
       PROOF_LEAN_HARD_CAP: 600
+      PROOF_LEAN_PAGED: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

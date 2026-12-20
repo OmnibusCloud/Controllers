@@ -3,6 +3,7 @@ using OutWit.Controller.AI.Proof.Confirm;
 using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Processes;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Replay;
@@ -19,12 +20,12 @@ namespace OutWit.Controller.AI.Proof.Tests.Replay.Real;
 /// the figures in its log, and that ending is held as exactly as an acceptance: <c>compare</c> at this size is
 /// capped at 13.54 GiB, which the memory a 16 GB runner has available (13.5-13.6 GiB) holds on one runner and
 /// misses on another by a few mebibytes, so the job holds whichever of the two the machine's memory decides,
-/// and the records say which. On Windows,
-/// where the tree's commit at this size was not measured before, nanoda then runs once more in its Job
-/// Object under the cap without the floor, when the machine's commit holds the cap, to measure it. Before it,
-/// the structural pre-check of the packed export runs alone in a process of its own, as a node runs it, and
-/// its seconds, its peak and what it counted are recorded. Run by hand: one verification a job
-/// (<c>PROOF_REPLAY_LARGE</c>: <c>compare</c> or <c>kernel</c>).
+/// and the records say which. <c>kernel</c> is capped at 14.69 GiB, which is the need of a Mac: no 16 GB runner
+/// has it, though nanoda takes some 10.6 GiB there. So where the node refuses nanoda, it runs once more by itself,
+/// without the node, under what the machine has, and must accept the proof. Before either, the structural
+/// pre-check of the packed export runs alone in a process of its own, as a node runs it, and its seconds, its peak
+/// and what it counted are recorded. Run by hand: one verification a job (<c>PROOF_REPLAY_LARGE</c>:
+/// <c>compare</c> or <c>kernel</c>).
 /// </summary>
 [TestFixture]
 [Category(ProofLeanGoldenTests.CATEGORY)]
@@ -39,6 +40,9 @@ public sealed class ProofReplayLargeTests
     public const string VERIFICATION_VARIABLE = "PROOF_REPLAY_LARGE";
 
     private const string NAME = "grh";
+
+    /// <summary>What nanoda takes on Linux and Windows for a byte of an export, as it was measured, and a tenth more.</summary>
+    private const double ALONE_BYTES = 2.4;
 
     #endregion
 
@@ -66,17 +70,17 @@ public sealed class ProofReplayLargeTests
         {
             var reason = string.Join(" | ", node.Log.Lines.Select(line => line.Text).Where(text => text.Contains("GiB", StringComparison.Ordinal)));
             ProofReplayRealNode.Keep("measures.txt", $"REFUSED {Figures("refused", ProofDegreeMachine.Current())} reason=\"{reason}\"\n");
-            if (OperatingSystem.IsWindows() && verification == ProofResultWords.KERNEL)
-                await WithoutTheFloorAsync(node, setup, package, solution);
+            var alone = verification == ProofResultWords.KERNEL ? await AloneAsync(node, setup, package, solution) : null;
 
             Assert.Multiple(() =>
             {
                 Assert.That((result.Execution, result.Outcome), Is.EqualTo((ProofResultWords.UNAVAILABLE, ProofResultWords.UNDETERMINED)));
                 Assert.That(result.Precheck, Is.Null, "refused before the export was fetched or read");
                 Assert.That(result.Ending, Is.Null);
-                Assert.That(reason, Does.Contain("this machine cannot run it now: ").Or.Contain("they do not hold the cap of"));
+                Assert.That(reason, Does.Contain("this machine cannot run it now: ").Or.Contain("this machine cannot run it: ").Or.Contain("they do not hold the cap of"));
                 Assert.That(reason, Does.Contain($"{Shown(package.Caps.MemoryBytes)} GiB"), "the figures name the cap");
                 Assert.That(node.Running(), Is.Empty);
+                Assert.That(alone, Is.Null.Or.EqualTo((ProofResultWords.COMPLETED, ProofResultWords.ACCEPTED)), "nanoda by itself, where the machine has what it takes");
             });
             Assert.Pass($"refused before anything was fetched: this machine cannot hold the cap of {package.Caps.MemoryBytes} bytes now: {reason}");
         }
@@ -97,20 +101,22 @@ public sealed class ProofReplayLargeTests
     #region Tools
 
     /// <summary>
-    /// nanoda in its Job Object under the cap, without the floor and without the node: a measurement of the
-    /// tree's commit, made only when the machine's commit holds the cap with a gibibyte to spare.
+    /// nanoda without the node, under the cap or under what the machine has when that is less: made only when the machine
+    /// has what it takes, with a gibibyte to spare on Windows, where the commit is what counts.
     /// </summary>
-    private static async Task WithoutTheFloorAsync(ProofReplayRealNode node, ProofLeanSetup setup, ProofVerificationPackageData package, string solution)
+    /// <returns>How it ended, and its answer; null when the machine has not the memory.</returns>
+    private static async Task<(string Execution, string Outcome)?> AloneAsync(ProofReplayRealNode node, ProofLeanSetup setup, ProofVerificationPackageData package, string solution)
     {
         var machine = ProofDegreeMachine.Current();
-        var chargeable = machine.CommitLimit + machine.PageFileGrowth - machine.CommitCharge;
-        if (chargeable < package.Caps.MemoryBytes + (1L << 30))
+        var free = OperatingSystem.IsWindows() ? machine.CommitLimit + machine.PageFileGrowth - machine.CommitCharge - (1L << 30) : machine.AvailableMemory;
+        var cap = Math.Min(package.Caps.MemoryBytes, free);
+        if (cap < package.ExportBytes * ALONE_BYTES)
         {
-            ProofReplayRealNode.Keep("measures.txt", $"NOT MEASURED without the floor: {chargeable} bytes of commit can be charged, the cap is {package.Caps.MemoryBytes}\n");
-            return;
+            ProofReplayRealNode.Keep("measures.txt", $"NOT MEASURED alone: {free} bytes are free, and nanoda takes some {package.ExportBytes * ALONE_BYTES:F0}\n");
+            return null;
         }
 
-        var folder = Path.Combine(node.Work, "without-floor");
+        var folder = Path.Combine(node.Work, "alone");
         Directory.CreateDirectory(folder);
         var export = Path.Combine(folder, ProofReplayInputs.SOLUTION);
         await using (var input = new DecompressionStream(File.OpenRead(solution)))
@@ -127,14 +133,15 @@ public sealed class ProofReplayLargeTests
             Folder = folder,
             Environment = new Dictionary<string, string>(ProofLeanEnvironment.ForComparator(setup, folder)) { ["PATH"] = setup.Bin },
             WallCap = TimeSpan.FromSeconds(package.Caps.WallSeconds),
-            MemoryCap = package.Caps.MemoryBytes,
+            MemoryCap = cap,
             ErrorTail = ProofKernelRun.ERROR_TAIL
         }, lines);
         var (execution, outcome, message) = ProofKernelEndings.Classify(process, lines.Lines);
         ProofReplayRealNode.Keep("measures.txt", string.Create(CultureInfo.InvariantCulture,
-            $"MEASURE kit={NAME} copy=without-floor platform={ProofProfilePlatforms.Current} verification=kernel execution={execution} outcome={outcome} "
-            + $"seconds={process.Seconds:F1} peak={process.PeakMemory} cap={package.Caps.MemoryBytes} {Figures("after", ProofDegreeMachine.Current())} message=\"{message}\"\n"));
-        OutWit.Controller.AI.Proof.Node.ProofNodeFolders.Remove(folder);
+            $"MEASURE kit={NAME} copy=alone platform={ProofProfilePlatforms.Current} verification=kernel execution={execution} outcome={outcome} "
+            + $"seconds={process.Seconds:F1} peak={process.PeakMemory} cap={cap} {Figures("after", ProofDegreeMachine.Current())} message=\"{message}\"\n"));
+        ProofNodeFolders.Remove(folder);
+        return (execution, outcome);
     }
 
     /// <summary>The pre-check of the packed export alone, in a process of its own: its line, and the tree's sampled peak beside the process's own.</summary>

@@ -123,7 +123,7 @@ public sealed class ProofLeanRecoveryTests
             Assembly = assembly,
             ImportLines = 2,
             HardCap = ProofLeanData.HardCap()
-        });
+        }, admission: ProofLeanData.Admission());
 
         TestContext.Out.WriteLine(assembly.Text);
         TestContext.Out.WriteLine($"{ProofCheckWords.Of(result.Verdict)}, {ProofCheckWords.Of(result.Execution)}, {result.Cause}; first error: {result.FirstError.ReplaceLineEndings(" ")}");

@@ -312,8 +312,9 @@ jobs:
           - { os: windows-2022, platform: win-x64, verification: kernel, minutes: 150 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.minutes }}
-    # Whether a hosted Windows runner holds nanoda's cap at this size beside its floor of commit is
-    # what this job finds out: its refusal, with the figures, is an answer too.
+    # No hosted runner has nanoda's cap at this size (14.69 GiB): the node's refusal, with the figures, is the answer held
+    # there, and nanoda then runs by itself under what the machine has. Whether a Windows runner's commit holds that is
+    # what its job finds out.
     continue-on-error: ${{ matrix.os == 'windows-2022' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

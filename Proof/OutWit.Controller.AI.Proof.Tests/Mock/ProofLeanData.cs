@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 
 namespace OutWit.Controller.AI.Proof.Tests.Mock;
@@ -52,6 +53,9 @@ internal static class ProofLeanData
     /// <summary>Which part of the golden items runs, as <c>part/parts</c> (<c>1/2</c>: every other item of the mixed order from the first); none: all.</summary>
     public const string SHARD_VARIABLE = "PROOF_LEAN_SHARD";
 
+    /// <summary>Set to 1 on a machine that holds the profile only by paging: its processes run all the same, as many at once as <see cref="DEGREE_VARIABLE"/> says.</summary>
+    public const string PAGED_VARIABLE = "PROOF_LEAN_PAGED";
+
     /// <summary>The hard cap of an item of the tests: well above the heaviest proof of the golden set on the slowest platform of the build server that holds the profile in memory.</summary>
     public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromSeconds(120);
 
@@ -60,6 +64,7 @@ internal static class ProofLeanData
     #region Fields
 
     private static readonly object LOCK = new();
+    private static readonly ProofDegreeAdmission PAGED = ProofDegreeFake.Roomy();
     private static ProofLeanPreludeBuild? m_build;
 
     #endregion
@@ -127,6 +132,16 @@ internal static class ProofLeanData
     public static int Degree()
     {
         return int.TryParse(Environment.GetEnvironmentVariable(DEGREE_VARIABLE), out var degree) && degree > 0 ? degree : 1;
+    }
+
+    /// <summary>
+    /// The admission the programs take their shares from. A node would refuse the profile on a machine without the memory for
+    /// it, and so would the tests; with <see cref="PAGED_VARIABLE"/> nothing is refused, and the items' caps must be long.
+    /// </summary>
+    /// <returns>The admission; null: the machine's own, as a node has it.</returns>
+    public static ProofDegreeAdmission? Admission()
+    {
+        return Environment.GetEnvironmentVariable(PAGED_VARIABLE) == "1" ? PAGED : null;
     }
 
     /// <summary>The hard cap of an item: the variable's seconds, else <see cref="DEFAULT_HARD_CAP"/> (a machine that holds the profile only by paging needs more).</summary>
