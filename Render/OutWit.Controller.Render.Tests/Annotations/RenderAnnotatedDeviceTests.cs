@@ -111,6 +111,8 @@ public sealed class RenderAnnotatedDeviceTests
     [TestCase(RenderTestBlenderOutcome.Crashes, new[] { RenderTestBlender.PROBE, "CUDA", "CPU" })]
     [TestCase(RenderTestBlenderOutcome.LosesAFrame, new[] { RenderTestBlender.PROBE, "CUDA", "CPU" })]
     [TestCase(RenderTestBlenderOutcome.RefusesDevice, new[] { RenderTestBlender.PROBE, "CUDA", "CPU" })]
+    [TestCase(RenderTestBlenderOutcome.ReportsADeviceError, new[] { RenderTestBlender.PROBE, "CUDA", "CPU" })]
+    [TestCase(RenderTestBlenderOutcome.Stalls, new[] { RenderTestBlender.PROBE, "CPU" })]
     [TestCase(RenderTestBlenderOutcome.OutOfMemory, new[] { RenderTestBlender.PROBE, "CPU" })]
     [TestCase(RenderTestBlenderOutcome.Aborts, new[] { RenderTestBlender.PROBE, "CPU" })]
     public async Task AGpuThatFailsEndsInTheCpuWithTheSameAnswerTest(object outcome, string[] attempts)
@@ -130,6 +132,44 @@ public sealed class RenderAnnotatedDeviceTests
         });
         AssertSameAnswer(result, cpuNode);
         AssertNothingLeft();
+    }
+
+    [TestCase(RenderTestBlenderOutcome.Crashes)]
+    [TestCase(RenderTestBlenderOutcome.Aborts)]
+    [TestCase(RenderTestBlenderOutcome.ReportsADeviceError)]
+    public async Task AGpuThatFailsChunkAfterChunkIsLeftAloneTest(object outcome)
+    {
+        var blender = Node((RenderDevice.OPTIX, (RenderTestBlenderOutcome)outcome));
+
+        for (var chunk = 0; chunk < 5; chunk++)
+            Assert.That((await RunAsync(blender)).Fault, Is.Empty);
+
+        Assert.That(blender.Attempts, Is.EqualTo(new[]
+        {
+            RenderTestBlender.PROBE, "CPU", RenderTestBlender.PROBE, "CPU", RenderTestBlender.PROBE, "CPU", "CPU", "CPU"
+        }), "three failures in a row, then the chunks start on the CPU");
+    }
+
+    [Test]
+    public async Task AGpuThatStoppedWorkingIsLeftAloneAtOnceTest()
+    {
+        var blender = Node((RenderDevice.OPTIX, RenderTestBlenderOutcome.Stalls));
+
+        await RunAsync(blender);
+        await RunAsync(blender);
+
+        Assert.That(blender.Attempts, Is.EqualTo(new[] { RenderTestBlender.PROBE, "CPU", "CPU" }), "it took its twenty minutes once");
+    }
+
+    [Test]
+    public async Task MemoryIsTheScenesNeedAndNoFailureOfTheGpuTest()
+    {
+        var blender = Node((RenderDevice.OPTIX, RenderTestBlenderOutcome.OutOfMemory));
+
+        for (var chunk = 0; chunk < 4; chunk++)
+            await RunAsync(blender);
+
+        Assert.That(blender.Attempts.Count(attempt => attempt == RenderTestBlender.PROBE), Is.EqualTo(4), "the next scene may fit");
     }
 
     [Test]

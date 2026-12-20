@@ -25,6 +25,10 @@ internal sealed class RenderBlenderInvocationResult
     /// (<see cref="BlenderStampScript.REFUSED_MARKER"/>); null when every field went off.</summary>
     public string? StampsRefused { get; set; }
 
+    /// <summary>Whether Cycles said that a compute device failed (<see cref="BlenderInvocationParser.DEVICE_ERROR_MARKER"/>),
+    /// which Blender may follow with an exit code of 0 and a frame that is black or half done.</summary>
+    public bool DeviceFailed { get; set; }
+
     /// <summary>What the scene does not hold of what the render needs, when Blender was ended for it before it
     /// rendered (<see cref="OutWit.Controller.Render.Annotations.RenderAnnotatedCommandLine.REFUSED_MARKER"/>);
     /// null when there was no such refusal. Set by the render that asked for it: no device changes it.</summary>

@@ -11,4 +11,8 @@ namespace OutWit.Controller.Render.Annotations;
 /// </param>
 /// <param name="Bytes">The PNG with only the kept chunks; null unless the status is ok.</param>
 /// <param name="Dropped">The chunk types dropped, in file order.</param>
-internal sealed record RenderPngImage(string Status, byte[]? Bytes, IReadOnlyList<string> Dropped);
+/// <param name="Damaged">
+/// Whether the file is no whole PNG (it stops in the middle, a chunk's CRC is wrong, bytes follow the end): the
+/// node's failure, which another render would not repeat. A whole PNG of another format is not damaged.
+/// </param>
+internal sealed record RenderPngImage(string Status, byte[]? Bytes, IReadOnlyList<string> Dropped, bool Damaged = false);

@@ -9,6 +9,11 @@ namespace OutWit.Controller.Render.Utils;
 /// out-of-memory failure; CPU last. The node's memo of good and bad backends lives here, shared by every
 /// render of the process. Extracted from <see cref="BlenderRunner"/>; the decisions themselves are
 /// <see cref="RenderDeviceFallbackPlanner"/>'s.
+/// <para>
+/// A GPU that fails render after render is left alone for a while (<see cref="RenderGpuRest"/>), so that a node does not
+/// pay for a failed attempt with every chunk, and is then tried again, so that one bad hour of a driver does not keep
+/// a fast node on its CPU until it restarts.
+/// </para>
 /// </summary>
 internal static class BlenderDeviceLadder
 {
@@ -20,6 +25,13 @@ internal static class BlenderDeviceLadder
     private static readonly object DEVICE_MEMO_LOCK = new();
 
     private static readonly HashSet<RenderDevice> KNOWN_BAD_GPU_BACKENDS = [];
+
+    /// <summary>
+    /// The exit code an attempt is given when Blender exited with 0 and Cycles had said that the GPU failed.
+    /// </summary>
+    public const int DEVICE_FAILED_EXIT_CODE = -3;
+
+    private static readonly RenderGpuRest GPU_REST = new();
 
     #endregion
 
@@ -62,13 +74,16 @@ internal static class BlenderDeviceLadder
         // to parse the selected backend. We must still fall back in that case, so the decision keys on
         // "did we run on something other than CPU?", which we always know from the request.
         var requested = SnapshotPreferredFirstAttempt();
-        var result = await runAttempt(requested);
+        var result = Held(await runAttempt(requested));
+        var gpuFailed = false;
 
         while (true)
         {
             if (result.ExitCode == 0)
             {
                 RememberBackendSuccess(result.SelectedRenderBackend);
+                if (gpuFailed && !BlenderInvocationParser.IsGpuBackend(result.SelectedRenderBackend))
+                    RememberGpuFailure(logger);
                 return result;
             }
 
@@ -78,16 +93,24 @@ internal static class BlenderDeviceLadder
             if (result.StampsRefused != null || result.ConfigurationRefused != null)
                 return result;
 
-            var outOfMemory = IndicatesOutOfMemory(result.Stderr);
+            // A GPU that stopped working is not asked again through another backend: each would take as long to give up.
+            var stalled = result.ExitCode == BlenderProcess.STALLED_EXIT_CODE;
+            var outOfMemory = IndicatesOutOfMemory(result.Stderr) || IndicatesOutOfMemory(result.Stdout);
             var outcome = RenderDeviceFallbackPlanner.ResolveAfterFailure(
                 requested, result.SelectedRenderBackend, result.AvailableGpuBackends,
-                outOfMemory, SnapshotFailedGpuBackends());
+                outOfMemory || stalled, SnapshotFailedGpuBackends());
 
             if (outcome.Done || outcome.NextDevice is not { } next)
                 return result;
 
             if (outcome.BackendToBlacklist is { } bad)
                 RememberBackendFailure(bad);
+
+            // Memory is the scene's need, not the GPU's failure: the next scene may fit. A crash that took the backend's
+            // marker with it counts: whatever was tried, it was not asked to be the CPU.
+            gpuFailed |= requested != RenderDevice.CPU && !outOfMemory && (result.SelectedRenderBackend ?? requested) != RenderDevice.CPU;
+            if (gpuFailed && stalled)
+                GpuStalled(logger);
 
             logger.LogWarning(
                 "Blender {Description} failed on {Failed} (exit {ExitCode}{Oom}); retrying on {Next}. {Message}",
@@ -97,7 +120,7 @@ internal static class BlenderDeviceLadder
 
             onBeforeRetry();
             requested = next;
-            result = await runAttempt(next);
+            result = Held(await runAttempt(next));
         }
     }
 
@@ -110,17 +133,59 @@ internal static class BlenderDeviceLadder
         {
             KNOWN_BAD_GPU_BACKENDS.Clear();
             m_knownGoodGpuBackend = null;
+            GPU_REST.End();
         }
+    }
+
+    /// <summary>
+    /// Ends the rest of a GPU that had failed, so that the next render tries it: what a benchmark asks for, whose
+    /// rate stands for the node long after the rest.
+    /// </summary>
+    internal static void EndGpuRest()
+    {
+        lock (DEVICE_MEMO_LOCK)
+            GPU_REST.End();
     }
 
     #endregion
 
     #region Tools
 
+    /// <summary>
+    /// An attempt on a GPU that Blender ended with 0 although Cycles had said that the device failed is a failed one:
+    /// its frames may be black, or hold no object where there are some.
+    /// </summary>
+    private static RenderBlenderInvocationResult Held(RenderBlenderInvocationResult result)
+    {
+        if (result.ExitCode == 0 && result.DeviceFailed && BlenderInvocationParser.IsGpuBackend(result.SelectedRenderBackend))
+            result.ExitCode = DEVICE_FAILED_EXIT_CODE;
+
+        return result;
+    }
+
+    private static void RememberGpuFailure(ILogger logger)
+    {
+        lock (DEVICE_MEMO_LOCK)
+        {
+            if (!GPU_REST.Fail())
+                return;
+        }
+
+        logger.LogWarning("The GPU failed {Failures} renders in a row: the next {Minutes} minutes render on the CPU", RenderGpuRest.FAILURES, RenderGpuRest.REST.TotalMinutes);
+    }
+
+    private static void GpuStalled(ILogger logger)
+    {
+        lock (DEVICE_MEMO_LOCK)
+            GPU_REST.Begin();
+
+        logger.LogWarning("A render on the GPU had stopped working: the next {Minutes} minutes render on the CPU", RenderGpuRest.REST.TotalMinutes);
+    }
+
     private static RenderDevice? SnapshotPreferredFirstAttempt()
     {
         lock (DEVICE_MEMO_LOCK)
-            return RenderDeviceFallbackPlanner.PreferredFirstAttempt(m_knownGoodGpuBackend, KNOWN_BAD_GPU_BACKENDS);
+            return GPU_REST.IsResting ? RenderDevice.CPU : RenderDeviceFallbackPlanner.PreferredFirstAttempt(m_knownGoodGpuBackend, KNOWN_BAD_GPU_BACKENDS);
     }
 
     private static IReadOnlyCollection<RenderDevice> SnapshotFailedGpuBackends()
@@ -138,6 +203,7 @@ internal static class BlenderDeviceLadder
         {
             m_knownGoodGpuBackend = device;
             KNOWN_BAD_GPU_BACKENDS.Remove(device);
+            GPU_REST.End();
         }
     }
 
@@ -151,14 +217,17 @@ internal static class BlenderDeviceLadder
         }
     }
 
-    private static bool IndicatesOutOfMemory(string stderr)
+    private static bool IndicatesOutOfMemory(string output)
     {
-        if (string.IsNullOrEmpty(stderr))
+        if (string.IsNullOrEmpty(output))
             return false;
 
-        // Covers "CUDA error: Out of memory", "OptiX ... out of memory", HIP/Metal allocation failures.
-        return stderr.Contains("out of memory", StringComparison.OrdinalIgnoreCase)
-            || stderr.Contains("failed to allocate", StringComparison.OrdinalIgnoreCase);
+        // Covers "CUDA error: Out of memory", "OptiX ... out of memory", "System is out of GPU memory" and "System is
+        // out of GPU and shared host memory" (Cycles' own words), HIP/Metal allocation failures. Blender writes its
+        // messages to either stream.
+        return output.Contains("out of memory", StringComparison.OrdinalIgnoreCase)
+            || output.Contains("System is out of GPU", StringComparison.OrdinalIgnoreCase)
+            || output.Contains("failed to allocate", StringComparison.OrdinalIgnoreCase);
     }
 
     #endregion
