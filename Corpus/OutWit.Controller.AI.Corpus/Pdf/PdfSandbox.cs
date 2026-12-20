@@ -104,7 +104,7 @@ public sealed class PdfSandbox : IDisposable
         m_host = new WasmHost();
         try
         {
-            m_module = WasmModule.FromBytes(m_host.Engine, GUEST_NAME, bytes);
+            m_module = m_host.Compile(GUEST_NAME, bytes);
         }
         catch
         {

@@ -10,11 +10,11 @@ namespace OutWit.Controller.AI.Corpus.Tests.Docs;
 /// cannot work. The range used to end at 1.0.0, exclusive: it would have refused the release the
 /// scripts then waited for. The marker cannot be on while no controller of the range is on the
 /// feed the repository restores from, so until then it sits in the project file commented out,
-/// and this test reads it there: the range must admit this build and 1.0.2, must start at the
+/// and this test reads it there: the range must admit this build and 1.0.3, must start at the
 /// first controller that feed has and no earlier than the scripts' activities, and a build after
-/// 1.0.2 must have it on. A build of 1.0.2 itself may have it either way: the controller is
-/// version 1.0.2 before it is on nuget.org, and the marker is switched on once it is. 1.0.0 and 1.0.1 are
-/// not published there: the first controller version nuget.org has is 1.0.2 at the earliest, and
+/// 1.0.3 must have it on. A build of 1.0.3 itself may have it either way: the controller is
+/// version 1.0.3 before it is on nuget.org, and the marker is switched on once it is. 1.0.0 to 1.0.2 are
+/// not published there: the first controller version nuget.org has is 1.0.3 at the earliest, and
 /// when a later one is, the release constant below and the marker's lower bound move to it.
 /// </summary>
 [TestFixture]
@@ -32,8 +32,8 @@ public sealed class CorpusScriptsCompatibilityTests
     /// </summary>
     private const string FIRST_WITH_THE_SCRIPTS_ACTIVITIES = "0.9.0";
 
-    /// <summary>The first controller version on nuget.org, at the earliest. (The release the candidates became is 1.0.0, which is not published there, and neither is 1.0.1, its code; 1.0.2 differs from it in the preflight's estimate of how a job is shared.)</summary>
-    private const string RELEASE = "1.0.2";
+    /// <summary>The first controller version on nuget.org, at the earliest. (The release the candidates became is 1.0.0, which is not published there, and neither is 1.0.1, its code, nor 1.0.2, which differs from it in the preflight's estimate of how a job is shared; 1.0.3 differs in the memory a node keeps.)</summary>
+    private const string RELEASE = "1.0.3";
 
     #endregion
 
@@ -74,7 +74,7 @@ public sealed class CorpusScriptsCompatibilityTests
 
         if (build == release)
         {
-            // The release is made in steps: the version moves to 1.0.2, the controller package
+            // The release is made in steps: the version moves to 1.0.3, the controller package
             // goes to nuget.org, the marker is switched on, the scripts package is packed. Before
             // the second step the marker on breaks the restore; after the third it is on.
             TestContext.Out.WriteLine($"The controller is {build}, the release itself: the marker is {(enabled ? "on" : "off until the controller package is on nuget.org")}.");

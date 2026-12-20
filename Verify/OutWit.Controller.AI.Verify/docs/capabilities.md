@@ -11,17 +11,18 @@ Every number on this page was measured, in the controller's tests or on a test f
 [README](../README.md) explains how things work inside; [safety.md](safety.md) is the same
 sandbox told for the people who lend their computers.
 
-Version described: **Verify 1.0.2** (with Verify.Model 1.0.0 and Verify.Scripts 1.0.0). Its
+Version described: **Verify 1.0.3** (with Verify.Model 1.0.0 and Verify.Scripts 1.0.0). Its
 code is the code of 1.0.0, the first release, with one fix of a package's transfer (an attempt that
-ran out of its time is waited for before another is made); the sandbox host it compiles from shared
+ran out of its time is waited for before another is made) and one of a node's memory (what compiling a
+runtime took is given back, section 13); the sandbox host it compiles from shared
 source has two additions this controller does not use (an engine option, and a conversation over
 stdin), both off by default. Nothing else of the controller's behaviour, of its documents or of its
-wire types changed. The documents name the controller version 1.0.2, and a job runs
-on one controller version, so the server and the nodes move to 1.0.2 together. The code of
+wire types changed. The documents name the controller version 1.0.3, and a job runs
+on one controller version, so the server and the nodes move to 1.0.3 together. The code of
 1.0.0 is the code of 0.17.0, which ran on the test fleet on Windows x64, Linux
 x64 and macOS arm64 nodes, with one change more: the estimate of a compile's memory (below and
 section 9). The fleet figures on this page (scale, medians, pool rate) were
-measured before 0.13.0 and say so where they stand. 1.0.2 is not on nuget.org or on the live
+measured before 0.13.0 and say so where they stand. 1.0.3 is not on nuget.org or on the live
 network yet.
 
 What 1.0.0 changed for an application:
@@ -917,7 +918,7 @@ task of the kit is ended by a node's wall clock.
 
 | Part | Version | Where it comes from |
 |---|---|---|
-| The controller | 1.0.2 | `OutWit.Controller.AI.Verify` (nuget.org once released; 1.0.0 and the 0.x versions are on GitHub Packages only) |
+| The controller | 1.0.3 | `OutWit.Controller.AI.Verify` (nuget.org once released; 1.0.0 and the 0.x versions are on GitHub Packages only) |
 | The model and the scripts | 1.0.0 and 1.0.0 | `OutWit.Controller.AI.Verify.Model`, `OutWit.Controller.AI.Verify.Scripts` |
 | The engine | wasmtime long-term line 48: the .NET binding 48.0.2 over the native library 48.0.8, pinned by SHA-256 | natives per platform, release `wasmtime-v48.0.8-2` (8 to 10 MB each; the libraries of `wasmtime-v48.0.8`, byte for byte, with their third-party notices) |
 | The language runtimes | as in section 8 | `verify-wasm.zip`, release `verify-v0.15.0` (67.5 MB) |
@@ -926,7 +927,7 @@ task of the kit is ended by a node's wall clock.
 How a deployment uses them:
 - **The server.** Its build fetches the archives by hash and packs one zip per platform for the nodes. A node downloads it once per controller version.
 - **One controller version a job.** A task package names the version that made it; a node on another version refuses it, and the server refuses a result made by another version, engine or runtime bytes.
-- **The first use of a runtime in a node process** compiles its module (the 75 MB LLVM compiler takes about 15 s). The process keeps the compiled module.
+- **The first use of a runtime in a node process** compiles its module (the 75 MB LLVM compiler takes about 15 s). The process keeps the machine code and gives back what the compile took: 32 MB for CPython, 99 MB for Ruby, 7 MB for QuickJS, 454 MB for the compiler of C. **What a node needs for C:** while that compiler is compiled, once in the life of the process, 4.2 GB of memory with 8 compiler threads and 4.9 GB with 32; after it about 0.5 GB.
 - **Licences** travel with what they are about: every folder of an archive, and the controller's module, has a `THIRD-PARTY-NOTICES.txt` that lists the third-party software in the folder, what is linked statically into its module included, and gives the terms of each part (as a text in the file, or as a licence file beside it that the file names). The files are written by a tool from pinned sources and a job fails when a committed file is not what the tool writes; a test holds every folder to a pinned list of files and every file to its notices. The list of the engine's Rust crates was made by following the engine's manifests, not by asking its compiler, and the Rust standard library's own account of what it took from others is pointed to, not reproduced.
 - **Rebuilding:** `verify-assets` rebuilds the runtime set, the files inside the archives, from pinned downloads, byte for byte; the catalog pins every one of those files. The archives themselves are packed the same way every time (a fixed order, fixed times, zlib at level 9), and a job builds each again from its pins at every change and fails when it is not the archive the controller's project file pins by SHA-256 and size; the numpy runtime's archive is built twice, compared, and held to its pin by its own workflow. So an archive a node is sent is what the pinned sources build to, byte for byte, as long as the compressor is zlib; its files are held by their own pins whatever the compressor.
 

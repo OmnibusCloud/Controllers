@@ -78,6 +78,9 @@ public static class VerifyBatchExecutor
         var degree = VerifySandboxDegree.ForCurrentMachine(MemoryPerTask(batch, runtime), batch.MaxDegree, memoryAsideBytes: MemoryAside(runtime));
         var completed = 0;
 
+        // The programs of the batch share the engine that compiles them; it goes with the last of them.
+        using var lot = sandbox.EnterLot();
+
         VerifyWorkerPool.Run(batch.Tasks.Count, degree,
             i =>
             {

@@ -10,7 +10,8 @@ namespace OutWit.Controller.AI.Wasm;
 /// with the deterministic configuration (<see cref="WasmHostEngineConfig"/>), one thread that
 /// advances its epoch, and the run of one WASI command module in a fresh store within a fuel /
 /// memory / wall-clock envelope, mapped to a <see cref="WasmHostVerdict"/>. Modules are compiled
-/// on <see cref="Engine"/> by the caller and may be run many times, concurrently, from any thread.
+/// for <see cref="Engine"/> by <see cref="Compile"/> and may be run many times, concurrently, from any
+/// thread.
 /// <para>
 /// The host refuses to start, with a message naming both versions, when the loaded binding is not
 /// the one the controller was built against (<see cref="WasmHostBinding"/>), and with a message
@@ -48,6 +49,7 @@ internal sealed class WasmHost : IDisposable
 
     private readonly WasmEngine m_engine;
     private readonly WasmHostShim m_shim;
+    private readonly WasmHostCompiler m_compiler;
     private readonly Thread m_epochThread;
     private readonly ManualResetEventSlim m_stopped = new(false);
     private readonly bool m_explicitTraps;
@@ -119,6 +121,9 @@ internal sealed class WasmHost : IDisposable
         m_compiledCodeKey = CompiledCodeKeyOf(WasmHostNatives.Sha256Of(WasmHostNativeLibrary.LoadedPath!) ?? "", m_explicitTraps, m_exceptions);
         m_shim = new WasmHostShim(m_engine);
 
+        var trapsAreExplicit = m_explicitTraps;
+        m_compiler = new WasmHostCompiler(m_engine, () => CreateEngine(parallelCompilation, trapsAreExplicit, exceptions, out _));
+
         // One thread of the host's own advances the epoch for every store; per-store deadlines
         // (SetEpochDeadline) convert a wall-time budget into a tick count. Not a pool timer: a
         // pool that is busy or starved would stretch every wall limit of the process.
@@ -172,6 +177,28 @@ internal sealed class WasmHost : IDisposable
     {
         var key = CompiledCodeKeyOf(nativesSha256, explicitTraps);
         return exceptions ? $"{key}-{EXCEPTIONS}" : key;
+    }
+
+    /// <summary>
+    /// Compiles a module for this host, on an engine that goes when it is done
+    /// (<see cref="WasmHostCompiler"/>): what stays is the machine code and not what compiling it took.
+    /// </summary>
+    /// <param name="name">The module's name.</param>
+    /// <param name="bytes">The module.</param>
+    /// <returns>The module, to be disposed before the host.</returns>
+    /// <exception cref="WasmtimeException">The module does not compile.</exception>
+    public WasmModule Compile(string name, byte[] bytes)
+    {
+        return m_compiler.Compile(name, bytes);
+    }
+
+    /// <summary>
+    /// Begins a lot of compiles that share one compiling engine; it goes with the last lot under way.
+    /// </summary>
+    /// <returns>The lot; dispose it when its modules are compiled.</returns>
+    public IDisposable EnterCompileLot()
+    {
+        return m_compiler.Enter();
     }
 
     /// <summary>
@@ -490,7 +517,10 @@ internal sealed class WasmHost : IDisposable
 
     #region Properties
 
-    /// <summary>The engine every store of this host shares; compile modules on it.</summary>
+    /// <summary>
+    /// The engine every store of this host shares. What compiles a module on it directly leaves its
+    /// compiler's working memory with it for good; <see cref="Compile"/> does not.
+    /// </summary>
     public WasmEngine Engine => m_engine;
 
     /// <summary>
@@ -503,12 +533,15 @@ internal sealed class WasmHost : IDisposable
     public bool Exceptions => m_exceptions;
 
     /// <summary>
-    /// What a module compiled on <see cref="Engine"/> is valid for: this process's native library
+    /// What a module compiled for <see cref="Engine"/> is valid for: this process's native library
     /// and trap mode (<see cref="CompiledCodeKeyOf(string, bool)"/>), and the exceptions proposal
     /// when the engine has it on. Nothing of the host keeps compiled code past
     /// its engine; a cache that does keys its entries by this and loads nothing under another key.
     /// </summary>
     public string CompiledCodeKey => m_compiledCodeKey;
+
+    /// <summary>Whether an engine is compiling for this host now, or is kept for the lot under way.</summary>
+    public bool HasCompilingEngine => m_compiler.HasEngine;
 
     #endregion
 

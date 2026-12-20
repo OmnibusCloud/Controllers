@@ -125,7 +125,7 @@ public sealed class VerifyWasmSandbox : IDisposable
             throw;
         }
 
-        m_taskModules = new VerifyTaskModuleCache(m_taskHost.Engine, m_taskHost.CompiledCodeKey);
+        m_taskModules = new VerifyTaskModuleCache(m_taskHost);
         m_tools = new VerifyToolRunner(m_host);
 
         m_ioDir = ioDirectory ?? Path.Combine(Path.GetTempPath(), $"witai_verify_{Guid.NewGuid():N}");
@@ -422,6 +422,16 @@ public sealed class VerifyWasmSandbox : IDisposable
 
     #region Modules
 
+    /// <summary>
+    /// Begins a lot of tasks: the programs compiled until it ends share one compiling engine, and what
+    /// that engine holds goes with the last lot under way. A task outside a lot is one of its own.
+    /// </summary>
+    /// <returns>The lot; dispose it when its tasks are done.</returns>
+    public IDisposable EnterLot()
+    {
+        return m_taskHost.EnterCompileLot();
+    }
+
     private WasmModule GetOrCompile(VerifyResolvedRuntime runtime)
     {
         // Keyed by the module file: runtimes that differ only in their layers share one compile.
@@ -430,7 +440,7 @@ public sealed class VerifyWasmSandbox : IDisposable
             if (m_modules.TryGetValue(runtime.ModulePath, out var cached))
                 return cached;
 
-            var module = WasmModule.FromFile(m_host.Engine, runtime.ModulePath);
+            var module = m_host.Compile(Path.GetFileNameWithoutExtension(runtime.ModulePath), File.ReadAllBytes(runtime.ModulePath));
             m_modules[runtime.ModulePath] = module;
             return module;
         }
