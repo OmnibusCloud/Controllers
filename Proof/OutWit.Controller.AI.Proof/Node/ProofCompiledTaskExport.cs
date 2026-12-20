@@ -22,6 +22,12 @@ internal sealed class ProofCompiledTaskExport : ProofCompiledTask<ProofCompiledE
 
     private const string CHALLENGE = "challenge.ndjson";
 
+    /// <summary>The least disk an export and its packed form are given: PFR's took 0.55 GB, for 0.09 GB of files.</summary>
+    private const long LEAST_DISK = 1L << 30;
+
+    /// <summary>How many times the files' size an export and its packed form take of a large project, as measured on the shorter RH/GRH formalization.</summary>
+    private const double DISK_RATIO = 2.25;
+
     #endregion
 
     #region Fields
@@ -55,6 +61,12 @@ internal sealed class ProofCompiledTaskExport : ProofCompiledTask<ProofCompiledE
         ProofExportPacking.Unpack(packed, m_challenge, challenge.Bytes, token);
         if (!string.Equals(ProofPackageCodec.HashFile(m_challenge), challenge.Sha256, StringComparison.Ordinal))
             throw new ProofPackageException(ProofResultWords.PACKAGE_HASH_MISMATCH, "the challenge's export is not of the SHA-256 its record names");
+    }
+
+    /// <inheritdoc />
+    protected override long DiskOf(long bytes)
+    {
+        return Math.Max(LEAST_DISK, (long)(bytes * DISK_RATIO));
     }
 
     /// <inheritdoc />
@@ -144,9 +156,9 @@ internal sealed class ProofCompiledTaskExport : ProofCompiledTask<ProofCompiledE
         var clock = Stopwatch.StartNew();
         var packed = result.Path + ".zst";
         var (bytes, sha256) = ProofExportPacking.Pack(result.Path, packed, token);
-        File.Delete(result.Path);
+        ProofNodeFolders.RemoveFile(result.Path);
         var blobId = ProofPackageTransfer.UploadAsync(Blobs, packed, "an export of compiled files", Logger, token, Node.Retries).GetAwaiter().GetResult();
-        File.Delete(packed);
+        ProofNodeFolders.RemoveFile(packed);
         run.Steps.Add(new ProofCompiledStepData { Step = ProofCompiledWords.STEP_PACK, Seconds = clock.Elapsed.TotalSeconds });
         return new ProofExportBlobData { BlobId = blobId, BlobSha256 = sha256, BlobBytes = bytes, Sha256 = result.Sha256, Bytes = result.Bytes };
     }

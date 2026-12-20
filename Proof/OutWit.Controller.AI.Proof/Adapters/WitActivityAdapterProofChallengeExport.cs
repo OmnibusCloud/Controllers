@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
 using OutWit.Controller.AI.Proof.Benchmark;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
@@ -64,10 +65,11 @@ internal sealed class WitActivityAdapterProofChallengeExport : WitActivityAdapte
                 progress.Leave(worked ? 0 : 1);
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (ProofAdapterTools.IsOwn(exception, ProcessingManager.CancellationToken(status.JobId)))
         {
             Logger.LogError(exception, "Proof: a challenge's package failed on this node");
-            throw new InvalidOperationException(ProofAdapterTools.NODE_FAILURE);
+            var own = ProofNodeFaults.Own();
+            result = new ProofChallengeExportData { Ticket = ProofTickets.IsWellFormed(replay.Ticket) ? replay.Ticket : "", FaultCode = own.Code, FaultMessage = own.Message };
         }
 
         if (!pool.TrySetValue(activity.ReturnReference, result))

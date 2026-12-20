@@ -9,7 +9,7 @@ namespace OutWit.Controller.AI.Proof.Delivery;
 /// The node's side of delivery: the blobs of a package are downloaded from the blob channel (its
 /// entries, the exports a confirmation reads) and what it made is uploaded to it (rows, exports). The
 /// channel moves a blob in chunks and resumes after a break; on top of that a transfer that fails is
-/// tried again here for about five minutes. A few downloads run at once; the first transfer of all goes
+/// tried again here for about five minutes. A few downloads and a few uploads run at once; the first transfer of all goes
 /// alone (<see cref="ProofBlobGate"/>), and retries are spread so that transfers that failed together
 /// do not come back together. Every attempt has a time to finish in, by the size of what it moves
 /// (<see cref="TransferTimeout"/>).
@@ -19,9 +19,9 @@ namespace OutWit.Controller.AI.Proof.Delivery;
 /// in that time is the transfer's result, so no second download of the blob starts beside it and
 /// no second upload leaves a blob nobody names. A call that is still running after that is left
 /// to itself and the next attempt starts; it cannot be stopped, and waiting for it for good would
-/// hand the transfer to a dead channel. A download keeps its place among the downloads at once
+/// hand the transfer to a dead channel. A transfer keeps its place among those of its direction at once
 /// until the calls it left running have ended, for the same time at most, so that a job that is
-/// cancelled does not leave its downloads running beside those of the next.
+/// cancelled does not leave its transfers running beside those of the next.
 /// </para>
 /// </summary>
 internal static class ProofPackageTransfer
@@ -35,7 +35,7 @@ internal static class ProofPackageTransfer
     public const long TRANSFER_SLOWEST_BYTES_PER_SECOND = 32 * 1024;
 
     /// <summary>
-    /// How long an attempt that ran out of its time is still waited for, and how long a download
+    /// How long an attempt that ran out of its time is still waited for, and how long a transfer
     /// keeps its place for the calls it left running. A transfer whose calls end in their time never
     /// meets it.
     /// </summary>
@@ -43,6 +43,9 @@ internal static class ProofPackageTransfer
 
     /// <summary>Package downloads in flight on this node at once.</summary>
     public const int FETCH_DEGREE = 4;
+
+    /// <summary>Uploads in flight on this node at once: a machine of many processes ends that many exports together, and its line is one.</summary>
+    public const int SEND_DEGREE = 4;
 
     /// <summary>How far a retry delay is moved at random, as a share of it.</summary>
     private const double SPREAD_SHARE = 0.25;
@@ -60,6 +63,8 @@ internal static class ProofPackageTransfer
     ];
 
     private static readonly SemaphoreSlim FETCH = new(FETCH_DEGREE, FETCH_DEGREE);
+
+    private static readonly SemaphoreSlim SEND = new(SEND_DEGREE, SEND_DEGREE);
 
     private static readonly ProofBlobGate GATE = new();
 
@@ -94,7 +99,7 @@ internal static class ProofPackageTransfer
         }
         finally
         {
-            GiveBack(left, late);
+            GiveBack(FETCH, left, late);
         }
     }
 
@@ -110,11 +115,22 @@ internal static class ProofPackageTransfer
     /// <returns>The blob.</returns>
     /// <exception cref="ProofPackageException">The upload failed at every attempt (<see cref="ProofResultWords.UPLOAD_FAILED"/>).</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
-    public static Task<Guid> UploadAsync(IWitBlobService blobs, string path, string what, ILogger logger, CancellationToken cancellationToken,
+    public static async Task<Guid> UploadAsync(IWitBlobService blobs, string path, string what, ILogger logger, CancellationToken cancellationToken,
         IReadOnlyList<TimeSpan>? retryDelays = null, TimeSpan? attemptTime = null, TimeSpan? lateTime = null)
     {
-        return WithRetryAsync(() => blobs.UploadFileAsync(path), attemptTime ?? TransferTimeout(new FileInfo(path).Length), lateTime ?? LATE_TIME, "upload of " + what,
-            ProofResultWords.UPLOAD_FAILED, logger, cancellationToken, retryDelays ?? RETRY_DELAYS, null);
+        var late = lateTime ?? LATE_TIME;
+        var left = new List<Task>();
+
+        await SEND.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await WithRetryAsync(() => blobs.UploadFileAsync(path), attemptTime ?? TransferTimeout(new FileInfo(path).Length), late, "upload of " + what,
+                ProofResultWords.UPLOAD_FAILED, logger, cancellationToken, retryDelays ?? RETRY_DELAYS, left).ConfigureAwait(false);
+        }
+        finally
+        {
+            GiveBack(SEND, left, late);
+        }
     }
 
     /// <summary>
@@ -129,7 +145,7 @@ internal static class ProofPackageTransfer
     }
 
     private static async Task<T> WithRetryAsync<T>(Func<Task<T>> transfer, TimeSpan timeout, TimeSpan late, string what, string fault, ILogger logger, CancellationToken cancellationToken,
-        IReadOnlyList<TimeSpan> retryDelays, List<Task>? left)
+        IReadOnlyList<TimeSpan> retryDelays, List<Task> left)
     {
         var clock = Stopwatch.StartNew();
 
@@ -203,32 +219,32 @@ internal static class ProofPackageTransfer
         }
     }
 
-    /// <summary>Notes a call that still runs although its attempt is over, for the place of the download it belongs to.</summary>
-    private static void Leave(Task? call, List<Task>? left)
+    /// <summary>Notes a call that still runs although its attempt is over, for the place of the transfer it belongs to.</summary>
+    private static void Leave(Task? call, List<Task> left)
     {
         if (call is { IsCompleted: false })
-            left?.Add(call);
+            left.Add(call);
     }
 
     /// <summary>
-    /// Gives a download's place among the downloads at once back: now when no call of it still
-    /// runs, as every download that went well or failed in its time does; otherwise when the
+    /// Gives a transfer's place among those of its direction back: now when no call of it still
+    /// runs, as every transfer that went well or failed in its time does; otherwise when the
     /// calls it left running have ended, and after the late time at the latest, since a call
     /// that never ends must not hold a place for the life of the process.
     /// </summary>
-    private static void GiveBack(List<Task> left, TimeSpan late)
+    private static void GiveBack(SemaphoreSlim places, List<Task> left, TimeSpan late)
     {
         left.RemoveAll(static call => call.IsCompleted);
         if (left.Count == 0)
         {
-            FETCH.Release();
+            places.Release();
             return;
         }
 
         // What each call comes to was looked at where it was given up (ProofBlobGate); here only
         // their end counts.
         var ended = Task.WhenAll(left.Select(static call => call.ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)));
-        _ = Task.WhenAny(ended, Task.Delay(late)).ContinueWith(static _ => FETCH.Release(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        _ = Task.WhenAny(ended, Task.Delay(late)).ContinueWith(_ => places.Release(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
     /// <summary>A delay with a quarter of it taken off or added at random: transfers that failed together do not come back together.</summary>

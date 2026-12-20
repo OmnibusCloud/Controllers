@@ -84,6 +84,32 @@ public sealed class ProofProfileReleasesTests
 
     #endregion
 
+    #region Answer Tests
+
+    // What GitHub does with the question: nothing at all, the headers and no more, a broken connection in the body.
+    [TestCase("silent")]
+    [TestCase("half")]
+    [TestCase("broken")]
+    public void AnAnswerThatDoesNotComeIsADownloadThatFailedTest(string kind)
+    {
+        using var client = new HttpClient(new Answering(kind));
+
+        var fault = Assert.ThrowsAsync<ProofProfileException>(() => ProofProfileReleases.ArchivesAsync(VERSION, client, "http://127.0.0.1:9/release", CancellationToken.None, TimeSpan.FromMilliseconds(300)))!;
+
+        Assert.That(fault.Fault, Is.EqualTo(ProofProfileFault.Fetch), "and no failure of the node nobody foresaw");
+    }
+
+    [Test]
+    public void ACancelOfTheJobStaysACancelTest()
+    {
+        using var client = new HttpClient(new Answering("silent"));
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        Assert.That(() => ProofProfileReleases.ArchivesAsync(VERSION, client, "http://127.0.0.1:9/release", cancel.Token), Throws.InstanceOf<OperationCanceledException>());
+    }
+
+    #endregion
+
     #region Tools
 
     private static List<Dictionary<string, object>> Assets()
@@ -103,6 +129,37 @@ public sealed class ProofProfileReleasesTests
     private static byte[] Body(List<Dictionary<string, object>> assets)
     {
         return JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object> { ["tag_name"] = "v" + VERSION, ["assets"] = assets });
+    }
+
+    #endregion
+
+    #region Types
+
+    /// <summary>GitHub as it answers on a bad day.</summary>
+    private sealed class Answering(string kind) : HttpMessageHandler
+    {
+        /// <inheritdoc />
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (kind == "silent")
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StreamContent(new Halting(kind)) };
+        }
+    }
+
+    /// <summary>A body that stops in the middle: it waits for ever, or its connection breaks.</summary>
+    private sealed class Halting(string kind) : MemoryStream
+    {
+        /// <inheritdoc />
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (kind == "broken")
+                throw new IOException("the connection was reset");
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
     }
 
     #endregion

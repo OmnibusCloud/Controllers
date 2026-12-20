@@ -140,7 +140,9 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
             if (Node.Free(folder) is >= 0 and < LEAST_DISK)
                 throw ProofNodeFaults.Disk();
 
+            // As many places as the machine holds when it has nothing else to do: other work that runs now ends before this does.
             var degree = Node.Admission.Ask(Share);
+            var places = Node.Admission.Places(Share);
             Logger.LogInformation("Proof: {Entries} {Kind} in a package of {Verification}; {Reason}; {Held} process(es) of other work run now",
                 entries.Count, Entries, package.Verification, degree.Reason, Node.Admission.Held);
             run = new ProofPackageRun<TEntry>
@@ -150,7 +152,7 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
                 Options = ProofCheckOptionsRules.Resolve(package.Options!),
                 Entries = entries,
                 Setup = profile.Setup!.ForPackage(),
-                Degree = Math.Max(1, Math.Min(degree.Degree, entries.Count)),
+                Degree = Math.Max(1, Math.Min(places, entries.Count)),
                 Folder = folder,
                 Progress = progress
             };

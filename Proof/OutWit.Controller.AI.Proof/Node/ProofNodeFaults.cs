@@ -48,6 +48,9 @@ internal static class ProofNodeFaults
     /// <summary>The sentence of a toolchain whose program did not start for any entry.</summary>
     public const string TOOLCHAIN_NOT_STARTED = "this machine holds the pinned Lean toolchain and could not start it";
 
+    /// <summary>The sentence of a failure nobody foresaw: what happened is in the node's log, since an exception's own text can name a folder of the node.</summary>
+    public const string OWN = "this machine could not do the work for a reason of its own (its log says which)";
+
     /// <summary>The sentence of a profile that did not load for any entry.</summary>
     public const string PROFILE_NOT_LOADED = "this machine holds the pinned profile and Lean did not load it";
 
@@ -106,6 +109,17 @@ internal static class ProofNodeFaults
     public static ProofPackageException Disk()
     {
         return new ProofPackageException(ProofResultWords.DISK_INSUFFICIENT, DISK);
+    }
+
+    /// <summary>
+    /// A failure of the node's own that nobody foresaw. It is given back as an answer without rows and is never thrown out
+    /// of an activity: the server takes one failed task for the whole share of the node as failed, and Grid sends all of it
+    /// elsewhere, the packages that were done with the one that was not.
+    /// </summary>
+    /// <returns>The fault.</returns>
+    public static ProofPackageException Own()
+    {
+        return new ProofPackageException(ProofResultWords.TOOLCHAIN_UNAVAILABLE, OWN);
     }
 
     /// <summary>

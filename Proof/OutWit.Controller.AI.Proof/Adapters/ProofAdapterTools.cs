@@ -5,16 +5,10 @@ using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Adapters;
 
-/// <summary>What the adapters share: the fixed words of a node's own failure, the labels of their folders, the reading of a call and of the job's variables, and the setting of a collection.</summary>
+/// <summary>What the adapters share: which failure is the node's own, the labels of their folders, the reading of a call and of the job's variables, and the setting of a collection.</summary>
 internal static class ProofAdapterTools
 {
     #region Constants
-
-    /// <summary>
-    /// What a failure of the node's own says to whoever reads the job's status: fixed words. What
-    /// happened is in the node's log; an exception's own text can name a folder of the node.
-    /// </summary>
-    public const string NODE_FAILURE = "Proof: this node could not do the work for a reason of its own (its log says which)";
 
     /// <summary>The label of a package's folder.</summary>
     public const string WORK_LABEL = "proof-package";
@@ -31,6 +25,19 @@ internal static class ProofAdapterTools
     #endregion
 
     #region Functions
+
+    /// <summary>
+    /// Whether what ended a package's work is a failure of the node's own, to be given back as its answer
+    /// (<see cref="Node.ProofNodeFaults.Own"/>): any but the cancel of the job. A time of the node's that ran out looks like a
+    /// cancel and is none.
+    /// </summary>
+    /// <param name="exception">What ended it.</param>
+    /// <param name="token">The job's token.</param>
+    /// <returns>True for such a failure.</returns>
+    public static bool IsOwn(Exception exception, CancellationToken token)
+    {
+        return exception is not OperationCanceledException || !token.IsCancellationRequested;
+    }
 
     /// <summary>
     /// The parameters of a call, each of which must be a variable's reference.

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Benchmark;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
@@ -18,9 +19,9 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// progress; a working folder removed at the end, which holds the exports as the programs read them; the
 /// copy's result as the return value (<see cref="ProofVerificationTask"/>). A package the node cannot work
 /// on comes back with the code of why (<see cref="ProofVerificationResultData.FaultCode"/>); a cancelled
-/// package returns nothing; a failure of the node's own that has no code is reported in fixed words, and
-/// what happened is in the node's log. The machine is measured as for a confirmation: the comparator on a
-/// small pair of exports, which needs the toolchain alone.
+/// package returns nothing; a failure of the node's own that nobody foresaw comes back as a fault too, in
+/// fixed words, and what happened is in the node's log. The machine is measured as for a confirmation: the
+/// comparator on a small pair of exports, which needs the toolchain alone.
 /// </summary>
 /// <typeparam name="TActivity">The activity.</typeparam>
 internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActivityAdapterFunction<TActivity>
@@ -67,10 +68,11 @@ internal abstract class WitActivityAdapterProofVerification<TActivity> : WitActi
         {
             result = await WorkAsync(package, status.JobId, ProcessingManager.CancellationToken(status.JobId)).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (ProofAdapterTools.IsOwn(exception, ProcessingManager.CancellationToken(status.JobId)))
         {
             Logger.LogError(exception, "Proof: a verification failed on this node");
-            throw new InvalidOperationException(ProofAdapterTools.NODE_FAILURE);
+            var own = ProofNodeFaults.Own();
+            result = new ProofVerificationResultData { Verification = package.Verification ?? "", Ticket = ProofTickets.IsWellFormed(package.Ticket) ? package.Ticket : "", FaultCode = own.Code, FaultMessage = own.Message };
         }
 
         if (!pool.TrySetValue(activity.ReturnReference, result))

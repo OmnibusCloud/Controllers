@@ -229,16 +229,17 @@ public sealed class ProofEngineTests
     {
         m_node.Lean.Judge = _ => throw new InvalidOperationException($"Could not open '{Path.Combine(m_node.Root, "some", "item.lean")}'.");
 
-        var status = await m_engine.StartAsync(await ItemsAsync(ProofNodeRig.Items(1)));
+        var answers = await m_engine.CheckAsync(await ItemsAsync(ProofNodeRig.Items(1)));
 
+        // The activity completes with a fault: a failed task would cost the node everything it was given with it.
         Assert.Multiple(() =>
         {
-            Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Failed));
-            Assert.That(status.Message, Does.Contain(ProofAdapterTools.NODE_FAILURE));
+            Assert.That(answers.Select(answer => (answer.FaultCode, answer.FaultMessage, answer.ResultCount)), Is.All.EqualTo((ProofResultWords.TOOLCHAIN_UNAVAILABLE, ProofNodeFaults.OWN, 0)));
+            Assert.That(answers, Has.Count.EqualTo(1));
             Assert.That(m_engine.Log.Text, Does.Contain("item.lean"), "the node's log says what happened");
             Assert.That(m_engine.Temp.Left, Is.Empty);
         });
-        m_engine.AssertNoLeak([status.Message]);
+        m_engine.AssertNoLeak(answers.Select(answer => answer.FaultMessage));
     }
 
     #endregion

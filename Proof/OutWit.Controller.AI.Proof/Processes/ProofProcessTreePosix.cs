@@ -21,6 +21,10 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// kill of the group reaches what is left of it, unless the system has given the number to a
 /// new group in between, which it does not do while a member is alive.
 /// </para>
+/// <para>
+/// Nothing of the system's ties a group to the process that started it: while the tree is not disposed it is one of
+/// those that are ended with this process (<see cref="ProofProcessTreesAlive"/>).
+/// </para>
 /// </summary>
 [UnsupportedOSPlatform("windows")]
 internal sealed class ProofProcessTreePosix : ProofProcessTree
@@ -54,6 +58,7 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
         m_output = output;
         m_errors = errors;
         m_input = input;
+        ProofProcessTreesAlive.Enter(pid, Kill);
     }
 
     #endregion
@@ -211,6 +216,7 @@ internal sealed class ProofProcessTreePosix : ProofProcessTree
                 Thread.Sleep(10);
         }
 
+        ProofProcessTreesAlive.Leave(m_pid);
         m_input?.Dispose();
         m_output.Dispose();
         m_errors.Dispose();

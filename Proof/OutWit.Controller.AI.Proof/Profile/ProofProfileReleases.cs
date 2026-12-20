@@ -17,6 +17,9 @@ internal static class ProofProfileReleases
 {
     #region Constants
 
+    /// <summary>The time GitHub has to describe a release, whole.</summary>
+    public static readonly TimeSpan PATIENCE = TimeSpan.FromMinutes(2);
+
     /// <summary>Where GitHub describes a release of Lean, by its tag.</summary>
     public const string API = "https://api.github.com/repos/leanprover/lean4/releases/tags/v";
 
@@ -47,10 +50,11 @@ internal static class ProofProfileReleases
     /// <param name="client">What GitHub is asked with: it must not follow redirects.</param>
     /// <param name="address">Where the release is described; null: GitHub's API.</param>
     /// <param name="token">Cancels the request.</param>
+    /// <param name="patience">The time the whole answer has; null: <see cref="PATIENCE"/>.</param>
     /// <returns>The archives.</returns>
     /// <exception cref="ProofProfileException">GitHub did not describe the release, or the description lacks an archive or its digest.</exception>
     /// <exception cref="OperationCanceledException">The request was cancelled.</exception>
-    public static async Task<List<ProofProfileArchiveData>> ArchivesAsync(string version, HttpClient client, string? address, CancellationToken token)
+    public static async Task<List<ProofProfileArchiveData>> ArchivesAsync(string version, HttpClient client, string? address, CancellationToken token, TimeSpan? patience = null)
     {
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(client);
@@ -60,18 +64,23 @@ internal static class ProofProfileReleases
             throw new ProofProfileException(ProofProfileFault.Origin, "the release's description is not asked for: " + refusal);
 
         byte[] body;
+
+        // The client's own time ends with the headers: the body is held to a time here.
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(token);
+        end.CancelAfter(patience ?? PATIENCE);
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-            using var answer = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            using var answer = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, end.Token).ConfigureAwait(false);
             if (answer.StatusCode != HttpStatusCode.OK)
                 throw new ProofProfileException(ProofProfileFault.Fetch, $"GitHub answers {(int)answer.StatusCode} for the release of Lean {version}");
 
-            body = await Read(answer, token).ConfigureAwait(false);
+            body = await Read(answer, end.Token).ConfigureAwait(false);
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException || (exception is OperationCanceledException && !token.IsCancellationRequested))
         {
+            // It did not answer, or not whole, or not in its time: a download that failed, and no cancel of the job.
             throw new ProofProfileException(ProofProfileFault.Fetch, $"GitHub could not be asked for the release of Lean {version}");
         }
 

@@ -1,4 +1,6 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
+using OutWit.Controller.AI.Proof.Profile;
 
 namespace OutWit.Controller.AI.Proof.Processes;
 
@@ -22,6 +24,7 @@ internal sealed class ProofProcessFile : IProofProcessPump, IDisposable
     private readonly string m_path;
     private readonly long m_cap;
     private readonly IncrementalHash m_hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+    private Exception? m_error;
     private bool m_disposed;
 
     #endregion
@@ -67,6 +70,17 @@ internal sealed class ProofProcessFile : IProofProcessPump, IDisposable
         }
     }
 
+    /// <summary>
+    /// Throws what kept the file from being written when that was a full disk: the machine's want, of which no answer
+    /// about the program may be made. Any other reason is told by <see cref="WriteFailed"/> alone.
+    /// </summary>
+    /// <exception cref="IOException">The disk is full.</exception>
+    public void ThrowIfDiskFull()
+    {
+        if (m_error is { } error && ProofProfileException.IsDiskFull(error))
+            ExceptionDispatchInfo.Throw(error);
+    }
+
     /// <summary>Releases the hash. Never throws.</summary>
     public void Dispose()
     {
@@ -89,7 +103,7 @@ internal sealed class ProofProcessFile : IProofProcessPump, IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            WriteFailed = true;
+            m_error = exception;
             return null;
         }
     }
@@ -117,7 +131,7 @@ internal sealed class ProofProcessFile : IProofProcessPump, IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            WriteFailed = true;
+            m_error = exception;
         }
     }
 
@@ -127,9 +141,9 @@ internal sealed class ProofProcessFile : IProofProcessPump, IDisposable
         {
             file?.Dispose();
         }
-        catch (IOException)
+        catch (IOException exception)
         {
-            WriteFailed = true;
+            m_error ??= exception;
         }
 
         Sha256 = Convert.ToHexStringLower(m_hash.GetHashAndReset());
@@ -149,7 +163,7 @@ internal sealed class ProofProcessFile : IProofProcessPump, IDisposable
     public string Sha256 { get; private set; } = "";
 
     /// <summary>Whether the file could not be made or written: its bytes are then not the ones taken.</summary>
-    public bool WriteFailed { get; private set; }
+    public bool WriteFailed => m_error != null;
 
     #endregion
 }

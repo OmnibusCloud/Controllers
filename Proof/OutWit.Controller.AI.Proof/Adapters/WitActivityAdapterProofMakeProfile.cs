@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
 using OutWit.Controller.AI.Proof.Benchmark;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Data.ActivityAdapters;
@@ -59,10 +60,11 @@ internal sealed class WitActivityAdapterProofMakeProfile : WitActivityAdapterFun
             made = await new ProofProfileMakeTask(node, BlobService, Logger, node.Releases).RunAsync(request, folder.Path, progress, ProcessingManager.CancellationToken(status.JobId))
                 .ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (ProofAdapterTools.IsOwn(exception, ProcessingManager.CancellationToken(status.JobId)))
         {
             Logger.LogError(exception, "Proof: the making of a profile failed on this node");
-            throw new InvalidOperationException(ProofAdapterTools.NODE_FAILURE);
+            var own = ProofNodeFaults.Own();
+            made = new ProofProfileMadeData { Ticket = ProofTickets.IsWellFormed(request.Ticket) ? request.Ticket : "", FaultCode = own.Code, FaultMessage = own.Message };
         }
         finally
         {

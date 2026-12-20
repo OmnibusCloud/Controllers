@@ -9,7 +9,8 @@ namespace OutWit.Controller.AI.Proof.Tests;
 /// <c>prepare</c>, a preparation of a profile (<see cref="ProofProfileHost"/>), <c>load</c>, a host that
 /// loads the controller's module (<see cref="ProofLoadHost"/>), <c>hold</c> and <c>grow</c>, programs that hold
 /// memory (<see cref="ProofMemoryHost"/>), and <c>spawn</c>, a program that starts a child the moment it runs
-/// (<see cref="ProofSpawnHost"/>), and <c>precheck</c>, the structural pre-check of a packed export in a process of
+/// (<see cref="ProofSpawnHost"/>), <c>quit</c>, a client that is quit while a program of the controller's runs
+/// (<see cref="ProofQuitHost"/>), and <c>precheck</c>, the structural pre-check of a packed export in a process of
 /// its own (<see cref="Replay.Real.ProofPrecheckHost"/>). This class names no type of the controller, so that it is not loaded before
 /// the second one's plugin loader loads it.
 /// </summary>
@@ -25,6 +26,9 @@ internal static class ProofTestProgram
 
     /// <summary>The program that starts a child the moment it runs.</summary>
     public const string SPAWN = "spawn";
+
+    /// <summary>The program that starts another by the controller's runner and quits while it runs.</summary>
+    public const string QUIT = "quit";
 
     /// <summary>The program that runs the structural pre-check of a packed export.</summary>
     public const string PRECHECK = "precheck";
@@ -45,6 +49,7 @@ internal static class ProofTestProgram
             HOLD => ProofMemoryHost.RunAsync(arguments),
             GROW => ProofMemoryHost.GrowAsync(arguments),
             SPAWN => ProofSpawnHost.RunAsync(arguments),
+            QUIT => ProofQuitHost.RunAsync(),
             PRECHECK => Replay.Real.ProofPrecheckHost.RunAsync(arguments),
             _ => Unknown()
         };
@@ -52,7 +57,7 @@ internal static class ProofTestProgram
 
     private static Task<int> Unknown()
     {
-        Console.Error.WriteLine("prepare ... | load ... | hold ... | grow ... | spawn ... | precheck ...");
+        Console.Error.WriteLine("prepare ... | load ... | hold ... | grow ... | spawn ... | quit | precheck ...");
         return Task.FromResult(64);
     }
 
