@@ -1166,6 +1166,6 @@ so the server and the nodes move to 1.0.0 together.
   shards: the same code, deterministic.
 - A run at the scale of a crawl segment, and the near-duplicate merge at that size, have not been
   measured yet; they are to run on the 1.0.0 builds.
-- The code of 1.0.0 is proven on the test fleet, as 0.9.1. 1.0.2 is that code but for the
-  preflight's estimate of how a job is shared (section 14), held by the controller's tests; it has not run on
-  a fleet. A release to nuget.org and to the live network is the owner's decision.
+- The code of 1.0.0 is proven on the test fleet, as 0.9.1. 1.0.3 is that code but for the
+  preflight's estimate of how a job is shared and the memory a node keeps (section 14), held by the controller's
+  tests; it has not run on a fleet. A release to nuget.org and to the live network is the owner's decision.

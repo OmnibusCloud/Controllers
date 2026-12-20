@@ -1499,7 +1499,7 @@ line structure and adds the line stage; 0.4.0 lower-cases the capitals Unicode
 products are those of 0.4.0 byte for byte; 0.9.0 adds three limits — a document is judged in
 full up to 100,000 words, a shard's product is held to its ceiling, a shard's PDFs to 4,096
 runs — that change the product of no Common Crawl file and of no file the tests pin, and moves
-the stage set's fingerprint with them; 0.9.1, 1.0.0, 1.0.1 and 1.0.2 leave the stage set as it is), which is why a job runs on one controller
+the stage set's fingerprint with them; 0.9.1 and 1.0.0 to 1.0.3 leave the stage set as it is), which is why a job runs on one controller
 version: a node on another refuses its batch. The tests pin a zstd frame digest and a MinHash signature digest,
 pin the records and the extracted text of a shard (a generated one, and the head
 of a real crawl file) and a pack's language answers to values

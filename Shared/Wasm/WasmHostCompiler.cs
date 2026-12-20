@@ -21,8 +21,8 @@ internal sealed class WasmHostCompiler
 {
     #region Constants
 
-    // From this size on what the compile left behind is given back to the system at once. Such a module is
-    // one of a controller's own, compiled once for the life of the process.
+    // From this size on what the compile left behind is given back to the system at once. As a rule such a
+    // module is one of a controller's own, compiled once for the life of the process.
     private const int LARGE_CODE_BYTES = 8 << 20;
 
     #endregion
