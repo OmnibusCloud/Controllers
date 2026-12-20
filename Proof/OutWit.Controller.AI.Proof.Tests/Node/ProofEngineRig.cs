@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
@@ -31,6 +32,12 @@ internal sealed class ProofEngineRig : IDisposable
     private const string CONFIRM = "Job:ProofConfirmShare(ProofBatchCollection:packages) { ProofResultBatchCollection:results = Grid.ForEach(package in packages) => Proof.ConfirmBatch(package); }";
     private const string PREPARE = "Job:ProofPrepare(String:profile) { ProofPreparation:result = Proof.PrepareProfile(profile); }";
     private const string DIAGNOSTICS = "Job:ProofDiagnostics() { ProofRuntimeDiagnostics:result = Proof.RuntimeDiagnostics(); }";
+
+    #endregion
+
+    #region Fields
+
+    private IWitProcessingTask? m_started;
 
     #endregion
 
@@ -122,15 +129,49 @@ internal sealed class ProofEngineRig : IDisposable
         return RunAsync<ProofRuntimeDiagnosticsData>(DIAGNOSTICS, "result");
     }
 
-    /// <summary>Starts a job of packages of items whose end is the caller's to wait for.</summary>
+    /// <summary>Starts a job of packages of items whose end is the caller's to wait for, and which <see cref="CancelAsync"/> cancels.</summary>
     /// <param name="packages">Their references.</param>
     /// <returns>How the job ended.</returns>
-    public Task<IWitProcessingStatus> StartAsync(params ProofBatchData[] packages)
+    public async Task<IWitProcessingStatus> StartAsync(params ProofBatchData[] packages)
     {
-        return EndAsync(Engine.Compile(CHECK), packages.ToList());
+        var job = Engine.Compile(CHECK);
+        var task = Engine.ScheduleProcessing(job);
+        var ended = new TaskCompletionSource<IWitProcessingStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        task.ProcessingFinished += (_, _) => ended.SetResult(task.Status!);
+        m_started = task;
+        task.Run(packages.ToList());
+
+        var status = await ended.Task;
+        AssertKept(job.Variables);
+        return status;
     }
 
-    /// <summary>Cancels every job a node was given work of, as a host does.</summary>
+    /// <summary>
+    /// Cancels the job that was started as a server does: on the host, so that the work of a node that says it was
+    /// cancelled goes to no other, and on the nodes. The job then ends at once and its nodes a moment later; a package that
+    /// was on its way begins after its node was told, so they are told until every one has ended.
+    /// </summary>
+    /// <param name="patience">How long the nodes may take.</param>
+    /// <returns>Whether every package that was given has ended.</returns>
+    public async Task<bool> CancelAsync(TimeSpan patience)
+    {
+        Interlocked.Exchange(ref m_started, null)?.Cancel();
+
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            Cancel();
+            if (Nodes.Ended.Count == Nodes.Given.Count)
+                return true;
+
+            if (watch.Elapsed > patience)
+                return false;
+
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>Tells the nodes of every job they were given work of that it is cancelled, and the host of none.</summary>
     public void Cancel()
     {
         foreach (var job in Nodes.Jobs.Keys)

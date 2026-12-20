@@ -208,16 +208,19 @@ public sealed class ProofEngineTests
         var job = m_engine.StartAsync(await ItemsAsync(ProofNodeRig.Items(12)), await ItemsAsync(ProofNodeRig.Items(12)));
         Assert.That(await m_node.Lean.Started.WaitAsync(SOON), Is.True);
 
-        m_engine.Cancel();
+        var done = await m_engine.CancelAsync(SOON);
         var ended = await Task.WhenAny(job, Task.Delay(SOON));
 
         Assert.Multiple(() =>
         {
-            Assert.That(ended, Is.SameAs(job), "the job ended soon after its cancel");
+            Assert.That(done, Is.True, "both packages ended soon after the cancel");
+            Assert.That(ended, Is.SameAs(job), "and the job with them");
             Assert.That(m_node.Lean.Running, Is.Zero, "no program of it runs");
             Assert.That(m_engine.Temp.Left, Is.Empty, "and nothing of it lies on the disk");
         });
         Assert.That(m_engine.Nodes.Ended, Has.All.EqualTo(WitProcessingResult.Cancelled), "the host is told that it was cancelled, and given nothing");
+        Assert.That(m_engine.Nodes.Given, Has.Count.LessThanOrEqualTo(2), "what one node did not do went to no other");
+        Assert.That((await job).Result, Is.EqualTo(WitProcessingResult.Cancelled));
         m_engine.AssertNoLeak([(await job).Message]);
     }
 
