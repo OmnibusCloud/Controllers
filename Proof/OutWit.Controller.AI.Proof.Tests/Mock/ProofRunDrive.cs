@@ -11,13 +11,17 @@ namespace OutWit.Controller.AI.Proof.Tests.Mock;
 /// A whole run without an engine: the functions the server's activities call, one after another as the script does,
 /// and between them a pool of machines whose rows the test writes short (<see cref="ProofRunRecords"/>). Without a
 /// word from the test a machine is honest: every item is accepted with an export of its own, every challenge has its
-/// own, and every confirmation confirms.
+/// own, and every confirmation confirms. A <c>?</c> behind a word, as in the records: the platform did not say the package
+/// of the answer that holds it.
 /// </summary>
 internal sealed class ProofRunDrive
 {
     #region Fields
 
     private readonly ProofRunRig m_rig;
+
+    /// <summary>Whether a word of the answer that is being made says the platform did not say its package.</summary>
+    private bool m_unsaid;
 
     #endregion
 
@@ -137,16 +141,17 @@ internal sealed class ProofRunDrive
                 if (Lost(fanOut, place, copy))
                     continue;
 
+                m_unsaid = false;
                 var result = fanOut.Entries switch
                 {
-                    ProofPackageKind.Challenges => await RowsAsync<ProofChallengeEntryData, ProofChallengeRowData>(fanOut, package, entry => ProofRunRecords.Challenge(Challenge(fanOut, entry, copy) ?? $"e of {entry.Key}",
+                    ProofPackageKind.Challenges => await RowsAsync<ProofChallengeEntryData, ProofChallengeRowData>(fanOut, package, entry => ProofRunRecords.Challenge(Word(Challenge(fanOut, entry, copy) ?? $"e of {entry.Key}"),
                         entry, package.Ticket, m_rig.Options)),
-                    ProofPackageKind.Confirmations => await RowsAsync<ProofConfirmEntryData, ProofConfirmRowData>(fanOut, package, entry => ProofRunRecords.Confirm(Confirm(fanOut, entry, copy) ?? "y", entry,
+                    ProofPackageKind.Confirmations => await RowsAsync<ProofConfirmEntryData, ProofConfirmRowData>(fanOut, package, entry => ProofRunRecords.Confirm(Word(Confirm(fanOut, entry, copy) ?? "y"), entry,
                         package.Ticket)),
                     _ => await RowsAsync<ProofItemData, ProofCheckRowData>(fanOut, package, item => Row(fanOut, item, copy, package.Ticket))
                 };
 
-                results.Add(IsBound ? ProofRunRig.Bound(package, result) : result);
+                results.Add(IsBound && !m_unsaid ? ProofRunRig.Bound(package, result) : result);
             }
         }
 
@@ -161,11 +166,21 @@ internal sealed class ProofRunDrive
 
     private ProofCheckRowData Row(ProofFanOut fanOut, ProofItemData item, int copy, string ticket)
     {
-        var row = ProofRunRecords.Check(Item(fanOut, item.Index, copy) ?? $"a{item.Index}", item, ticket);
+        var row = ProofRunRecords.Check(Word(Item(fanOut, item.Index, copy) ?? $"a{item.Index}"), item, ticket);
         if (Message.Length > 0 && row.Row.Error is { } error)
             error.Message = Message;
 
         return row;
+    }
+
+    /// <summary>The word without the sign that the platform did not say the package of its answer, which is noted.</summary>
+    private string Word(string word)
+    {
+        if (!word.EndsWith('?'))
+            return word;
+
+        m_unsaid = true;
+        return word[..^1];
     }
 
     private Task<ProofResultBatchData> RowsAsync<TEntry, TRow>(ProofFanOut fanOut, ProofBatchData package, Func<TEntry, TRow> row) where TEntry : class where TRow : class

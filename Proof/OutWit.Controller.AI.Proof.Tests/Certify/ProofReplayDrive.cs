@@ -18,8 +18,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Certify;
 /// A whole <c>replay</c> without an engine: the server's activities called one after another as <c>ProofReplay</c> calls
 /// them, and between them machines whose answers the test writes by hand (<see cref="Answer"/>). Without a word from the
 /// test a machine is honest: every step makes what it is asked, every verification accepts. A copy the test answers with
-/// null brought nothing back. The platform binds every answer to its package unless the test says it does not (an older
-/// Grid). The same machines answer the copies of a whole <c>ProofReplay</c> through the engine (<see cref="ProofReplayHost"/>),
+/// null brought nothing back. The platform binds every answer to its package unless the test says it does not, of them
+/// all (an older Grid) or of one (<see cref="Said"/>). The same machines answer the copies of a whole <c>ProofReplay</c> through the engine (<see cref="ProofReplayHost"/>),
 /// which gives the drive the engine's blobs.
 /// </summary>
 internal sealed class ProofReplayDrive : IDisposable
@@ -137,10 +137,11 @@ internal sealed class ProofReplayDrive : IDisposable
             var returned = new List<object?>();
             foreach (var (package, place) in packages.Select((package, place) => (package, place)))
             {
-                for (var copy = 0; copy < copies; copy++)
+                for (var copy = 0; copy < copies + More(word, package); copy++)
                 {
-                    var result = Answer?.Invoke(word, package, copy) is { } said ? said.Result : await HonestAsync(package, copy);
-                    if (result is not null && Bound)
+                    var said = Answer?.Invoke(word, package, copy);
+                    var result = said is null ? await HonestAsync(package, copy) : said.Result;
+                    if (result is not null && Bound && said is not { Bound: false })
                         ProofReplayBindings.Bind(package, result);
 
                     returned.Add(result);
@@ -153,6 +154,7 @@ internal sealed class ProofReplayDrive : IDisposable
             Run = await ledger.StoreAsync(Call.Folder);
         }
 
+        Taken = Run;
         Run = (await ProofReplayCertify.RunAsync(Run, Call)).BlobId;
         return Run;
     }
@@ -334,6 +336,9 @@ internal sealed class ProofReplayDrive : IDisposable
     /// <summary>The run's ledger.</summary>
     public Guid Run { get; private set; }
 
+    /// <summary>The run's ledger with every round in it, as it was before the certificate: that one names the documents and holds no answer any more.</summary>
+    public Guid Taken { get; private set; }
+
     /// <summary>What each round sent, by its word.</summary>
     public Dictionary<string, List<object>> Sent { get; } = [];
 
@@ -346,13 +351,17 @@ internal sealed class ProofReplayDrive : IDisposable
     /// <summary>Whether the platform binds every answer to its package (Grid 1.4.0 and later).</summary>
     public bool Bound { get; set; } = true;
 
+    /// <summary>How many answers more than were asked for come for a package of a round.</summary>
+    public Func<string, object, int> More { get; set; } = (_, _) => 0;
+
     #endregion
 
     #region Types
 
     /// <summary>What a test says a copy answers.</summary>
     /// <param name="Result">The result; null: nothing came back.</param>
-    internal sealed record Said(object? Result);
+    /// <param name="Bound">Whether the platform binds it to its package, where it binds any.</param>
+    internal sealed record Said(object? Result, bool Bound = true);
 
     #endregion
 }
