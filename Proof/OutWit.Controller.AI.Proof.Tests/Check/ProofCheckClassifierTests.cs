@@ -108,6 +108,34 @@ public sealed class ProofCheckClassifierTests
         Assert.That(result.AxiomClass, Is.EqualTo(ProofCheckAxiomClass.Custom));
     }
 
+    // The axioms the proof uses, those of them that stand for a native evaluation, whether the run permits these: the verdict and what is refused.
+    [TestCase("propext Lean.ofReduceBool", "Lean.ofReduceBool", true, "Accepted None")]
+    [TestCase("propext Lean.ofReduceBool", "Lean.ofReduceBool", false, "AxiomsRefused Native Lean.ofReduceBool")]
+    [TestCase("propext add._native.native_decide.ax_1_1 Lean.ofReduceBool", "add._native.native_decide.ax_1_1 Lean.ofReduceBool", true, "Accepted None")]
+    [TestCase("propext Lean.ofReduceBool my_axiom", "Lean.ofReduceBool", true, "AxiomsRefused Custom my_axiom", TestName = "{m}(the option permits no axiom of the text's own)")]
+    [TestCase("propext my_axiom", "", true, "AxiomsRefused Custom my_axiom")]
+    [TestCase("propext Lean.ofReduceBool", "", true, "AxiomsRefused Custom Lean.ofReduceBool", TestName = "{m}(nor one the report does not call native)")]
+    [TestCase("propext sorryAx Lean.ofReduceBool", "Lean.ofReduceBool", true, "Incomplete None", TestName = "{m}(nor a sorry beside it)")]
+    public void WhatAllowNativePermitsTest(string axioms, string native, bool allowNative, string expected)
+    {
+        var report = Report(members =>
+        {
+            members["axioms"] = axioms.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            members["native_axioms"] = native.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        });
+
+        // The same of a fresh process and of a pooled one.
+        Assert.Multiple(() =>
+        {
+            foreach (var result in new[]
+            {
+                ProofCheckClassifier.Classify(Item(allowNative: allowNative), Exited(0), Read(report), NONCE),
+                ProofCheckClassifier.ClassifyAnswer(Item(allowNative: allowNative), Exited(0), Read(report), NONCE)
+            })
+                Assert.That(string.Join(' ', new[] { $"{result.Verdict}", $"{result.AxiomClass}" }.Concat(result.RefusedAxioms)), Is.EqualTo(expected));
+        });
+    }
+
     [Test]
     public void AnotherTypeIsAStatementMismatchTest()
     {
@@ -229,6 +257,26 @@ public sealed class ProofCheckClassifierTests
         {
             Assert.That(result.Execution, Is.EqualTo(ProofCheckExecution.Crashed));
             Assert.That(result.Cause, Is.EqualTo(ProofCheckCause.OutputUnreadable));
+        });
+    }
+
+    [Test]
+    public void AnOutputThatWasCutLeavesNoVerdictTest()
+    {
+        // A line past the cap is not kept, so what it said is not known: it may have been an error. The report beside it decides nothing.
+        var cut = Read(Report());
+        cut.Overlong(10 << 20);
+        var dropped = new ProofProcessResult { Ending = ProofProcessEnding.Exited, ExitCode = 0, OutputDropped = 1 };
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (what, result) in new[]
+            {
+                ("a line past the cap, of a fresh process", ProofCheckClassifier.Classify(Item(), Exited(0), cut, NONCE)),
+                ("a line past the cap, of a pooled process", ProofCheckClassifier.ClassifyAnswer(Item(), Exited(0), cut, NONCE)),
+                ("bytes past the cap of the output", ProofCheckClassifier.Classify(Item(), dropped, Read(Report()), NONCE))
+            })
+                Assert.That((result.Execution, result.Verdict, result.Cause), Is.EqualTo((ProofCheckExecution.Crashed, ProofCheckVerdict.Undetermined, ProofCheckCause.OutputUnreadable)), what);
         });
     }
 

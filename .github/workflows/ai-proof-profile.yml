@@ -51,6 +51,8 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 # The archive goes out as a workflow artifact with its SHA-256; nothing is released from here. It
 # is not a required check.
 #
+# A pull request starts it, and "AI Proof round" once a night when main moved.
+#
 # The asset release is made by hand, once for each new archive, from a run of this workflow on
 # main that passed (its compare job held the archive to pins.env):
 #
@@ -69,17 +71,8 @@ run-name: "AI Proof profile: ${{ github.event.pull_request.title || github.ref_n
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'Proof/OutWit.Controller.AI.Proof.Assets/**'
-      - 'Proof/OutWit.Controller.AI.Proof/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/Profile/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/Node/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/Run/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/**'
-      - '.github/workflows/ai-proof-profile.yml'
-  # The same paths as above.
+  # From "AI Proof round".
+  workflow_call:
   pull_request:
     paths:
       - 'Proof/OutWit.Controller.AI.Proof.Assets/**'
@@ -88,9 +81,11 @@ on:
       - 'Proof/OutWit.Controller.AI.Proof.Tests/Node/**'
       - 'Proof/OutWit.Controller.AI.Proof.Tests/Run/**'
       - 'Proof/OutWit.Controller.AI.Proof.Tests/Compiled/Real/**'
+      - '!Proof/**/*.md'
       - '.github/workflows/ai-proof-profile.yml'
 
-# A newer commit of a pull request makes the run of the older one pointless.
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Any other run has a group of
+# its own.
 concurrency:
   group: ai-proof-profile-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true

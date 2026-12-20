@@ -26,28 +26,26 @@ run-name: "AI Proof certify: ${{ github.event.pull_request.title || github.ref_n
 #
 # On Linux the programs run in our bubblewrap inside a scope of the user's systemd, as in the replay workflow, the
 # challenge's lean and exporter among them. Every job's records go out as artifacts.
+#
+# A pull request starts it, and "AI Proof round" once a night when main moved.
+# The round runs it with the Grid and the Variables of the day, whose changes do not start it.
 
 on:
+  workflow_dispatch:
+  # From "AI Proof round".
+  workflow_call:
   pull_request:
     paths:
       - 'Proof/OutWit.Controller.AI.Proof/**'
       - 'Proof/OutWit.Controller.AI.Proof.Model/**'
       - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
-      - 'nuget.config'
-      - 'global.json'
-      - '.github/workflows/ai-proof-certify.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'Proof/OutWit.Controller.AI.Proof/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Model/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
+      - '!Proof/**/*.md'
       - 'nuget.config'
       - 'global.json'
       - '.github/workflows/ai-proof-certify.yml'
 
-# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on main have a group
-# each and never end one another.
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Any other run has a group of
+# its own.
 concurrency:
   group: ai-proof-certify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true

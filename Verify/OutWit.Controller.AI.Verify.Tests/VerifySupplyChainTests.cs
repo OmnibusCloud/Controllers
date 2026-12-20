@@ -39,6 +39,7 @@ public sealed class VerifySupplyChainTests
     // An action by its commit, with the version that commit is in a comment.
     private static readonly Regex USES = new(@"^\s*(?:-\s*)?uses:\s*(?<reference>\S+)(?<rest>.*)$", RegexOptions.Multiline);
     private static readonly Regex BY_COMMIT = new(@"^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$");
+    private static readonly Regex OF_THE_REPOSITORY = new(@"^\./\.github/workflows/(?<name>[a-z0-9-]+\.yml)$");
     private static readonly Regex VERSION_COMMENT = new(@"^\s+#\s+v\d+\.\d+\.\d+\s*$");
 
     // What unpacks or runs a download in a toolchain script.
@@ -52,7 +53,8 @@ public sealed class VerifySupplyChainTests
     public void L9EveryActionIsNamedByItsCommitTest()
     {
         // A tag can be moved to another commit by whoever holds the action's repository; a
-        // commit cannot. The comment keeps the version readable.
+        // commit cannot. The comment keeps the version readable. A workflow of this repository that
+        // another one calls is taken at the caller's own commit, and is a file this test reads too.
         var files = Directory.GetFiles(Path.Combine(Root(), WORKFLOWS.Replace('/', Path.DirectorySeparatorChar)), "*.yml");
         Assert.That(files, Is.Not.Empty);
 
@@ -65,6 +67,12 @@ public sealed class VerifySupplyChainTests
                 {
                     uses++;
                     var where = $"{Path.GetFileName(file)}: uses {match.Groups["reference"].Value}";
+                    if (OF_THE_REPOSITORY.Match(match.Groups["reference"].Value) is { Success: true } called)
+                    {
+                        Assert.That(files.Select(Path.GetFileName), Does.Contain(called.Groups["name"].Value), $"{where}, which is no workflow of the repository");
+                        continue;
+                    }
+
                     Assert.That(BY_COMMIT.IsMatch(match.Groups["reference"].Value), Is.True, $"{where} is not an action at a commit");
                     Assert.That(VERSION_COMMENT.IsMatch(match.Groups["rest"].Value), Is.True, $"{where} does not say in a comment which version the commit is");
                 }

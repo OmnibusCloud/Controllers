@@ -55,6 +55,8 @@ public sealed class ProofSettleTests
     [TestCase("a0; confirmations y s; reconfirmations s s s", "ok accepted copies/3 refused:statement_mismatch unverified partial")]
     [TestCase("a0; confirmations k k", "ok accepted copies/3 refused:kernel_rejected unverified partial")]
     [TestCase("a0; confirmations y s; reconfirmations y s t", "ok accepted copies/3 disputed unverified disputed")]
+    [TestCase("a0; confirmations y y?", "ok accepted copies/3 unavailable unverified partial", TestName = "{m}(a confirmation without a package may be the other one's machine)")]
+    [TestCase("a0; confirmations y s; reconfirmations y y y?", "ok accepted copies/3 confirmed verified partial", TestName = "{m}(and where two others settle it, the row is not complete)")]
     [TestCase("a0; confirmations t t; reconfirmations t t y", "ok accepted copies/3 unavailable unverified partial")]
     [TestCase("a0; challenges e1 e2; rechallenges e1 e2 e3", "ok accepted copies/3 unavailable unverified partial")]
     [TestCase("a0; challenges e1 e2; rechallenges e1 e1 e2", "ok accepted copies/3 confirmed verified complete")]
