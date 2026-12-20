@@ -133,8 +133,8 @@
     "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
     "profile": {
       "id": "lean-4.36.0-mathlib-fc4f59e5",
-      "manifest_sha256": "64b418d15ba3d0b9fc574a66ce592c0bfc0befcc75c86b182e38e6438f284c18",
-      "machines_agreed": 2,
+      "manifest_sha256": "e51aee6f95830d74f1a247f177812caff9813077f5767735f6b67142eacfdf96",
+      "machines_agreed": 0,
       "reproduced_from_source": true
     },
     "toolchain": {
@@ -145,7 +145,7 @@
         "osx-arm64": "49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd"
       }
     },
-    "controller": "1.0.8",
+    "controller": "1.0.9",
     "model": "1.0.0"
   },
   "stages": {

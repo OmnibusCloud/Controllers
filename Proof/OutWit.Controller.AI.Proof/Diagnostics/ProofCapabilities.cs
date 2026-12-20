@@ -64,6 +64,17 @@ internal static class ProofCapabilities
         };
     }
 
+    /// <summary>The kernel of a replay's fast stage: Lean's own, by the checker of the project's revision, one process a module.</summary>
+    /// <param name="lean">The revision's Lean.</param>
+    /// <returns>The kernel.</returns>
+    public static ProofKernelData Checker(string lean)
+    {
+        return new ProofKernelData
+        {
+            Name = ProofDocumentWords.KERNEL_LEAN, Version = lean, Program = ProofDocumentWords.PROGRAM_LEANCHECKER, Verification = ProofResultWords.FAST, Threads = COMPARATOR_THREADS
+        };
+    }
+
     #endregion
 
     #region Tools

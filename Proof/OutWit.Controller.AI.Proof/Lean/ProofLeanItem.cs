@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Lang;
 using OutWit.Controller.AI.Proof.Pool;
 
@@ -18,7 +19,7 @@ internal sealed class ProofLeanItem
     public static readonly TimeSpan GRACE = TimeSpan.FromSeconds(5);
 
     /// <summary>The hard cap of an item when none is given: the default of the <c>check</c> mode.</summary>
-    public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan DEFAULT_HARD_CAP = TimeSpan.FromSeconds(ProofCheckOptionsRules.DEFAULT_HARD_CAP_SECONDS);
 
     /// <summary>The axioms a solution may rest on when the item names none: the three every proof of Mathlib may use.</summary>
     public static readonly IReadOnlySet<string> STANDARD_AXIOMS = new HashSet<string>(StringComparer.Ordinal) { "propext", "Classical.choice", "Quot.sound" };

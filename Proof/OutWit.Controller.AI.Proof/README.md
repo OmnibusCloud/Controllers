@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.8, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+**Status: 1.0.9, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
@@ -25,8 +25,9 @@ what Proof is for, the machines and the times it needs, the limits and the words
 [`docs/capabilities.md`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof/docs/capabilities.md).
 
 Proof runs the code it is given: a candidate proof or a challenge is elaborated by Lean with the rights of the process
-that runs it, and a compiled form's files are loaded by Lean; off Linux there is no sandbox. The controller is for
-machines whose owner would let them run the team's own Lean code.
+that runs it, and a compiled form's files are loaded by Lean. A `check` runs without a sandbox on every system, under
+caps alone; a `replay`'s programs run in one on Linux, and nowhere else. The controller is for machines whose owner would
+let them run the team's own Lean code.
 
 ## The activities
 
@@ -39,6 +40,7 @@ machines whose owner would let them run the team's own Lean code.
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
 | `Proof.Compare(package)` | a `ProofVerificationPackage`, `compare`: the blobs of an export and of its challenge's export, their sizes and digests, the main theorems, the axiom policy, the caps | a `ProofVerificationResult`, inline: the node's pre-check, the digests it read, how the comparator ended, its time, the tree's peak, the caps, the sandbox | 4,096 MiB, and its cap free now |
 | `Proof.Kernel(package)` | a `ProofVerificationPackage`, `kernel`: the same, without the challenge | a `ProofVerificationResult`: the same, of nanoda | the same |
+| `Proof.Verify(package)` | a `ProofVerificationPackage` of either: the work of `Proof.Compare` or of `Proof.Kernel`, as the package asks | a `ProofVerificationResult`; `ProofReplay` sends its full stage so, both verifications in one fan-out | the same |
 | `Proof.MakeProfile(request)` | a `ProofProfileRequest`: a Lean version, its commit and a Mathlib commit | a `ProofProfileMade`: the revision's `proof-profile/1` document, a blob of its own, with the counts, the bytes fetched, the seconds and the steps; or the fault | 4,096 MiB, `curl`, a `git` (a Windows machine without one fetches a portable one), and about 14 GB of free disk |
 | `Proof.ExportCompiled(package)` | a `ProofCompiledPackage`, `export_compiled`: the blobs of the compiled form's archive, of the manifest's modules and of the challenge's export, the solution module, the theorems and the policy, the replay profile's document when the revision is not the `check` profile's | a `ProofCompiledExport`: the export, a blob of its own, its digests, the pre-check's verdict, the statement check's outcome, message and `axioms_used`, each step's seconds and peak | 15,360 MiB |
 | `Proof.ReplayModules(package)` | a `ProofCompiledPackage`, `fast`: the same blobs and a batch of the manifest's modules | a `ProofReplayModules`: a blob of rows, one a module, and the batch's aggregate | 15,360 MiB |
@@ -70,9 +72,9 @@ sentence of fixed words and no blob:
 | `version_mismatch` | the package was made for another version of the controller |
 | `package_invalid`, `ticket_invalid`, `package_too_large` | the reference is not one a node takes |
 | `package_hash_mismatch`, `package_unreadable`, `package_mismatch` | the blob is not the one the reference names, cannot be read, or holds other entries than it says; `package_unreadable` also where a project's files have paths too long for the job's folder on this machine (Windows) |
-| `memory_insufficient` | the machine can never hold a process of the work, or has had no room for one for ten minutes while nothing of the controller's ran. A machine that can never is asked first: nothing is fetched |
-| `disk_insufficient` | the volume has not the free disk, asked for before anything is fetched, or was full in the middle of the work. The making of a replay profile asks for the disk of the whole work at once. The figures are in the node's log alone |
-| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, the store's or the job's folder is too deep on this machine (Windows), the machine has no `git` (Linux, macOS) or no `curl` to make a replay profile with, or the package is for another profile than the controller's |
+| `memory_insufficient` | the machine cannot hold a process of the work: never, or not now while nothing of the controller's runs on it (it is asked first, and nothing is fetched), or, once at work, it has had no room for one for ten minutes while nothing of the controller's ran |
+| `disk_insufficient` | the volume has not the free disk, asked for before anything is fetched and, for the export of a project's compiled files, once more when they are unpacked; or it was full in the middle of the work. The making of a replay profile asks for the disk of the whole work at once. The figures are in the node's log alone |
+| `toolchain_unavailable`, `profile_unavailable` | Lean or the profile could not be made ready or did not start, the store's or the job's folder is too deep on this machine (Windows), the machine has no `git` (Linux, macOS) or no `curl` to make a replay profile with, or the package is for another profile than the controller's; `toolchain_unavailable` also where the machine failed at the work for a reason of its own that has no code (its log says which): the package alone is given back, and the node's other packages stand |
 | `download_failed`, `upload_failed` | a blob could not be moved, retries included |
 
 An item that fails on its own is a row with its execution, never a fault. An item Lean could not be
@@ -91,7 +93,10 @@ belongs to another machine. A cancel ends every process of the package and gives
    none, so nobody can confirm it.
 
 A node starts every package of its share together, so that blobs arrive ahead of the work; all its
-processes take their shares of one admission. Progress is one picture of the share: the preparation
+processes take their shares of one admission. A package that begins while others hold the machine
+asks for as many processes as the machine holds when nothing else runs, and the admission holds
+each back until there is room (`ProofDegreeAdmission.Places`); a batch of a replay's modules does
+the same. Progress is one picture of the share: the preparation
 first, when something has to be made ("preparing Lean and Mathlib: fetching Mathlib, 120 of 475 MB"),
 then the work ("51/256 proofs checked, 12/40 exported").
 
@@ -127,8 +132,9 @@ processors more than the rate does.
   run gives such an entry to another machine, so the rate counts the answered ones, as long as they are more than half.
 - **What else has a rate.** `Proof.ExportCompiled` and `Proof.ReplayModules`, which run the profile's programs on a project's
   compiled files, are given the checks' rate, and `Proof.Compare`, `Proof.Kernel` and `Proof.Verify` the confirmations', each
-  without a measurement of its own. The work of a package of those three is the bytes its program reads: the two exports for
-  the comparator, the export for nanoda. `Proof.MakeProfile` is given the confirmations' rate on a machine that can make a
+  without a measurement of its own. The work of a package of those three is the bytes its program reads, the two exports for
+  the comparator and the export for nanoda, at what each program takes for a byte: 25 MB a unit for the one, 100 MB for the
+  other (`ProofVerificationUnits`). `Proof.MakeProfile` is given the confirmations' rate on a machine that can make a
   replay profile, and the unmeasured result with why on one that cannot (`ProofProfileMakeMeans`: no `git` and no portable one
   for its platform, no `curl`, too little free disk, folders too deep), so a machine that could only refuse the work is asked
   last. It says what the machine had when it was measured. `Proof.PrepareProfile` and `Proof.RuntimeDiagnostics` are not
@@ -348,7 +354,10 @@ and every reason an export gives is normalised before it is kept (`ProofCheckMes
 2. any other absolute path, in any platform's shape (a slash and two parts, a drive, a share, a
    device path, a `file:` address), is cut to its last part; a formula's slash, a relative path
    and a web address are left alone;
-3. then the text is cut to 1,024 characters, never inside a surrogate pair.
+3. then the text is cut to 1,024 characters, never inside a surrogate pair;
+4. and all of it once more until nothing changes, since what a cut leaves can read as a path again
+   (`//C:/x` leaves `C:/x`): the host takes a row only when its message, normalised once more, is
+   the same.
 
 ## The pool
 
@@ -467,8 +476,9 @@ within seconds of its processes' end and grows again for the next. There, in one
 the rule and three processes at once, 15 short items in fresh processes took 44-47 s against 40-41 s,
 and 15 challenges with their exports 77-80 s against 69-71 s. Waiting for each import to end took,
 in another run, 90-92 s and 144-145 s. On a machine that maps the files slowly the processes begin as
-much further apart; how far was not measured. Where the commit holds the processes nobody waits. A replay's programs
-take their shares as before. On Linux and macOS nothing is charged.
+much further apart; how far was not measured. Where the commit holds the processes nobody waits. The programs of a
+replay that load the library (the elaborator and the exporter of its challenge, the exporter and the checker of its
+compiled files) take their shares by the same rule. On Linux and macOS nothing is charged.
 
 ## The exports
 
@@ -618,8 +628,8 @@ policy and the verifier, `lake comparator 4.36.0`.
 `Proof.Compare`, the toolchain's comparator (the statement, the axioms, then Lean's kernel over the whole
 closure), and `Proof.Kernel`, nanoda alone over the same closure. A package names the export's blob and
 the challenge's export's, the digests and sizes each must have, the main theorems, the Lean the export's
-first line must name, the axiom policy and the caps; the result comes back inline. This version runs them
-on an export that already exists: the form a submitter sends.
+first line must name, the axiom policy and the caps; the result comes back inline. They run on an export that
+exists: the one a submitter sends, or the one a node made of the compiled files.
 
 A node works on a package in this order, so that nothing is fetched or started in vain
 (`ProofVerificationTask`):
@@ -745,7 +755,7 @@ second walk over the export, so the documents hold null for them.
 ## The compiled form on a node
 
 A project built by its own `lake build` is replayed from its compiled files. A node does three things with it; the
-host's side (the plan of the batches, the comparison of copies, the documents) is not in this version.
+host's side is below (*A replay on the host*).
 
 **The archive.** The compiled form is one zip of the project's own compiled files, each at its module's path:
 `A/B/C.olean`, and beside it `A/B/C.olean.server`, `A/B/C.olean.private` and `A/B/C.ir` where the manifest names

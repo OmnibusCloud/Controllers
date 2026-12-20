@@ -42,11 +42,11 @@ internal static class ProofReplayCaps
     /// <summary>The wall cap for a gigabyte of the solution's export: a quarter of an hour.</summary>
     public const long WALL_PER_GB_SECONDS = 900;
 
-    /// <summary>The ceiling of a memory cap: 24 GiB.</summary>
-    public const long MEMORY_CEILING = 24 * GIBIBYTE;
+    /// <summary>The ceiling of a memory cap: the greatest an option may name, 24 GiB.</summary>
+    public const long MEMORY_CEILING = (long)ProofReplayOptionsRules.MAX_MEMORY_CAP_MB << 20;
 
-    /// <summary>The ceiling of a wall cap: eight hours.</summary>
-    public const long WALL_CEILING_SECONDS = 8 * 3600;
+    /// <summary>The ceiling of a wall cap: the greatest an option may name, eight hours.</summary>
+    public const long WALL_CEILING_SECONDS = ProofReplayOptionsRules.MAX_WALL_CAP_MINUTES * 60L;
 
     /// <summary>The commit a Windows machine keeps free beside a verification: 8 GiB.</summary>
     public const long WINDOWS_FREE_COMMIT_FLOOR = 8 * GIBIBYTE;
