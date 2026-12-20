@@ -120,7 +120,8 @@ internal sealed class WitActivityAdapterRenderSplitBatched :
             "Render.SplitBatched: {Frames} frames ({Start}-{End}) -> {Batches} chunks of up to {ChunkSize} ({Engine}); {Attachments} manifest attachment(s), frame-sliced per chunk",
             tasks.Count, startFrame, endFrame, batches.Count, chunkSize, options.Engine, attachments.Count);
 
-        pool.TrySetValue(activity.ReturnReference, batches);
+        if (!pool.TrySetValue(activity.ReturnReference, batches))
+            throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}' for Render.SplitBatched.");
     }
 
     #endregion

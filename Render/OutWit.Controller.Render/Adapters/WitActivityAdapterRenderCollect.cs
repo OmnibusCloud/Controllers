@@ -78,7 +78,8 @@ internal sealed class WitActivityAdapterRenderCollect :
         Logger.LogInformation("Render.Collect: assembled {Count} results, frames {First}-{Last}",
             sorted.Count, sorted.First()!.Index, sorted.Last()!.Index);
 
-        pool.TrySetValue(activity.ReturnReference, blobIds);
+        if (!pool.TrySetValue(activity.ReturnReference, blobIds))
+            throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}' for Render.Collect.");
     }
 
     #endregion
