@@ -9,7 +9,7 @@ namespace OutWit.Controller.AI.Vision.Model.Coco;
 /// <summary>
 /// Writes the COCO file of one shard (<c>shard-NNNNN.json</c>): standard COCO <c>instances</c> over
 /// the shard's own images. <c>info</c> carries the manifest's description, version <c>"1"</c>, the
-/// controller and the job's completion date from the server; <c>licenses</c> one entry, the manifest's
+/// controller and the day the dataset was assembled, from the server; <c>licenses</c> one entry, the manifest's
 /// licence; <c>images</c> one a frame (its id the frame number, its file the archive's entry);
 /// <c>annotations</c> one an object (its id frame × 65,536 + <c>pass_index</c>, unique and reproducible;
 /// its class from the manifest's instances; <c>bbox</c> integer <c>[x, y, w, h]</c> of the visible
@@ -41,11 +41,12 @@ public static class VisionCocoWriter
     /// <param name="manifest">The manifest: the classes and the class map.</param>
     /// <param name="rows">The shard's frames: its <c>ok</c> rows that are in the dataset, in frame order.</param>
     /// <param name="controllerVersion">The controller's version.</param>
-    /// <param name="completed">The job's completion date, from the server.</param>
+    /// <param name="completed">The day the dataset was assembled, from the server.</param>
     /// <exception cref="VisionDocumentException">A row is not <c>ok</c>, out of frame order, of another size, or names a <c>pass_index</c> the manifest does not map.</exception>
     public static void Write(Stream output, VisionManifestData manifest, IReadOnlyList<VisionAnnotationRow> rows, string controllerVersion, DateOnly completed)
     {
-        Check(manifest, rows);
+        var categories = manifest.CategoryMap();
+        Check(categories, rows);
 
         using var json = new Utf8JsonWriter(output, VisionDocumentWriter.JSON);
         json.WriteStartObject();
@@ -89,7 +90,7 @@ public static class VisionCocoWriter
                 json.WriteStartObject();
                 json.WriteNumber("id", row.Frame * ID_FACTOR + item.PassIndex);
                 json.WriteNumber("image_id", row.Frame);
-                json.WriteNumber("category_id", manifest.CategoryOf(item.PassIndex)!.Value);
+                json.WriteNumber("category_id", categories[item.PassIndex]);
                 json.WriteStartObject("segmentation");
                 json.WriteStartArray("size");
                 json.WriteNumberValue(row.Height);
@@ -130,7 +131,7 @@ public static class VisionCocoWriter
     /// <param name="manifest">The manifest.</param>
     /// <param name="rows">The shard's frames.</param>
     /// <param name="controllerVersion">The controller's version.</param>
-    /// <param name="completed">The job's completion date, from the server.</param>
+    /// <param name="completed">The day the dataset was assembled, from the server.</param>
     /// <returns>Its bytes.</returns>
     public static byte[] Write(VisionManifestData manifest, IReadOnlyList<VisionAnnotationRow> rows, string controllerVersion, DateOnly completed)
     {
@@ -143,7 +144,7 @@ public static class VisionCocoWriter
 
     #region Tools
 
-    private static void Check(VisionManifestData manifest, IReadOnlyList<VisionAnnotationRow> rows)
+    private static void Check(IReadOnlyDictionary<int, int> categories, IReadOnlyList<VisionAnnotationRow> rows)
     {
         for (var i = 0; i < rows.Count; i++)
         {
@@ -155,7 +156,7 @@ public static class VisionCocoWriter
 
             foreach (var item in row.Objects)
             {
-                if (manifest.CategoryOf(item.PassIndex) == null)
+                if (!categories.ContainsKey(item.PassIndex))
                     throw new VisionDocumentException($"pass_index {item.PassIndex} of frame {row.Frame} is not in the manifest");
             }
         }

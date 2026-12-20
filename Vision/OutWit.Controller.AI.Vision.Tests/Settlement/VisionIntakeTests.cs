@@ -63,6 +63,32 @@ public sealed class VisionIntakeTests
         });
     }
 
+    [Test]
+    public async Task TheRowsAreReadAgainWhenTheServersTemporaryCopyIsGoneTest()
+    {
+        var answer = await AnswerAsync(0);
+        m_blobs.Fleeting = true;
+        var copy = (await MainAsync(answer)).Of(0).Single();
+        m_blobs.DeleteCopies();
+
+        Assert.That(copy.Rows.Select(row => row.Frame), Is.EqualTo(new[] { 1, 2, 3, 4 }));
+    }
+
+    [Test]
+    public async Task ACopyThatGoesAwayBeforeItIsReadIsAskedForOnceMoreTest()
+    {
+        var blob = await m_blobs.UploadBytesAsync([1, 2, 3], "rows.jsonl");
+        var missing = 1;
+
+        var bytes = await VisionBlobFile.ReadAsync(m_blobs, blob, path => missing-- > 0 ? throw new FileNotFoundException() : File.ReadAllBytes(path));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(bytes, Is.EqualTo(new byte[] { 1, 2, 3 }));
+            Assert.ThrowsAsync<FileNotFoundException>(() => VisionBlobFile.ReadAsync<byte[]>(m_blobs, blob, _ => throw new FileNotFoundException()), "twice is gone");
+        });
+    }
+
     #endregion
 
     #region Refusal Tests

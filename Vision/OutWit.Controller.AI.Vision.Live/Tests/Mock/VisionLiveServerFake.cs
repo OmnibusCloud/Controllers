@@ -64,7 +64,10 @@ internal sealed class VisionLiveServerFake : IVisionLiveServer
     public Task<IVisionLiveJob> SubmitAsync(string script, IReadOnlyList<object?> parameters, CancellationToken ct)
     {
         Submitted.Add((script, parameters));
-        return Task.FromResult<IVisionLiveJob>(new VisionLiveJobFake(this, script, Run));
+        var job = new VisionLiveJobFake(this, script, Run);
+        foreach (var (variable, value) in Variables)
+            job.Set(variable, value);
+        return Task.FromResult<IVisionLiveJob>(job);
     }
 
     /// <inheritdoc />
@@ -90,6 +93,9 @@ internal sealed class VisionLiveServerFake : IVisionLiveServer
 
     /// <summary>The script a job opened by its id runs.</summary>
     public string OpenedScript { get; set; } = "VisionDataset";
+
+    /// <summary>The variables a submitted job has beside a run's.</summary>
+    public Dictionary<string, object?> Variables { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The files uploaded, by name.</summary>
     public List<string> Uploaded { get; } = [];

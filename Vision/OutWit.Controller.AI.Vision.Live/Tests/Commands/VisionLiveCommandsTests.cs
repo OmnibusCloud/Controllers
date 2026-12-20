@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using OutWit.Controller.AI.Vision.Live.Tests.Mock;
 using OutWit.Controller.AI.Vision.Model;
@@ -33,6 +34,28 @@ public sealed class VisionLiveCommandsTests
         m_template = Path.Combine(folder, "objects-on-plane.blend");
         File.WriteAllBytes(m_template, [0x42, 0x4C, 0x45, 0x4E, 0x44, 0x45, 0x52]);
         m_manifest = Path.Combine(folder, "manifest.json");
+    }
+
+    #endregion
+
+    #region Preflight Tests
+
+    [Test]
+    public async Task ThePreflightSaysWhatRenderSaysOfTheTemplateTest()
+    {
+        var sound = await PreflightAsync(new RenderValidateBlendData { IsValid = true, Warnings = ["Camera 'Lens' has depth of field"] });
+        var broken = await PreflightAsync(new RenderValidateBlendData { IsValid = false, Issues = ["Image dependency 'Wood' is missing at 'wood.png'."] });
+        var silent = await PreflightAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sound.Code, Is.Zero);
+            Assert.That(sound.Output, Does.Contain("warning: Camera 'Lens' has depth of field").And.Contain("result   : OK"));
+            Assert.That(broken.Code, Is.EqualTo(1), "runnable by the preflight's words, and VisionDataset would refuse it");
+            Assert.That(broken.Output, Does.Contain("runnable : False").And.Contain("Image dependency 'Wood' is missing at 'wood.png'."));
+            Assert.That(silent.Code, Is.Zero);
+            Assert.That(silent.Output, Does.Contain("was not read"));
+        });
     }
 
     #endregion
@@ -181,6 +204,15 @@ public sealed class VisionLiveCommandsTests
     #endregion
 
     #region Tools
+
+    private async Task<(int Code, string Output)> PreflightAsync(RenderValidateBlendData? template)
+    {
+        var server = new VisionLiveServerFake(Served("clean"));
+        server.Variables["result"] = new VisionPreflightData { Runnable = true };
+        server.Variables["inventory"] = template == null ? null : JsonSerializer.Serialize(template);
+        var (code, output) = await VisionLiveConsole.RunAsync(["preflight", m_template, m_manifest, "--first", "1", "--last", "64"], server);
+        return (code, output);
+    }
 
     /// <summary>
     /// A golden run with archives, served as the run of the test's inputs: its provenance names the template's and the

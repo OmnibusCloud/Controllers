@@ -6,6 +6,7 @@ using OutWit.Controller.AI.Vision.Model.Annotations;
 using OutWit.Controller.AI.Vision.Model.Coco;
 using OutWit.Controller.AI.Vision.Model.Ledger;
 using OutWit.Controller.AI.Vision.Model.Writing;
+using OutWit.Controller.AI.Vision.Settlement;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Interfaces;
@@ -70,7 +71,7 @@ internal sealed class WitActivityAdapterVisionAssemble : WitActivityAdapterFunct
     /// <summary>The rows of a shard's frames that are in the dataset, read from the settled answer's blob and held to the digest the ledger has.</summary>
     private async Task<List<VisionAnnotationRow>> RowsAsync(VisionLedgerChunkData chunk)
     {
-        var bytes = await File.ReadAllBytesAsync(await BlobService.GetLocalPathAsync(chunk.AnnotationsBlobId));
+        var bytes = await VisionBlobFile.ReadAsync(BlobService, chunk.AnnotationsBlobId, File.ReadAllBytes);
         if (!string.Equals(VisionLabelDigest.Hex(SHA256.HashData(bytes)), chunk.AnnotationsSha256, StringComparison.Ordinal))
             throw new InvalidOperationException($"The annotations of {VisionDocumentWords.ShardName(chunk.Index)} are not the ones the ledger settled.");
 

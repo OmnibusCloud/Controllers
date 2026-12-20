@@ -9,7 +9,9 @@ Render's, so a project that takes this package references the controller's packa
 `$(OutputPath)@Controllers/vision.module/`), and a host has Render 1.24.0 or later and Grid 1.4.0 or
 later.
 
-**Status: 1.0.1, for the controller from 1.0.1 on.** 1.0.0 is on GitHub Packages only. 1.0.1 adds the
+**Status: 1.0.2, for the controller from 1.0.3 on.** 1.0.0 and 1.0.1 are on GitHub Packages only. 1.0.2 gives the
+template's inventory and the scene to `Vision.RenderOptions` in `VisionDataset`, so that a run whose template is refused
+ends before anything is rendered; the other two do not change. 1.0.1 adds the
 recheck round to `VisionDataset` (`Vision.Rechecks`, a controller 1.0.1 activity), which also asks
 `Render.ValidateBlend` for the template's inventory first, so that the documents state the samples the scene sets;
 `VisionPreview` and `VisionPreflight` do not change.
@@ -25,9 +27,10 @@ recheck round to `VisionDataset` (`Vision.Rechecks`, a controller 1.0.1 activity
 ## What VisionDataset does
 
 1. **Plan.** `Render.BuildBlendFromRefs` makes the template's packed scene; `Render.ValidateBlend`, on
-   one machine, gives its inventory (the samples the scene sets, which `Vision.Settle` writes into the
-   documents where the options leave them to the scene); `Vision.RenderOptions`
-   holds the manifest and the options and makes the Render options (Cycles, a multilayer EXR with the
+   one machine, gives its inventory (the template's rules, and the samples the scene sets, which
+   `Vision.Settle` writes into the documents where the options leave them to the scene);
+   `Vision.RenderOptions` holds the manifest, the options, the template and the server's room, ends the
+   job when one of them is refused, and makes the Render options (Cycles, a multilayer EXR with the
    object index pass); `Render.SplitBatched` cuts the frames into chunks. A chunk is a shard.
 2. **Render, sampled.** `Vision.SamplingRate` gives the share of chunks rendered twice;
    `Grid.Replicas(2, rate)` and `Grid.ForEach` send every chunk once, a share of them twice, to
@@ -60,5 +63,5 @@ What the documents say is the controller's README and its model's.
 
 The package's reference to the controller, its compatibility marker, waits as a comment in the
 project file until the controller's first publication: a reference to a package no feed has breaks
-every restore. It will be `OutWit.Controller.AI.Vision` `[1.0.1, 2.0.0)`: `VisionDataset` calls
-`Vision.Rechecks`, which the controller has from 1.0.1 on.
+every restore. It will be `OutWit.Controller.AI.Vision` `[1.0.3, 2.0.0)`: `VisionDataset` gives
+`Vision.RenderOptions` the template, which the controller takes from 1.0.3 on.

@@ -5,7 +5,7 @@
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
     <ControllerName>Vision</ControllerName>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Description>The data side of the Vision controller, which makes labelled synthetic image datasets (COCO: boxes, instance masks, classes) from a Blender template rendered by the Render controller's Render.FrameBatch.Annotated. The manifest of a template (vision-manifest/1) read and checked with words; the options of a run (vision.options@1) and their resolution; the preflight (vision.preflight@1); the ledger a run's settlement writes; the documents of a run (vision-dataset/1, vision-samples/1, vision-report/1, vision-integrity/2, vision-provenance/2, vision-capabilities/2) with their writers and closed schemas under docs/; the COCO file of a shard; and the code an application shares with the host to read what Render returns: the reader of render-annotations/1, the label digest bit for bit as Render computes it, COCO's compressed RLE decoded and held to each row's box and pixel count, the checker of the images archive (read from its central directory and the PNGs' chunk headers, never decoding an image), and the tolerance comparison of two copies of a frame rendered on different platforms.</Description>
     <PackageTags>vision;synthetic-data;coco;annotations;dataset;rle;render;witengine;witcloud;controller;data-types;job-documents</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

@@ -94,6 +94,34 @@ public sealed class VisionPreflightRulesTests
     }
 
     [Test]
+    public void ARunTheServerHasNoRoomForIsRefusedWithFramesTest()
+    {
+        var reading = VisionManifestReader.Read(VisionManifestWriter.Write(VisionGoldenFrames.Manifest()));
+        var bound = VisionOptionsRules.StorageUpperBound(VisionOptionsRules.Resolve(Options()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(bound, Is.EqualTo(Math.Ceiling(Evaluate(Inventory(), Options()).BytesUpperBound * 1.5)), "one of two chunks is rendered twice");
+            Assert.That(VisionPreflightRules.Evaluate(Inventory(), reading, Options(), bound).Runnable, Is.True, "it fits to the byte");
+            Assert.That(VisionPreflightRules.Evaluate(Inventory(), reading, Options(), bound - 1).Refusals.Select(refusal => refusal.Code), Is.EqualTo(new[] { VisionPreflightWords.FRAMES }));
+            Assert.That(VisionPreflightRules.Evaluate(Inventory(), reading, Options(), 0).Runnable, Is.True, "a server that says nothing refuses nothing");
+        });
+    }
+
+    [Test]
+    public void MoreFramesOfObjectsThanAHostKeepsAreRefusedWithFramesTest()
+    {
+        // The manifest maps three of them; what is asked here is the size alone.
+        var crowded = Inventory(inventory => inventory.Objects = [.. Enumerable.Range(1, 1400).Select(pass => Object($"Grain.{pass}", pass))]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Words(crowded, Options(options => options.LastFrame = 100_000)), Does.Not.Contain(VisionPreflightWords.FRAMES), "140 million");
+            Assert.That(Words(Inventory(inventory => inventory.Objects = [.. crowded.Objects, Object("One more", 1401)]), Options(options => options.LastFrame = 100_000)), Does.Contain(VisionPreflightWords.FRAMES));
+        });
+    }
+
+    [Test]
     public void ACategoryNoInstanceNamesIsUnusedTest()
     {
         var manifest = VisionGoldenFrames.Manifest();

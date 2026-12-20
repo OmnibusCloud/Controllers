@@ -8,6 +8,7 @@ using OutWit.Controller.AI.Vision.Model.Writing;
 using OutWit.Controller.AI.Vision.Tests.Documents;
 using OutWit.Controller.AI.Vision.Tests.Mock;
 using OutWit.Controller.Render.Model;
+using OutWit.Engine.Data.Utils;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -34,11 +35,14 @@ public abstract class VisionRunTestBase
 
     private const string TEMPLATE = "the template of the rig: its nodes render from fixtures";
 
-    /// <summary>The line of a script that asks for the template's inventory.</summary>
-    private const string VALIDATE = "String:inventory = Render.ValidateBlend(blend);";
+    /// <summary>
+    /// The activity of a script that asks for the template's inventory: the SDK host runs a top-level activity
+    /// in-process, and this one opens the template in Blender, so the rig's own answers in its place
+    /// (<see cref="WitActivityAdapterRigValidateBlend"/>). Every other word of the script runs as it is bundled.
+    /// </summary>
+    private const string VALIDATE = "Render.ValidateBlend(";
 
-    /// <summary>A Vision run's signature, as the bundled scripts declare it.</summary>
-    private const string SIGNATURE = "VisionOptions:opts)";
+    private const string RIG_VALIDATE = "Rig.ValidateBlend(";
 
     #endregion
 
@@ -67,6 +71,7 @@ public abstract class VisionRunTestBase
             services.AddSingleton<IWitBlobService>(Blobs);
             services.AddSingleton<IWitNodesManager>(Nodes);
             services.AddSingleton<ILogger>(Log);
+            services.AddActivityAdapter<WitActivityRigValidateBlend, WitActivityAdapterRigValidateBlend>();
         });
 
         WitEngineNodeSdk.Instance.Reload(useIsolatedContext: false, moduleFolder: node, configureServices: services => services.AddSingleton<IWitBlobService>(Blobs));
@@ -130,22 +135,7 @@ public abstract class VisionRunTestBase
     /// <returns>The run.</returns>
     private protected async Task<VisionRigRun> RunAsync(string script, VisionRigScenario scenario, VisionOptionsData options)
     {
-        VisionRigScenario.Current = scenario;
-        Log.Clear();
-        var manifest = await Blobs.UploadBytesAsync(VisionManifestWriter.Write(VisionRigFrames.Manifest()), "manifest.json");
-        var template = await Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(TEMPLATE), "template.blend");
-
-        // Render.ValidateBlend opens the template in Blender, and the SDK host runs a top-level activity in-process: the
-        // rig hands the inventory in as the run's fourth argument, as the preflight's tests do.
-        var inventory = script.Contains(VALIDATE, StringComparison.Ordinal);
-        if (inventory)
-            script = script.Replace(VALIDATE, "", StringComparison.Ordinal).Replace(SIGNATURE, "VisionOptions:opts, String:inventory)", StringComparison.Ordinal);
-
-        var job = Engine.Compile(script);
-        var scene = new RenderSceneRefData { BlendBlobId = template };
-        var status = inventory
-            ? await Engine.ScheduleAndWaitAsync(job, scene, manifest, options, scenario.Inventory)
-            : await Engine.ScheduleAndWaitAsync(job, scene, manifest, options);
+        var (job, status) = await ProcessAsync(script, scenario, options, VisionRigFrames.Manifest(), new RenderSceneRefData());
         VisionJobSnapshot.AssertKept(job.Variables);
         Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), $"{status}; {string.Join(" | ", Log.Problems())}");
 
@@ -155,6 +145,42 @@ public abstract class VisionRunTestBase
         AssertDocuments(run);
         WriteForPython(run);
         return run;
+    }
+
+    /// <summary>
+    /// Runs the bundled <c>VisionDataset</c> on a template, options or a scene it refuses, and holds that it failed
+    /// before a machine was asked for a frame.
+    /// </summary>
+    /// <param name="inventory">The template's inventory, as <c>Render.ValidateBlend</c> writes it.</param>
+    /// <param name="options">The run's options.</param>
+    /// <param name="manifest">The run's manifest; null for the rig's own.</param>
+    /// <param name="scene">The scene the run is given; null for a packed one.</param>
+    /// <returns>Why the run failed, as the job says it.</returns>
+    protected async Task<string> RefusedAsync(string inventory, VisionOptionsData options, VisionManifestData? manifest = null, RenderSceneRefData? scene = null)
+    {
+        var scenario = new VisionRigScenario { Nodes = VisionRigScenario.Honest(0, 0, 0).Nodes, Inventory = inventory };
+        var (job, status) = await ProcessAsync(Script("VisionDataset"), scenario, options, manifest ?? VisionRigFrames.Manifest(), scene ?? new RenderSceneRefData());
+
+        VisionJobSnapshot.AssertKept(job.Variables);
+        Assert.Multiple(() =>
+        {
+            Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Failed), status.ToString());
+            Assert.That(scenario.Answers, Is.Empty, "nothing was rendered");
+            Assert.That(job.Variables["inventory"].Value, Is.EqualTo(inventory), "the submitter reads what Render said of the template");
+        });
+        return $"{status}; {string.Join(" | ", Log.Problems())}";
+    }
+
+    private async Task<(IWitJob Job, IWitProcessingStatus Status)> ProcessAsync(string script, VisionRigScenario scenario, VisionOptionsData options,
+        VisionManifestData manifest, RenderSceneRefData scene)
+    {
+        VisionRigScenario.Current = scenario;
+        Log.Clear();
+        var manifestBlob = await Blobs.UploadBytesAsync(VisionManifestWriter.Write(manifest), "manifest.json");
+        scene.BlendBlobId = await Blobs.UploadBytesAsync(Encoding.UTF8.GetBytes(TEMPLATE), "template.blend");
+
+        var job = Engine.Compile(script.Replace(VALIDATE, RIG_VALIDATE, StringComparison.Ordinal));
+        return (job, await Engine.ScheduleAndWaitAsync(job, scene, manifestBlob, options));
     }
 
     /// <summary>The honest label digest of every frame of a range on the first platform.</summary>

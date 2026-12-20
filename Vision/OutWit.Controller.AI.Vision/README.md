@@ -13,8 +13,23 @@ schemas, the COCO writer, and the code that reads what Render returns) is the mo
 [`OutWit.Controller.AI.Vision.Model`](../OutWit.Controller.AI.Vision.Model/README.md). The scripts are
 the package [`OutWit.Controller.AI.Vision.Scripts`](../OutWit.Controller.AI.Vision.Scripts/README.md).
 
-**Status: 1.0.2, off by default.** The manifest says `"installByDefault": false`: Vision runs on the host, so no
-node needs it, and a node that declined Render could not load it. 1.0.0 and 1.0.1 are on GitHub Packages only.
+**Status: 1.0.3, off by default.** The manifest says `"installByDefault": false`: Vision runs on the host, so no
+node needs it, and a node that declined Render could not load it. 1.0.0 to 1.0.2 are on GitHub Packages only.
+
+1.0.3:
+
+- **`VisionDataset` holds the template before anything is rendered.** `Vision.RenderOptions` takes the template's
+  inventory and the scene it came in, and ends the job, with the reason in its message, when the preflight refuses the
+  run, when `Render.ValidateBlend` says the template does not render as it is (a missing texture, font or library, a
+  simulation that is not baked), and when files lie beside the `.blend`. Before, such a run ended green with a dataset
+  that did not show what its author meant. What only warns, of the preflight and of Render, goes to the job's log.
+- **Two sizes are refused**, in the preflight too, with the word `frames`: images and copies that may take more than the
+  server lets one job store (where the server says how much), and more than 140 million frames times labelled objects,
+  which the host could not keep.
+- **A run may outlive the server's temporary copies.** Every reading asks the server for the file again; before, a
+  repair, recheck or dispute round of some hours could end the job at the settlement.
+- A large manifest no longer slows the documents: the class of an object is looked up, not searched for.
+- No document, word or wire layout changed, and a script of an earlier `Vision.Scripts` runs as before.
 
 1.0.2: a run has at most 100,000 frames (200,000 before). A server sends a machine its whole share of a fan-out in one
 message and refuses a message above 16 MiB, which about 150,000 frames fill: on a fleet with one machine much faster than
@@ -57,7 +72,7 @@ The module declares Variables and Render as plugin dependencies; Grid, host-only
 |---|---|---|---|
 | `Vision.Preflight` | the inventory (`String`, as `Render.ValidateBlend` returns it), the manifest (`Blob`), the options | `VisionPreflight` (`vision.preflight@1`) | the template rules, the manifest's and the options' ranges, each refusal with its word; the scene's resolution and samples where the options leave them to it, and a warning when the frames leave the scene's range (from Render 1.24.0's inventory); the frames, chunks, copies and the bound of the images' bytes |
 | `Vision.Preview` | the options | `VisionOptions` | a preview's options: the first 32 frames in chunks of 8, with a sampling rate of 0, and the flag `preview` set; every later activity tells a preview by that flag, never by its shape |
-| `Vision.RenderOptions` | the manifest, the options | `RenderOptions` | Cycles, a multilayer EXR of half floats with the object index pass, the resolution, samples, denoiser and chunk size; a refused manifest or option fails the run here, before anything is sent |
+| `Vision.RenderOptions` | the manifest, the options; and the inventory and the scene (a call of two is an earlier script's, or a preview's) | `RenderOptions` | Cycles, a multilayer EXR of half floats with the object index pass, the resolution, samples, denoiser and chunk size; a refused manifest, option or template fails the run here, before anything is sent |
 | `Vision.FirstFrame`, `Vision.LastFrame` | the options | `Int` | the frames `Render.SplitBatched` takes |
 | `Vision.SamplingRate` | the options | `Double` | the share of chunks rendered twice, as `Grid.Replicas` takes it |
 | `Vision.Repairs` | the chunks, the main fan-out's answers, the rate | `RenderTaskBatchCollection` | the chunks that go out once more, to two machines |
@@ -85,14 +100,50 @@ Every documented word of a document, its schema and an example of it are in the 
 | `VisionPreview.wit` | `VisionPreview(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
 | `VisionPreflight.wit` | `VisionPreflight(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)` |
 
-`VisionDataset` first asks `Render.ValidateBlend`, on one machine, for the template's inventory: the samples
-the scene sets, which the documents state where the options leave them to the scene. Then it makes the plan
+`VisionDataset` first asks `Render.ValidateBlend`, on one machine, for the template's inventory, holds the run to it
+(`Vision.RenderOptions`), and takes from it the samples the scene sets, which the documents state where the options
+leave them to the scene. Then it makes the plan
 once and sends it once: every chunk to one machine, a sampled share
 (`Grid.Replicas(2, rate)`) to two. The repair round (two machines), the recheck round (two) and the
 dispute round (three) are the only second sends, each sent once, and send nothing in a run without
 faults or disagreements. `VisionPreview` is the same script on the options `Vision.Preview` makes,
-without the recheck round: no copies, and its documents say `sampling: none`. `VisionPreflight` asks
-`Render.ValidateBlend`, on one machine, for the template's inventory.
+without the recheck round: no copies, and its documents say `sampling: none`. It does not ask for the inventory,
+so it does not hold the template. `VisionPreflight` asks `Render.ValidateBlend`, on one machine, for the template's
+inventory.
+
+**What Render says of the template is in the job's variable `inventory`**, as JSON: `IsValid`, `Issues` (what keeps it
+from rendering as it is) and `Warnings`. The preflight's own answer, `result`, speaks in Vision's closed list of words and
+has none for them, so a template with `IsValid` false can be `runnable` there: read both. `VisionDataset` refuses it.
+
+## What the template must be
+
+- **Packed**: one `.blend` with everything in it (File > External Data > Pack Resources). Files beside it are refused:
+  they would travel with every chunk, where a machine's share has room for few of them, and the validation and the
+  provenance know the `.blend` only.
+- **Cycles, one view layer, drivers that are simple expressions** (no Python runs on a node), every labelled object with
+  its own `pass_index`, every simulation baked into the file.
+- **Sharp and opaque, where labels matter.** A label is what the first sample of a pixel hit. With depth of field, with
+  motion blur and on half-transparent surfaces that sample is drawn by chance, so masks become scattered pixels and boxes
+  grow: a sphere of 36x36 pixels out of focus had 26 pieces, one of 22x22 that stands elsewhere in every frame got a box
+  of 89x22 under motion blur. A texture that cuts a leaf out, of 0 and 1 alone, is exact. `Render.ValidateBlend` names
+  each of them among its `Warnings` from Render 1.25.2 on; the dataset is made all the same. The measurements are in
+  [Render's README](../../Render/OutWit.Controller.Render/README.md#what-labels-do-not-follow).
+- **Without copies of one object, where each needs its own label.** An instanced collection, Geometry Nodes, particles and
+  instancing on vertices or faces give every copy the `pass_index` of the object it is a copy of: twenty mugs scattered
+  from one are one annotation, with one mask and one box around them all. Make them real objects (Object > Apply > Make
+  Instances Real) and number them. The `pass_index` of what places the copies is in no label.
+- **Without a compositor of its own**: the image is the render through the scene's view transform. What the template's
+  compositor would do to it (glare, grading, a background) is not applied.
+- **Different from frame to frame.** Sample *i* is frame *i*, so a driver that moves slowly with the frame number makes
+  neighbouring samples near copies: in this repository's kit an object's presence is the same in the next frame in 86 % of
+  cases, where chance gives 51 %. Make each value an independent one, for instance
+  `sin((frame + 17.31) * 12.9898) * 43758.5453 - floor(sin((frame + 17.31) * 12.9898) * 43758.5453)`, a number in 0..1
+  that jumps with every frame. Give every property, and every seed, its own offset in place of 17.31, no two of them a
+  whole number apart: those two would be the same values, some frames later.
+
+**Splitting a dataset into training and validation** by chance puts near copies on both sides when neighbouring frames are
+alike, and the validation then praises the model for what it has seen. Split by ranges of frames (the shards are such
+ranges), or render the validation part as a run of its own with another seed.
 
 ## What the host refuses
 
@@ -103,12 +154,14 @@ An answer is refused, never compared, with Smt's words:
 | `unknown_ticket` | it names no chunk the fan-out sent (its scene, its first task's index and its frames are what it names) |
 | `other_package` | the platform returned it for the task of another chunk, or told it for two |
 | `duplicate` | its blobs are another answer's (in any round) |
-| `unreadable` | a blob is not there, or its bytes are not the SHA-256 the answer names |
+| `unreadable` | a blob is not there, or its bytes are not the SHA-256 the answer names. A blob that is not there may be the server's doing ([What a failure costs](#what-a-failure-costs)) |
 | `content` | its rows are not exactly the chunk's frames, a row does not hold (masks disjoint, coverage, boxes and counts held to the masks, the digest), the package digest it claims is not its rows', a row is not of the resolution the task asked for, the archive breaks what Render writes, or its words are not Render's (a fault word, a Blender or reader version) |
 | `surplus` | the dispute round gave a chunk more than its three answers: every one of them |
 
 A refused answer fails that answer, not the run: its chunk goes out once more as a chunk without an
 answer. A node's fault (one of Render's words, with no blob) is no answer either, never a lie.
+
+Download the dataset when the job ends: the server keeps it for a time of its own only.
 
 `Vision.Repairs`, `Vision.Rechecks`, `Vision.Disputes` and `Vision.Settle` each read the fan-outs they
 are given (an activity keeps no state): every annotations blob whole, and every archive in one pass, the checker
@@ -172,6 +225,25 @@ Copies are compared per chunk, since copies are per chunk.
   it still holds the image of a frame the host excluded; the shard's COCO file lists its own frames in
   the dataset only.
 
+## What a failure costs
+
+- **A machine that fails or leaves in the middle of its share** loses all it rendered of it: a share comes back whole or
+  not at all, and other machines render it again. A single chunk that fails with one of Render's words costs that chunk
+  only: the repair round renders it twice more.
+- **A share that takes longer than a day needs a server of version 3 or later**, which keeps what the machines upload
+  while their job runs. An earlier one deletes an upload a day after it came, and the share is read only when all of it
+  is back: its first chunks are then refused as `unreadable` and rendered twice more.
+- **A run that is cancelled, or whose server restarts, cannot be resumed**: its frames are rendered again. A long dataset
+  is safer as several runs over ranges of frames.
+- **A dispute costs a recheck**, which renders every chunk that rests on one answer twice more: a run at the default rate
+  then takes about three times as long. In a very crowded scene honest machines can cause it: an object that shows a
+  single pixel in one copy and none in the other is beyond the tolerance. Estimated on synthetic shapes, not measured in
+  runs: none expected with about 100 visible objects a frame, about 1 % of the compared chunks with 280, about 9 % with
+  840. For such scenes a `samplingRate` of 1 (every chunk twice from the start, nothing left to recheck) is the cheaper
+  choice.
+- **A dispute needs a third machine.** On a fleet of two the dispute round can only ask the same two again, so they
+  disagree again and the chunk's frames are excluded as `disputed`.
+
 ## The sampling rate, and what it catches
 
 The share of chunks rendered twice is a parameter of the task: `samplingRate` in the options
@@ -225,6 +297,8 @@ The report lists, as words, what a person must look at:
 - That a lie of a pixel or two on an object boundary is caught: it is within the tolerance the
   platforms' own builds need, and is no lie.
 - That the rig does what its author meant: the manifest and the template are the author's.
+- That the template's inventory is right: it is one machine's word. A wrong one can end a run, or let a template pass
+  that another machine would have refused; every frame is still held to its own labels and the manifest.
 - That labels rendered on a GPU equal those rendered on a CPU bit for bit: Render takes the node's GPU
   when it has one (1.25.0; 1.24 forced the CPU). Against CPU renders, the labels of an NVIDIA and of an
   Apple GPU differed by a pixel or two in about one frame of eight, within the tolerance for copies; an
@@ -238,7 +312,7 @@ in-process nodes: the real Vision, Render, Grid and Variables modules on the hos
 no Blender is needed. Honest nodes, three platforms whose copies agree within the tolerance and settle
 a dispute among them, a liar, the test fleet's empty-labels drill (one machine of three answers rows
 without an object, a quarter of the chunks sampled: once the copies catch it, every frame of the
-dataset is `agreed` or `resolved` and none is the liar's), refused answers, a surplus, a Grid that binds nothing, a node's fault
+dataset is `agreed` or `resolved` and none is the liar's), a template for every word the preflight refuses with, refused answers, a surplus, a Grid that binds nothing, a node's fault
 and a lost answer, and a frame the manifest does not map each end green; every document is written by
 the real activities and held to its schema and to naming nothing of a machine, and every job's
 variables to what a server keeps.

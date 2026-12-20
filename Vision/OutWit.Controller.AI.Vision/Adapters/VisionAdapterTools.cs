@@ -106,6 +106,18 @@ internal static class VisionAdapterTools
             : throw new InvalidOperationException("Failed to get parameter 'Options': a VisionOptions.");
     }
 
+    /// <summary>The scene a run was given.</summary>
+    /// <param name="pool">The job's variables.</param>
+    /// <param name="reference">The variable.</param>
+    /// <returns>The scene.</returns>
+    /// <exception cref="InvalidOperationException">The variable holds no scene.</exception>
+    public static RenderSceneRefData Scene(IWitVariablesCollection pool, IWitReference? reference)
+    {
+        return pool.TryGetValue(reference, out RenderSceneRefData? scene) && scene != null
+            ? scene
+            : throw new InvalidOperationException("Failed to get parameter 'Scene': a RenderSceneRef.");
+    }
+
     /// <summary>A blob's id.</summary>
     /// <param name="pool">The job's variables.</param>
     /// <param name="reference">The variable.</param>
@@ -171,7 +183,7 @@ internal static class VisionAdapterTools
     /// <exception cref="InvalidOperationException">The manifest is refused: the message names its word.</exception>
     public static async Task<(VisionManifestData Manifest, byte[] Bytes)> ManifestAsync(IWitBlobService blobs, Guid blobId)
     {
-        var bytes = await File.ReadAllBytesAsync(await blobs.GetLocalPathAsync(blobId));
+        var bytes = await VisionBlobFile.ReadAsync(blobs, blobId, File.ReadAllBytes);
         var reading = VisionManifestReader.Read(bytes);
         return reading.Manifest is { } manifest
             ? (manifest, bytes)
@@ -185,7 +197,7 @@ internal static class VisionAdapterTools
     /// <exception cref="InvalidOperationException">The blob is not a ledger.</exception>
     public static async Task<VisionLedgerData> LedgerAsync(IWitBlobService blobs, Guid blobId)
     {
-        var bytes = await File.ReadAllBytesAsync(await blobs.GetLocalPathAsync(blobId));
+        var bytes = await VisionBlobFile.ReadAsync(blobs, blobId, File.ReadAllBytes);
         return MemoryPackSerializer.Deserialize<VisionLedgerData>(bytes) ?? throw new InvalidOperationException("The ledger blob holds no ledger.");
     }
 
@@ -202,10 +214,13 @@ internal static class VisionAdapterTools
     /// <param name="blobs">The blob service.</param>
     /// <param name="blobId">The blob.</param>
     /// <returns>The digest.</returns>
-    public static async Task<string> Sha256Async(IWitBlobService blobs, Guid blobId)
+    public static Task<string> Sha256Async(IWitBlobService blobs, Guid blobId)
     {
-        await using var stream = File.OpenRead(await blobs.GetLocalPathAsync(blobId));
-        return VisionLabelDigest.Hex(await SHA256.HashDataAsync(stream));
+        return VisionBlobFile.ReadAsync(blobs, blobId, path =>
+        {
+            using var stream = File.OpenRead(path);
+            return VisionLabelDigest.Hex(SHA256.HashData(stream));
+        });
     }
 
     /// <summary>Sets a variable to a value, and fails the activity when the variable does not take it.</summary>

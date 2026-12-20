@@ -37,6 +37,7 @@ public sealed class VisionManifestReaderTests
             Assert.That(reading.Manifest.Categories.Select(category => category.Name), Is.EqualTo(new[] { "mug", "bowl" }));
             Assert.That(reading.Manifest.CategoryOf(3), Is.EqualTo(2));
             Assert.That(reading.Manifest.CategoryOf(4), Is.Null);
+            Assert.That(reading.Manifest.CategoryMap(), Is.EquivalentTo(reading.Manifest.Instances.ToDictionary(instance => instance.PassIndex, instance => instance.CategoryId)));
             Assert.That(reading.Manifest.Parameters.Single().Range, Is.EqualTo("±0.2 m"));
         });
     }

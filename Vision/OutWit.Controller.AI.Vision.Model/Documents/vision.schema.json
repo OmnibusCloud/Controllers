@@ -14,7 +14,7 @@
     ],
     "source": {
       "assembly": "OutWit.Controller.AI.Vision.Model",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     "generator": "OutWit.Cloud.Documents.Generator 1.0.0"
   },
@@ -56,7 +56,7 @@
     "vision.options@1": {
       "type": "object",
       "title": "VisionOptions",
-      "description": "The options of a run. A number that is 0 means \"not set\": the scene's resolution and samples, the batch size by the number of frames (VisionOptionsRules holds the defaults and the ranges). The frame range has no default. The one exception is SamplingRate: a new instance holds the default rate there. Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles on the CPU, a multilayer EXR of half floats with ZIP, the object index, every stamp off, the PNG 8-bit RGB. Published into the platform's job document vocabulary as vision.options@1: an application that is not .NET sends the options of a run as a document of this type, each member by its name in camel case, a member left out at its default. A member the options do not have is refused there, never passed over: passed over, it would leave its option at the default without a word.",
+      "description": "The options of a run. A number that is 0 means \"not set\": the scene's resolution and samples, the batch size by the number of frames (VisionOptionsRules holds the defaults and the ranges). The frame range has no default. The one exception is SamplingRate: a new instance holds the default rate there. Everything else that reaches Render is pinned by Vision and Render, not offered: Cycles on the node's GPU when it has one, else on its CPU, a multilayer EXR of half floats with ZIP, the object index, every stamp off, the PNG 8-bit RGB. Published into the platform's job document vocabulary as vision.options@1: an application that is not .NET sends the options of a run as a document of this type, each member by its name in camel case, a member left out at its default. A member the options do not have is refused there, never passed over: passed over, it would leave its option at the default without a word.",
       "x-oc-type-id": "vision.options@1",
       "x-oc-binding-name": "VisionOptions",
       "x-oc-clr": "OutWit.Controller.AI.Vision.Model.VisionOptionsData, OutWit.Controller.AI.Vision.Model",

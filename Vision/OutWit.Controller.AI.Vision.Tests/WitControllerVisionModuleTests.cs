@@ -60,7 +60,7 @@ public sealed class WitControllerVisionModuleTests
         using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
 
         Assert.That(manifest.RootElement.GetProperty("name").GetString(), Is.EqualTo("Vision"));
-        Assert.That(manifest.RootElement.GetProperty("version").GetString(), Is.EqualTo("1.0.2"));
+        Assert.That(manifest.RootElement.GetProperty("version").GetString(), Is.EqualTo("1.0.3"));
         Assert.That(manifest.RootElement.GetProperty("assemblyName").GetString(), Is.EqualTo("OutWit.Controller.AI.Vision"));
         Assert.That(manifest.RootElement.GetProperty("dependencies").GetProperty("Render").GetString(), Is.EqualTo("1.24.0"));
         Assert.That(manifest.RootElement.GetProperty("dependencies").GetProperty("Grid").GetString(), Is.EqualTo("1.4.0"));

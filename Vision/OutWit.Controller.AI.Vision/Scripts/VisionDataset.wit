@@ -3,7 +3,9 @@ Job:VisionDataset(RenderSceneRef:scene, Blob:manifest, VisionOptions:opts)
     Blob:blend = Render.BuildBlendFromRefs(scene);
     ~ The template's inventory, on one machine: the samples the scene sets, which the documents state where the options leave them to it. ~
     String:inventory = Render.ValidateBlend(blend);
-    RenderOptions:render = Vision.RenderOptions(manifest, opts);
+
+    ~ The run is held to its manifest, its options, the template and the server's room: what is refused ends it here, before anything is rendered. ~
+    RenderOptions:render = Vision.RenderOptions(manifest, opts, inventory, scene);
     Int:first = Vision.FirstFrame(opts);
     Int:last = Vision.LastFrame(opts);
     RenderTaskBatchCollection:tasks = Render.SplitBatched(blend, first, last, render);
