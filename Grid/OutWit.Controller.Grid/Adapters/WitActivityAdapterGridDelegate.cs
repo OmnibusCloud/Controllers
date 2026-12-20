@@ -23,6 +23,15 @@ namespace OutWit.Controller.Grid.Adapters
     {
         #region Constants
 
+        /// <summary>
+        /// How many nodes may try a delegated activity. One that failed on three machines fails for
+        /// reasons of its own: on every further one it would only take its time once more, and the
+        /// slowest come last.
+        /// </summary>
+        private const int MAX_TRIES = 3;
+
+        private const string ERROR_FAILED = "Grid.Delegate: tried on {0} node(s), and none of them could do it. The last one: {1}";
+
         private const string WARNING_VALUE_NOT_TAKEN = "{0} returned a value the return variable '{1}' did not take ({2}); the variable keeps the value it had.";
 
         #endregion
@@ -68,19 +77,25 @@ namespace OutWit.Controller.Grid.Adapters
             // to a single node. WitGridTaskAllocator orders nodes by benchmark rate and
             // fills the fastest first, so a single task lands on the fastest compatible
             // node - i.e. "the most suitable node". When that node fails, the task goes to the
-            // next one, as a task of Grid.ForEach does.
+            // next one, as a task of Grid.ForEach does, but not to all of them: a delegated activity
+            // is the long step of a job.
             WitGridTask task = ControllerManager.BuildTask(activity.Transformer, pool);
 
+            IReadOnlyList<IWitEngineActivityNode> candidates = Candidates(nodes, options);
+
             string who = string.Empty;
+            int tries = 0;
 
             // The delegated activity returns a single value (unlike ForEach's collection): the one
             // under the slot the node was asked for. Whatever else the node returned is left out, as
             // it is for a Grid.ForEach task.
             var outcome = await GridReassignment.DistributeAsync(
-                nodes,
+                candidates,
                 new[] { task },
                 async (group, token) =>
                 {
+                    tries++;
+
                     var result = await ProcessingUtils.AttemptAsync(
                         () => NodesManager.Process(group, status.JobId, inParallel: false),
                         exception => Logger.LogWarning(exception, "Node {NodeId} threw while processing a delegated activity; treating it as a node failure.", group.Node.NodeId),
@@ -96,10 +111,20 @@ namespace OutWit.Controller.Grid.Adapters
                 status.AddChild(groupStatus);
 
             if (outcome.Failed)
-                throw new InvalidOperationException(outcome.FailureMessage);
+                throw new InvalidOperationException(string.Format(ERROR_FAILED, tries, outcome.FailureMessage));
 
             if (outcome.Results.Count > 0 && !string.IsNullOrEmpty(activity.ReturnReference))
                 StoreResult(pool, activity.ReturnReference, outcome.Results[0], who);
+        }
+
+        /// <summary>
+        /// The nodes that may try: the fastest three, or fewer when the call allows fewer.
+        /// </summary>
+        private static IReadOnlyList<IWitEngineActivityNode> Candidates(IReadOnlyList<IWitEngineActivityNode> nodes, WitProcessingOptions options)
+        {
+            int tries = options.MaxClients is > 0 ? Math.Min(options.MaxClients.Value, MAX_TRIES) : MAX_TRIES;
+
+            return WitGridTaskAllocator.Rank(nodes).Take(tries).Select(entry => entry.Node).ToList();
         }
 
         /// <summary>

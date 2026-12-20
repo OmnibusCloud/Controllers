@@ -57,6 +57,7 @@ request ran out of time. The rule is the same under both strategies:
 - the call fails when there is work and no node, with the message of the last node that gave one.
 
 So an item that fails for its own reasons takes out one node after another, and the call fails after each of them has tried.
+(`Grid.Delegate` stops after three.)
 Only a cancel of the job cancels a call. After it nothing more is sent, and what is on its way is not waited for.
 
 #### What a node's answer is held to
@@ -227,11 +228,10 @@ Like `Grid.ForEach`, node compatibility is keyed off the delegated activity's ty
 only the variables that activity actually references are forwarded to the node. The single
 task is allocated to the fastest compatible node via the same `WitGridTaskAllocator`.
 
-When that node fails, the next fastest gets the task, and so on to the last one (see *When a node fails*): one bad machine
-does not end the job. A step that fails for its own reasons therefore runs on every compatible node before the job fails, one
-after another and the slowest last: a long step that fails at its end costs its time once for each node, and more on the slow
-ones. `maxClients` says how many nodes may try, but not which: the host takes the first ones of its own list, not the fastest.
-With `ProcessingOptions("Balanced", 1)` there is one attempt, on a node that may be a slow one.
+When that node fails, the next fastest gets the task (see *When a node fails*): one bad machine does not end the job. Three
+nodes may try, one after another. A step that failed on three machines fails for reasons of its own, and the job fails with the
+number of nodes that tried and the message of the last one. A long step that fails at its end therefore costs its time up to
+three times. `maxClients` lowers the number and does not raise it: with `ProcessingOptions("Balanced", 1)` there is one attempt.
 
 The node is asked for one value, under the return slot Grid gave the delegated activity; a
 variable of the script is never asked for, whatever its name. The result is the value that comes
@@ -338,7 +338,7 @@ Job:MatrixProcessing(MatrixSparse:matrix)
 | Parameter | Description |
 |-----------|-------------|
 | `strategy` | `"Balanced"` (pre-allocate, the default) or `"Queued"` (pull-based) |
-| `maxClients` | How many nodes the call may use at most. The host takes the first ones of its own list; they are not chosen by speed |
+| `maxClients` | How many nodes the call may use at most. From server 3.0.0 on these are the fastest ones for the transformer; an older server takes the first ones of its own list, whatever their speed |
 
 Whether a node may run the tasks of its batch at once is not an option of the call. The transformer's class says it, with
 the attribute `[CanRunInParallelOnClient]`.
@@ -384,7 +384,7 @@ An existing script may end otherwise, or give its work to other machines, than w
   another node.
 - After a cancel `Queued` sent the rest of the queue, and `Balanced` could send the work of all nodes once more. Nothing is
   sent.
-- `Grid.Delegate` tries the next node when one fails. The job used to fail with the first.
+- `Grid.Delegate` tries the next fastest node when one fails, three nodes at most. The job used to fail with the first.
 - An item that is a list is there under its own name; a transformer that named it failed. Of its elements only those the
   transformer names are sent.
 - The copies that have no machine left are reported in one line, not in one line each.

@@ -75,14 +75,20 @@ namespace OutWit.Controller.Grid.Tests.Activities
                                   """);
         }
 
-        private static JobRun Delegate()
+        private static JobRun Delegate(int? maxClients = null)
         {
-            return JobRun.OfBody("""
-                                 Int:out = Int(5);
-                                 Int:value = Int(10);
-                                 out = Grid.Delegate() => Int(value);
-                                 Trace("the call is over");
-                                 """);
+            return JobRun.OfBody($"""
+                                  ProcessingOptions:opts = ProcessingOptions("Balanced"{(maxClients == null ? "" : $", {maxClients}")});
+                                  Int:out = Int(5);
+                                  Int:value = Int(10);
+                                  out = Grid.Delegate(opts) => Int(value);
+                                  Trace("the call is over");
+                                  """);
+        }
+
+        private IEnumerable<double> TriedRates()
+        {
+            return m_nodes.Calls.Select(call => m_nodes.CompatibleNodes.Single(node => node.NodeId == call.NodeId).BenchmarkResult.Rate);
         }
 
         private static IEnumerable<int> Numbers(object? value)
@@ -184,6 +190,53 @@ namespace OutWit.Controller.Grid.Tests.Activities
 
             if (fault == NodeFault.Fails)
                 Assert.That(run.Status.Message, Does.Contain(MockFaultyNodesManager.FAILURE), "the node's own message");
+        }
+
+        [TestCase(null, 3)]
+        [TestCase(10, 3)]
+        [TestCase(3, 3)]
+        [TestCase(2, 2)]
+        [TestCase(1, 1)]
+        public void ADelegatedActivityIsTriedByTheFastestNodesAndNoMoreThanThreeTest(int? maxClients, int tried)
+        {
+            // Six nodes, the fastest not first. An activity that fails on three machines fails for
+            // reasons of its own, and the slowest machine would take the longest to say so again.
+            m_nodes.CompatibleNodes = new[] { Node(2), Node(40), Node(1), Node(30), Node(5), Node(20) };
+            m_nodes.Fault = _ => NodeFault.Fails;
+
+            var run = Delegate(maxClients).Start().Finish();
+
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
+            Assert.That(TriedRates(), Is.EqualTo(new[] { 40.0, 30.0, 20.0 }.Take(tried)));
+            Assert.That(run.Status.Message, Does.Contain($"tried on {tried} node(s)").And.Contain(MockFaultyNodesManager.FAILURE));
+            Assert.That(m_nodes.CompatibleNodes.Select(node => node.NodeId.ToString()).Where(run.Status.Message!.Contains), Is.Empty, "no node is named");
+        }
+
+        [Test]
+        public void TheThirdNodeCanStillDoADelegatedActivityTest()
+        {
+            Fault(NodeFault.Fails, m_nodes.CompatibleNodes[0], m_nodes.CompatibleNodes[1]);
+
+            var run = Delegate().Start().Finish();
+
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Completed), run.Status.Message);
+            Assert.That(run["out"], Is.EqualTo(10));
+            Assert.That(TriedRates(), Is.EqualTo(new[] { 30.0, 20.0, 10.0 }));
+        }
+
+        [TestCase(NodeFault.Throws)]
+        [TestCase(NodeFault.TimesOut)]
+        public void ALostLineCountsAsATryAndIsNotQuotedTest(NodeFault fault)
+        {
+            m_nodes.CompatibleNodes = new[] { Node(5), Node(4), Node(3), Node(2) };
+            m_nodes.Fault = _ => fault;
+
+            var run = Delegate().Start().Finish();
+
+            Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
+            Assert.That(m_nodes.Calls, Has.Count.EqualTo(3));
+            Assert.That(run.Status.Message, Does.Contain("tried on 3 node(s)"));
+            Assert.That(run.Status.Message, Does.Not.Contain("line is lost").And.Not.Contain("ran out of time"), "what an exception says may name a machine");
         }
 
         [Test]
