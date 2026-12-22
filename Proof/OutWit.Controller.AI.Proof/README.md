@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.9, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+**Status: 1.0.10, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
@@ -662,7 +662,7 @@ above 16 GB: on the build server a 16 GB runner had 13.59 GiB available once and
 |---|---|---|
 | Linux | a systemd scope of the node's user around the tree (`MemoryMax`, `MemorySwapMax=0`, `RuntimeMaxSec` a minute past the wall cap), when the user's systemd holds a scope's memory; the node's own wall cap, and a sampled kill of the tree beside it. Without a scope, the sampled kill of the tree's processes found by their parents | our bubblewrap around the tree when it starts here: every namespace unshared, a cleared environment, `/usr`, `/etc/ld.so.cache`, `/etc/alternatives`, the toolchain and the controller's `which` read-only, the job's folder writable, a private `/proc`, `/dev` and `/tmp`, nothing of `/run` or of the home folder (`ProofReplaySandbox`) |
 | Windows | a Job Object that holds the tree's commit and kills it on close, and a watch on the machine's free commit: below its 8 GiB floor the tree is ended as by its memory cap | none |
-| macOS | the process group, killed when its sampled resident memory passes the cap | none |
+| macOS | the process group, killed when its sampled physical footprint passes the cap: what its processes hold, compressed pages among it. The resident memory counts pages they have given back as well, for as long as the machine has memory free | none |
 
 The scope's first process is a shell of ours that stays in it while the program runs and writes, before
 it ends, the kernel's count of the processes it ended at the cap (`ProofReplayScope`); a process the kernel
@@ -741,7 +741,7 @@ counts; the export's SHA-256 after decompression and the challenge's export's, a
 export's identity; the ending (the exit or the signal, the message normalised and cut to 1,024 characters),
 only when the program ended by itself or by a signal; the execution and the outcome; the seconds; the tree's
 peak as the platform measures it (the scope's anonymous memory or the tree's resident memory on Linux, the
-job's peak commit on Windows, the group's resident memory on macOS); the caps it ran under; the sandbox word.
+job's peak commit on Windows, the group's physical footprint on macOS); the caps it ran under; the sandbox word.
 A member is null where its step did not run. A node fault carries its code alone. Nothing in it names the
 machine or its platform.
 

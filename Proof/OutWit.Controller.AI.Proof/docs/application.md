@@ -13,7 +13,7 @@ the schemas beside it are the contract of the documents; the model package's
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
-Written for **Proof 1.0.9** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
+Written for **Proof 1.0.10** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
 on this page is written or read by the controller's own code in a test, which holds the page to
 what the code writes.
 
@@ -694,7 +694,7 @@ the names and the programs of the kernels, and the field an input's refusal is a
 ```json
 {
   "schema": "proof-capabilities/1",
-  "controller": "1.0.9",
+  "controller": "1.0.10",
   "model": "1.0.0",
   "trusted_machines": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code.",
   "profiles": {
@@ -1121,7 +1121,7 @@ and an axiom refused, which their re-checks agreed with.
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.9",
+    "controller": "1.0.10",
     "model": "1.0.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
@@ -1365,7 +1365,7 @@ and an axiom refused, which their re-checks agreed with.
 ```json
 {
   "schema": "proof-provenance/1",
-  "controller": "1.0.9",
+  "controller": "1.0.10",
   "model": "1.0.0",
   "profile": {
     "id": "lean-4.36.0-mathlib-fc4f59e5",
