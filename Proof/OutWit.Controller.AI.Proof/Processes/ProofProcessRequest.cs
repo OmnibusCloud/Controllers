@@ -50,7 +50,7 @@ internal sealed class ProofProcessRequest
     /// <summary>
     /// The memory cap of the whole process tree, in bytes; 0: none. On Windows it is the commit
     /// of the tree, held by its Job Object; on Linux and macOS the resident memory of the
-    /// process group, sampled.
+    /// process group, sampled, or what the run's meter measures (<see cref="Meter"/>).
     /// </summary>
     public long MemoryCap { get; init; }
 

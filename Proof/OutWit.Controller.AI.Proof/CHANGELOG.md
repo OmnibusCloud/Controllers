@@ -3,6 +3,14 @@
 The versions of `OutWit.Controller.AI.Proof` that changed what a machine does, what a document says or what a run
 needs. The model package keeps its own version: 1.0.0 for every one of these.
 
+## 1.0.10
+
+- On macOS the memory cap of a verification (`compare`, `kernel`) holds what its programs hold, their physical
+  footprint. It held their resident memory, which counts pages they have given back for as long as the machine has
+  memory free. A large export (the shorter RH/GRH formalization) ended `memory_cap` on a Mac with much memory free, and
+  had been accepted by the same Mac with less. No verdict was ever wrong by it: the copy had no answer, and the
+  certificate said so. The peak a copy tells is of the same measure.
+
 ## 1.0.9
 
 What a machine lacks is never said of a proof:

@@ -4,8 +4,8 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// What measures a program's tree beside the tree itself, and keeps the record of a cap of the
 /// platform's that acted: on Linux the systemd scope the tree runs in (its memory, and the kernel's
 /// count of the processes it ended at the scope's cap) or the tree's processes found by their
-/// parents, on Windows the machine's free commit. A run without one measures the tree as the tree
-/// does (<see cref="ProofProcessTree.SampleMemory"/>).
+/// parents, on Windows the machine's free commit, on macOS the physical footprint of the group. A run
+/// without one measures the tree as the tree does (<see cref="ProofProcessTree.SampleMemory"/>).
 /// </summary>
 internal interface IProofProcessMeter
 {
@@ -35,4 +35,10 @@ internal interface IProofProcessMeter
 
     /// <summary>The largest memory the meter saw, in bytes; 0 when none.</summary>
     long Peak { get; }
+
+    /// <summary>
+    /// Whether the meter measures another figure than the tree does, so that the peak the tree's own system tells of
+    /// (<see cref="ProofProcessTree.PeakMemory"/>) is not the run's.
+    /// </summary>
+    bool IsOwnMeasure => false;
 }
