@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using OutWit.Controller.Simulation.Parareal.Tests.Mock;
 using OutWit.Controller.Simulation.Parareal.Tests.Utils;
+using OutWit.Controller.Simulation.Parareal.Utils;
 using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 using OutWit.Math.Simulation.Model.Parareal;
 using OutWit.Math.Simulation.Model.Problem;
+using OutWit.Math.Simulation.Numerics;
 using OutWit.Math.Simulation.Parareal;
 
 namespace OutWit.Controller.Simulation.Parareal.Tests.Activities;
@@ -18,6 +20,13 @@ namespace OutWit.Controller.Simulation.Parareal.Tests.Activities;
 [TestFixture]
 public sealed class PararealHonestyTests
 {
+    #region Constants
+
+    /// <summary>What the coarse factor of 96 x 96 x 96 nodes takes.</summary>
+    private const long FACTOR_BYTES_96 = 15_600_000_000;
+
+    #endregion
+
     #region Fields
 
     private readonly TestLog m_log = new();
@@ -172,8 +181,20 @@ public sealed class PararealHonestyTests
         var run = Solve(model, Options());
 
         Assert.That(run.Result, Is.EqualTo(WitProcessingResult.Failed));
-        Assert.That(run.Status.Message, Does.Contain("96 x 96 x 96 nodes, coarsening 1").And.Contain("more than the 12 GB").And.Contain("no common factor"));
+        Assert.That(run.Status.Message, FactorizationMemory.Budget < FACTOR_BYTES_96
+            ? Does.Contain("Factorizing 884736 unknowns needs").And.Contain("this machine has")
+            : Does.Contain("96 x 96 x 96 nodes, coarsening 1").And.Contain("more than the 12 GB").And.Contain("no common factor"), "a small machine refuses it before the limit is asked");
         Assert.That(run.Messages, Is.Empty, "refused, not announced");
+    }
+
+    [Test]
+    public void TheLimitOfTheServerSaysWhatToDoTest()
+    {
+        var model = new SimulationModelDefinition { Nx = 96, Ny = 96, Nz = 96, Hx = 0.01, Hy = 0.01, Hz = 0.01 };
+
+        Assert.That(() => PararealCoarseProblem.RequireAllowed(model, 1, FACTOR_BYTES_96), Throws.InvalidOperationException.With.Message
+            .Contains("96 x 96 x 96 nodes, coarsening 1").And.Message.Contains("more than the 12 GB").And.Message.Contains("no common factor"));
+        Assert.That(() => PararealCoarseProblem.RequireAllowed(model, 1, PararealCoarseProblem.MAX_FACTOR_BYTES), Throws.Nothing);
     }
 
     #endregion
