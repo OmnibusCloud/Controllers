@@ -69,6 +69,9 @@ public sealed class ProofRunLyingResultsTests : ProofRunLyingTestBase
         yield return Reference("another blob's digest", ProofRunRefusals.UNREADABLE, result => result.Sha256 = ProofRunRows.Digest("another"));
         yield return Reference("no digest", ProofRunRefusals.UNREADABLE, result => result.Sha256 = null!);
         yield return Reference("a path for a digest", ProofRunRefusals.UNREADABLE, result => result.Sha256 = "/home/somebody/results");
+        yield return Reference("no word of the exports its rows have", ProofRunRefusals.CONTENT, result => result.ExportBlobIds = null);
+        yield return Reference("another export for one of its rows'", ProofRunRefusals.CONTENT, result => result.ExportBlobIds![0] = Guid.NewGuid());
+        yield return Reference("an export for every number there is", ProofRunRefusals.CONTENT, result => result.ExportBlobIds!.AddRange(Enumerable.Range(0, 100_000).Select(_ => Guid.NewGuid())));
         yield return Reference("a code no node has", ProofRunRefusals.CONTENT, result => result.FaultCode = new string('x', 1 << 20));
     }
 

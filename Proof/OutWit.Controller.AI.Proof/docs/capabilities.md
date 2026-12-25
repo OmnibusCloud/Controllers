@@ -250,7 +250,7 @@ sandbox.
 | A confirmation | 10 minutes |
 | A challenge's elaboration and export, in a `replay` | 1 hour, or the job's own caps |
 | A compiled form's export, and a batch of its modules | 4 hours, or the job's own caps |
-| What a machine uploads | kept by the server for 24 hours (application.md, *How long a run may take*) |
+| What a machine uploads | kept by the server for 7 days from the machine's answer (application.md, *How long a run may take*) |
 
 An item past a set's limit, or the line that passes its size, is written as a refused row, and the
 rest of the set is not read. An export past the pre-check's limits is refused before any kernel

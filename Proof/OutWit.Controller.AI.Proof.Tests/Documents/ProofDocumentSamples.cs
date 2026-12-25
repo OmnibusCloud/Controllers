@@ -20,8 +20,8 @@ internal static class ProofDocumentSamples
 {
     #region Constants
 
-    public const string CONTROLLER = "1.0.10";
-    public const string MODEL = "1.0.0";
+    public const string CONTROLLER = "1.0.11";
+    public const string MODEL = "1.1.0";
     public const string LEAN = "4.36.0";
     public const string LEAN_GITHASH = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
     public const string MATHLIB = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";

@@ -1,6 +1,6 @@
 {
   "comment": "The wire layout of OutWit.Controller.AI.Proof.Model: the Model package version and, for every MemoryPack type, its members in wire order with name, type and the value a new instance holds. Once a version of the package is published, its layouts change only behind a version fence (a new controller and Model version, whose payloads no reader of the old layout is ever handed): MemoryPack throws on a payload of more members than its reader knows, so appending a member is no compatible change on its own, and a member a sender may not have arrives as its type's default (null for a text or a list), never as its initializer. A member that is added, or changes its name, its type, its place or its default, is a wire change for a deployed fleet and for every application built against the package. Update this file in the same commit as the type (ProofModelWireLayoutTests prints the current layout when it differs).",
-  "modelVersion": "1.0.0",
+  "modelVersion": "1.1.0",
   "types": {
     "ProofBatchData": [
       "0: Verification: String = \"\"",
@@ -16,7 +16,8 @@
       "10: Options: ProofCheckOptionsData? = null",
       "11: ProjectBlobId: Guid = Guid.Empty",
       "12: ProjectSha256: String = \"\"",
-      "13: ProjectBytes: Int64 = 0"
+      "13: ProjectBytes: Int64 = 0",
+      "14: ExportBlobIds: List<Guid>? = null"
     ],
     "ProofCapData": [
       "0: Verification: ProofCapVerification = ChallengeExport",
@@ -516,7 +517,8 @@
       "7: Degree: Int32 = 0",
       "8: Kills: Int32 = 0",
       "9: Restarts: Int32 = 0",
-      "10: PeakBytes: Int64? = null"
+      "10: PeakBytes: Int64? = null",
+      "11: ExportBlobIds: List<Guid>? = null"
     ],
     "ProofResultData": [
       "0: Index: Int32 = 0",

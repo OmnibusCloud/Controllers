@@ -153,7 +153,7 @@ public sealed class ProofDocsPagesTests
             ["A challenge's elaboration and export, in a `replay`"] = $"{ProofChallengeTaskReplay.DEFAULT_WALL_CAP.TotalHours:0} hour, or the job's own caps",
             ["A compiled form's export, and a batch of its modules"] = $"{ProofCompiledTask<object>.DEFAULT_WALL_CAP.TotalHours:0} hours, or the job's own caps",
             // The server's own setting, which nothing here can read.
-            ["What a machine uploads"] = "kept by the server for 24 hours (application.md, *How long a run may take*)"
+            ["What a machine uploads"] = "kept by the server for 7 days from the machine's answer (application.md, *How long a run may take*)"
         }));
     }
 

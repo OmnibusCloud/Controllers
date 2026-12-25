@@ -31,11 +31,12 @@ internal sealed class ProofRunHost : IDisposable
 
     /// <summary>Starts an engine and its machines.</summary>
     /// <param name="machines">How many.</param>
-    public ProofRunHost(int machines = 3)
+    /// <param name="linked">Whether the machines stand behind a link, with a blob store of their own (<see cref="ProofTestBlobLink"/>).</param>
+    public ProofRunHost(int machines = 3, bool linked = false)
     {
         Machine = new ProofNodeRig();
         ProofNode.Give(Machine.Settings);
-        Engine = new ProofEngineRig(Machine.Root, machines);
+        Engine = new ProofEngineRig(Machine.Root, machines, linked);
 
         // A run numbers its challenges anew: what a test says of the items is not said of them.
         Machine.Lean.Challenged = _ => null;
@@ -187,7 +188,7 @@ internal sealed class ProofRunHost : IDisposable
     /// <param name="work">The node's work.</param>
     /// <param name="kind">What the blob's rows are.</param>
     /// <param name="change">Told of every row.</param>
-    /// <returns>The reference to the changed rows: well formed, its digest and its size their own.</returns>
+    /// <returns>The reference to the changed rows: well formed, its digest, its size and the exports it names their own.</returns>
     public async Task<ProofResultBatchData> ForgeAsync<T>(ProofTestNodeWork work, ProofPackageKind kind, Action<T> change) where T : class
     {
         var rows = ProofNodeRig.Rows<T>(Engine.Blobs, work.Result, kind);
@@ -210,6 +211,7 @@ internal sealed class ProofRunHost : IDisposable
         forged.SizeBytes = new FileInfo(path).Length;
         forged.Sha256 = ProofPackageCodec.HashFile(path);
         forged.ResultsBlobId = await Engine.Blobs.UploadFileAsync(path);
+        forged.ExportBlobIds = ProofRunRows.Exports(rows);
         return forged;
     }
 

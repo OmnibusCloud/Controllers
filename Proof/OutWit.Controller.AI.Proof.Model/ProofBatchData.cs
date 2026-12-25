@@ -1,6 +1,7 @@
 using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
+using OutWit.Common.Collections;
 using OutWit.Common.Values;
 
 namespace OutWit.Controller.AI.Proof.Model;
@@ -10,11 +11,13 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// reference to a blob that holds the package's entries (its items, its challenges, its confirmations, or
 /// the modules it replays, in the controller's package format), never the entries themselves; the profile
 /// they run on; and for <c>check</c> the run's options. The message that assigns work to a node stays small however large
-/// the set.
+/// the set. Every blob the work needs is named here, those its entries name too: the platform keeps and carries the blobs a
+/// reference names, and does not look inside one for more.
 /// <para>
 /// A node refuses the whole package before it reads an entry when it was made for another controller
 /// version, names no blob, carries no ticket, or when the blob is not the one named here (its size, its
-/// SHA-256) or does not hold exactly the entries named here (their count, their indices).
+/// SHA-256) or does not hold exactly the entries named here (their count, their indices), and when an entry needs an
+/// export that is not named here.
 /// </para>
 /// </summary>
 [MemoryPackable]
@@ -49,7 +52,8 @@ public sealed partial class ProofBatchData : ModelBase
                && Options.Check(other.Options)
                && ProjectBlobId.Is(other.ProjectBlobId)
                && ProjectSha256.Is(other.ProjectSha256)
-               && ProjectBytes.Is(other.ProjectBytes);
+               && ProjectBytes.Is(other.ProjectBytes)
+               && ExportBlobIds.Is(other.ExportBlobIds);
     }
 
     /// <summary>Deep copy.</summary>
@@ -71,7 +75,8 @@ public sealed partial class ProofBatchData : ModelBase
             Options = Options?.Clone(),
             ProjectBlobId = ProjectBlobId,
             ProjectSha256 = ProjectSha256,
-            ProjectBytes = ProjectBytes
+            ProjectBytes = ProjectBytes,
+            ExportBlobIds = ExportBlobIds == null ? null : [.. ExportBlobIds]
         };
     }
 
@@ -153,6 +158,15 @@ public sealed partial class ProofBatchData : ModelBase
     [ToString]
     [MemoryPackOrder(13)]
     public long ProjectBytes { get; set; }
+
+    /// <summary>
+    /// The blobs of the exports the entries name (a package of confirmations: each candidate's and its
+    /// challenge's), each once; null in a package whose entries name none. The blob of an export that is
+    /// not named here goes with its upload's own short term, and is not there for a node that takes its
+    /// blobs from another server than the one that stored it.
+    /// </summary>
+    [MemoryPackOrder(14)]
+    public List<Guid>? ExportBlobIds { get; set; }
 
     #endregion
 }

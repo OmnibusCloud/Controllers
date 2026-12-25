@@ -100,9 +100,10 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
     /// <param name="run">The package.</param>
     /// <param name="path">The file the rows are written to.</param>
     /// <param name="token">The job's token.</param>
+    /// <returns>The exports the rows name, a record or none for each row: the answer's reference names their blobs.</returns>
     /// <exception cref="ProofPackageException">No entry could be worked on, for a reason of the machine's.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled; no process runs any more.</exception>
-    protected abstract void Work(ProofPackageRun<TEntry> run, string path, CancellationToken token);
+    protected abstract IEnumerable<ProofExportBlobData?> Work(ProofPackageRun<TEntry> run, string path, CancellationToken token);
 
     /// <summary>How many places work on the entries at once: the degree, and one that fetches or sends beside them.</summary>
     /// <param name="run">The package.</param>
@@ -126,9 +127,11 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
         var entries = ProofPackageReader.Read<TEntry>(path, Entries, package.EntryCount, ProofPackageCodec.MAX_ENTRY_FRAME_BYTES);
         ProofPackageReader.EnsureIndices([.. entries.Select(IndexOf)], package.IndexDigest);
         EnsureEntries(entries, package.Options!);
+        ProofPackageRules.EnsureNamed(package, entries);
 
         var rows = Path.Combine(folder, ROWS_FILE);
         ProofPackageRun<TEntry> run;
+        List<Guid>? exports;
         using (await Node.TurnAsync(token).ConfigureAwait(false))
         {
             using var profile = await Node.PrepareAsync(Use, progress, Logger, token).ConfigureAwait(false);
@@ -160,7 +163,7 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
             try
             {
                 // On a thread of its own: it waits for programs.
-                await Task.Factory.StartNew(() => Work(run, rows, token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
+                exports = await Task.Factory.StartNew(() => ProofExportNames.Of(Work(run, rows, token)), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
             }
             finally
             {
@@ -181,7 +184,8 @@ internal abstract class ProofPackageTask<TEntry> where TEntry : class
             Degree = run.Degree,
             Kills = run.Tally.Kills,
             Restarts = run.Tally.Restarts,
-            PeakBytes = run.Tally.PeakBytes
+            PeakBytes = run.Tally.PeakBytes,
+            ExportBlobIds = exports
         };
     }
 

@@ -170,6 +170,50 @@ public sealed class ProofPackageTaskConfirmTests
     }
 
     [Test]
+    public async Task APackageThatDoesNotNameWhatItsEntriesNeedIsRefusedBeforeAnyExportIsFetchedTest()
+    {
+        foreach (var spoil in new Action<ProofBatchData>[]
+                 {
+                     package => package.ExportBlobIds = null,
+                     package => package.ExportBlobIds!.Remove(package.ExportBlobIds[0]),
+                     package => package.ExportBlobIds!.Remove(package.ExportBlobIds[1]),
+                     package => package.ExportBlobIds![2] = Guid.NewGuid()
+                 })
+        {
+            using var rig = new ProofNodeRig();
+            var package = await PackageAsync(rig, Entries(rig, 2));
+            Assert.That(package.ExportBlobIds, Has.Count.EqualTo(3), "the two candidates and their challenge");
+            spoil(package);
+
+            var result = await rig.ConfirmAsync(package);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((result.FaultCode, result.ExportBlobIds), Is.EqualTo((ProofResultWords.PACKAGE_INVALID, (List<Guid>?)null)));
+                Assert.That(rig.Blobs.Asked, Is.EqualTo(new[] { package.EntriesBlobId }), "the entries alone");
+                Assert.That(rig.Server.Requests, Is.Empty);
+            });
+        }
+    }
+
+    [Test]
+    public async Task EveryBlobAConfirmationAsksForIsNamedByItsPackageTest()
+    {
+        using var rig = new ProofNodeRig();
+        var package = await PackageAsync(rig, Entries(rig, 3));
+        var before = rig.Blobs.Ids;
+
+        var result = await rig.ConfirmAsync(package);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rig.Blobs.Asked, Is.EquivalentTo(ProofTestBlobWalk.Find(package)));
+            Assert.That(rig.Blobs.Ids.Except(before), Is.EquivalentTo(ProofTestBlobWalk.Find(result)));
+            Assert.That(result.ExportBlobIds, Is.Null, "a confirmation makes no export");
+        });
+    }
+
+    [Test]
     public async Task AMachineThatCannotHoldAComparatorFetchesNothingTest()
     {
         using var rig = new ProofNodeRig(ProofDegreeFake.Linux(cores: 4, total: 2, available: 1));

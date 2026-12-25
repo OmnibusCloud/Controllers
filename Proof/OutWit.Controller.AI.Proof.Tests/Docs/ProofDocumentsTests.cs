@@ -76,7 +76,7 @@ public sealed class ProofDocumentsTests
             {
                 var text = ProofMarkdown.Read(readme);
                 Assert.That(Regex.Matches(text, $"(?<![0-9.]){Regex.Escape(version)}(?![0-9])").Count, Is.EqualTo(1), $"{readme} names its own version in its version line alone");
-                Assert.That(Regex.Matches(text, "(?<![0-9.v])1\\.0\\.[0-9]+(?![0-9])").Count, Is.EqualTo(1), $"{readme} names no version of Proof's packages beside its version line");
+                Assert.That(Regex.Matches(text, "(?<![0-9.v])1\\.[01]\\.[0-9]+(?![0-9])").Count, Is.EqualTo(1), $"{readme} names no version of Proof's packages beside its version line");
             }
         });
     }

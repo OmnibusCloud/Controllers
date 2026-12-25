@@ -13,7 +13,8 @@ namespace OutWit.Controller.AI.Proof.Tests.Node;
 /// <summary>
 /// The engine with in-process nodes: the modules a package needs (<see cref="ProofRigModules.ENGINE"/>)
 /// loaded by the engine's own plugin loader, nodes of their own ids, a blob store of files and a temp
-/// storage shared by the host and the nodes, and the nodes' log, which is kept. Packages are sent by a
+/// storage shared by the host and the nodes (or a store for each side and a link between them), and the
+/// nodes' log, which is kept. Packages are sent by a
 /// script, as a run sends them: references go out, references come back. When a job the rig runs ends,
 /// every variable of it is held to being kept by a server as it is (<see cref="AssertKept"/>).
 /// </summary>
@@ -46,17 +47,19 @@ internal sealed class ProofEngineRig : IDisposable
     /// <summary>Starts the engine and its nodes.</summary>
     /// <param name="root">The folder of everything the host has: the blobs, and the temp storage, where the store of profiles lies.</param>
     /// <param name="nodes">The in-process nodes.</param>
-    public ProofEngineRig(string root, int nodes = NODES)
+    /// <param name="linked">Whether the nodes stand behind a link, with a blob store of their own (<see cref="ProofTestBlobLink"/>).</param>
+    public ProofEngineRig(string root, int nodes = NODES, bool linked = false)
     {
         Root = root;
         Modules = ProofRigModules.Stage("engine", ProofRigModules.ENGINE);
         Temp = new ProofTestTempStorage(TempOf(root));
         Blobs = new ProofTestBlobService(Path.Combine(root, "blobs"));
-        Node.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: Configure);
-        Nodes = new ProofTestNodesManager(Node, nodes);
+        Link = linked ? new ProofTestBlobLink(Blobs, Path.Combine(root, "away")) : null;
+        Node.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: services => Configure(services, Link?.Away ?? Blobs));
+        Nodes = new ProofTestNodesManager(Node, nodes) { Link = Link };
         Engine.Reload(useIsolatedContext: false, logger: Log, moduleFolder: Modules, configureServices: services =>
         {
-            Configure(services);
+            Configure(services, Blobs);
             services.AddSingleton<IWitNodesManager>(Nodes);
         });
     }
@@ -223,9 +226,9 @@ internal sealed class ProofEngineRig : IDisposable
         ProofNodeLeaks.AssertNone(Root, texts.Concat(Log.Lines.Select(line => line.Text).Where(line => line.Contains("Proof", StringComparison.Ordinal))));
     }
 
-    private void Configure(IServiceCollection services)
+    private void Configure(IServiceCollection services, ProofTestBlobService blobs)
     {
-        services.AddSingleton<IWitBlobService>(Blobs);
+        services.AddSingleton<IWitBlobService>(blobs);
         services.AddSingleton<IWitTempStorage>(Temp);
     }
 
@@ -275,8 +278,11 @@ internal sealed class ProofEngineRig : IDisposable
     /// <summary>The nodes, as the host sees them.</summary>
     public ProofTestNodesManager Nodes { get; }
 
-    /// <summary>The blobs.</summary>
+    /// <summary>The blobs: the host's, and the nodes' too unless they stand behind a link.</summary>
     public ProofTestBlobService Blobs { get; }
+
+    /// <summary>The link the nodes stand behind; null: they have the host's blobs.</summary>
+    public ProofTestBlobLink? Link { get; }
 
     /// <summary>The temp storage.</summary>
     public ProofTestTempStorage Temp { get; }

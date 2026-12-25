@@ -2,6 +2,7 @@ using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
+using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Node;
 
@@ -44,6 +45,9 @@ public sealed class ProofPackageTaskCheckTests
             Assert.That(rig.Lean.Agains, Is.Empty, "the module is written by the item's own run");
             Assert.That(rows.Select(row => row.Row.Index), Is.EqualTo(new[] { 0, 1, 2 }));
             Assert.That(rig.Blobs.Count, Is.EqualTo(1 + 3 + 1), "the package, the exports, the rows");
+            Assert.That(result.ExportBlobIds, Is.EqualTo(rows.Select(row => row.Export!.BlobId)));
+            Assert.That(ProofTestBlobWalk.Find(result), Is.EquivalentTo(rig.Blobs.Ids.Where(blob => blob != package.EntriesBlobId)), "a server finds every blob the machine made");
+            Assert.That(rig.Blobs.Asked, Is.EqualTo(new[] { package.EntriesBlobId }));
             Assert.That(rig.Left, Is.EqualTo(new[] { ProofPackageTask<ProofItemData>.ROWS_FILE }), "an item's folder goes with the item");
         });
 
@@ -67,6 +71,19 @@ public sealed class ProofPackageTaskCheckTests
                 Assert.That(export.BlobBytes, Is.LessThan(export.Bytes), "an export travels packed");
             });
         }
+    }
+
+    [Test]
+    public async Task AnAnswerNamesTheExportsItsRowsHaveTest()
+    {
+        using var rig = new ProofNodeRig();
+        rig.Lean.Judge = index => index != 1 ? ProofNodeLeanFake.Result(ProofCheckVerdict.Rejected, error: "linarith failed") : null;
+
+        var one = await rig.CheckAsync(await rig.ItemsAsync(ProofNodeRig.Items(3)));
+        var none = await rig.CheckAsync(await rig.ItemsAsync([ProofNodeRig.Items(1)[0]]));
+
+        Assert.That(one.ExportBlobIds, Is.EqualTo(new[] { rig.Rows<ProofCheckRowData>(one, ProofPackageKind.Rows)[1].Export!.BlobId }));
+        Assert.That((none.FaultCode, none.ExportBlobIds), Is.EqualTo(("", (List<Guid>?)null)), "no item was accepted");
     }
 
     [Test]

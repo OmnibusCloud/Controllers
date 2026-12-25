@@ -1,6 +1,7 @@
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Profile;
+using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Delivery;
 
@@ -14,6 +15,8 @@ public sealed class ProofPackageRulesTests
     #region Constants
 
     private static readonly string[] CHECKS = [ProofResultWords.CHECK, ProofResultWords.RECHECK];
+
+    private static readonly Guid EXPORT = Guid.NewGuid();
 
     private static readonly (string Name, Action<ProofBatchData> Break, string Code)[] BROKEN =
     [
@@ -35,6 +38,9 @@ public sealed class ProofPackageRulesTests
         ("no entries", package => package.EntryCount = 0, ProofResultWords.PACKAGE_INVALID),
         ("more entries than a package may have", package => package.EntryCount = ProofPackageCodec.MAX_ENTRIES + 1, ProofResultWords.PACKAGE_TOO_LARGE),
         ("more bytes than a package may have", package => package.EntriesBytes = ProofPackageCodec.MAX_ENTRIES_BLOB_BYTES + 1, ProofResultWords.PACKAGE_TOO_LARGE),
+        ("an export twice", package => package.ExportBlobIds = [EXPORT, EXPORT], ProofResultWords.PACKAGE_INVALID),
+        ("an export without its blob", package => package.ExportBlobIds = [EXPORT, Guid.Empty], ProofResultWords.PACKAGE_INVALID),
+        ("more exports than its entries can need", package => package.ExportBlobIds = Exports(7), ProofResultWords.PACKAGE_INVALID),
         ("no options", package => package.Options = null, ProofResultWords.PACKAGE_INVALID),
         ("a budget out of its range", package => package.Options!.MaxHeartbeats = ProofCheckOptionsRules.MAX_HEARTBEATS + 1, ProofResultWords.PACKAGE_INVALID),
         ("a cap below nothing", package => package.Options!.HardCapSeconds = -1, ProofResultWords.PACKAGE_INVALID),
@@ -87,6 +93,34 @@ public sealed class ProofPackageRulesTests
             Assert.That(() => ProofPackageRules.EnsureAcceptable(Honest(package => package.EntriesBytes = ProofPackageCodec.MAX_ENTRIES_BLOB_BYTES), CHECKS), Throws.Nothing);
             Assert.That(() => ProofPackageRules.EnsureAcceptable(Honest(package => package.Options = new ProofCheckOptionsData { PermittedAxioms = [], AllowNative = true }), CHECKS), Throws.Nothing);
             Assert.That(() => ProofPackageRules.EnsureAcceptable(Honest(package => package.ProfileId = "a label"), CHECKS), Throws.Nothing, "the id is a label for people");
+            Assert.That(() => ProofPackageRules.EnsureAcceptable(Honest(package => package.ExportBlobIds = []), CHECKS), Throws.Nothing, "none, in its other form");
+            Assert.That(() => ProofPackageRules.EnsureAcceptable(Honest(package => package.ExportBlobIds = Exports(6)), CHECKS), Throws.Nothing, "two for each of three entries");
+        });
+    }
+
+    #endregion
+
+    #region Export Tests
+
+    [Test]
+    public void AnEntrysExportsAreAmongTheNamedOnesTest()
+    {
+        ProofConfirmEntryData[] entries = [Confirmation(0), Confirmation(1)];
+        var needed = ProofExportNames.Needed(entries)!;
+        Assert.That(needed, Is.EqualTo(new[] { entries[0].Solution.BlobId, entries[0].Challenge.BlobId, entries[1].Solution.BlobId, entries[1].Challenge.BlobId }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => ProofPackageRules.EnsureNamed(Honest(package => package.ExportBlobIds = needed), entries), Throws.Nothing);
+            Assert.That(() => ProofPackageRules.EnsureNamed(Honest(package => package.ExportBlobIds = [.. needed.AsEnumerable().Reverse(), EXPORT]), entries), Throws.Nothing, "in any order, and more than are needed");
+            Assert.That(() => ProofPackageRules.EnsureNamed(Honest(), new[] { new ProofItemData() }), Throws.Nothing, "an item needs no export");
+            Assert.That(() => ProofPackageRules.EnsureNamed(Honest(), new[] { new ProofChallengeEntryData() }), Throws.Nothing, "nor does a challenge");
+            foreach (var named in new[] { null, [], needed[1..], needed[..^1], [.. needed[1..], EXPORT] })
+            {
+                var refused = Assert.Throws<ProofPackageException>(() => ProofPackageRules.EnsureNamed(Honest(package => package.ExportBlobIds = named), entries))!;
+                Assert.That(refused.Code, Is.EqualTo(ProofResultWords.PACKAGE_INVALID));
+                Assert.That(needed.Where(blob => refused.Message.Contains(blob.ToString("N")[..8], StringComparison.OrdinalIgnoreCase)), Is.Empty, "the words carry no blob");
+            }
         });
     }
 
@@ -97,6 +131,16 @@ public sealed class ProofPackageRulesTests
     private static IEnumerable<string> Broken()
     {
         return BROKEN.Select(one => one.Name);
+    }
+
+    private static List<Guid> Exports(int count)
+    {
+        return [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+    }
+
+    private static ProofConfirmEntryData Confirmation(int index)
+    {
+        return new ProofConfirmEntryData { Index = index, Solution = ProofRunRows.Export($"item {index}"), Challenge = ProofRunRows.Export($"challenge t{index}") };
     }
 
     private static ProofBatchData Honest(Action<ProofBatchData>? change = null)

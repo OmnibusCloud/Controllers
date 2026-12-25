@@ -133,7 +133,8 @@ public sealed class ProofIntakeTests
         {
             Change(sent, fault => fault.FaultCode = "gave_up"), Change(sent, fault => fault.FaultCode = null!), Change(sent, fault => fault.ResultCount = 2),
             Change(sent, fault => fault.Sha256 = new string('a', 64)), Change(sent, fault => fault.ResultsBlobId = Guid.NewGuid()), Change(sent, fault => fault.FaultMessage = new string('x', 2_000)),
-            Change(sent, fault => fault.FaultMessage = "it failed in C:" + (char)92 + "Users" + (char)92 + "somebody"), Change(sent, fault => fault.FaultMessage = null!)
+            Change(sent, fault => fault.FaultMessage = "it failed in C:" + (char)92 + "Users" + (char)92 + "somebody"), Change(sent, fault => fault.FaultMessage = null!),
+            Change(sent, fault => fault.ExportBlobIds = [Guid.NewGuid()])
         };
 
         var (section, records) = await m_run.IntakeAsync(ProofFanOut.ITEMS, [sent], [ProofRunRig.Fault(sent, ProofResultWords.UPLOAD_FAILED), .. strange]);

@@ -5,6 +5,7 @@ using OutWit.Controller.AI.Proof.Model.Challenge;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Profile;
 using OutWit.Controller.AI.Proof.Replay;
+using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Node;
 
@@ -61,6 +62,19 @@ public sealed class ProofChallengeTaskReplayTests
             Assert.That(answer.Export, Is.Not.Null, "the export, packed and sent");
             Assert.That(answer.Precheck?.IsAccepted, Is.True);
             Assert.That(m_rig.Lean.ReplayChallenges.Single().Modules.Select(module => module.Name), Is.EqualTo(new[] { "Sample.Challenge" }));
+        });
+    }
+
+    [Test]
+    public async Task TheAnswerNamesEveryBlobTheNodeMadeTest()
+    {
+        var answer = await RunAsync(Package());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(m_rig.Blobs.Ids, Is.Not.Empty);
+            Assert.That(ProofTestBlobWalk.Find(answer), Is.EquivalentTo(m_rig.Blobs.Ids));
+            Assert.That(m_rig.Blobs.Asked, Is.Empty, "the challenge's texts travel in the package");
         });
     }
 

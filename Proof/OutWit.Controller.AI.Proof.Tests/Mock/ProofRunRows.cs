@@ -129,6 +129,21 @@ internal static class ProofRunRows
         };
     }
 
+    /// <summary>The exports an answer of these rows names in its reference, as an honest node names them.</summary>
+    /// <typeparam name="T">What a row is.</typeparam>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The blobs, each once; null when no row has an export.</returns>
+    public static List<Guid>? Exports<T>(IEnumerable<T> rows) where T : class
+    {
+        var blobs = rows.Select(row => row switch
+        {
+            ProofCheckRowData check => check.Export,
+            ProofChallengeRowData challenge => challenge.Export,
+            _ => null
+        }).Where(export => export != null && export.BlobId != Guid.Empty).Select(export => export!.BlobId).Distinct().ToList();
+        return blobs.Count == 0 ? null : blobs;
+    }
+
     /// <summary>The record of an export, the same for the same text but for its blob, which every upload has anew.</summary>
     /// <param name="what">What it is of.</param>
     /// <returns>The record.</returns>

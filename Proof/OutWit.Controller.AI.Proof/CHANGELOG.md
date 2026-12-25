@@ -1,7 +1,20 @@
 # Changes of the Proof controller
 
 The versions of `OutWit.Controller.AI.Proof` that changed what a machine does, what a document says or what a run
-needs. The model package keeps its own version: 1.0.0 for every one of these.
+needs. The model package keeps its own version: 1.0.0 up to 1.0.10, 1.1.0 from 1.0.11 on.
+
+## 1.0.11
+
+- A package's reference names every export its entries need, and an answer's every export its rows have
+  (`ExportBlobIds` of `ProofBatchData` and `ProofResultBatchData`, Model 1.1.0). The platform keeps and carries the
+  blobs that a parameter or a returned value names, and opens none to look for more. The exports of a `check` were named
+  inside the packages' and the answers' blobs alone. So they lived 24 hours, and a run that took longer lost its first
+  ones: their rows ended accepted and `unverified`. And where the machines of another server store their blobs with that
+  server, an export did not come back at all.
+- A machine refuses a package with an entry that needs an export the package does not name (`package_invalid`), and
+  fetches none of them. The server drops an answer that names other exports than its rows have (`content`).
+- The server and the machines move together, as with every version. No verdict, key, document or script is another one,
+  and nothing changes for an application.
 
 ## 1.0.10
 
