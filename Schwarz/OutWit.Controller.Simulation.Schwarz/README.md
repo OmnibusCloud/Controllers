@@ -71,7 +71,13 @@ use `OutWit.Controller.Simulation.Parareal`.
   at individual nodes, which whole-face conditions cannot express.
 - **Void nodes**: nodes outside the body. They carry no equation and no value,
   and every face they share with a material node is adiabatic — so a voxelized
-  shape with holes or recesses solves on its bounding box.
+  shape with holes or recesses solves on its bounding box. The body is made of
+  the grid's cells whose corners are all material, and a part one node thin
+  counts as one cell thick. Up to version 1.0.1 the volumes beside a void were
+  short of the areas heat crosses there: a source in a thin wall gave too small
+  a temperature rise (half of it in a wall two nodes thick, nine tenths in one
+  of ten), and a thin neck conducted too much. Results of models without voids
+  are the same to the bit.
 - **Fields**: conductivity and source are constant or per-node, in the same
   lexicographic layout as the solution, so slices paste without reindexing.
 - **Source time curves** are a transient feature and are **rejected here** —

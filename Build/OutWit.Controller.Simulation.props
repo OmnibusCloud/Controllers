@@ -23,7 +23,7 @@
 <Project>
 
   <PropertyGroup>
-    <SimulationCoreVersion>0.3.4</SimulationCoreVersion>
+    <SimulationCoreVersion>0.4.0</SimulationCoreVersion>
   </PropertyGroup>
 
   <ItemGroup>

@@ -78,7 +78,13 @@ For stationary problems use `OutWit.Controller.Simulation.Schwarz`.
 - **Void nodes**: nodes outside the body — no equation, no value, adiabatic
   toward material — so a voxelized shape with holes solves on its bounding box.
   Coarse voids are taken by the same injection sampling the coefficient fields
-  use.
+  use. The body is made of the grid's cells whose corners are all material, and
+  a part one node thin counts as one cell thick. Up to version 1.0.3 the
+  volumes beside a void were short of the areas heat crosses there: a source in
+  a thin wall gave too small a temperature rise (half of it in a wall two nodes
+  thick, nine tenths in one of ten), and a thin neck conducted too much.
+  Transients that a flux or a held face drives were too fast. Results of models
+  without voids are the same to the bit.
 - **Fields**: conductivity, source and the initial field are constant or
   per-node, in the same lexicographic layout as the solution. A per-node initial
   field is the natural way to restart from a previous solution.
@@ -94,9 +100,7 @@ For stationary problems use `OutWit.Controller.Simulation.Schwarz`.
 A **transient** solve needs **no pinning at all**: the time derivative
 regularizes the operator, because the stepper's matrix `M + θΔt·A` is symmetric
 positive definite regardless of boundary pinning. A pure-Neumann (fully
-adiabatic) transient model is legal here, unlike in a stationary solve. Beside
-voids a piece of the body that is one node thin everywhere owns no volume and
-stores no heat; when nothing holds it, it keeps the temperature it starts with.
+adiabatic) transient model is legal here, unlike in a stationary solve.
 
 What is still required:
 
