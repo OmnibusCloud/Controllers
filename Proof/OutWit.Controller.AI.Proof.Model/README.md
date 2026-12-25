@@ -3,7 +3,7 @@
 The model package of the OutWit Proof controller: Lean 4 proofs checked on the machines of a group that
 trusts them, where no machine's answer is taken on its word alone.
 
-This page describes **1.0.0**, not on nuget.org yet. The package holds the reader of a Lean export with its
+This page describes **1.1.0**, not on nuget.org yet. The package holds the reader of a Lean export with its
 structural pre-check; the language layer, which reads the Lean texts that reach a machine before Lean does
 (a lexer, a command splitter, a sanitizer, and the assembler of the text an item becomes); and
 the model of the controller's runs: the wire types of a `check` run and of a `replay`, the closed
@@ -761,8 +761,8 @@ default). No type names a machine, a node or a folder: copies and machines are c
 
 | Role | Types |
 |---|---|
-| A `check` item and its package | `ProofItemData` (index, id, challenge, solution, `open` entries, label, tags); `ProofBatchData`: a reference to a blob of a package's items, challenges, confirmations or modules, never the entries themselves, with its ticket, the controller version it needs, the digest of its indices, the profile and the options |
-| What a `check` node returns | `ProofResultBatchData`: a reference to a blob of rows, each of which names the blob of its export, the node's degree, the processes a cap ended and the pooled ones that died, or the node's fault; `ProofResultData`: one row (verdict, execution, path, first error as `ProofErrorData`, axioms, heartbeats, the accepted export's digest) |
+| A `check` item and its package | `ProofItemData` (index, id, challenge, solution, `open` entries, label, tags); `ProofBatchData`: a reference to a blob of a package's items, challenges, confirmations or modules, never the entries themselves, with its ticket, the controller version it needs, the digest of its indices, the profile, the options and the blobs of the exports its entries need |
+| What a `check` node returns | `ProofResultBatchData`: a reference to a blob of rows, each of which names the blob of its export, those exports' blobs once more (the platform keeps and carries what the reference itself names), the node's degree, the processes a cap ended and the pooled ones that died, or the node's fault; `ProofResultData`: one row (verdict, execution, path, first error as `ProofErrorData`, axioms, heartbeats, the accepted export's digest) |
 | A `replay`'s inputs | `ProofReplayManifestData` with its parts under `Manifest` (the project as declared, the export or the compiled files, the sources); `ProofChallengeData` with its parts under `Challenge` (the catalogue entry, the modules, the Lean options) |
 | A full-stage package and its copy's result | `ProofVerificationPackageData` (the export's blob and the identity its decompressed bytes must have, the challenge's export, what the pre-check expects, the caps as `ProofCapsData`, the axiom policy); `ProofVerificationResultData` (the node's pre-check, the digests read, the ending as `ProofEndingData`, execution, outcome, the theorems' audited axioms as `ProofTheoremData`, time, peak, caps, sandbox) |
 | The certificate | `ProofCertificateData` with its parts under `Certificate`: the refusal, the claim, the five dimensions, the inputs, the versions, the two stages and their verifications, how a reader checks it alone |

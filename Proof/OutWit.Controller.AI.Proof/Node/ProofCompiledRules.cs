@@ -34,7 +34,7 @@ internal static partial class ProofCompiledRules
     /// <summary>The wall-clock ceiling of a copy's caps: eight hours.</summary>
     public const long MAX_WALL_SECONDS = ProofReplayOptionsRules.MAX_WALL_CAP_MINUTES * 60L;
 
-    private const int MAX_NAME_BYTES = 1_000;
+    private const int MAX_NAME_BYTES = ProofExportLimits.THEOREM_NAME_BYTES;
 
     #endregion
 

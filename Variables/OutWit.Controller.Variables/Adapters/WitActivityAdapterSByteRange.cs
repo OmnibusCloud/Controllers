@@ -35,20 +35,12 @@ namespace OutWit.Controller.Variables.Adapters
             if (!pool.TryGetValue(activity.To, out sbyte to))
                 throw this.FailedToGetParameterValueException(range => range.To);
             
-            if(to <= from)
-                throw this.InvalidRangeException(activity.From, activity.To);
+            sbyte step = 1;
+            if (activity.Step != null && !pool.TryGetValue(activity.Step, out step))
+                throw this.FailedToGetParameterValueException(range => range.Step);
 
-            if (!pool.TryGetValue(activity.Step, out sbyte step))
-                step = 1;
+            IReadOnlyList<sbyte> values = Ranges.Whole(from, to, step);
 
-            var capacity = (int)Math.Ceiling((to - from) / (double)step);
-            if(capacity < 1)
-                throw this.InvalidRangeException(activity.From, activity.To, activity.Step);
-            
-            var values = new List<sbyte>(capacity);
-            for(sbyte i = from; i < to; i += step)
-                values.Add(i);
-            
             bool result = pool.TrySetValue(activity.ReturnReference, values);
 
             if (!string.IsNullOrEmpty(activity.ReturnReference) && !result)
@@ -85,10 +77,10 @@ namespace OutWit.Controller.Variables.Adapters
         private WitActivitySByteRange CreateActivity(IWitParameter from, IWitParameter to)
         {
             if (!from.IsNumericOrReference())
-                throw this.ExpectedStringException(range => range.From);
+                throw this.ExpectedNumericException(range => range.From);
             
             if (!to.IsNumericOrReference())
-                throw this.ExpectedStringException(range => range.To);
+                throw this.ExpectedNumericException(range => range.To);
 
             return new WitActivitySByteRange
             {
@@ -100,13 +92,13 @@ namespace OutWit.Controller.Variables.Adapters
         private WitActivitySByteRange CreateActivity(IWitParameter from, IWitParameter to, IWitParameter step)
         {
             if (!from.IsNumericOrReference())
-                throw this.ExpectedStringException(range => range.From);
+                throw this.ExpectedNumericException(range => range.From);
             
             if (!to.IsNumericOrReference())
-                throw this.ExpectedStringException(range => range.To);
+                throw this.ExpectedNumericException(range => range.To);
             
             if (!step.IsNumericOrReference())
-                throw this.ExpectedStringException(range => range.Step);
+                throw this.ExpectedNumericException(range => range.Step);
 
             return new WitActivitySByteRange
             {

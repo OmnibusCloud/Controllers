@@ -12,10 +12,11 @@ namespace OutWit.Controller.AI.Proof.Replay;
 /// memory (<see cref="ProofReplayScope"/>), and inside our bubblewrap when it starts here
 /// (<see cref="ProofReplaySandbox"/>); the node's own wall cap and a sampled kill at the memory cap
 /// beside them, the scope's memory read from its cgroup (or the tree's processes by their parents
-/// when there is no scope). Where neither starts, the program runs as on macOS.</item>
+/// when there is no scope). Where neither starts, the program runs in its own process group, its resident memory sampled.</item>
 /// <item><b>Windows</b>: in a Job Object that holds the tree's commit and kills it on close, with a
 /// watch on the machine's free commit (<see cref="ProofProcessMeterCommit"/>).</item>
-/// <item><b>macOS</b>: in its own process group, killed when its sampled resident memory passes the cap.</item>
+/// <item><b>macOS</b>: in its own process group, killed when its sampled physical footprint passes the cap
+/// (<see cref="ProofProcessMeterFootprint"/>).</item>
 /// </list>
 /// Between the node and the program stand programs of ours (the scope's shell, bubblewrap): a
 /// program they report as ended by a signal comes back as an exit of 128 and the signal, which is
@@ -72,12 +73,11 @@ internal sealed class ProofReplayLaunch
     /// <param name="environment">Its whole environment.</param>
     /// <param name="caps">The caps of the whole tree.</param>
     /// <param name="sink">What takes the program's standard output.</param>
-    /// <param name="freeCommit">On Windows, reads the machine's free commit in place of the system; null: the system's.</param>
     /// <param name="reads">More files and folders the program reads, bound read-only beside the toolchain's (the compiled form's
     /// programs: the revision's library, the unpacked files, the exports); null: none.</param>
     /// <returns>The start.</returns>
     public static ProofReplayLaunch Of(ProofReplayMeans means, ProofLeanSetup setup, string folder, string program, IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, IProofProcessSink? sink = null, Func<long>? freeCommit = null, IReadOnlyList<string>? reads = null)
+        IReadOnlyDictionary<string, string> environment, ProofCapsData caps, IProofProcessSink? sink = null, IReadOnlyList<string>? reads = null)
     {
         ArgumentNullException.ThrowIfNull(means);
         ArgumentNullException.ThrowIfNull(setup);
@@ -86,11 +86,10 @@ internal sealed class ProofReplayLaunch
         var wall = TimeSpan.FromSeconds(caps.WallSeconds);
         if (OperatingSystem.IsWindows())
         {
-            var growth = Math.Max(0, ProofDegreeMachine.Current().PageFileGrowth);
             return new ProofReplayLaunch(new ProofProcessRequest
             {
                 Program = program, Arguments = arguments, Folder = folder, Environment = environment, WallCap = wall, MemoryCap = caps.MemoryBytes,
-                Meter = new ProofProcessMeterCommit(ProofReplayCaps.WINDOWS_FREE_COMMIT_FLOOR, growth, freeCommit)
+                Meter = new ProofProcessMeterCommit(ProofReplayCaps.WINDOWS_FREE_COMMIT_FLOOR, static () => ProofDegreeMachine.Current().PageFileGrowth)
             }, ProofResultWords.NONE, null, "");
         }
 
@@ -98,7 +97,8 @@ internal sealed class ProofReplayLaunch
         {
             return new ProofReplayLaunch(new ProofProcessRequest
             {
-                Program = program, Arguments = arguments, Folder = folder, Environment = environment, WallCap = wall, MemoryCap = caps.MemoryBytes
+                Program = program, Arguments = arguments, Folder = folder, Environment = environment, WallCap = wall, MemoryCap = caps.MemoryBytes,
+                Meter = OperatingSystem.IsMacOS() ? new ProofProcessMeterFootprint() : null
             }, ProofResultWords.NONE, null, "");
         }
 

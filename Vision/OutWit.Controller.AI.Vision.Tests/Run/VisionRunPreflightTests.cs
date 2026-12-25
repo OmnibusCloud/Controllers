@@ -94,7 +94,7 @@ public sealed class VisionRunPreflightTests : VisionRunTestBase
         Assert.Multiple(() =>
         {
             Assert.That(VisionSchemaCheck.IsValid(VisionSchemaTests.Schema("vision-capabilities.schema.json"), document.RootElement), Is.True);
-            Assert.That(bytes, Is.EqualTo(VisionCapabilitiesWriter.Write("1.0.2")), "the controller's version");
+            Assert.That(bytes, Is.EqualTo(VisionCapabilitiesWriter.Write("1.0.3")), "the controller's version");
         });
     }
 

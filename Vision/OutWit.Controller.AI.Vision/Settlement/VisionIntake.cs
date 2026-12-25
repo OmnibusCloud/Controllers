@@ -162,16 +162,17 @@ internal static partial class VisionIntake
     }
 
     /// <summary>Reads the rows of a taken answer again, from the blob it was taken with.</summary>
-    /// <param name="reads">What the reading of the run read: the blob is counted there.</param>
-    /// <param name="path">The annotations blob's file.</param>
+    /// <param name="context">The blobs, and what the reading of the run read: the blob is counted there.</param>
+    /// <param name="blobId">The annotations blob.</param>
     /// <param name="sha256">Its SHA-256.</param>
     /// <param name="frames">The chunk's frames.</param>
     /// <param name="labelDigest">The package digest the result claims.</param>
     /// <returns>The rows.</returns>
     /// <exception cref="InvalidOperationException">The blob is not what was taken.</exception>
-    public static IReadOnlyList<VisionAnnotationRow> ReadRows(VisionBlobReads reads, string path, string sha256, IReadOnlyList<int> frames, string labelDigest)
+    public static IReadOnlyList<VisionAnnotationRow> ReadRows(VisionIntakeContext context, Guid blobId, string sha256, IReadOnlyList<int> frames, string labelDigest)
     {
-        var bytes = reads.Annotations(path);
+        // The settlement reads one chunk after another on the activity's own thread, which waits for nothing else.
+        var bytes = VisionBlobFile.ReadAsync(context.Blobs, blobId, context.Reads.Annotations).GetAwaiter().GetResult();
         if (!string.Equals(VisionLabelDigest.Hex(SHA256.HashData(bytes)), sha256, StringComparison.Ordinal))
             throw new InvalidOperationException("the annotations blob of a taken answer is not the one it was taken with");
 
@@ -208,21 +209,16 @@ internal static partial class VisionIntake
         if (!images || !annotations || result.ImagesBlobId == result.AnnotationsBlobId)
             return (null, VisionRunWords.DUPLICATE);
 
-        string annotationsPath, archivePath;
-        byte[] bytes;
+        byte[]? bytes;
         try
         {
-            annotationsPath = await context.Blobs.GetLocalPathAsync(result.AnnotationsBlobId);
-            if (new FileInfo(annotationsPath).Length > VisionAnnotationsReader.MAX_BLOB_BYTES)
+            bytes = await VisionBlobFile.ReadAsync(context.Blobs, result.AnnotationsBlobId,
+                path => new FileInfo(path).Length > VisionAnnotationsReader.MAX_BLOB_BYTES ? null : context.Reads.Annotations(path));
+            if (bytes == null)
                 return (null, VisionRunWords.CONTENT);
 
-            bytes = await context.Reads.AnnotationsAsync(annotationsPath);
             if (!string.Equals(VisionLabelDigest.Hex(SHA256.HashData(bytes)), result.AnnotationsSha256, StringComparison.Ordinal))
                 return (null, VisionRunWords.UNREADABLE);
-
-            archivePath = await context.Blobs.GetLocalPathAsync(result.ImagesBlobId);
-            if (new FileInfo(archivePath).Length > VisionImageArchiveChecker.MAX_BYTES)
-                return (null, VisionRunWords.CONTENT);
         }
         catch (Exception exception) when (IsOfTheResult(exception))
         {
@@ -237,42 +233,54 @@ internal static partial class VisionIntake
         // same bytes. An archive the checker refuses part way, or is not given (its rows do not hold), is read the rest
         // of the way only for its digest, which tells a blob that is not the one the result names (unreadable) from
         // one that is and breaks a rule (content).
-        long archiveBytes;
-        string archiveSha256;
-        VisionArchiveCheck? check = null;
+        (long Bytes, string Sha256, VisionArchiveCheck? Check)? archive;
         try
         {
-            await using var archive = File.OpenRead(archivePath);
-            using var pass = new VisionArchivePass(archive);
-            archiveBytes = archive.Length;
-            if (rowsHold)
-                check = VisionImageArchiveChecker.Check(pass, reading.Rows);
-            archiveSha256 = pass.Sha256();
-            context.Reads.Archive(archiveBytes, pass.BytesRead);
+            archive = await VisionBlobFile.ReadAsync(context.Blobs, result.ImagesBlobId, path => ReadArchive(path, rowsHold ? reading.Rows : null, context.Reads));
         }
         catch (Exception exception) when (IsOfTheResult(exception))
         {
             return (null, VisionRunWords.UNREADABLE);
         }
 
-        if (!string.Equals(archiveSha256, result.ImagesSha256, StringComparison.Ordinal))
+        if (archive is not { } held)
+            return (null, VisionRunWords.CONTENT);
+
+        if (!string.Equals(held.Sha256, result.ImagesSha256, StringComparison.Ordinal))
             return (null, VisionRunWords.UNREADABLE);
 
-        if (check is not { Holds: true })
+        if (held.Check is not { Holds: true })
             return (null, VisionRunWords.CONTENT);
 
         answer.LabelDigest = result.LabelDigest;
         answer.ImagesSha256 = result.ImagesSha256;
         var sha256 = result.AnnotationsSha256;
         var labelDigest = result.LabelDigest;
-        var reads = context.Reads;
-        return (new VisionCopy(chunk, answer, () => ReadRows(reads, annotationsPath, sha256, frames, labelDigest))
+        var annotationsBlobId = result.AnnotationsBlobId;
+        return (new VisionCopy(chunk, answer, () => ReadRows(context, annotationsBlobId, sha256, frames, labelDigest))
         {
             ImagesBlobId = result.ImagesBlobId,
-            ImagesBytes = archiveBytes,
+            ImagesBytes = held.Bytes,
             AnnotationsBlobId = result.AnnotationsBlobId,
             AnnotationsSha256 = result.AnnotationsSha256
         }, null);
+    }
+
+    /// <summary>
+    /// One pass over an archive's file: its bytes, its SHA-256 and, when the rows are given, what the checker says of
+    /// it. Null for a file larger than an archive may be, which is not read.
+    /// </summary>
+    private static (long Bytes, string Sha256, VisionArchiveCheck? Check)? ReadArchive(string path, IReadOnlyList<VisionAnnotationRow>? rows, VisionBlobReads reads)
+    {
+        using var file = File.OpenRead(path);
+        if (file.Length > VisionImageArchiveChecker.MAX_BYTES)
+            return null;
+
+        using var pass = new VisionArchivePass(file);
+        var check = rows == null ? null : VisionImageArchiveChecker.Check(pass, rows);
+        var sha256 = pass.Sha256();
+        reads.Archive(file.Length, pass.BytesRead);
+        return (file.Length, sha256, check);
     }
 
     /// <summary>Every row of the resolution the task asked for when it asked for one; otherwise every row of the chunk's first row's.</summary>

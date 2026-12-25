@@ -1,4 +1,5 @@
 using OutWit.Controller.AI.Proof.Check;
+using OutWit.Controller.AI.Proof.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Tests.Check;
 
@@ -209,6 +210,45 @@ public sealed class ProofCheckMessagesTests
             var once = ProofCheckMessages.Normalise(message, LINUX);
             Assert.That(ProofCheckMessages.Normalise(once, LINUX), Is.EqualTo(once), message);
         }
+    }
+
+    // What is left of a path reads as a path again: the text is gone through until nothing of it changes.
+    [TestCase("\"/mnt/c:/x\" : String", "\"x\" : String")]
+    [TestCase("\"//C:/x\"", "\"x\"")]
+    [TestCase("\"file://c:/x\"", "\"x\"")]
+    [TestCase("\"//file:///srv/q\"", "\"q\"")]
+    [TestCase("/a/b:/c/d:/e/f", "b:d:f")]
+    public void WhatACutLeavesIsNoPathEitherTest(string message, string kept)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ProofCheckMessages.Normalise(message, LINUX), Is.EqualTo(kept));
+            Assert.That(ProofRowTexts.IsMessage(ProofCheckMessages.Normalise(message, LINUX)), Is.True, "the host takes what a node keeps");
+        });
+    }
+
+    [Test]
+    public void TheHostTakesEveryMessageANodeKeepsTest()
+    {
+        // Texts put together of what paths are made of, as a string of a proof may hold them.
+        string[] parts = ["/", "//", "\\", "\\\\", ":", "c:", "C:/", "file:", "file://", "FILE:///", "localhost", "?", ".", "\\\\?\\", "UNC", "mnt", "x", "home", "runner", "/home/runner", "<profile>", " ", "\"", "'", "(", "|", ",", "=", "\n",
+            "\u211d", char.ConvertFromUtf32(0x1D538)];
+        var random = new Random(20_261_220);
+        for (var text = 0; text < 20_000; text++)
+        {
+            var message = string.Concat(Enumerable.Range(0, random.Next(1, 24)).Select(_ => parts[random.Next(parts.Length)]));
+            var kept = ProofCheckMessages.Normalise(message, random.Next(2) == 0 ? LINUX : WINDOWS);
+            if (!ProofRowTexts.IsMessage(kept))
+                Assert.Fail($"[{message}] is kept as [{kept}], which the host does not take");
+        }
+    }
+
+    [Test]
+    public void ATextOfNothingButPathsEndsTest()
+    {
+        var kept = ProofCheckMessages.Normalise(string.Concat(Enumerable.Repeat("//c:", 2_000)) + "/x", LINUX);
+
+        Assert.That(ProofRowTexts.IsMessage(kept), Is.True, kept);
     }
 
     [Test]

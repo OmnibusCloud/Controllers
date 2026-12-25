@@ -18,6 +18,9 @@ public sealed class ProofProfileReplayTests
     private const string PLATFORM = ProofProfilePlatforms.LINUX_X64;
     private const string OTHER_MATHLIB = "0123456789abcdef0123456789abcdef01234567";
 
+    /// <summary>The digest of another revision's environment than the check profile's.</summary>
+    private static readonly string OTHER_TREE = new('9', 64);
+
     #endregion
 
     #region Document Tests
@@ -126,7 +129,7 @@ public sealed class ProofProfileReplayTests
     {
         var set = Set();
 
-        var parts = set.With(Replay(set.Toolchain.Archive.Sha256, ProofDocumentSamples.CheckProfile().Environment.ManifestSha256)).Parts(ProofProfileUse.Compiled);
+        var parts = set.With(Replay(set.Toolchain.Archive.Sha256, OTHER_TREE)).Parts(ProofProfileUse.Compiled);
 
         Assert.Multiple(() =>
         {
@@ -139,7 +142,7 @@ public sealed class ProofProfileReplayTests
     public void ARevisionOfAnotherLeanTakesItsReleaseAndItsCompiledFilesTest()
     {
         var set = Set();
-        var replayed = set.With(Replay(ProofDocumentSamples.LEAN_LINUX_SHA256.Replace('2', '3'), ProofDocumentSamples.CheckProfile().Environment.ManifestSha256));
+        var replayed = set.With(Replay(ProofDocumentSamples.LEAN_LINUX_SHA256.Replace('2', '3'), OTHER_TREE));
 
         var parts = replayed.Parts(ProofProfileUse.Compiled);
 
@@ -156,7 +159,7 @@ public sealed class ProofProfileReplayTests
     [Test]
     public void TheCheckProfilesPartsAndItsStatementCheckAreAlwaysSparedTest()
     {
-        var set = Set().With(Replay(ProofDocumentSamples.LEAN_LINUX_SHA256.Replace('2', '3'), ProofDocumentSamples.CheckProfile().Environment.ManifestSha256));
+        var set = Set().With(Replay(ProofDocumentSamples.LEAN_LINUX_SHA256.Replace('2', '3'), OTHER_TREE));
 
         Assert.That(set.Pinned().Select(part => part.Kind), Is.EquivalentTo(set.Parts().Select(part => part.Kind).Append(ProofProfilePartKind.StatementCheck)));
     }

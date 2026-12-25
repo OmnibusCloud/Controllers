@@ -106,7 +106,8 @@ internal sealed class WitActivityAdapterRenderSplitTilesBatched :
             "Render.SplitTilesBatched: {Tiles} tiles (grid {TilesX}x{TilesY}, frame {Frame}) -> {Batches} chunks of up to {ChunkSize} ({Engine})",
             tasks.Count, tilesX, tilesY, frame, batches.Count, chunkSize, options.Engine);
 
-        pool.TrySetValue(activity.ReturnReference, batches);
+        if (!pool.TrySetValue(activity.ReturnReference, batches))
+            throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}' for Render.SplitTilesBatched.");
     }
 
     private async Task<(int Width, int Height)> ResolveOutputResolutionAsync(Guid sceneId, RenderOptionsData options, Guid jobId)

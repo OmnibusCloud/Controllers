@@ -22,10 +22,7 @@ public static class VisionLedgerFrames
     /// <returns>One of <see cref="VisionRunWords.STRUCTURAL_WORDS"/>; null when the frame is in the dataset.</returns>
     public static string? StructuralOf(VisionAnnotationRow row, VisionManifestData manifest)
     {
-        if (row.Status != RenderAnnotationStatus.OK)
-            return row.Status;
-
-        return row.Objects.Any(item => manifest.CategoryOf(item.PassIndex) == null) ? VisionRunWords.INDEX_UNMAPPED : null;
+        return StructuralOf(row, manifest.CategoryMap());
     }
 
     /// <summary>
@@ -37,9 +34,10 @@ public static class VisionLedgerFrames
     public static List<VisionLedgerFrameData> Settled(IEnumerable<VisionAnnotationRow> rows, VisionManifestData manifest)
     {
         var frames = new List<VisionLedgerFrameData>();
+        var categories = manifest.CategoryMap();
         foreach (var row in rows)
         {
-            var structural = StructuralOf(row, manifest);
+            var structural = StructuralOf(row, categories);
             frames.Add(new VisionLedgerFrameData
             {
                 Frame = row.Frame,
@@ -62,6 +60,18 @@ public static class VisionLedgerFrames
     public static List<VisionLedgerFrameData> Unsettled(IEnumerable<int> frames, string status)
     {
         return [.. frames.Select(frame => new VisionLedgerFrameData { Frame = frame, Status = status })];
+    }
+
+    #endregion
+
+    #region Tools
+
+    private static string? StructuralOf(VisionAnnotationRow row, IReadOnlyDictionary<int, int> categories)
+    {
+        if (row.Status != RenderAnnotationStatus.OK)
+            return row.Status;
+
+        return row.Objects.Any(item => !categories.ContainsKey(item.PassIndex)) ? VisionRunWords.INDEX_UNMAPPED : null;
     }
 
     #endregion

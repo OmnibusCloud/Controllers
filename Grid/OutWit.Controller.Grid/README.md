@@ -26,7 +26,39 @@ Grid.ForEach(item in collection, options) => Transformer(item);
 - `collection` - Collection to iterate over
 - `options` - Optional `ProcessingOptions` for controlling distribution
 
-**Returns:** Collection of transformed results
+**Returns:** Collection of transformed results, in the order the answers were taken, which is not the order of the items
+
+#### What a task carries
+
+A task is the transformer and the variables it names, nothing else: an item under the name of the iteration variable, and
+the variables of the script the transformer refers to.
+
+An item that is a list (a tuple, a vector, the row of a matrix; a text is one value) can be used in two ways. `item.Item1`,
+`item.Item2`, ... are its elements, and `item` is the list itself. Each goes to the node only when the transformer names it.
+
+```
+Job:PairsExample()
+{
+    Array:names = ["a", "b"];
+    Array:sizes = [1, 2];
+    TupleCollection:pairs = Zip(names, sizes);
+
+    IntCollection:doubled = Grid.ForEach(pair in pairs) => Transformer(pair.Item2);   ~ the name stays here ~
+}
+```
+
+#### When a node fails
+
+A node has failed its work when it answers anything but "completed", and when the call to it throws: the line was lost, the
+request ran out of time. The rule is the same under both strategies:
+
+- the work goes to the nodes that are left: a batch under `Balanced`, one task under `Queued`;
+- the node gets nothing more of this call;
+- the call fails when there is work and no node, with the message of the last node that gave one.
+
+So an item that fails for its own reasons takes out one node after another, and the call fails after each of them has tried.
+(`Grid.Delegate` stops after three.)
+Only a cancel of the job cancels a call. After it nothing more is sent, and what is on its way is not waited for.
 
 #### What a node's answer is held to
 
@@ -196,6 +228,11 @@ Like `Grid.ForEach`, node compatibility is keyed off the delegated activity's ty
 only the variables that activity actually references are forwarded to the node. The single
 task is allocated to the fastest compatible node via the same `WitGridTaskAllocator`.
 
+When that node fails, the next fastest gets the task (see *When a node fails*): one bad machine does not end the job. Three
+nodes may try, one after another. A step that failed on three machines fails for reasons of its own, and the job fails with the
+number of nodes that tried and the message of the last one. A long step that fails at its end therefore costs its time up to
+three times. `maxClients` lowers the number and does not raise it: with `ProcessingOptions("Balanced", 1)` there is one attempt.
+
 The node is asked for one value, under the return slot Grid gave the delegated activity; a
 variable of the script is never asked for, whatever its name. The result is the value that comes
 back under that slot: a value under any other name, and a second value under the slot, are left
@@ -236,9 +273,22 @@ Only the `Balanced` strategy supports copies; `Queued` reports an error. Copies 
 
 1. **Node Discovery**: Finds compatible nodes based on activity requirements
 2. **Task Building**: Creates tasks for each item in the collection
-3. **Task Allocation**: Distributes tasks across nodes using benchmark data
+3. **Task Allocation**: Distributes tasks across nodes using benchmark data (see *How a plan is made*)
 4. **Parallel Execution**: Runs tasks on all nodes simultaneously
 5. **Result Aggregation**: Collects and combines results
+
+### How a plan is made
+
+Under `Balanced` the whole call is planned once, before anything is sent.
+
+- The longest tasks come first, and each goes to the node that would finish it earliest. How long a task takes is the
+  transformer's estimate of its work over the node's benchmark rate.
+- Nodes are then left out, the slowest first, as long as the call takes at most 2 % longer than with all of them. That is
+  2 % for all the nodes together.
+- A node that has no benchmark for the transformer yet, or one that is no number, counts as the slowest measured one. A rate
+  of zero says that the benchmark could not run there: such a node gets a task only when no other may take it.
+- When no task has an estimate (they are all zero), the tasks count as equal. A task whose estimate is no number counts as
+  the longest one.
 
 ## Usage Examples
 
@@ -247,7 +297,7 @@ Only the `Balanced` strategy supports copies; `Queued` reports an error. Copies 
 ```
 Job:DistributedExample()
 {
-    IntCollection:numbers = IntRange(1, 1000);
+    IntCollection:numbers = Int.Range(1, 1001);
     IntCollection:results;
     
     results = Grid.ForEach(n in numbers) => ExpensiveCalculation(n);
@@ -259,10 +309,10 @@ Job:DistributedExample()
 ```
 Job:ConfiguredDistribution()
 {
-    IntCollection:data = IntRange(1, 10000);
+    IntCollection:data = Int.Range(1, 10001);
     IntCollection:results;
     
-    ProcessingOptions:opts = ProcessingOptions();
+    ProcessingOptions:opts = ProcessingOptions("Queued", 8);
     
     results = Grid.ForEach(item in data, opts) => ProcessItem(item);
 }
@@ -273,7 +323,8 @@ Job:ConfiguredDistribution()
 ```
 Job:MatrixProcessing(MatrixSparse:matrix)
 {
-    IntCollection:rowIndices = IntRange(0, Matrix.RowCount(matrix));
+    Int:rows = Matrix.RowCount(matrix);
+    IntCollection:rowIndices = Int.Range(0, rows);
     VectorSparseCollection:processedRows;
 
     processedRows = Grid.ForEach(idx in rowIndices) => Matrix.GetRow(matrix, idx);
@@ -282,13 +333,15 @@ Job:MatrixProcessing(MatrixSparse:matrix)
 
 ## Processing Options
 
-Control how work is distributed:
+`ProcessingOptions(strategy)` or `ProcessingOptions(strategy, maxClients)`:
 
-| Property | Description |
-|----------|-------------|
-| `Strategy` | `Balanced` (pre-allocate) or `Queued` (pull-based) |
-| `MaxClients` | Maximum number of nodes to use |
-| `CanRunInParallelOnClient` | Allow parallel execution within each node |
+| Parameter | Description |
+|-----------|-------------|
+| `strategy` | `"Balanced"` (pre-allocate, the default) or `"Queued"` (pull-based) |
+| `maxClients` | How many nodes the call may use at most. From server 3.0.0 on these are the fastest ones for the transformer; an older server takes the first ones of its own list, whatever their speed |
+
+Whether a node may run the tasks of its batch at once is not an option of the call. The transformer's class says it, with
+the attribute `[CanRunInParallelOnClient]`.
 
 ### Strategy: Balanced
 
@@ -306,8 +359,35 @@ Nodes pull tasks from a central queue. Best for:
 
 Every task is its own request, and its answer is held to the same rules as a batch's under
 `Balanced` (see *What a node's answer is held to*): the value under the task's own slot, once, when
-the return collection would take it. A task that fails ends the call; the values kept so far are
-stored and the activity is reported as failed. Copies (`Grid.Replicas`) are not supported.
+the return collection would take it. A task whose node fails goes back to the queue for another node
+(see *When a node fails*). When no node is left, the values kept so far are stored and the activity
+is reported as failed. Copies (`Grid.Replicas`) are not supported.
+
+## Changes
+
+### 1.4.1
+
+An existing script may end otherwise, or give its work to other machines, than with 1.4.0:
+
+- **Plans use more of the fleet.** Leaving nodes out could cost 2 % for each of them, and the loss added up: 2 fast and 12 slow
+  machines were planned as 2 and took 18 % longer than they had to, 100 equal machines as 50. It now costs 2 % in all.
+- A call whose estimated time on a node was below 100 ns - typically one whose transformer gives no estimate and has a high
+  rate - went to one node. It is shared. So is a call whose tasks all have an estimate of zero.
+- A plan of more than 29,000 years failed the job. It is only an estimate, and is planned.
+- A node that reports an infinite rate got every task, and one that reports no number failed the plan. Both count as not
+  measured.
+- Under `Queued` the first node that failed ended the call, and a call that threw lost every value. The task goes to another
+  node now.
+- A timeout in the call to a node passed for a cancel: the script went on with the old values and the job completed. It is a
+  node that failed.
+- A batch that came back neither completed nor failed was taken for done, and its items were missing without a word. It goes to
+  another node.
+- After a cancel `Queued` sent the rest of the queue, and `Balanced` could send the work of all nodes once more. Nothing is
+  sent.
+- `Grid.Delegate` tries the next fastest node when one fails, three nodes at most. The job used to fail with the first.
+- An item that is a list is there under its own name; a transformer that named it failed. Of its elements only those the
+  transformer names are sent.
+- The copies that have no machine left are reported in one line, not in one line each.
 
 ## Project Structure
 
@@ -317,7 +397,8 @@ OutWit.Controller.Grid/
   Adapters/            - WitActivityAdapterGridForEach (fan-out) + WitActivityAdapterGridDelegate (single node)
   Builders/            - WitGridTaskBuilder — per-task variable scoping + work estimate (BuildTasks fan-out / BuildTask single)
   Interfaces/          - Internal marker interface shared with adapters
-  Utils/               - GridReassignment (Balanced: allocate, run, reassign a failed node's tasks), ProcessingUtils (Queued, node requests),
+  Utils/               - GridReassignment (Balanced: allocate, run, reassign a failed node's tasks), GridQueue (Queued: the same, one task at a time),
+                         ProcessingUtils (node requests, whether a node did the work),
                          GridAnswers (what a task asks for, what is kept of an answer), GridValueRule (what the return collection takes),
                          GridAnswerListener (a return collection that asks which item a value answers), exception-message helpers
   Properties/          - Localized error strings (Resources.resx)
@@ -365,6 +446,8 @@ Activities used with Grid.ForEach should:
 ## SDK Limitations
 
 When using the dev-time OmnibusCloud SDK:
-- Only local execution is supported (MAX_NODES = 1)
-- Grid.ForEach will execute sequentially on the local machine
+- There are no compute nodes: a script with `Grid.ForEach` or `Grid.Delegate` compiles, and the call fails with "no compatible
+  nodes are available"
+- To run one in a test, give the engine a nodes manager over the in-process node, as the tests of this controller do
+  (`Mock/MockNodesManager.cs`)
 - Use the full OmnibusCloud runtime for actual distributed computing

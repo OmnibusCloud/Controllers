@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Proof.Activities;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 using OutWit.Engine.Interfaces;
@@ -35,6 +36,12 @@ internal sealed class WitActivityAdapterProofExportCompiled : WitActivityAdapter
     protected override Task<ProofCompiledExportData> RunAsync(ProofNode node, ProofCompiledPackageData package, string folder, ProofNodeProgress progress, CancellationToken token)
     {
         return new ProofCompiledTaskExport(node, BlobService, Logger).RunAsync(package, folder, progress, token);
+    }
+
+    /// <inheritdoc />
+    protected override ProofCompiledExportData Fault(ProofCompiledPackageData package, ProofPackageException own)
+    {
+        return new ProofCompiledExportData { Ticket = ProofTickets.IsWellFormed(package.Ticket) ? package.Ticket : "", FaultCode = own.Code, FaultMessage = own.Message };
     }
 
     /// <inheritdoc />

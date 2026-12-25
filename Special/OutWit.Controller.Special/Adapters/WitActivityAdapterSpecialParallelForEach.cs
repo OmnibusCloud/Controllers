@@ -13,6 +13,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using OutWit.Engine.Data.Status;
 using OutWit.Engine.Data.Variables;
+using System.Collections.Generic;
+using System.Threading;
 
 namespace OutWit.Controller.Special.Adapters
 {
@@ -42,24 +44,40 @@ namespace OutWit.Controller.Special.Adapters
             if(string.IsNullOrEmpty(iterationVariableName))
                 throw this.FailedToGetParameterValueException(forEach => forEach.IterationVariable);
             
-            await Parallel.ForEachAsync(collection.Cast<object>(), ProcessingManager.CancellationToken(status.JobId), async (value, token) =>
-            {
-                var variables = BuildVariables(pool, iterationVariableName, value);
+            bool stopped = false;
 
-                foreach (var childActivity in activity.Activities)
+            // Break lets no new iteration begin; those that run go to their end.
+            IEnumerable<object> items = collection.Cast<object>().TakeWhile(_ => !Volatile.Read(ref stopped));
+
+            await Parallel.ForEachAsync(items, ProcessingManager.CancellationToken(status.JobId), async (value, token) =>
+            {
+                // Break and Continue speak of this loop's iterations, not of the loop around it.
+                IWitActivityStatus iteration = activityStatus?.Child() ?? new WitActivityStatus();
+
+                var variables = BuildVariables(activity, pool, iterationVariableName, value);
+
+                foreach (var childActivity in activity.Activities.Select(child => (IWitActivity)child.Clone()))
                 {
-                    if (status.IsFailed())
-                        return;
+                    if (status.IsFailed() || iteration.LeavesBlock())
+                        break;
 
                     await ProcessingManager.WaitAsync(status.JobId);
                     ProcessingManager.ThrowIfCancellationRequested(status.JobId);
 
-                    status.AddChild(await ControllerManager.Process(status.EngineId, status.JobId, childActivity, activityStatus, variables, false));
+                    status.AddOfLoop(await ControllerManager.Process(status.EngineId, status.JobId, childActivity, iteration, variables, false));
                 }
+
+                if (iteration.ShouldBreak)
+                    Volatile.Write(ref stopped, true);
             });
         }
         
-        private IWitVariablesCollection BuildVariables(IWitVariablesCollection pool, string iterationVariableName, object value)
+        /// <summary>
+        /// The variables of one iteration. Iterations run side by side, so what the block declares is
+        /// a copy for each of them (and so are its activities: a nested block declares variables of
+        /// its own); what is declared around the block is shared.
+        /// </summary>
+        private static IWitVariablesCollection BuildVariables(WitActivitySpecialParallelForEach activity, IWitVariablesCollection pool, string iterationVariableName, object value)
         {
             var variables = new WitVariableCollection();
 
@@ -72,7 +90,7 @@ namespace OutWit.Controller.Special.Adapters
                     variables.Add(new WitVariableObject($"{iterationVariableName}.Item{i++}", item));
             }
             
-            return variables.Join(pool);
+            return variables.Join((IWitVariablesCollection)activity.Variables.Clone()).Join(pool);
         }
 
         #endregion

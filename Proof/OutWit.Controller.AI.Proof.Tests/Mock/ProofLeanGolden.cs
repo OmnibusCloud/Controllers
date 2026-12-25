@@ -181,10 +181,10 @@ internal static class ProofLeanGolden
         {
             try
             {
-                var result = ProofLeanRun.Check(setup, item.Item!, module: true);
+                var result = ProofLeanRun.Check(setup, item.Item!, module: true, admission: ProofLeanData.Admission());
                 results[item.Id] = result;
                 if (result.Verdict == ProofCheckVerdict.Accepted)
-                    exports[item.Id] = ProofCheckExports.Written(setup, item.Item!, result);
+                    exports[item.Id] = ProofCheckExports.Written(setup, item.Item!, result, ProofLeanData.Admission());
             }
             finally
             {

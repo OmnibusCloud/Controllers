@@ -80,6 +80,7 @@ public sealed class RenderPngFilterTests
         var png = RenderTestPng.Build(16, 8, depth: depth, colorType: colorType, interlace: interlace);
 
         Assert.That(RenderPngFilter.Filter(png, 16, 8).Status, Is.EqualTo(RenderAnnotationStatus.IMAGE_INVALID));
+        Assert.That(RenderPngFilter.Filter(png, 16, 8).Damaged, Is.False, "a whole file of another format: every render gives it again");
     }
 
     [Test]
@@ -100,6 +101,8 @@ public sealed class RenderPngFilterTests
             Assert.That(RenderPngFilter.Filter(trailing, 16, 8).Status, Is.EqualTo(RenderAnnotationStatus.IMAGE_INVALID), "bytes after IEND");
             Assert.That(RenderPngFilter.Filter(notPng, 16, 8).Status, Is.EqualTo(RenderAnnotationStatus.IMAGE_INVALID), "no signature");
             Assert.That(RenderPngFilter.Filter([], 16, 8).Status, Is.EqualTo(RenderAnnotationStatus.IMAGE_INVALID), "empty");
+            foreach (var damaged in new[] { badCrc, noEnd, trailing, notPng, [] })
+                Assert.That(RenderPngFilter.Filter(damaged, 16, 8).Damaged, Is.True);
         });
     }
 

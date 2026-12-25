@@ -208,16 +208,19 @@ public sealed class ProofEngineTests
         var job = m_engine.StartAsync(await ItemsAsync(ProofNodeRig.Items(12)), await ItemsAsync(ProofNodeRig.Items(12)));
         Assert.That(await m_node.Lean.Started.WaitAsync(SOON), Is.True);
 
-        m_engine.Cancel();
+        var done = await m_engine.CancelAsync(SOON);
         var ended = await Task.WhenAny(job, Task.Delay(SOON));
 
         Assert.Multiple(() =>
         {
-            Assert.That(ended, Is.SameAs(job), "the job ended soon after its cancel");
+            Assert.That(done, Is.True, "both packages ended soon after the cancel");
+            Assert.That(ended, Is.SameAs(job), "and the job with them");
             Assert.That(m_node.Lean.Running, Is.Zero, "no program of it runs");
             Assert.That(m_engine.Temp.Left, Is.Empty, "and nothing of it lies on the disk");
         });
         Assert.That(m_engine.Nodes.Ended, Has.All.EqualTo(WitProcessingResult.Cancelled), "the host is told that it was cancelled, and given nothing");
+        Assert.That(m_engine.Nodes.Given, Has.Count.LessThanOrEqualTo(2), "what one node did not do went to no other");
+        Assert.That((await job).Result, Is.EqualTo(WitProcessingResult.Cancelled));
         m_engine.AssertNoLeak([(await job).Message]);
     }
 
@@ -226,16 +229,17 @@ public sealed class ProofEngineTests
     {
         m_node.Lean.Judge = _ => throw new InvalidOperationException($"Could not open '{Path.Combine(m_node.Root, "some", "item.lean")}'.");
 
-        var status = await m_engine.StartAsync(await ItemsAsync(ProofNodeRig.Items(1)));
+        var answers = await m_engine.CheckAsync(await ItemsAsync(ProofNodeRig.Items(1)));
 
+        // The activity completes with a fault: a failed task would cost the node everything it was given with it.
         Assert.Multiple(() =>
         {
-            Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Failed));
-            Assert.That(status.Message, Does.Contain(ProofAdapterTools.NODE_FAILURE));
+            Assert.That(answers.Select(answer => (answer.FaultCode, answer.FaultMessage, answer.ResultCount)), Is.All.EqualTo((ProofResultWords.TOOLCHAIN_UNAVAILABLE, ProofNodeFaults.OWN, 0)));
+            Assert.That(answers, Has.Count.EqualTo(1));
             Assert.That(m_engine.Log.Text, Does.Contain("item.lean"), "the node's log says what happened");
             Assert.That(m_engine.Temp.Left, Is.Empty);
         });
-        m_engine.AssertNoLeak([status.Message]);
+        m_engine.AssertNoLeak(answers.Select(answer => answer.FaultMessage));
     }
 
     #endregion

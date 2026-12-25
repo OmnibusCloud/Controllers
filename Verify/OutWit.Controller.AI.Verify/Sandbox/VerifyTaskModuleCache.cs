@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using OutWit.Controller.AI.Wasm;
 using Wasmtime;
-using WasmEngine = Wasmtime.Engine;
 using WasmModule = Wasmtime.Module;
 
 namespace OutWit.Controller.AI.Verify.Sandbox;
@@ -36,8 +35,7 @@ internal sealed class VerifyTaskModuleCache : IDisposable
 
     #region Fields
 
-    private readonly WasmEngine m_engine;
-    private readonly string m_codeKey;
+    private readonly WasmHost m_host;
     private readonly int m_capacity;
     private readonly long m_byteCapacity;
     private readonly Func<WasmModule, long, long> m_sizeOf;
@@ -52,18 +50,16 @@ internal sealed class VerifyTaskModuleCache : IDisposable
     #region Constructors
 
     /// <summary>
-    /// A cache over an engine.
+    /// A cache over a host.
     /// </summary>
-    /// <param name="engine">The engine modules are compiled on.</param>
-    /// <param name="codeKey">What the engine's compiled code is valid for (<see cref="WasmHost.CompiledCodeKey"/>).</param>
+    /// <param name="host">The host the modules run in: it compiles them (<see cref="WasmHost.Compile"/>) and says what the code is valid for (<see cref="WasmHost.CompiledCodeKey"/>).</param>
     /// <param name="capacity">The most modules kept.</param>
     /// <param name="byteCapacity">The most bytes of compiled code kept.</param>
     /// <param name="sizeOf">The bytes a compiled module holds, from the module and the size it was compiled from; null for the engine's own answer.</param>
-    public VerifyTaskModuleCache(WasmEngine engine, string codeKey, int capacity = DEFAULT_CAPACITY, long byteCapacity = DEFAULT_BYTE_CAPACITY,
+    public VerifyTaskModuleCache(WasmHost host, int capacity = DEFAULT_CAPACITY, long byteCapacity = DEFAULT_BYTE_CAPACITY,
         Func<WasmModule, long, long>? sizeOf = null)
     {
-        m_engine = engine;
-        m_codeKey = codeKey;
+        m_host = host;
         m_capacity = Math.Max(1, capacity);
         m_byteCapacity = Math.Max(1, byteCapacity);
         m_sizeOf = sizeOf ?? WasmHostModuleImage.Bytes;
@@ -83,7 +79,7 @@ internal sealed class VerifyTaskModuleCache : IDisposable
     /// <exception cref="WasmtimeException">The bytes are not a valid module.</exception>
     public VerifyTaskModuleLease Lease(string name, byte[] bytes)
     {
-        var key = KeyOf(m_codeKey, bytes);
+        var key = KeyOf(m_host.CompiledCodeKey, bytes);
 
         object turn;
         lock (m_lock)
@@ -108,7 +104,7 @@ internal sealed class VerifyTaskModuleCache : IDisposable
 
             try
             {
-                var compiled = WasmModule.FromBytes(m_engine, name, bytes);
+                var compiled = m_host.Compile(name, bytes);
                 var size = Math.Max(0, m_sizeOf(compiled, bytes.Length));
 
                 lock (m_lock)

@@ -48,9 +48,10 @@ namespace OutWit.Controller.Special.Adapters
             if(string.IsNullOrEmpty(iterationVariableName))
                 throw this.FailedToGetParameterValueException(forEach => forEach.IterationVariable);
 
-            if (activity.Transformer is IWitFunction function)
+            // The slot is set on a copy: the activity belongs to the script, which may come here again.
+            var transformer = (IWitActivity)activity.Transformer.Clone();
+            if (transformer is IWitFunction function)
                 function.SetReturnReference(RETURN_VARIABLE_NAME);
-            
 
             var resultList = new List<object?>();
 
@@ -65,13 +66,16 @@ namespace OutWit.Controller.Special.Adapters
 
                 var variables = BuildVariables(pool, iterationVariableName, value);
 
-                status.AddChild(await ControllerManager.Process(status.EngineId, status.JobId, activity.Transformer, childStatus, variables, false));
+                status.AddOfLoop(await ControllerManager.Process(status.EngineId, status.JobId, transformer, childStatus, variables, false));
                 
                 if(variables.TryGetObject(RETURN_VARIABLE_NAME, out object? result))
                     resultList.Add(result);
             }
 
-            pool.TrySetCollection(activity.ReturnReference, resultList);
+            if (status.IsFailed())
+                return;
+
+            ReturnCollection.Store(pool, activity.ReturnReference, resultList, activity.GetOperatorType());
         }
         
         private IWitVariablesCollection BuildVariables(IWitVariablesCollection pool, string iterationVariableName, object value)

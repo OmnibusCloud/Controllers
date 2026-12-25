@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using OutWit.Controller.Simulation.Schwarz.Tests.Mock;
 using OutWit.Controller.Simulation.Schwarz.Tests.Utils;
 using OutWit.Controller.Simulation.Schwarz.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 using OutWit.Math.Simulation;
@@ -61,13 +62,14 @@ public class SchwarzJobProgressTests
 
         WitEngineNodeSdk.Instance.Reload(
             useIsolatedContext: false,
+            logger: new TestLog(),
             moduleFolder: controllersPath,
             configureServices: services => services.AddSingleton<IWitBlobService>(m_blobService));
 
         m_engine = WitEngineSdk.Instance;
         m_engine.Reload(
             useIsolatedContext: false,
-            logger: null,
+            logger: new TestLog(),
             moduleFolder: controllersPath,
             configureServices: services =>
             {

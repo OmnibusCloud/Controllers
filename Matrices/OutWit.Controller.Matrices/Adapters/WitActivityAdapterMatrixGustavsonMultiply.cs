@@ -51,7 +51,7 @@ namespace OutWit.Controller.Matrices.Adapters
             if (!pool.TryGetValue(activity.Matrix, out IWitMatrix<double>? matrix) || matrix == null)
                 throw this.FailedToGetParameterValueException(multiply => multiply.Matrix);
 
-            if (!pool.TryGetValue(activity.RowIndex, out int? rowIndex) || rowIndex == null)
+            if (!pool.TryGetValue(activity.RowIndex, out int rowIndex))
                 throw this.FailedToGetParameterValueException(multiply => multiply.RowIndex);
 
             IWitVector<double>? vector = null;
@@ -66,8 +66,12 @@ namespace OutWit.Controller.Matrices.Adapters
             if(vector == null)
                 throw this.FailedToGetParameterValueException(multiply => multiply.RowVector);
 
-            if (rowIndex < 0 || rowIndex >= matrix.ColumnCount)
+            // The index is of the first matrix, which is not here: it goes into the result as it is.
+            if (rowIndex < 0)
                 throw new WitEngineActivityProcessingException<WitActivityMatrixGustavsonMultiply>($"Row index {rowIndex} is out of bounds.");
+
+            if (vector.Count != matrix.RowCount)
+                throw new WitEngineActivityProcessingException<WitActivityMatrixGustavsonMultiply>($"Row {rowIndex} has {vector.Count} element(s) and the matrix {matrix.RowCount} row(s): they cannot be multiplied.");
 
             var resultVector = SparseGustavson.MultiplyRowByMatrix(vector, matrix);
 
@@ -198,7 +202,7 @@ namespace OutWit.Controller.Matrices.Adapters
 
         protected override double EstimateWork(WitActivityMatrixGustavsonMultiply activity, IWitVariablesCollection pool)
         {
-            if (!pool.TryGetValue(activity.Matrix, out WitMatrixSparse<double>? matrix) || matrix == null)
+            if (!pool.TryGetValue(activity.Matrix, out IWitMatrix<double>? matrix) || matrix == null)
                 throw this.FailedToGetParameterValueException(multiply => multiply.Matrix);
 
             IWitVector<double>? vector = null;
@@ -213,7 +217,10 @@ namespace OutWit.Controller.Matrices.Adapters
             if (vector == null)
                 throw this.FailedToGetParameterValueException(multiply => multiply.RowVector);
             
-            return SparseGustavson.EstimateSparseGustavsonWork(vector, matrix);
+            // A dense matrix gives a whole row for every element of this one.
+            return matrix is WitMatrixSparse<double> sparse
+                ? SparseGustavson.EstimateSparseGustavsonWork(vector, sparse)
+                : vector.GetNonZeroElements().LongCount() * matrix.ColumnCount;
         }
 
         #endregion

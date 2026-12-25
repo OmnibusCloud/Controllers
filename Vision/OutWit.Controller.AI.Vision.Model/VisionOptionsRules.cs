@@ -40,6 +40,13 @@ public static class VisionOptionsRules
     /// <summary>The frames from which a run's chunks are <see cref="MAX_BATCH_SIZE"/> by default.</summary>
     public const int LARGE_RUN_FRAMES = 6_400;
 
+    /// <summary>
+    /// The most frames times labelled objects a run. The host keeps the index and the pixels of every object of every
+    /// frame until the documents are written, about 14 bytes each in one blob, and a blob is written from one array,
+    /// which holds 2 GiB: a run above this would fail after everything was rendered.
+    /// </summary>
+    public const long MAX_FRAME_OBJECTS = 140_000_000;
+
     /// <summary>The frames a preview renders, from the first of the range.</summary>
     public const int PREVIEW_FRAMES = 32;
 
@@ -186,6 +193,18 @@ public static class VisionOptionsRules
 
         var selected = (int)Math.Ceiling(chunks * Math.Min(rate, 1.0) - SHARE_ROUNDING_TOLERANCE);
         return Math.Clamp(selected, 1, chunks);
+    }
+
+    /// <summary>
+    /// The upper bound of what a run's images take on the server: <see cref="BytesUpperBound"/> with the chunks the
+    /// sampling rate asks to be rendered twice. A repair, a recheck or a dispute round adds to it.
+    /// </summary>
+    /// <param name="options">The options as resolved.</param>
+    /// <returns>The bound; 0 when the range is empty.</returns>
+    public static long StorageUpperBound(VisionOptionsData options)
+    {
+        var chunks = Chunks(Frames(options), Math.Max(options.BatchSize, 1));
+        return chunks == 0 ? 0 : (long)Math.Ceiling((double)BytesUpperBound(options) * (chunks + Copied(chunks, options.SamplingRate)) / chunks);
     }
 
     /// <summary>

@@ -2,7 +2,16 @@
 
 Distributed rendering controller for OmnibusCloud. Current scope is a frame-based `.blend` rendering flow using Blender CLI across multiple compute nodes, with first-release engine-family support for `Cycles`, `Eevee` / `Eevee Next`, and `Grease Pencil`.
 
-**Status: 1.25.0 (Render.Model 1.9.0), not on nuget.org yet.** 1.25.0 renders `Render.FrameBatch.Annotated` on the node's GPU when it has one (1.24 forced the CPU), with the device selection and the fallback of the other Cycles batches, and gives the activity a benchmark of its own ([below](#the-device-and-the-benchmark)). It also passes over the paravirtual GPU macOS gives a virtual machine, for every Cycles render: Cycles lists it as a Metal device, and a render on it does not end. 1.24.1 is 1.24.0 with the device probe fixed: the probe `Render.RuntimeDiagnostics` and the preflights read a node's render backends with now binds the scene its script configures. Before, it ended with `NameError: name 'scene' is not defined` on every node, and their diagnostics named no backend.
+**Status: 1.25.2 (Render.Model 1.9.0), not on nuget.org yet.** 1.25.2 makes a failing node cost less, and says what labels do not follow; no name, wire layout or benchmark changed:
+
+- **A Blender that has stopped working is ended** ([below](#a-blender-that-has-stopped-working)), in every render of the controller, and its frames go to the next device. It held its node, and the job, for as long as nobody cancelled.
+- **Cycles' own report of a failed GPU counts**, also when Blender ends with 0: the attempt is a failed one, for every Cycles render. Its frames could be black, or hold no object where there are some. And a GPU that fails three renders in a row is left alone for 30 minutes, then tried again, so that a node does not pay for a failed attempt with every chunk.
+- **Whatever goes wrong in a chunk of `Render.FrameBatch.Annotated` ends that chunk as a fault**, its kind in the node's log: a full disk, a file another program holds, a transfer that ran out of time. Such an exception failed the machine's whole share. A cancel still ends the activity, and a node without Blender still fails, so that its share goes to others.
+- **A PNG that is cut short is the fault `blender_failed`**, like an EXR that is, and no longer the row status `image_invalid`: the chunk is rendered again.
+- **`Render.FrameBatch.Annotated` pins three more settings of the scene**: no sample subset (with an offset, the sample that writes the object index never runs, and every frame was empty), no time limit, and the task's samples over a view layer's own.
+- **`Render.ValidateBlend` warns of what object index labels do not follow** ([below](#what-labels-do-not-follow)), and lists a labelled object that renders only as a copy.
+
+1.25.1 is 1.25.0 but for `Render.Collect`, `Render.Split`, `Render.SplitBatched`, `Render.SplitTiles` and `Render.SplitTilesBatched`, which fail when the variable they return into does not take the value, as the other activities do; they said nothing, and the script went on with a collection that was empty or held what it had before. A call that is assigned to nothing fails as well. (An engine before 2.0.1 reports a refused value as taken, so with it only the second changes.) 1.25.0 renders `Render.FrameBatch.Annotated` on the node's GPU when it has one (1.24 forced the CPU), with the device selection and the fallback of the other Cycles batches, and gives the activity a benchmark of its own ([below](#the-device-and-the-benchmark)). It also passes over the paravirtual GPU macOS gives a virtual machine, for every Cycles render: Cycles lists it as a Metal device, and a render on it does not end. 1.24.1 is 1.24.0 with the device probe fixed: the probe `Render.RuntimeDiagnostics` and the preflights read a node's render backends with now binds the scene its script configures. Before, it ended with `NameError: name 'scene' is not defined` on every node, and their diagnostics named no backend.
 
 The upstream neutral DCC scene import/build boundary now lives in the separate host-only `OutWit.Controller.Render.Dcc` controller so this controller can remain focused on prepared `.blend` validation, preflight, rendering, collection, and encoding.
 
@@ -431,7 +440,7 @@ Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sent
 - `Issues` block the remote render; `Warnings` do not.
 - **No path of the node.** A file a message names is written relative to the scene (`//textures/wood.png`) when it lies in the scene's folder, and by its file name alone otherwise; Blender's own error output, when it cannot open the scene, is held to the same rule. Before 1.24.0 the messages carried the paths Blender resolved on the node.
 - The inventory (≥ 1.24.0; older readers ignore it):
-  - `Objects`: every object of the scene that renders, sorted by name, with its Blender type, `pass_index` (its value in the object index pass) and whether it is hidden from renders;
+  - `Objects`: every object of the scene that renders, sorted by name, with its Blender type, `pass_index` (its value in the object index pass) and whether it is hidden from renders; from 1.25.2 on also every object with a non-zero `pass_index` that renders only as a copy, from a collection that is not linked to the scene;
   - `ScriptedDrivers`: every driver whose expression is not a simple expression and so needs Python, by data path. A render node runs no Python from a scene: such a driver fails there, silently, and its property keeps the value the failed driver leaves. Simple expressions (arithmetic, `sin`, `floor`, `frame`, a scene property as a variable) are evaluated without Python and are not listed;
   - `RenderedViewLayers`: the view layers with `use` on, or all of them when none is (the render then switches them all on);
   - `SceneEngine`: the scene's engine as Blender names it (`CYCLES`, `BLENDER_EEVEE`, `BLENDER_WORKBENCH`, ...);
@@ -439,6 +448,19 @@ Preflight (`Render.Preflight*`) refuses these with a **word** first, then a sent
   If Blender cannot read the inventory, its fields stay empty (the scene's settings `null`) and a warning says so. A Render before 1.24.0 writes none of them: a reader takes a missing field as unknown.
 
 The `render-blender` workflow holds all of this on a fixed rig (`Render.Tests/ObjectIndex/`): it renders four frames, a single frame and a 32-bit frame through the controller's own command lines and Python, reads every file by hand (multipart, the `Object Index` part and its float32 channel per rendered layer, ZIP, half float), holds each frame's index digest against the one held for the runner's operating system (Linux on every pull request; Windows and macOS when started by hand; never compared across operating systems), the driven values as a node evaluates them, and `Render.ValidateBlend`'s inventory and messages; and runs the render-metadata checker on the same files.
+
+### What labels do not follow
+
+Cycles writes the object index from the **first sample of each pixel alone**. That sample goes through the middle of the pixel, so the masks of a sharp, opaque scene are exact, with aliased edges. Four things a scene may have are not in that picture. From 1.25.2 on `Render.ValidateBlend` names each of them among its `Warnings`, when some object carries a non-zero `pass_index`; the scene renders all the same. Measured with the pinned Blender at 128x128, with the same numbers on Linux, Windows and macOS:
+
+| In the scene | What happens to the labels | Measured |
+|---|---|---|
+| a camera with **depth of field** | each pixel's first sample takes a random point of the lens: the mask of whatever is out of focus is scattered pixels, its box too large | a sphere of 36x36 pixels in one piece becomes 26 pieces in a box of 41x40, 67 of its pixels without a neighbour |
+| **motion blur** | each first sample takes a random moment of the shutter, which by default opens a quarter of a frame early and closes a quarter late. Where every frame is another sample, what the frame number drives may be anywhere by then | a sphere of 22x22 pixels that stands elsewhere in every frame becomes 140 pieces in a box of 89x22 |
+| a **half-transparent** material (a transparent shader, or an opacity that is not 1) | whether the surface is hit or passed is drawn by chance where it is neither opaque nor fully transparent | at an opacity of 0.3 a sphere keeps 464 of its 1,004 pixels, in 102 pieces. A texture that cuts a leaf out, of 0 and 1 alone, is exact |
+| **copies of one object** (an instanced collection, Geometry Nodes, particles, instancing on vertices or faces) | every copy carries the index of the object it is a copy of, not of what places it: all of them are one label, one mask and one box | in each of these ways every copy had one label; two spheres of an instanced collection: 988 pixels in two pieces, one box of 96x24 over both |
+
+For labels, switch depth of field and motion blur off in the scene, and give every object that needs a label of its own an object of its own (`Object > Apply > Make Instances Real`). The images may be rendered with both in another job.
 
 ## Render.FrameBatch.Annotated: labels from the object index
 
@@ -464,6 +486,7 @@ Job:LabelledFrames(Blob:scene, Int:first, Int:last, RenderOptions:opts)
    - a multilayer EXR, half float, ZIP, with the object index pass on;
    - Cycles' denoiser set **explicitly** to the task's `Denoise`, either way (the object index is not denoised: the labels do not depend on it);
    - the dither 0, so the PNG holds the render's own values;
+   - the samples of the task, or the scene's, alone (≥ 1.25.2): no sample subset, no time limit, no samples of a view layer's own;
    - **exactly one rendered view layer**: a scene that renders more (or none) ends before anything renders, with the fault `index_missing`;
    - the beauty pass written as an **8-bit RGB PNG** by the compositor's File Output node, in the same process, from the same render, with the scene's view transform (Blender 5.1: the node's item is created first; no Group Output, which would add a part to the EXR). The scene's own compositing is not used.
 
@@ -484,7 +507,9 @@ Render ≥ 1.25.0. The activity picks its device as every Cycles render of the c
 
 1. The node's known-good GPU backend, or the first of OptiX, CUDA, HIP and Metal that has a device, or the CPU.
 2. A GPU that fails hands the chunk to the next backend the node has, and the last rung is the CPU. A GPU out of memory goes straight to the CPU. For this activity a GPU also fails when Blender exits with 0 and a frame's EXR or PNG is missing.
+   From 1.25.2 on, here and in every Cycles render, also when Cycles reported an error of the GPU and Blender exited with 0, and when Blender [stopped working](#a-blender-that-has-stopped-working), which goes straight to the CPU.
 3. Each attempt renders into a folder of its own, so no file of a failed one becomes a row. Only when the CPU fails too does the chunk end in `blender_failed`. A scene the configuration refuses (`index_missing`) is not tried again: no device changes it.
+4. A GPU that fails three renders in a row, or stops working in one, is left alone: the node's Cycles renders of the next 30 minutes go to the CPU (≥ 1.25.2), then the GPU is tried again. Running out of memory is the scene's need and does not count. A benchmark always tries the GPU.
 
 Every check below runs on every frame, whatever rendered it.
 
@@ -529,7 +554,7 @@ The status words, in the order the checks run; a frame that fails one keeps its 
 | `size_mismatch` | the PNG, or the EXR's windows, are not the task's resolution; the index is then not read |
 | `index_not_integral` | a value of the channel is not finite or not an integer |
 | `index_out_of_range` | an integer of the channel is outside 0..32,767 |
-| `image_invalid` | the PNG is not a well-formed non-interlaced 8-bit RGB PNG (another depth or colour type, a chunk's CRC, an unknown critical chunk) |
+| `image_invalid` | the PNG is whole, but not a non-interlaced 8-bit RGB PNG (another depth or colour type, an unknown critical chunk) |
 | `labels_too_large` | more than 4,096 objects, or a row over 1 MiB |
 
 **The label digests.** A frame's digest is the SHA-256, lowercase hex, of the canonical UTF-8 text of its labels:
@@ -546,8 +571,8 @@ A fault ends the chunk with its word, no blobs and no rows: the chunk has no ans
 
 | Fault | When |
 |---|---|
-| `download_failed` | the scene or an attachment did not download |
-| `blender_failed` | Blender exited with an error, its configuration did not hold, or a frame has no EXR or no PNG |
+| `download_failed` | the scene or an attachment did not download, or not in time |
+| `blender_failed` | Blender exited with an error or stopped working, its configuration did not hold, a frame has no EXR or no PNG, or a PNG that is cut short or damaged; or anything else went wrong on the node (a full disk, a file that could not be read): the kind is in the node's log |
 | `index_missing` | the scene renders more than one view layer, or none; or a frame has no `Object Index` channel, more than one, or one that is not float |
 | `exr_unreadable` | a frame's EXR failed the checks before the reader, or the reader refused it within its limits |
 | `archive_too_large` | the archive would be over 256 MiB |
@@ -622,6 +647,12 @@ The `render-metadata` workflow holds this on every change: with the pinned Blend
 The controller expects portable Blender runtimes inside the `blender/` subdirectory of the controller module and portable ffmpeg runtimes inside the `ffmpeg/` subdirectory. The package currently carries platform-specific subdirectories and resolves the active runtime automatically.
 
 Every Blender the controller starts runs with `--disable-autoexec` (Render ≥ 1.24.0): the Python a scene carries (registered text scripts, Python drivers) never runs on a node or on the host, even when the machine's user has allowed scripts in their own Blender preferences; the controller's own scripts (`--python`, `--python-expr`) still run.
+
+### A Blender that has stopped working
+
+A render has no limit of time: it takes what it takes. But a Blender that **prints nothing and uses no processor time, both, for 20 minutes** has stopped working (Render ≥ 1.25.2): the controller ends it and the attempt has failed, as a crash has. Then Cycles goes on on the CPU, and another engine's render fails. For an engine other than Cycles it is 60 minutes, as it reports less of its work. Time the machine sleeps does not count, and a Blender whose processor time cannot be read is left alone.
+
+Neither sign is enough by itself, measured on the build server's runners of three and four cores. While it renders, Cycles prints a line about every 30 seconds (45 at most). But the denoiser of one large frame printed nothing for almost three minutes with every core busy, which is an hour on a slow machine with a larger frame; and the first render on a Metal GPU waits idle while the system compiles its kernels, for more than three minutes between two lines on a virtual Mac. The simulation bake and the short calls (the version, the validation) have limits of time of their own.
 
 The packaged controller manifest now records explicit archive compatibility conditions for each supported runtime target:
 - `win-x64` + `windows` + `x64`

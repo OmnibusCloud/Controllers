@@ -130,9 +130,9 @@ internal sealed class ProofIntakeKindConfirm : ProofIntakeKind
     }
 
     /// <inheritdoc />
-    public override long ExportedBytes(ProofLedgerCopyData copy)
+    public override ProofExportBlobData? ExportOf(ProofLedgerCopyData copy)
     {
-        return 0;
+        return null;
     }
 
     #endregion

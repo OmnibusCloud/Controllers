@@ -241,7 +241,7 @@ namespace OutWit.Controller.Grid.Tests
 
             var results = await GridTestRuns.RunAsync(BALANCED, manager, new[] { failing, healthy }, tasks, GridValueRule.ForCollection(collection, items, null), warnings);
 
-            Assert.That(warnings.Count(warning => warning.Contains("was dropped")), Is.EqualTo(2));
+            Assert.That(warnings.Count(warning => warning.Contains("2 copies of 2 item(s) were dropped")), Is.EqualTo(1));
             Assert.That(results, Has.Count.EqualTo(2), "one result an item");
             Assert.That(collection.Told, Has.Count.EqualTo(2));
             Assert.That(collection.Told.Select(pair => pair.Item).Distinct(ReferenceEqualityComparer.Instance).Count(), Is.EqualTo(2), "each item once");

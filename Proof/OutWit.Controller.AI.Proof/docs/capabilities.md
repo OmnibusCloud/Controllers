@@ -56,7 +56,8 @@ What it is for:
 What it is not for, in this version:
 
 - **Machines you would not let run your team's Lean code.** Proof runs the code it is given (a
-  candidate, a challenge, compiled files); off Linux there is no sandbox. It is off by default and
+  candidate, a challenge, compiled files), a `check` without a sandbox on every system and a
+  `replay` in one on Linux alone. It is off by default and
   installs only where a machine's admin or user accepted it. The public pool is a later milestone.
 - **Building a project.** The submitter sends what is built: the export, or the compiled files.
   The source's URL and commit are declared, never fetched.
@@ -89,10 +90,15 @@ activities), and what it holds on disk:
 | Work | Memory a machine reports | Disk |
 |---|---|---|
 | Checking items (`Proof.CheckBatch`: the items, the repairs, the re-checks, the disputes, the reviews) and exporting challenges (`Proof.ChallengeExport`) | 15,360 MiB (what a machine sold as 16 GB reports; one whose graphics take part of it is sent confirmations only) | the check profile: about 1.1 GB fetched once, 9 GiB unpacked |
-| Confirming (`Proof.ConfirmBatch`) and preparing (`Proof.PrepareProfile`) | 4,096 MiB | the toolchain alone, about 3.2 GiB unpacked |
+| Confirming (`Proof.ConfirmBatch`) and preparing (`Proof.PrepareProfile`) | 4,096 MiB | the toolchain alone, about 3.2 GiB unpacked; and the exports it confirms, which the client keeps in its blob cache for some hours after their use: some 10 MB a confirmation, so some tens of GB on a machine that makes several thousand in those hours |
 | A replay's `compare` and `kernel` (`Proof.Verify`, `Proof.Compare`, `Proof.Kernel`) | 4,096 MiB, and the verification's memory cap free when the package arrives | the toolchain |
 | A replay profile of another revision (`Proof.MakeProfile`) | 4,096 MiB; `curl` on the machine, which Windows has, and `git`: a Windows machine without one fetches a portable one (53 MB) from its publisher, a Linux or macOS machine without one cannot make a profile | about 14 GB free while it is made; 0.46 GB fetched and 6.5 GB kept a revision, and its own toolchain (0.6 GB fetched, 3.4 GB kept) |
-| A compiled form's export and fast stage (`Proof.ExportCompiled`, `Proof.ReplayModules`) | 15,360 MiB | the revision's profile |
+| A compiled form's export and fast stage (`Proof.ExportCompiled`, `Proof.ReplayModules`) | 15,360 MiB | the revision's profile; four times the archive free while it is worked on, and for the export 2.25 times the unpacked files beside it, 1 GiB at the least |
+
+The check profile is `lean-4.36.0-mathlib-fc4f59e5`. The SHA-256 of its environment manifest, which
+the keys of a `check`'s challenges are made with and which an application gives the model package's
+reader of item sets, is
+`e51aee6f95830d74f1a247f177812caff9813077f5767735f6b67142eacfdf96`.
 
 A machine keeps the check profile and at most two replay profiles, in the client's own folders. A
 machine that cannot hold a package's memory now refuses it (`memory_insufficient`) before it fetches
@@ -238,6 +244,13 @@ sandbox.
 | A replay's main theorems | 64, each name 1,000 bytes |
 | A challenge's `maxHeartbeats` | 10,000,000 |
 | A challenge's thread stack | 1,048,576 KB |
+| An item's process tree, and a challenge's | 12 GiB of memory |
+| An item's or a challenge's export, in a `check` | 1 GiB of NDJSON, 10 minutes |
+| A challenge's elaboration, in a `check` | 5 minutes |
+| A confirmation | 10 minutes |
+| A challenge's elaboration and export, in a `replay` | 1 hour, or the job's own caps |
+| A compiled form's export, and a batch of its modules | 4 hours, or the job's own caps |
+| What a machine uploads | kept by the server for 7 days from the machine's answer (application.md, *How long a run may take*) |
 
 An item past a set's limit, or the line that passes its size, is written as a refused row, and the
 rest of the set is not read. An export past the pre-check's limits is refused before any kernel

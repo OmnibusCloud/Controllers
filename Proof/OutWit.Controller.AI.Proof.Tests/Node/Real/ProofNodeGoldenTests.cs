@@ -187,14 +187,15 @@ public sealed class ProofNodeGoldenTests
         var running = ProofNodeReal.Running(m_engine);
 
         watch.Restart();
-        m_engine.Cancel();
+        var done = await m_engine.CancelAsync(SOON);
         var ended = await Task.WhenAny(job, Task.Delay(SOON));
-        TestContext.Out.WriteLine($"{string.Join(' ', running)} ran; the job ended {watch.Elapsed.TotalSeconds:F1} s after its cancel");
+        TestContext.Out.WriteLine($"{string.Join(' ', running)} ran; the job and its node ended {watch.Elapsed.TotalSeconds:F1} s after the cancel");
 
         Assert.Multiple(() =>
         {
             Assert.That(running, Is.Not.Empty);
-            Assert.That(ended, Is.SameAs(job));
+            Assert.That(done, Is.True, "the package ended soon after the cancel");
+            Assert.That(ended, Is.SameAs(job), "and the job with it");
             Assert.That(ProofNodeReal.Running(m_engine), Is.Empty, "no process of the node is left");
             Assert.That(m_engine.Temp.Left, Is.Empty);
             Assert.That(m_engine.Nodes.Ended.Last(), Is.EqualTo(WitProcessingResult.Cancelled));

@@ -89,6 +89,7 @@ internal static class RenderAnnotatedBenchmark
         try
         {
             Directory.CreateDirectory(workDir);
+            BlenderDeviceLadder.EndGpuRest();
             var scene = await BuildSceneAsync(blender, workDir, cancellationToken);
 
             for (var i = 0; i < Math.Max(1, benchmarkOptions.WarmupIterations); i++)

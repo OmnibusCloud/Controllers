@@ -17,7 +17,9 @@ namespace OutWit.Controller.AI.Proof.Challenge;
 /// has them (<see cref="ProofCompiledLaunch"/>), bound read-only to the toolchain, the library and the modules' folders,
 /// writable only in its own; elsewhere under the process runner's caps. Its standard output is written into a file by
 /// this process, byte for byte with its SHA-256 on the way and within a bound, and held to the structural pre-check. It
-/// never throws for what the exporter does.
+/// takes its share of the machine as a process that begins with the import of the library, and is run once more when the
+/// machine ended it, as the exporters of a <c>check</c> are (<see cref="ProofLeanRetry"/>). It never throws for what the
+/// exporter does; a machine that has not the memory or the disk for it is the node's fault, and thrown.
 /// </summary>
 internal static class ProofChallengeExportRun
 {
@@ -40,59 +42,14 @@ internal static class ProofChallengeExportRun
     /// <param name="admission">The admission the exporter takes its share from.</param>
     /// <param name="token">Ends the exporter.</param>
     /// <returns>The export, or why there is none; and the sandbox it ran in.</returns>
+    /// <exception cref="Delivery.ProofPackageException">The machine has not the memory for the exporter.</exception>
+    /// <exception cref="IOException">The disk is full.</exception>
     public static (ProofLeanExportResult Export, string Sandbox) Run(ProofLeanSetup revision, ProofChallengeReplayRequest request, IReadOnlyList<string> modules, string folder,
         string path, ProofDegreeAdmission admission, CancellationToken token)
     {
-        var roots = ProofCheckRoots.For(revision, request.Folder, request.Folder);
-
-        // The folder is on the exporter's search path: nothing of an earlier run is read as this one's.
-        ProofChallengeReplay.Fresh(folder);
-
-        using var share = admission.Enter(token);
-        if (!share.IsAdmitted)
-        {
-            return share.Outcome == ProofDegreeShareOutcome.Cancelled
-                ? (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled }, ProofResultWords.NONE)
-                : (Failed(roots, "the machine cannot hold the exporter: " + share.Reason), ProofResultWords.NONE);
-        }
-
-        using var file = new ProofProcessFile(path, ProofExportLimits.EXPORT_BYTES);
-        var launch = Launch(revision, request, modules, folder);
-        var process = launch.Read(ProofProcessRunner.Run(launch.Request, file, token));
-
-        var failure = Failure(process, file);
-        if (failure != null)
-        {
-            ProofNodeFolders.RemoveFile(path);
-            return process.Ending == ProofProcessEnding.Cancelled
-                ? (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = process.Seconds, PeakMemory = process.PeakMemory }, launch.Sandbox)
-                : (Failed(roots, failure + Said(process.ErrorTail), process.Seconds, process.PeakMemory), launch.Sandbox);
-        }
-
-        ProofExportCheckData precheck;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
-            precheck = ProofExportPrecheck.Check(stream, new ProofExportExpectations { Lean = request.Lean, LeanGithash = request.LeanGithash, Theorems = request.Theorems, Bytes = file.Bytes },
-                cancellation: token);
-        }
-        catch (OperationCanceledException)
-        {
-            return (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = process.Seconds, PeakMemory = process.PeakMemory }, launch.Sandbox);
-        }
-
-        var accepted = precheck.IsAccepted && string.Equals(precheck.Sha256, file.Sha256, StringComparison.Ordinal) && precheck.Bytes == file.Bytes;
-        return (new ProofLeanExportResult
-        {
-            Outcome = accepted ? ProofLeanExportOutcome.Exported : ProofLeanExportOutcome.Refused,
-            Reason = accepted ? "" : ProofCheckMessages.Normalise(Refusal(precheck, file), roots),
-            Path = path,
-            Sha256 = file.Sha256,
-            Bytes = file.Bytes,
-            Precheck = precheck,
-            Seconds = process.Seconds,
-            PeakMemory = process.PeakMemory
-        }, launch.Sandbox);
+        var (export, sandbox, _) = ProofLeanRetry.Run(() => Attempt(revision, request, modules, folder, path, admission, token),
+            attempt => attempt.EndedByMachine && request.Left() > TimeSpan.FromSeconds(attempt.Export.Seconds), admission, token);
+        return (export, sandbox);
     }
 
     /// <summary>
@@ -103,8 +60,9 @@ internal static class ProofChallengeExportRun
     /// <param name="request">The challenge and its bounds.</param>
     /// <param name="modules">The folders of the challenge's modules, in their order.</param>
     /// <param name="folder">The exporter's own folder.</param>
+    /// <param name="watcher">Hears how the process goes; null: nobody.</param>
     /// <returns>The start.</returns>
-    public static ProofCompiledLaunch Launch(ProofLeanSetup revision, ProofChallengeReplayRequest request, IReadOnlyList<string> modules, string folder)
+    public static ProofCompiledLaunch Launch(ProofLeanSetup revision, ProofChallengeReplayRequest request, IReadOnlyList<string> modules, string folder, IProofProcessWatcher? watcher = null)
     {
         ArgumentNullException.ThrowIfNull(revision);
         ArgumentNullException.ThrowIfNull(request);
@@ -118,13 +76,72 @@ internal static class ProofChallengeExportRun
             Folder = folder,
             Environment = ProofLeanEnvironment.ForExport(searching, folder),
             WallCap = Positive(request.Left()),
-            MemoryCap = request.MemoryCap
+            MemoryCap = request.MemoryCap,
+            Watcher = watcher
         }, [.. revision.SearchPath, .. modules]);
     }
 
     #endregion
 
     #region Tools
+
+    /// <summary>One run of the exporter, and whether the machine ended it: an exit other than 0, or a signal.</summary>
+    private static (ProofLeanExportResult Export, string Sandbox, bool EndedByMachine) Attempt(ProofLeanSetup revision, ProofChallengeReplayRequest request, IReadOnlyList<string> modules, string folder,
+        string path, ProofDegreeAdmission admission, CancellationToken token)
+    {
+        var roots = ProofCheckRoots.For(revision, request.Folder, request.Folder);
+
+        // The folder is on the exporter's search path: nothing of an earlier run is read as this one's.
+        ProofChallengeReplay.Fresh(folder);
+
+        using var share = revision.EnterImport(admission, token);
+        if (!share.IsAdmitted)
+        {
+            return share.Outcome == ProofDegreeShareOutcome.Cancelled
+                ? (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled }, ProofResultWords.NONE, false)
+                : throw ProofNodeFaults.Memory();
+        }
+
+        using var file = new ProofProcessFile(path, ProofExportLimits.EXPORT_BYTES);
+        var launch = Launch(revision, request, modules, folder, share);
+        var process = launch.Read(ProofProcessRunner.Run(launch.Request, file, token));
+
+        var failure = Failure(process, file);
+        if (failure != null)
+        {
+            ProofNodeFolders.RemoveFile(path);
+            file.ThrowIfDiskFull();
+            return process.Ending == ProofProcessEnding.Cancelled
+                ? (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = process.Seconds, PeakMemory = process.PeakMemory }, launch.Sandbox, false)
+                : (Failed(roots, failure + Said(process.ErrorTail), process.Seconds, process.PeakMemory), launch.Sandbox,
+                    process.Ending == ProofProcessEnding.Signaled || (process.Ending == ProofProcessEnding.Exited && process.ExitCode != 0));
+        }
+
+        ProofExportCheckData precheck;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+            precheck = ProofExportPrecheck.Check(stream, new ProofExportExpectations { Lean = request.Lean, LeanGithash = request.LeanGithash, Theorems = request.Theorems, Bytes = file.Bytes },
+                cancellation: token);
+        }
+        catch (OperationCanceledException)
+        {
+            return (new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = process.Seconds, PeakMemory = process.PeakMemory }, launch.Sandbox, false);
+        }
+
+        var accepted = precheck.IsAccepted && string.Equals(precheck.Sha256, file.Sha256, StringComparison.Ordinal) && precheck.Bytes == file.Bytes;
+        return (new ProofLeanExportResult
+        {
+            Outcome = accepted ? ProofLeanExportOutcome.Exported : ProofLeanExportOutcome.Refused,
+            Reason = accepted ? "" : ProofCheckMessages.Normalise(Refusal(precheck, file), roots),
+            Path = path,
+            Sha256 = file.Sha256,
+            Bytes = file.Bytes,
+            Precheck = precheck,
+            Seconds = process.Seconds,
+            PeakMemory = process.PeakMemory
+        }, launch.Sandbox, false);
+    }
 
     /// <summary>Why a run of the exporter gave no export whole; null when it did.</summary>
     private static string? Failure(ProofProcessResult process, ProofProcessFile file)

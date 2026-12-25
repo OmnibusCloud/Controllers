@@ -1,6 +1,6 @@
 # OutWit.Controller.Grid.Model
 
-Shared data types for the [`OutWit.Controller.Grid`](https://www.nuget.org/packages/OutWit.Controller.Grid) controller — task and allocator types used both host-side (in adapters) and node-side (in distributed batch processing).
+Shared data types for the [`OutWit.Controller.Grid`](https://www.nuget.org/packages/OutWit.Controller.Grid) controller: a task, the tasks of one node, the plan that shares a call over the nodes, and the choice of the items that run more than once. They are used on the host only; nothing of them travels to a node.
 
 Lives as a separate NuGet so:
 

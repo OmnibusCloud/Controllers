@@ -42,6 +42,8 @@ public sealed class ProofPackageTaskChallengeTests
             Assert.That(rows.Select(row => rig.ExportText(row.Export!)), Is.EqualTo(Enumerable.Range(0, 3).Select(index => ProofNodeLeanFake.ExportText($"challenge t{index}"))));
             Assert.That(rig.Lean.Challenges.Select(request => request.Policy.Set.Single()), Has.All.EqualTo("propext"));
             Assert.That(rig.Lean.Challenges.Select(request => request.Header.Imports.Single()), Has.All.EqualTo("Mathlib"));
+            Assert.That(result.ExportBlobIds, Is.EqualTo(rows.Select(row => row.Export!.BlobId)));
+            Assert.That(ProofTestBlobWalk.Find(result), Is.EquivalentTo(rig.Blobs.Ids.Where(blob => blob != package.EntriesBlobId)), "a server finds every blob the machine made");
             Assert.That(rig.Left, Is.EqualTo(new[] { "rows.bin" }));
             Assert.That(rig.Reports.Last().Stage, Is.EqualTo("3/3 statements exported"));
         });
@@ -53,10 +55,12 @@ public sealed class ProofPackageTaskChallengeTests
         using var rig = new ProofNodeRig();
         rig.Lean.Judge = index => index == 1 ? ProofNodeLeanFake.Result(ProofCheckVerdict.ChallengeError, error: "unknown identifier 'q'") : null;
 
-        var rows = rig.Rows<ProofChallengeRowData>(await rig.ExportAsync(await PackageAsync(rig, Entries(2))), ProofPackageKind.ChallengeRows);
+        var result = await rig.ExportAsync(await PackageAsync(rig, Entries(2)));
+        var rows = rig.Rows<ProofChallengeRowData>(result, ProofPackageKind.ChallengeRows);
 
         Assert.Multiple(() =>
         {
+            Assert.That(result.ExportBlobIds, Is.EqualTo(new[] { rows[0].Export!.BlobId }), "the answer names the export there is");
             Assert.That(rows[1].Verdict, Is.EqualTo(ProofResultWords.CHALLENGE_ERROR));
             Assert.That(rows[1].Execution, Is.EqualTo(ProofResultWords.COMPLETED));
             Assert.That(rows[1].Message, Is.EqualTo("unknown identifier 'q'"));

@@ -143,7 +143,7 @@ internal sealed class ProofLiveDiagnostics
         var pool = At(root, "pool");
         Output.WriteLine(pool.ValueKind != JsonValueKind.Object
             ? "  pool        : (the server did not say)"
-            : $"  pool        : {Text(pool, "nodes")} node(s); by the profile they hold: {Counts(pool, "with_profile")}");
+            : $"  pool        : {Text(pool, "nodes")} node(s); by the profile they were measured on: {Counts(pool, "with_profile")}");
     }
 
     #endregion

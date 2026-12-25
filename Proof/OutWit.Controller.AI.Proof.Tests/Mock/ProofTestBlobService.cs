@@ -13,6 +13,7 @@ internal sealed class ProofTestBlobService : IWitBlobService
 
     private readonly ConcurrentDictionary<Guid, string> m_paths = new();
     private readonly ConcurrentDictionary<Guid, string> m_names = new();
+    private readonly ConcurrentDictionary<Guid, bool> m_asked = new();
     private readonly string m_folder;
     private int m_downloads;
 
@@ -40,6 +41,25 @@ internal sealed class ProofTestBlobService : IWitBlobService
         File.WriteAllBytes(m_paths[blobId], bytes);
     }
 
+    /// <summary>Whether the store holds a blob.</summary>
+    /// <param name="blobId">The blob.</param>
+    /// <returns>True when it does.</returns>
+    public bool Holds(Guid blobId)
+    {
+        return m_paths.ContainsKey(blobId);
+    }
+
+    /// <summary>Takes a blob another store holds, under the id it has there.</summary>
+    /// <param name="blobId">The blob.</param>
+    /// <param name="from">The other store.</param>
+    public void Take(Guid blobId, ProofTestBlobService from)
+    {
+        var path = Path.Combine(m_folder, Path.GetFileName(from.PathOf(blobId)));
+        File.Copy(from.PathOf(blobId), path, overwrite: true);
+        m_names[blobId] = from.NameOf(blobId);
+        m_paths[blobId] = path;
+    }
+
     /// <summary>The file of a stored blob.</summary>
     /// <param name="blobId">The blob.</param>
     /// <returns>Its path.</returns>
@@ -64,6 +84,7 @@ internal sealed class ProofTestBlobService : IWitBlobService
     public async Task<string> GetLocalPathAsync(Guid blobId)
     {
         Interlocked.Increment(ref m_downloads);
+        m_asked[blobId] = true;
         if (BeforeDownload != null)
             await BeforeDownload(blobId);
 
@@ -107,6 +128,12 @@ internal sealed class ProofTestBlobService : IWitBlobService
 
     /// <summary>The blobs the store holds.</summary>
     public int Count => m_paths.Count;
+
+    /// <summary>The ids of the blobs the store holds.</summary>
+    public IReadOnlyCollection<Guid> Ids => [.. m_paths.Keys];
+
+    /// <summary>The ids of the blobs that were asked for, whether it holds them or not.</summary>
+    public IReadOnlyCollection<Guid> Asked => [.. m_asked.Keys];
 
     /// <summary>How often a blob was asked for.</summary>
     public int Downloads => Volatile.Read(ref m_downloads);

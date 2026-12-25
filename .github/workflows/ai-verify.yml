@@ -22,14 +22,19 @@ on:
     - cron: '17 3 * * 1'
   pull_request:
     paths:
-      # The five AI controllers and the source they share: tests here read every one's project.
+      # The five AI controllers and the source they share: tests here read every one's project. Of Proof they read the
+      # project files and nothing else, so nothing else of it starts this.
       - 'Corpus/**'
-      - 'Proof/**'
+      - 'Proof/**/*.csproj'
+      - 'Proof/**/*.targets'
       - 'Shared/**'
+      - '!Shared/Testing/**'
       - 'Smt/**'
       - 'Verify/**'
       - 'Vision/**'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       # Every one: the tests of the supply chain read them all.
@@ -37,14 +42,19 @@ on:
   push:
     branches: [main, ai-controllers]
     paths:
-      # The five AI controllers and the source they share: tests here read every one's project.
+      # The five AI controllers and the source they share: tests here read every one's project. Of Proof they read the
+      # project files and nothing else, so nothing else of it starts this.
       - 'Corpus/**'
-      - 'Proof/**'
+      - 'Proof/**/*.csproj'
+      - 'Proof/**/*.targets'
       - 'Shared/**'
+      - '!Shared/Testing/**'
       - 'Smt/**'
       - 'Verify/**'
       - 'Vision/**'
+      # What ships of them, not their tests: those have workflows of their own.
       - 'Grid/**'
+      - '!Grid/*.Tests/**'
       - 'Build/**'
       - 'nuget.config'
       # Every one: the tests of the supply chain read them all.

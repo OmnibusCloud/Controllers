@@ -2,6 +2,7 @@ using System.Text.Json;
 using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Writing;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Replay;
 
 namespace OutWit.Controller.AI.Proof.Tests.Certify;
@@ -62,6 +63,31 @@ public sealed class ProofReplayEndingsTests
         });
     }
 
+    // Two copies of a batch, in each the module whose checker crashed: the same one is the package's fault, another one may be the machines'.
+    [TestCase(0, 0, 0)]
+    [TestCase(0, 1, 1)]
+    public async Task ABatchIsSentAgainUnlessTheSameModuleEndedAlikeTest(int first, int second, int again)
+    {
+        using var drive = new ProofReplayDrive();
+        drive.Answer = (word, package, copy) =>
+        {
+            if (word != "modules" || package is not ProofCompiledPackageData batch || batch.Batch[0] != 0)
+                return null;
+
+            var rows = batch.Batch.Select((index, place) => place == (copy == 0 ? first : second)
+                ? new ProofModuleRowData { Index = index, Module = $"Sample.M{index}", Execution = ProofResultWords.CRASHED, Outcome = ProofResultWords.UNDETERMINED, ExitCode = 134 }
+                : Row(index, ProofResultWords.ACCEPTED)).ToList();
+            var replayed = drive.Replayed(batch, rows).GetAwaiter().GetResult();
+            var aggregate = ProofCompiledTaskReplay.Aggregate(batch, [], rows);
+            replayed.Execution = aggregate.Execution;
+            replayed.Message = aggregate.Message;
+            return new ProofReplayDrive.Said(replayed);
+        };
+        await drive.RunAsync(await drive.SubmitAsync(ProofRunWords.COMPILED), new ProofReplayOptionsData { Stages = ProofStages.Fast });
+
+        Assert.That(drive.Sent["modules again"], Has.Count.EqualTo(again));
+    }
+
     [Test]
     public async Task TwoCopiesThatCrashedOtherwiseAreSentAgainTest()
     {
@@ -77,6 +103,26 @@ public sealed class ProofReplayEndingsTests
             Assert.That(drive.Sent["full again"], Has.Count.EqualTo(1), "copies that ended otherwise may be the machines'");
             Assert.That(ProofReplayHeld.Words(certificate), Is.EqualTo("accepted complete"));
         });
+    }
+
+    #endregion
+
+    #region Plan Tests
+
+    [TestCase("challenge")]
+    [TestCase("export")]
+    [TestCase("modules")]
+    [TestCase("full")]
+    [TestCase("full again")]
+    public async Task ARoundWhosePackagesNeverReachedTheScriptEndsTheRunTest(string word)
+    {
+        using var drive = new ProofReplayDrive { Unsent = word };
+        drive.Answer = (round, _, copy) => word == "full again" && round == "full" && copy == 0 ? new ProofReplayDrive.Said(null) : null;
+        var submission = await drive.SubmitAsync(ProofRunWords.COMPILED);
+
+        var fault = Assert.ThrowsAsync<InvalidOperationException>(() => drive.RunAsync(submission, new ProofReplayOptionsData { Stages = ProofStages.Both }))!;
+
+        Assert.That(fault.Message, Does.Contain($"'{word}'").And.Contain("its plan makes"), "not a certificate about what never ran");
     }
 
     #endregion

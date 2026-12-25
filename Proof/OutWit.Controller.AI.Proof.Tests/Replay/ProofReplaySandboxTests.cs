@@ -1,3 +1,4 @@
+using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Processes;
 using OutWit.Controller.AI.Proof.Replay;
@@ -124,6 +125,20 @@ public sealed class ProofReplaySandboxTests
         {
             Assert.That(command, Is.EqualTo(new[] { ProofReplayScope.ENV, "-i", "HOME=" + FOLDER, "PATH=/x/bin", PROGRAM, "config" }));
             Assert.That(environment, Is.EquivalentTo(new Dictionary<string, string> { ["PATH"] = "/x/bin", ["XDG_RUNTIME_DIR"] = "/run/user/1001" }));
+        });
+    }
+
+    [Test]
+    public void TheTreeIsMeasuredByWhatItsPlatformHoldsTheCapAgainstTest()
+    {
+        var launch = ProofReplayLaunch.Of(new ProofReplayMeans(), new ProofLeanSetup { Root = TOOLCHAIN }, FOLDER, PROGRAM, [], new Dictionary<string, string>(),
+            new ProofCapsData { MemoryBytes = 1L << 30, WallSeconds = 60 });
+
+        var expected = OperatingSystem.IsWindows() ? typeof(ProofProcessMeterCommit) : OperatingSystem.IsMacOS() ? typeof(ProofProcessMeterFootprint) : null;
+        Assert.Multiple(() =>
+        {
+            Assert.That(launch.Request.Meter?.GetType(), Is.EqualTo(expected), "Linux without a scope samples the resident memory of the group");
+            Assert.That(launch.Request.MemoryCap, Is.EqualTo(1L << 30));
         });
     }
 

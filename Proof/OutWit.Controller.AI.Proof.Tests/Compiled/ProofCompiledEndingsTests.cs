@@ -1,4 +1,6 @@
+using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Compiled;
+using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Processes;
 
@@ -15,6 +17,8 @@ public sealed class ProofCompiledEndingsTests
     #region Constants
 
     private const string FOUND = "leanchecker found a problem in Pro.Main\n";
+
+    private static readonly ProofCheckRoots ROOTS = ProofCheckRoots.Of("/job/files", ["/store/mathlib"], "/store/lean", ["/job/work"]);
 
     #endregion
 
@@ -41,13 +45,13 @@ public sealed class ProofCompiledEndingsTests
     [TestCase(-1073741819, "", ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED, "")]
     public void AnEndingOfTheCheckerIsReadByTheTableTest(int exit, string said, string execution, string outcome, string refusal)
     {
-        var (gotExecution, gotOutcome, gotRefusal, message) = ProofCompiledEndings.Checker(Ended(exit, said));
+        var (gotExecution, gotOutcome, gotRefusal, message) = ProofCompiledEndings.Checker(Ended(exit, said), ROOTS);
 
         Assert.Multiple(() =>
         {
             Assert.That((gotExecution, gotOutcome, gotRefusal), Is.EqualTo((execution, outcome, refusal)));
-            if (said.Contains(ProofCompiledEndings.UNCAUGHT, StringComparison.Ordinal))
-                Assert.That(message, Does.StartWith(ProofCompiledEndings.UNCAUGHT));
+            if (said.Contains(ProofLeanReadFailures.UNCAUGHT, StringComparison.Ordinal))
+                Assert.That(message, Does.StartWith(ProofLeanReadFailures.UNCAUGHT));
         });
     }
 
@@ -60,7 +64,7 @@ public sealed class ProofCompiledEndingsTests
         // A name of Lean's in guillemets may hold any words; the lines of the message are given here joined by a bar.
         var message = said.Replace("<<", "\u00ab", StringComparison.Ordinal).Replace(">>", "\u00bb", StringComparison.Ordinal).Replace('|', '\n');
 
-        var (execution, outcome, refusal, _) = ProofCompiledEndings.Checker(Ended(1, FOUND + ProofCompiledEndings.UNCAUGHT + message));
+        var (execution, outcome, refusal, _) = ProofCompiledEndings.Checker(Ended(1, FOUND + ProofLeanReadFailures.UNCAUGHT + message), ROOTS);
 
         Assert.That((execution, outcome, refusal), Is.EqualTo((ProofResultWords.COMPLETED, ProofResultWords.KERNEL_REJECTED, "")));
     }
@@ -76,9 +80,9 @@ public sealed class ProofCompiledEndingsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(ProofCompiledEndings.Checker(process), Is.EqualTo((execution, ProofResultWords.UNDETERMINED, "", ProofCompiledEndings.Checker(process).Message)));
-            Assert.That(ProofCompiledEndings.Exporter(process).Execution, Is.EqualTo(execution));
-            Assert.That(ProofCompiledEndings.Exporter(process).Refusal, Is.Empty);
+            Assert.That(ProofCompiledEndings.Checker(process, ROOTS), Is.EqualTo((execution, ProofResultWords.UNDETERMINED, "", ProofCompiledEndings.Checker(process, ROOTS).Message)));
+            Assert.That(ProofCompiledEndings.Exporter(process, ROOTS).Execution, Is.EqualTo(execution));
+            Assert.That(ProofCompiledEndings.Exporter(process, ROOTS).Refusal, Is.Empty);
         });
     }
 
@@ -94,9 +98,35 @@ public sealed class ProofCompiledEndingsTests
     [TestCase(134, "", ProofResultWords.CRASHED, "")]
     public void AnEndingOfTheExporterIsReadByTheTableTest(int exit, string said, string execution, string refusal)
     {
-        var (gotExecution, gotRefusal, _) = ProofCompiledEndings.Exporter(Ended(exit, said));
+        var (gotExecution, gotRefusal, _) = ProofCompiledEndings.Exporter(Ended(exit, said), ROOTS);
 
         Assert.That((gotExecution, gotRefusal), Is.EqualTo((execution, refusal)));
+    }
+
+    #endregion
+
+    #region Machine Tests
+
+    // A file of the library or of the toolchain that could not be read is the machine's want; a module the library has not is the project's matter.
+    [TestCase("failed to read file '/store/mathlib/Mathlib/Order/Basic.olean.private'", true)]
+    [TestCase("failed to read file '/store/lean/lib/lean/Init.olean', invalid header", true)]
+    [TestCase("failed to open file '/store/mathlib/Mathlib.olean'", true)]
+    [TestCase("object file '/store/mathlib/Mathlib/Not/There.olean' of module Mathlib.Not.There does not exist", false)]
+    [TestCase("failed to read file '/job/files/Pro/Main.olean'", false)]
+    [TestCase("failed to read file '/job/files/store/mathlib/Main.olean'", false)]
+    public void AFileOfTheLibraryThatCannotBeReadIsNoAnswerTest(string said, bool ofTheMachine)
+    {
+        var ended = Ended(1, FOUND + ProofLeanReadFailures.UNCAUGHT + said);
+        var expected = ofTheMachine ? (ProofResultWords.CRASHED, "") : (ProofResultWords.COMPLETED, ProofCompiledEndings.LOAD_ERROR);
+        var checker = ProofCompiledEndings.Checker(ended, ROOTS);
+        var exporter = ProofCompiledEndings.Exporter(ended, ROOTS);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((checker.Execution, checker.Refusal), Is.EqualTo(expected), "the checker");
+            Assert.That(checker.Outcome, Is.EqualTo(ProofResultWords.UNDETERMINED), "never a rejection");
+            Assert.That((exporter.Execution, exporter.Refusal), Is.EqualTo(expected), "the exporter");
+        });
     }
 
     #endregion

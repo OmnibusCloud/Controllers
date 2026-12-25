@@ -8,13 +8,6 @@ namespace OutWit.Controller.AI.Proof.Adapters;
 /// <summary><c>Proof.Kernel</c> on a node: nanoda on an export under the caps (<see cref="Node.ProofVerificationTask"/>).</summary>
 internal sealed class WitActivityAdapterProofKernel : WitActivityAdapterProofVerification<WitActivityProofKernel>
 {
-    #region Constants
-
-    /// <summary>The bytes of the export nanoda reads in the time of one confirmation of the benchmark: the kits' 0.47 GB took about 5 of them.</summary>
-    private const double BYTES_PER_UNIT = 100e6;
-
-    #endregion
-
     #region Constructors
 
     /// <summary>Makes the adapter of a host or a node.</summary>
@@ -49,9 +42,6 @@ internal sealed class WitActivityAdapterProofKernel : WitActivityAdapterProofVer
 
     /// <inheritdoc />
     protected override string Verification => ProofResultWords.KERNEL;
-
-    /// <inheritdoc />
-    protected override double BytesPerUnit => BYTES_PER_UNIT;
 
     #endregion
 }

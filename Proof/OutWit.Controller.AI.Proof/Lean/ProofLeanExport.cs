@@ -40,6 +40,7 @@ internal static class ProofLeanExport
     /// <param name="token">Cancels the export, also while it waits for its share.</param>
     /// <returns>The export with its digest, size and pre-check, or why there is none.</returns>
     /// <exception cref="ArgumentNullException">The setup or the request is null.</exception>
+    /// <exception cref="IOException">The disk is full: no answer about the export.</exception>
     public static ProofLeanExportResult Run(ProofLeanSetup setup, ProofLeanExportRequest request, ProofDegreeAdmission? admission = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(setup);
@@ -93,6 +94,7 @@ internal static class ProofLeanExport
         if (failure != null)
         {
             TryDelete(path);
+            file.ThrowIfDiskFull();
             var endedByMachine = process.Ending == ProofProcessEnding.Signaled || (process.Ending == ProofProcessEnding.Exited && process.ExitCode != 0);
             return (process.Ending == ProofProcessEnding.Cancelled
                 ? new ProofLeanExportResult { Outcome = ProofLeanExportOutcome.Cancelled, Seconds = cost.Seconds, PeakMemory = cost.Peak }

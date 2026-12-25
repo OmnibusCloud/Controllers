@@ -53,6 +53,8 @@ namespace OutWit.Controller.Grid.Utils;
 /// </summary>
 public static class GridReassignment
 {
+    internal const string ERROR_ALL_FAILED = "All compatible nodes failed while processing their assigned tasks.";
+
     /// <summary>Outcome of processing one node's task group.</summary>
     /// <param name="Succeeded">True when the node completed the whole batch.</param>
     /// <param name="Status">The node's processing status (added to the job's status tree on success).</param>
@@ -126,6 +128,9 @@ public static class GridReassignment
 
         while (pending.Count > 0)
         {
+            // A cancel makes the deliveries of a job fail: their work must not go out once more.
+            cancellationToken.ThrowIfCancellationRequested();
+
             var healthyNodes = nodes.Where(node => !failedNodeIds.Contains(node.NodeId)).ToList();
 
             pending = KeepPlaceableCopies(pending, healthyNodes, holders, logWarning);
@@ -138,7 +143,7 @@ public static class GridReassignment
                 outcome.FailureMessage = failedNodeIds.Count == 0
                     ? "No compatible nodes are available to process the distributed tasks."
                     : lastFailureStatus?.Message
-                      ?? "All compatible nodes failed while processing their assigned tasks.";
+                      ?? ERROR_ALL_FAILED;
                 return outcome;
             }
 
@@ -184,7 +189,7 @@ public static class GridReassignment
                 else
                 {
                     failedNodeIds.Add(group.Node.NodeId);
-                    lastFailureStatus = result.Status;
+                    lastFailureStatus = result.Status ?? lastFailureStatus;
                     stillPending.AddRange(group);
 
                     logWarning?.Invoke(
@@ -215,6 +220,7 @@ public static class GridReassignment
         var machines = healthyNodes.Select(node => node.NodeId).Distinct().ToList();
         var kept = new List<WitGridTask>(pending.Count);
         var keptCopies = new Dictionary<int, int>();
+        var droppedItems = new HashSet<int>();
 
         foreach (var task in pending)
         {
@@ -234,8 +240,12 @@ public static class GridReassignment
                 keptCopies[item] = keptSoFar + 1;
             }
             else
-                logWarning?.Invoke($"A copy of item {item} was dropped: no machine is left that does not already hold one.");
+                droppedItems.Add(item);
         }
+
+        int dropped = pending.Count - kept.Count;
+        if (dropped > 0)
+            logWarning?.Invoke($"{dropped} {(dropped == 1 ? "copy" : "copies")} of {droppedItems.Count} item(s) {(dropped == 1 ? "was" : "were")} dropped: no machine is left that does not already hold one.");
 
         return kept;
     }

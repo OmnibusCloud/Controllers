@@ -4,6 +4,7 @@ using OutWit.Math.Simulation.Numerics;
 using OutWit.Math.Simulation.Parareal;
 using OutWit.Controller.Simulation.Parareal.Tests.Mock;
 using OutWit.Controller.Simulation.Parareal.Tests.Utils;
+using OutWit.Controller.Testing;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 
@@ -30,10 +31,10 @@ public class PararealDiagnosticsTests
 
         m_blobService = new SimulationTestBlobService(Path.Combine(Path.GetTempPath(), $"parareal_diag_{Guid.NewGuid():N}"));
 
-        WitEngineNodeSdk.Instance.Reload(false, moduleFolder: controllersPath,
+        WitEngineNodeSdk.Instance.Reload(false, logger: new TestLog(), moduleFolder: controllersPath,
             configureServices: services => services.AddSingleton<IWitBlobService>(m_blobService));
         m_engine = WitEngineSdk.Instance;
-        m_engine.Reload(false, null, controllersPath, services =>
+        m_engine.Reload(false, new TestLog(), controllersPath, services =>
         {
             services.AddSingleton<IWitBlobService>(m_blobService);
             services.AddSingleton<IWitNodesManager>(new SimulationTestNodesManager(WitEngineNodeSdk.Instance));

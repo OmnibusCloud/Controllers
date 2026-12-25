@@ -16,6 +16,7 @@ public sealed class ProofConfirmRulingTests
     [TestCase("y y", null, "settled confirmed  copies 2 2 0")]
     [TestCase("s s", null, "settled refused statement_mismatch copies 2 2 0")]
     [TestCase("y? y?", null, "settled unavailable   2 0 0", TestName = "{m}(two answers without a package may be one machine's)")]
+    [TestCase("y y?", null, "settled unavailable   2 1 0", TestName = "{m}(nor is one that is bound beside one that is not)")]
     [TestCase("y", null, "open unavailable   2 1 0", TestName = "{m}(one machine is never enough)")]
     [TestCase("y", "y", "open unavailable   5 1 0", TestName = "{m}(nor the same one asked again)")]
     [TestCase("y", "y y y", "open confirmed  dispute 5 3 0")]
@@ -38,6 +39,8 @@ public sealed class ProofConfirmRulingTests
     [TestCase("d d", "y y y | d d d", "open confirmed  dispute 8 3 0", TestName = "{m}(one pair of blobs that can be taken is enough)")]
     [TestCase("d d", "y y y | s s s", "open disputed   8 0 0", TestName = "{m}(two pairs that settle otherwise are a dispute)")]
     [TestCase("y d", "y? y? y?", "open unavailable   5 1 0")]
+    [TestCase("y s", "y y? y?", "open disputed   5 0 0", TestName = "{m}(one bound of three is one machine)")]
+    [TestCase("y s", "y y y?", "open confirmed  dispute 5 2 1")]
     public void AConfirmationSettlesFromItsAnswersTest(string first, string? again, string expected)
     {
         var ruling = ProofConfirmRuling.Of(ProofRunRecords.Confirm(first), again == null ? [] : [.. again.Split('|').Select(ProofRunRecords.Confirm)]);

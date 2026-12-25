@@ -23,6 +23,15 @@ namespace OutWit.Controller.Grid.Adapters
     {
         #region Constants
 
+        /// <summary>
+        /// How many nodes may try a delegated activity. One that failed on three machines fails for
+        /// reasons of its own: on every further one it would only take its time once more, and the
+        /// slowest come last.
+        /// </summary>
+        private const int MAX_TRIES = 3;
+
+        private const string ERROR_FAILED = "Grid.Delegate: tried on {0} node(s), and none of them could do it. The last one: {1}";
+
         private const string WARNING_VALUE_NOT_TAKEN = "{0} returned a value the return variable '{1}' did not take ({2}); the variable keeps the value it had.";
 
         #endregion
@@ -67,42 +76,55 @@ namespace OutWit.Controller.Grid.Adapters
             // One task (the transformer scoped to the referenced pool subset), allocated
             // to a single node. WitGridTaskAllocator orders nodes by benchmark rate and
             // fills the fastest first, so a single task lands on the fastest compatible
-            // node — i.e. "the most suitable node".
+            // node - i.e. "the most suitable node". When that node fails, the task goes to the
+            // next one, as a task of Grid.ForEach does, but not to all of them: a delegated activity
+            // is the long step of a job.
             WitGridTask task = ControllerManager.BuildTask(activity.Transformer, pool);
 
-            IReadOnlyList<WitGridTaskGroup> groups = WitGridTaskAllocator.Allocate(nodes, new[] { task });
+            IReadOnlyList<IWitEngineActivityNode> candidates = Candidates(nodes, options);
 
-            WitGridTaskGroup group = groups.First();
-
-            // A node runs its whole assigned work before reporting, so honour cancellation
-            // here (mirrors Grid.ForEach): on cancel the engine finalizes the job as
-            // Cancelled and the abandoned node task is observed in the background.
-            var groupTask = NodesManager.Process(group, status.JobId, inParallel: false);
-            try
-            {
-                await groupTask.WaitAsync(ProcessingManager.CancellationToken(status.JobId));
-            }
-            catch (OperationCanceledException)
-            {
-                _ = groupTask.ContinueWith(t => { _ = t.Exception; }, TaskScheduler.Default);
-                throw;
-            }
-
-            (IWitProcessingStatus groupStatus, IReadOnlyList<IWitVariable> groupVariables) = groupTask.Result;
-            status.AddChild(groupStatus);
+            string who = string.Empty;
+            int tries = 0;
 
             // The delegated activity returns a single value (unlike ForEach's collection): the one
             // under the slot the node was asked for. Whatever else the node returned is left out, as
             // it is for a Grid.ForEach task.
-            string who = GridAnswers.Who(group.Node.NodeId, groupStatus, "task");
+            var outcome = await GridReassignment.DistributeAsync(
+                candidates,
+                new[] { task },
+                async (group, token) =>
+                {
+                    tries++;
 
-            IReadOnlyList<IWitVariable> answers = GridAnswers.Keep(group, groupVariables, null, out int unasked, out var refused);
+                    var result = await ProcessingUtils.AttemptAsync(
+                        () => NodesManager.Process(group, status.JobId, inParallel: false),
+                        exception => Logger.LogWarning(exception, "Node {NodeId} threw while processing a delegated activity; treating it as a node failure.", group.Node.NodeId),
+                        token);
 
-            GridAnswers.Warn(LogWarning, who, group.Count, unasked, refused, null);
+                    who = GridAnswers.Who(group.Node.NodeId, result.Status, "task");
+                    return result;
+                },
+                LogWarning,
+                ProcessingManager.CancellationToken(status.JobId));
 
-            var resultVariable = answers.FirstOrDefault();
-            if (resultVariable != null && !string.IsNullOrEmpty(activity.ReturnReference))
-                StoreResult(pool, activity.ReturnReference, resultVariable.Value, who);
+            foreach (var groupStatus in outcome.CompletedStatuses)
+                status.AddChild(groupStatus);
+
+            if (outcome.Failed)
+                throw new InvalidOperationException(string.Format(ERROR_FAILED, tries, outcome.FailureMessage));
+
+            if (outcome.Results.Count > 0 && !string.IsNullOrEmpty(activity.ReturnReference))
+                StoreResult(pool, activity.ReturnReference, outcome.Results[0], who);
+        }
+
+        /// <summary>
+        /// The nodes that may try: the fastest three, or fewer when the call allows fewer.
+        /// </summary>
+        private static IReadOnlyList<IWitEngineActivityNode> Candidates(IReadOnlyList<IWitEngineActivityNode> nodes, WitProcessingOptions options)
+        {
+            int tries = options.MaxClients is > 0 ? Math.Min(options.MaxClients.Value, MAX_TRIES) : MAX_TRIES;
+
+            return WitGridTaskAllocator.Rank(nodes).Take(tries).Select(entry => entry.Node).ToList();
         }
 
         /// <summary>

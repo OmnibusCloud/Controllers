@@ -32,7 +32,8 @@ internal static class ProofIntakeBounds
     /// <summary>
     /// How many times the budget of an item a row's heartbeats may say. The count is taken around the whole
     /// declaration, and Lean looks at its budget now and then and in several places, so an honest count can
-    /// stand somewhat above it; one past this is no count.
+    /// stand somewhat above it. Compiled code it runs (a decision procedure, a tactic of the library) looks at no budget
+    /// at all and may count far more: a node says this much then, and a row that says more is none of a node's.
     /// </summary>
     public const int HEARTBEATS_OVER = 10;
 
@@ -45,6 +46,14 @@ internal static class ProofIntakeBounds
     #endregion
 
     #region Functions
+
+    /// <summary>The most heartbeats a row may say, in the unit Lean counts them in.</summary>
+    /// <param name="budget">The budget of an item, as the option names it.</param>
+    /// <returns>The heartbeats.</returns>
+    public static long Heartbeats(long budget)
+    {
+        return budget * HEARTBEATS_UNIT * HEARTBEATS_OVER;
+    }
 
     /// <summary>The most bytes the rows of a package may unpack to.</summary>
     /// <param name="entries">The entries of the package.</param>

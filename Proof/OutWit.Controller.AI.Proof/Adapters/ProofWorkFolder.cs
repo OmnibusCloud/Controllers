@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Engine.Interfaces;
 
 namespace OutWit.Controller.AI.Proof.Adapters;
@@ -51,6 +52,7 @@ internal sealed class ProofWorkFolder : IDisposable
             return;
 
         m_disposed = true;
+        ProofNodeFolders.Writable(Path);
         try
         {
             if (m_storage != null)

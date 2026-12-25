@@ -20,8 +20,8 @@ internal static class ProofDocumentSamples
 {
     #region Constants
 
-    public const string CONTROLLER = "1.0.8";
-    public const string MODEL = "1.0.0";
+    public const string CONTROLLER = "1.0.11";
+    public const string MODEL = "1.1.0";
     public const string LEAN = "4.36.0";
     public const string LEAN_GITHASH = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
     public const string MATHLIB = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
@@ -154,7 +154,7 @@ internal static class ProofDocumentSamples
             Controller = CONTROLLER,
             Model = MODEL,
             Kernels = [new ProofKernelData { Name = ProofDocumentWords.KERNEL_LEAN, Version = LEAN, Program = ProofDocumentWords.PROGRAM_COMPARATOR }],
-            Sandboxes = [ProofResultWords.BWRAP, ProofResultWords.NONE],
+            Sandboxes = [ProofResultWords.NONE],
             BytesRead = set.Length,
             BytesReadSha256 = Convert.ToHexStringLower(SHA256.HashData(set)),
             Rows = ItemLines().Count
@@ -214,9 +214,9 @@ internal static class ProofDocumentSamples
             Asset = new ProofProfileAssetData { Url = ProofProfilePins.Library.Archive.Url, Sha256 = ProofProfilePins.Library.Archive.Sha256, Bytes = ProofProfilePins.Library.Archive.Bytes },
             Environment = new ProofProfileEnvironmentData
             {
-                Files = 36_252,
-                Bytes = 6_211_430_808,
-                ManifestSha256 = Digest("lean-4.36.0-mathlib-fc4f59e5 environment manifest"),
+                Files = ProofProfilePins.Library.Tree.Files,
+                Bytes = ProofProfilePins.Library.Tree.Bytes,
+                ManifestSha256 = ProofProfilePins.MANIFEST_SHA256,
                 ByKind =
                 [
                     new ProofProfileKindData { Kind = ProofDocumentWords.OLEAN, Sha256 = Digest("olean") },

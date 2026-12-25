@@ -1,0 +1,104 @@
+name: AI Proof round
+run-name: "AI Proof round: ${{ github.event_name == 'schedule' && 'the night' || github.ref_name }}"
+
+# Every workflow of the Proof controller on one commit. A pull request starts only those its files can reach; here is what
+# shows what that leaves out: a fault in a folder the paths of a workflow miss, in a merge whose tree is not the pull
+# request's, and in the controllers Proof runs on (Grid, Variables), whose changes do not start the jobs with Lean.
+#
+#   - Every night, when anything Proof is built of or tested with moved on main since the last night whose round passed. A
+#     round that did not pass is made again the next night.
+#   - By hand on a branch, before a release: with "by_hand", also what only a hand starts in the six of them (the
+#     export of all of Mathlib, the golden items on macOS, the large formalization in both its forms), some six hours.
+
+on:
+  schedule:
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+    inputs:
+      by_hand:
+        description: "Also what only a hand starts: all of Mathlib, Lean on macOS, the large formalization"
+        type: boolean
+        default: false
+
+# One round at a time: a later one waits.
+concurrency:
+  group: ai-proof-round
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  moved:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      moved: ${{ steps.moved.outputs.moved }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: What moved since the last night whose round passed
+        id: moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          say() { echo "$2"; echo "moved=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$GITHUB_EVENT_NAME" = schedule ] || say true "started by hand: the round is made"
+          last="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ai-proof-round.yml/runs?event=schedule&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')"
+          [ -n "$last" ] || say true "no night's round has passed yet"
+          git merge-base --is-ancestor "$last" HEAD || say true "the last round that passed was on $last, which is not in this branch"
+          files="$(git diff --no-renames --name-only "$last" HEAD -- Proof Grid Variables Build README.md nuget.config global.json '.github/workflows/ai-proof*.yml')"
+          [ -n "$files" ] || say false "nothing of Proof, and nothing it stands on, moved since $last"
+          echo "$files"
+          say true "moved since $last, the last night whose round passed"
+
+  proof:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof.yml
+    with:
+      mathlib: ${{ inputs.by_hand || false }}
+
+  lean:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof-lean.yml
+    with:
+      lean_macos: ${{ inputs.by_hand || false }}
+
+  replay:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof-replay.yml
+    with:
+      large: ${{ inputs.by_hand || false }}
+
+  compiled:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof-compiled.yml
+    with:
+      large: ${{ inputs.by_hand || false }}
+
+  certify:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof-certify.yml
+
+  profile:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof-profile.yml
+
+  live:
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ai-proof-live.yml

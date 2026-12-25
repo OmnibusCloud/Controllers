@@ -78,6 +78,28 @@ public sealed class BlenderValidationScriptTests
     }
 
     [Test]
+    public void ScriptNamesWhatLabelsDoNotFollowBeforeTheInventoryTest()
+    {
+        var lines = BuildScript().ToList();
+
+        var sources = lines.IndexOf($"{BlenderValidationLabelsScript.SOURCES_VARIABLE} = []");
+        var call = lines.IndexOf("    _outwit_label_warnings()");
+        var inventory = lines.IndexOf("def _outwit_inventory():");
+        var messages = BlenderValidationLabelsScript.BuildScript().Where(me => me.Contains("add_unique(", StringComparison.Ordinal)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sources, Is.GreaterThan(0));
+            Assert.That(call, Is.GreaterThan(sources));
+            Assert.That(lines[call - 1], Is.EqualTo("try:"), "what cannot be read never fails the validation");
+            Assert.That(inventory, Is.GreaterThan(call), "the inventory takes the sources it leaves");
+            Assert.That(messages, Has.Count.EqualTo(5), "the lens, the shutter, the copies, the half-transparent, and that they could not be read");
+            Assert.That(messages, Has.All.Contains("add_unique(warnings, "), "warnings only: the scene renders as it is");
+            Assert.That(messages, Has.All.Contains(BlenderValidationLabelsScript.SUBJECT));
+        });
+    }
+
+    [Test]
     public void InventoryReadsTheFieldsVisionNeedsTest()
     {
         var lines = BlenderValidationInventoryScript.BuildScript();
@@ -86,6 +108,7 @@ public sealed class BlenderValidationScriptTests
         Assert.That(text, Does.Contain("'passIndex': int(obj.pass_index)"));
         Assert.That(text, Does.Contain("'hideRender': bool(obj.hide_render)"));
         Assert.That(text, Does.Contain("sorted(inventory_scene.objects, key=lambda item: item.name)"));
+        Assert.That(text, Does.Contain($"sorted(objects + {BlenderValidationLabelsScript.SOURCES_VARIABLE}, key=lambda item: item['name'])"));
         Assert.That(text, Does.Contain("str(getattr(driver, 'type', '')) != 'SCRIPTED'"));
         Assert.That(text, Does.Contain("bool(getattr(driver, 'is_simple_expression', False))"));
         Assert.That(text, Does.Contain("if bool(getattr(layer, 'use', True))"));

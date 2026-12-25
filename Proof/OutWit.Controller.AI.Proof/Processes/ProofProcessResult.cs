@@ -30,7 +30,8 @@ internal sealed class ProofProcessResult
     /// The peak memory of the tree, in bytes: on Windows the peak commit of its Job Object (which
     /// counts a charge the cap refused); on Linux the largest sample of the resident memory of the
     /// process group; on macOS the larger of that and the kernel's account of the program's own
-    /// peak resident set.
+    /// peak resident set. A run whose meter has a measure of its own (a verification's, on macOS the
+    /// physical footprint) has the largest sample of that alone.
     /// </summary>
     public long PeakMemory { get; init; }
 

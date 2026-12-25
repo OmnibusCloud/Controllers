@@ -70,19 +70,18 @@ namespace OutWit.Controller.Variables.Adapters
             if (!pool.TryGetValue(activity.Day, out int day) || day < 0)
                 throw this.FailedToGetParameterValueException(timeSpan => timeSpan.Day);
 
-            bool result;
+            int hour = 0, minute = 0, second = 0;
 
-            if (!pool.TryGetValue(activity.Hour, out int hour) || hour < 0)
-                result = pool.TrySetValue<DateTime?>(activity.ReturnReference, new DateTime(year, month, day));
+            if (activity.Hour != null && (!pool.TryGetValue(activity.Hour, out hour) || hour < 0))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Hour);
 
-            else if (!pool.TryGetValue(activity.Minute, out int minute) || minute < 0)
-                result = pool.TrySetValue<DateTime?>(activity.ReturnReference, new DateTime(year, month, day));
+            if (activity.Minute != null && (!pool.TryGetValue(activity.Minute, out minute) || minute < 0))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Minute);
 
-            else if (!pool.TryGetValue(activity.Second, out int second) || second < 0)
-                result = pool.TrySetValue<DateTime?>(activity.ReturnReference, new DateTime(year, month, day));
+            if (activity.Second != null && (!pool.TryGetValue(activity.Second, out second) || second < 0))
+                throw this.FailedToGetParameterValueException(dateTime => dateTime.Second);
 
-            else
-                result = pool.TrySetValue<DateTime?>(activity.ReturnReference, new DateTime(year, month, day, hour, minute, second));
+            bool result = pool.TrySetValue<DateTime?>(activity.ReturnReference, new DateTime(year, month, day, hour, minute, second));
 
             if (!string.IsNullOrEmpty(activity.ReturnReference) && !result)
                 throw this.FailedToSetReturnValueException(activity.ReturnReference);
@@ -109,7 +108,7 @@ namespace OutWit.Controller.Variables.Adapters
                         return CreateActivity(parameters[0], parameters[1], parameters[2], parameters[3], parameters[4], parameters[5]);
 
                     default:
-                        throw this.ParametersCountException(3, 6);
+                        throw this.ParametersCountException(1, 3, 6);
                 }
             }
             catch (Exception e)

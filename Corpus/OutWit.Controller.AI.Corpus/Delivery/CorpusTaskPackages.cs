@@ -76,7 +76,8 @@ public static class CorpusTaskPackages
             LargestShardBytes = largest,
             NeedsPdfSandbox = pdf,
             Ticket = CorpusTickets.New(),
-            RequiredControllerVersion = tasks.Count > 0 ? tasks[0].RequiredControllerVersion : ""
+            RequiredControllerVersion = tasks.Count > 0 ? tasks[0].RequiredControllerVersion : "",
+            LanguageModelBlobId = tasks.Count > 0 ? tasks[0].Pipeline?.LanguageModelBlobId ?? Guid.Empty : Guid.Empty
         };
     }
 

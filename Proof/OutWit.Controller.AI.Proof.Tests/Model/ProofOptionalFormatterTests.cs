@@ -36,11 +36,11 @@ public sealed class ProofOptionalFormatterTests
     [Test]
     public void AThirdWordForWhetherThereIsANumberIsRefusedTest()
     {
-        // The last member of a result is the one byte of a missing number.
+        // The last member of a result is a missing list, four bytes, and before it stands the one byte of a missing number.
         var image = MemoryPackSerializer.Serialize(new ProofResultBatchData());
-        Assert.That(image[^1], Is.Zero);
+        Assert.That(image[^5..], Is.EqualTo(new byte[] { 0, 0xFF, 0xFF, 0xFF, 0xFF }));
 
-        image[^1] = 2;
+        image[^5] = 2;
         Assert.Throws<MemoryPackSerializationException>(() => MemoryPackSerializer.Deserialize<ProofResultBatchData>([.. image, .. new byte[8]]));
     }
 

@@ -63,10 +63,10 @@ public sealed class ProofIntakeBoundsTests
 
         // What stands behind the end of the stream is read by nobody; its length counts all the same.
         File.WriteAllBytes(path, [.. bytes, .. new byte[most - bytes.Length]]);
-        Assert.That((await TakeAsync(await m_run.AnswerAsync(path, m_sent.Ticket, 2))).Answered, Is.EqualTo(2));
+        Assert.That((await TakeAsync(await m_run.AnswerAsync(path, m_sent.Ticket, 2, honest.ExportBlobIds))).Answered, Is.EqualTo(2));
 
         File.WriteAllBytes(path, [.. bytes, .. new byte[most - bytes.Length + 1]]);
-        Assert.That(Refused(await TakeAsync(await m_run.AnswerAsync(path, m_sent.Ticket, 2))), Is.EqualTo(ProofRunRefusals.UNREADABLE));
+        Assert.That(Refused(await TakeAsync(await m_run.AnswerAsync(path, m_sent.Ticket, 2, honest.ExportBlobIds))), Is.EqualTo(ProofRunRefusals.UNREADABLE));
     }
 
     [Test]
@@ -106,14 +106,15 @@ public sealed class ProofIntakeBoundsTests
     public async Task ABlobThatIsNoAnswerIsRefusedHoweverItIsMadeTest()
     {
         var honest = Rows(0, 0);
-        var image = File.ReadAllBytes(m_run.Blobs.PathOf((await m_run.CheckAsync(m_sent)).ResultsBlobId));
+        var answer = await m_run.CheckAsync(m_sent);
+        var image = File.ReadAllBytes(m_run.Blobs.PathOf(answer.ResultsBlobId));
         var path = Path.Combine(m_run.Folder, "made");
 
         // Bytes that are no package, one cut short, one of another kind, a bomb, and frames that are no rows.
         foreach (var bytes in new[] { [], new byte[] { 1, 2, 3 }, image[..^20], [.. image[..8], .. new byte[2_000]], [(byte)'X', .. image[1..]] })
         {
             File.WriteAllBytes(path, bytes);
-            Assert.That(Refused(await TakeAsync(await m_run.AnswerAsync(path, m_sent.Ticket, 2))), Is.EqualTo(ProofRunRefusals.UNREADABLE), $"{bytes.Length} bytes");
+            Assert.That(Refused(await TakeAsync(await m_run.AnswerAsync(path, m_sent.Ticket, 2, answer.ExportBlobIds))), Is.EqualTo(ProofRunRefusals.UNREADABLE), $"{bytes.Length} bytes");
         }
 
         Assert.That(Refused(await TakeAsync(await m_run.AnswerAsync(ProofPackageKind.Items, m_sent.Ticket, honest))), Is.EqualTo(ProofRunRefusals.UNREADABLE), "another kind");
@@ -175,6 +176,13 @@ public sealed class ProofIntakeBoundsTests
                      (reference => reference.Degree = -1, ProofRunRefusals.CONTENT),
                      (reference => reference.Kills = -1, ProofRunRefusals.CONTENT),
                      (reference => reference.PeakBytes = -1, ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds = null, ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds!.Clear(), ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds!.RemoveAt(1), ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds![0] = Guid.NewGuid(), ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds![0] = Guid.Empty, ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds![0] = reference.ExportBlobIds[1], ProofRunRefusals.CONTENT),
+                     (reference => reference.ExportBlobIds!.Add(Guid.NewGuid()), ProofRunRefusals.CONTENT),
                      (reference => reference.Ticket = null!, ProofRunRefusals.UNKNOWN_TICKET),
                      (reference => reference.Ticket = new string('a', 1 << 20), ProofRunRefusals.UNKNOWN_TICKET)
                  })
@@ -182,6 +190,34 @@ public sealed class ProofIntakeBoundsTests
             var changed = answer.Clone();
             change(changed);
             Assert.That(Refused(await TakeAsync(changed)), Is.EqualTo(reason), changed.ToString());
+        }
+    }
+
+    [Test]
+    public async Task AnAnswerNamesTheExportsOfItsRowsAndNoOtherTest()
+    {
+        // The first item was accepted and has its export; the second was not and has none.
+        var made = Guid.Empty;
+        var answer = await m_run.CheckAsync(m_sent, item =>
+        {
+            var row = ProofRunRows.Check(m_sent.Ticket, item, item.Index == 0 ? ProofResultWords.ACCEPTED : ProofResultWords.REJECTED);
+            made = row.Export?.BlobId ?? made;
+            return row;
+        });
+        Assert.That(answer.ExportBlobIds, Is.EqualTo(new[] { made }));
+        Assert.That((await TakeAsync(answer)).Answered, Is.EqualTo(2));
+
+        // As many names as there are rows, and one of them is nobody's: the reference is not of this blob.
+        var strange = answer.Clone();
+        strange.ExportBlobIds!.Add(Guid.NewGuid());
+        Assert.That(Refused(await TakeAsync(strange)), Is.EqualTo(ProofRunRefusals.CONTENT));
+
+        // Rows without an export are named none, in either form of it.
+        foreach (var none in new[] { null, new List<Guid>() })
+        {
+            var rejected = await m_run.CheckAsync(m_sent, item => ProofRunRows.Check(m_sent.Ticket, item, ProofResultWords.REJECTED));
+            rejected.ExportBlobIds = none;
+            Assert.That((await TakeAsync(rejected)).Answered, Is.EqualTo(2));
         }
     }
 

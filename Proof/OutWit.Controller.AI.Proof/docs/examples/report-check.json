@@ -2,8 +2,8 @@
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.8",
-    "model": "1.0.0",
+    "controller": "1.0.11",
+    "model": "1.1.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
       "profile": "lean-4.36.0-mathlib-fc4f59e5",

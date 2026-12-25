@@ -173,7 +173,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/vision-scripts"
           dotnet pack Vision/OutWit.Controller.AI.Vision.Scripts/OutWit.Controller.AI.Vision.Scripts.csproj -c Release -o "$out"
-          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/VisionDataset.wit', 'content/scripts/VisionPreview.wit', 'content/scripts/VisionPreflight.wit', 'build/OutWit.Controller.AI.Vision.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$out"/OutWit.Controller.AI.Vision.Scripts.1.0.1.nupkg
+          python3 -I -c "import sys, zipfile; names = set(zipfile.ZipFile(sys.argv[1]).namelist()); want = {'content/scripts/VisionDataset.wit', 'content/scripts/VisionPreview.wit', 'content/scripts/VisionPreflight.wit', 'build/OutWit.Controller.AI.Vision.Scripts.targets'}; missing = want - names; extra = {name for name in names if name.startswith('content/')} - want; sys.exit(f'missing {sorted(missing)}, extra {sorted(extra)}' if missing or extra else 0)" "$out"/OutWit.Controller.AI.Vision.Scripts.1.0.2.nupkg
 
       # The Model package: its assembly, the schemas under docs/, the job document vocabulary under
       # documents/, its README; a dependency on Render.Model and no copy of it.
@@ -183,7 +183,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/vision-model"
           dotnet pack Vision/OutWit.Controller.AI.Vision.Model/OutWit.Controller.AI.Vision.Model.csproj -c Release --no-build -o "$out"
-          python3 -I - "$out"/OutWit.Controller.AI.Vision.Model.1.0.2.nupkg <<'PY'
+          python3 -I - "$out"/OutWit.Controller.AI.Vision.Model.1.0.3.nupkg <<'PY'
           import re, sys, zipfile
           package = zipfile.ZipFile(sys.argv[1])
           names = set(package.namelist())
@@ -250,8 +250,8 @@ jobs:
               <Nullable>enable</Nullable>
             </PropertyGroup>
             <ItemGroup>
-              <PackageReference Include="OutWit.Controller.AI.Vision" Version="[1.0.2]" />
-              <PackageReference Include="OutWit.Controller.AI.Vision.Scripts" Version="[1.0.1]" />
+              <PackageReference Include="OutWit.Controller.AI.Vision" Version="[1.0.3]" />
+              <PackageReference Include="OutWit.Controller.AI.Vision.Scripts" Version="[1.0.2]" />
               <PackageReference Include="OutWit.Engine.Sdk" Version="1.1.6" />
               <PackageReference Include="OutWit.Engine.Data" Version="1.1.5" />
               <PackageReference Include="OutWit.Engine.Interfaces" Version="1.1.6" />
@@ -284,8 +284,8 @@ jobs:
           capabilities = [line for line in lines if line.startswith("capabilities: ")]
           if len(capabilities) != 1 or not capabilities[0].startswith("capabilities: Completed {"):
               problems.append("Vision.Capabilities: %s" % capabilities)
-          elif json.loads(capabilities[0][len("capabilities: Completed "):])["controller_version"] != "1.0.2":
-              problems.append("the capabilities are not the controller's 1.0.2")
+          elif json.loads(capabilities[0][len("capabilities: Completed "):])["controller_version"] != "1.0.3":
+              problems.append("the capabilities are not the controller's 1.0.3")
           assemblies = {line.split(" ")[1]: line.split(" ")[2:] for line in lines if line.startswith("assembly: ")}
           for name, (count, *paths) in assemblies.items():
               if count != "1":

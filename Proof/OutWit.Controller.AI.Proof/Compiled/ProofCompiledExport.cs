@@ -5,6 +5,7 @@ using OutWit.Controller.AI.Proof.Degree;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Processes;
 using OutWit.Controller.AI.Proof.Statement;
 
@@ -23,8 +24,10 @@ namespace OutWit.Controller.AI.Proof.Compiled;
 /// export (<see cref="ProofStatementCheckRun"/>).</item>
 /// </list>
 /// Each program runs under the copy's caps on its whole process tree, takes its share of the machine from the
-/// admission first, and its ending is classified (<see cref="ProofCompiledEndings"/>): a file Lean cannot load is
-/// the refusal <c>load_error</c>, never a rejection. It never throws for what a program does.
+/// admission first, as one that begins with the import of the library, and is run once more when the machine ended it
+/// (<see cref="ProofLeanRetry"/>); its ending is classified (<see cref="ProofCompiledEndings"/>): a file Lean cannot load is
+/// the refusal <c>load_error</c>, never a rejection. It never throws for what a program does; a machine that has not
+/// the memory or the disk for one is the node's fault, and thrown.
 /// </summary>
 internal static class ProofCompiledExport
 {
@@ -49,6 +52,8 @@ internal static class ProofCompiledExport
     /// <param name="token">Ends every program.</param>
     /// <returns>What it came to.</returns>
     /// <exception cref="ArgumentNullException">A parameter is null.</exception>
+    /// <exception cref="Delivery.ProofPackageException">The machine has not the memory for the exporter.</exception>
+    /// <exception cref="IOException">The disk is full.</exception>
     public static ProofCompiledExportResult Run(ProofCompiledExportRequest request, ProofDegreeAdmission admission, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -60,90 +65,66 @@ internal static class ProofCompiledExport
         var path = System.IO.Path.Combine(request.Folder, FILE);
         Directory.CreateDirectory(request.Folder);
 
-        // 1. The export, by the revision's own exporter.
-        ProofProcessResult process;
-        var sandbox = ProofResultWords.NONE;
-        using (var file = new ProofProcessFile(path, ProofExportLimits.EXPORT_BYTES))
+        // 1. The export, by the revision's own exporter, and once more when the machine ended it: it begins with the import of the library.
+        var export = ProofLeanRetry.Run(() => Attempt(request, revision, path, roots, admission, token),
+            attempt => attempt.EndedByMachine && request.Left() > TimeSpan.FromSeconds(attempt.Seconds), admission, token);
+        var sandbox = export.Sandbox;
+        if (export.Seconds > 0)
+            steps.Add(new ProofCompiledStep(ProofCompiledWords.STEP_EXPORT, export.Seconds, export.PeakMemory));
+
+        if (!export.IsExported)
+            return Ended(export.Execution, export.Message, steps, roots, export.Refusal, sandbox);
+
+        // 2. The pre-check, of the bytes as they were written.
+        var clock = Stopwatch.StartNew();
+        ProofExportCheckData precheck;
+        try
         {
-            using (var share = admission.Enter(request.Share, token))
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
+            precheck = ProofExportPrecheck.Check(stream, new ProofExportExpectations
             {
-                if (!share.IsAdmitted)
-                    return Ended(share.Outcome == ProofDegreeShareOutcome.Cancelled ? ProofResultWords.CANCELLED : ProofResultWords.UNSUPPORTED, share.Reason, steps, roots);
+                Lean = request.Lean, LeanGithash = request.LeanGithash, Theorems = request.Theorems, Bytes = export.Bytes
+            }, cancellation: token);
+        }
+        catch (OperationCanceledException)
+        {
+            return Ended(ProofResultWords.CANCELLED, "", steps, roots, "", sandbox);
+        }
 
-                // A stranger's compiled files, which Lean maps and trusts: in the sandbox and the scope where the machine has them.
-                var launch = ProofCompiledLaunch.Of(request.Means, revision, new ProofProcessRequest
-                {
-                    Program = revision.LeanExport,
-                    Arguments = [IGNORE_MISSING, request.SolutionModule, SEPARATOR, .. Targets(request.Theorems, request.Policy)],
-                    Folder = request.Folder,
-                    Environment = Environment(revision, request.Folder),
-                    WallCap = Positive(request.Left()),
-                    MemoryCap = request.MemoryCap,
-                    ErrorTail = ProofCompiledReplay.ERROR_TAIL
-                }, revision.SearchPath);
-                sandbox = launch.Sandbox;
-                process = launch.Read(ProofProcessRunner.Run(launch.Request, file, token));
-            }
+        steps.Add(new ProofCompiledStep(ProofCompiledWords.STEP_PRECHECK, clock.Elapsed.TotalSeconds, 0));
+        if (!string.Equals(precheck.Sha256, export.Sha256, StringComparison.Ordinal) || precheck.Bytes != export.Bytes)
+            return Ended(ProofResultWords.CRASHED, "the pre-check read other bytes than the exporter wrote", steps, roots, "", sandbox);
 
-            steps.Add(new ProofCompiledStep(ProofCompiledWords.STEP_EXPORT, process.Seconds, process.PeakMemory));
-            var (execution, refusal, message) = ProofCompiledEndings.Exporter(process);
-            if (execution != ProofResultWords.COMPLETED || refusal.Length > 0)
-                return Ended(execution, message, steps, roots, refusal, sandbox);
-
-            if (file.Dropped > 0 || file.WriteFailed || file.Bytes == 0)
-                return Ended(ProofResultWords.CRASHED, file.Dropped > 0 ? $"the export is larger than {ProofExportLimits.EXPORT_BYTES} bytes" : "the export's file could not be written whole", steps, roots, "", sandbox);
-
-            // 2. The pre-check, of the bytes as they were written.
-            var clock = Stopwatch.StartNew();
-            ProofExportCheckData precheck;
-            try
-            {
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
-                precheck = ProofExportPrecheck.Check(stream, new ProofExportExpectations
-                {
-                    Lean = request.Lean, LeanGithash = request.LeanGithash, Theorems = request.Theorems, Bytes = file.Bytes
-                }, cancellation: token);
-            }
-            catch (OperationCanceledException)
-            {
-                return Ended(ProofResultWords.CANCELLED, "", steps, roots, "", sandbox);
-            }
-
-            steps.Add(new ProofCompiledStep(ProofCompiledWords.STEP_PRECHECK, clock.Elapsed.TotalSeconds, 0));
-            if (!string.Equals(precheck.Sha256, file.Sha256, StringComparison.Ordinal) || precheck.Bytes != file.Bytes)
-                return Ended(ProofResultWords.CRASHED, "the pre-check read other bytes than the exporter wrote", steps, roots, "", sandbox);
-
-            if (!precheck.IsAccepted)
-            {
-                return new ProofCompiledExportResult
-                {
-                    Execution = ProofResultWords.COMPLETED, Refusal = precheck.Verdict, Message = ProofCheckMessages.Normalise(precheck.Reason, roots),
-                    Path = path, Sha256 = file.Sha256, Bytes = file.Bytes, Precheck = precheck, Steps = steps, Sandbox = sandbox
-                };
-            }
-
-            // 3. The statement check, by the comparator's own function, alone.
-            var check = ProofStatementCheckRun.Run(request.Checker, new ProofStatementCheckRequest
-            {
-                Folder = System.IO.Path.Combine(request.Folder, "check"),
-                Theorems = request.Theorems,
-                Policy = request.Policy,
-                Solution = path,
-                SolutionBytes = file.Bytes,
-                Challenge = request.Challenge,
-                ChallengeBytes = request.ChallengeBytes,
-                WallCap = Positive(request.Left()),
-                MemoryCap = request.MemoryCap,
-                Means = request.Means
-            }, admission, token);
-            steps.Add(new ProofCompiledStep(ProofCompiledWords.STEP_CHECK, check.Seconds, check.PeakMemory));
-
+        if (!precheck.IsAccepted)
+        {
             return new ProofCompiledExportResult
             {
-                Execution = check.Execution, Message = check.Message, Path = path, Sha256 = file.Sha256, Bytes = file.Bytes, Precheck = precheck, Check = check, Steps = steps,
-                Sandbox = sandbox
+                Execution = ProofResultWords.COMPLETED, Refusal = precheck.Verdict, Message = ProofCheckMessages.Normalise(precheck.Reason, roots),
+                Path = path, Sha256 = export.Sha256, Bytes = export.Bytes, Precheck = precheck, Steps = steps, Sandbox = sandbox
             };
         }
+
+        // 3. The statement check, by the comparator's own function, alone.
+        var check = ProofStatementCheckRun.Run(request.Checker, new ProofStatementCheckRequest
+        {
+            Folder = System.IO.Path.Combine(request.Folder, "check"),
+            Theorems = request.Theorems,
+            Policy = request.Policy,
+            Solution = path,
+            SolutionBytes = export.Bytes,
+            Challenge = request.Challenge,
+            ChallengeBytes = request.ChallengeBytes,
+            WallCap = Positive(request.Left()),
+            MemoryCap = request.MemoryCap,
+            Means = request.Means
+        }, admission, token);
+        steps.Add(new ProofCompiledStep(ProofCompiledWords.STEP_CHECK, check.Seconds, check.PeakMemory));
+
+        return new ProofCompiledExportResult
+        {
+            Execution = check.Execution, Message = check.Message, Path = path, Sha256 = export.Sha256, Bytes = export.Bytes, Precheck = precheck, Check = check, Steps = steps,
+            Sandbox = sandbox
+        };
     }
 
     /// <summary>
@@ -171,6 +152,43 @@ internal static class ProofCompiledExport
     #endregion
 
     #region Tools
+
+    /// <summary>One run of the exporter: its share of the machine, the program, and how it ended.</summary>
+    private static ProofCompiledExportAttempt Attempt(ProofCompiledExportRequest request, ProofLeanSetup revision, string path, ProofCheckRoots roots, ProofDegreeAdmission admission, CancellationToken token)
+    {
+        using var share = admission.EnterImport(request.Share, token);
+        if (!share.IsAdmitted)
+            return share.Outcome == ProofDegreeShareOutcome.Cancelled ? new ProofCompiledExportAttempt { Execution = ProofResultWords.CANCELLED } : throw ProofNodeFaults.Memory();
+
+        // A stranger's compiled files, which Lean maps and trusts: in the sandbox and the scope where the machine has them.
+        using var file = new ProofProcessFile(path, ProofExportLimits.EXPORT_BYTES);
+        var launch = ProofCompiledLaunch.Of(request.Means, revision, new ProofProcessRequest
+        {
+            Program = revision.Exporter.Length > 0 ? revision.Exporter : revision.LeanExport,
+            Arguments = [.. revision.ExporterArguments, IGNORE_MISSING, request.SolutionModule, SEPARATOR, .. Targets(request.Theorems, request.Policy)],
+            Folder = request.Folder,
+            Environment = Environment(revision, request.Folder),
+            WallCap = Positive(request.Left()),
+            MemoryCap = request.MemoryCap,
+            ErrorTail = ProofCompiledReplay.ERROR_TAIL,
+            Watcher = share
+        }, revision.SearchPath);
+        var process = launch.Read(ProofProcessRunner.Run(launch.Request, file, token));
+        var (execution, refusal, message) = ProofCompiledEndings.Exporter(process, roots);
+        var endedByMachine = execution == ProofResultWords.CRASHED;
+        if (execution == ProofResultWords.COMPLETED && refusal.Length == 0 && (file.Dropped > 0 || file.WriteFailed || file.Bytes == 0))
+        {
+            file.ThrowIfDiskFull();
+            execution = ProofResultWords.CRASHED;
+            message = file.Dropped > 0 ? $"the export is larger than {ProofExportLimits.EXPORT_BYTES} bytes" : "the export's file could not be written whole";
+        }
+
+        return new ProofCompiledExportAttempt
+        {
+            Execution = execution, Refusal = refusal, Message = message, Seconds = process.Seconds, PeakMemory = process.PeakMemory, Sandbox = launch.Sandbox, Bytes = file.Bytes, Sha256 = file.Sha256,
+            EndedByMachine = endedByMachine
+        };
+    }
 
     /// <summary>The exporter's environment: that of a Lean process with the library and the files on its search path, and the toolchain's root.</summary>
     private static IReadOnlyDictionary<string, string> Environment(ProofLeanSetup revision, string folder)

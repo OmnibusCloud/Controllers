@@ -8,8 +8,8 @@ namespace OutWit.Controller.AI.Proof.Processes;
 /// <summary>
 /// The memory of processes on Linux and macOS, as a process tree reads it: the resident memory of
 /// a process group (on Linux from the lines of <c>/proc</c>, on macOS from the system's list of the
-/// group), and what one process alone holds (on Linux its anonymous resident memory, on macOS its
-/// physical footprint). Every reading that fails is 0; none throws.
+/// group), the physical footprint of a group on macOS, and what one process alone holds (on Linux its
+/// anonymous resident memory, on macOS its physical footprint). Every reading that fails is 0; none throws.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
 internal static class ProofProcessMemoryPosix
@@ -34,9 +34,28 @@ internal static class ProofProcessMemoryPosix
     {
         try
         {
-            return OperatingSystem.IsMacOS() ? GroupMac(group) : GroupLinux(group);
+            return OperatingSystem.IsMacOS() ? GroupMac(group, RUSAGE_INFO_RESIDENT_OFFSET) : GroupLinux(group);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or EntryPointNotFoundException or DllNotFoundException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// The physical footprint of a process group's processes (macOS): what they hold and have not given back, their
+    /// compressed pages among it, and none of the files the system keeps mapped for them.
+    /// </summary>
+    /// <param name="group">The group's number (its leader's process number).</param>
+    /// <returns>The bytes; 0 when they cannot be read.</returns>
+    [SupportedOSPlatform("macos")]
+    public static long GroupFootprint(int group)
+    {
+        try
+        {
+            return GroupMac(group, RUSAGE_INFO_FOOTPRINT_OFFSET);
+        }
+        catch (Exception exception) when (exception is EntryPointNotFoundException or DllNotFoundException)
         {
             return 0;
         }
@@ -102,8 +121,8 @@ internal static class ProofProcessMemoryPosix
         return total;
     }
 
-    /// <summary>The resident memory of the group's processes, from the system's list of the group.</summary>
-    private static long GroupMac(int group)
+    /// <summary>One figure of the group's processes (the resident memory or the footprint), from the system's list of the group.</summary>
+    private static long GroupMac(int group, int offset)
     {
         var pids = new int[GROUP_PIDS];
         var count = Math.Min(proc_listpgrppids(group, pids, pids.Length * sizeof(int)), pids.Length);
@@ -111,7 +130,7 @@ internal static class ProofProcessMemoryPosix
         for (var index = 0; index < count; index++)
         {
             if (pids[index] > 0)
-                total += RusageMac(pids[index], RUSAGE_INFO_RESIDENT_OFFSET);
+                total += RusageMac(pids[index], offset);
         }
 
         return total;

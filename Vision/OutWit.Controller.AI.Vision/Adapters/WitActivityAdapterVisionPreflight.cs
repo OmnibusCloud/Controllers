@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using OutWit.Controller.AI.Vision.Activities;
 using OutWit.Controller.AI.Vision.Model;
+using OutWit.Controller.AI.Vision.Settlement;
 using OutWit.Controller.Render.Model;
 using OutWit.Engine.Data.ActivityAdapters;
 using OutWit.Engine.Data.Status;
@@ -12,7 +13,7 @@ namespace OutWit.Controller.AI.Vision.Adapters;
 /// <summary>
 /// Adapter of <c>Vision.Preflight</c>: the template's inventory (the text <c>Render.ValidateBlend</c> returns), the
 /// manifest and the options, held to the template rules, the manifest's and the options' ranges
-/// (<see cref="VisionPreflightRules.Evaluate"/>). A manifest that is refused is a refusal of the preflight, not a
+/// and, where the server says it, to the room one job has on it (<see cref="VisionStorageRoom"/>). A manifest that is refused is a refusal of the preflight, not a
 /// failure of the job; an inventory that is not Render's is.
 /// </summary>
 internal sealed class WitActivityAdapterVisionPreflight : WitActivityAdapterFunction<WitActivityVisionPreflight>
@@ -37,10 +38,10 @@ internal sealed class WitActivityAdapterVisionPreflight : WitActivityAdapterFunc
     protected override async Task Process(WitActivityVisionPreflight activity, IWitVariablesCollection pool, IWitActivityStatus? activityStatus, WitProcessingStatus status)
     {
         var inventory = Inventory(VisionAdapterTools.Text(pool, activity.Inventory, "Inventory"));
-        var bytes = await File.ReadAllBytesAsync(await BlobService.GetLocalPathAsync(VisionAdapterTools.Blob(pool, activity.Manifest, "Manifest")));
+        var bytes = await VisionBlobFile.ReadAsync(BlobService, VisionAdapterTools.Blob(pool, activity.Manifest, "Manifest"), File.ReadAllBytes);
         var options = VisionAdapterTools.Options(pool, activity.Options);
 
-        var preflight = VisionPreflightRules.Evaluate(inventory, VisionManifestReader.Read(bytes), options);
+        var preflight = VisionPreflightRules.Evaluate(inventory, VisionManifestReader.Read(bytes), options, await VisionStorageRoom.OfAsync(BlobService));
         Logger.LogInformation("Vision.Preflight: runnable {Runnable}, {Refusals} refusal(s), {Warnings} warning(s); {Frames} frame(s) in {Chunks} chunk(s), {Copies} copied",
             preflight.Runnable, preflight.Refusals.Count, preflight.Warnings.Count, preflight.Frames, preflight.Chunks, preflight.CopiesExpected);
 

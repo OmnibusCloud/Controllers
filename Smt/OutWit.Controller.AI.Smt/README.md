@@ -5,7 +5,11 @@ runs as a WebAssembly module inside the controller's own wasm sandbox, under bud
 counts and not clocks, so the same problem gives the same verdict, the same model and the same
 cost on every machine.
 
-**Status: 1.0.0, the first release, on nuget.org.**
+**Status: 1.0.1, not on nuget.org or on the live network yet.** It is 1.0.0, the first release (on nuget.org),
+with one fix of a node's memory: the process keeps the solver's machine code and not the memory its
+compiler worked in (*The sandbox* below). Nothing of a verdict, a model, a cost, a document or a wire type
+changed; the documents name the controller version 1.0.1.
+
 This version holds the solver (the profile, the sandbox, one session per problem), the node's
 side of a run (packages of problems
 solved on machines of 8 GB at least, the packages of a node's share on one budget of sessions,
@@ -77,7 +81,10 @@ and no clock but the host's pinned one; its stdin is a conversation with the con
 stdout and stderr are bounded streams of the host.
 
 The module is compiled once per process, when the sandbox is first asked for: tens of seconds,
-outside the budget of any session. `SmtSandboxHost` holds the process-wide sandbox, or the
+outside the budget of any session. It is compiled on an engine of its own, which goes afterwards
+(`WasmHostCompiler`): what stays is the machine code, 218 MB. The engine that compiled it would keep its
+compiler's working memory as well, 1.1 GB in all on a machine of 32 threads. While it is compiled the
+process takes 2.2 GB there. `SmtSandboxHost` holds the process-wide sandbox, or the
 reason, in fixed words, why this process has none.
 
 ## One session

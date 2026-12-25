@@ -57,6 +57,7 @@ internal static class ProofPackages
                 ProfileId = ProofProfilePins.ID,
                 ProfileManifestSha256 = ProofProfilePins.MANIFEST_SHA256,
                 Options = options.Clone(),
+                ExportBlobIds = ProofExportNames.Needed(entries),
                 EntriesBlobId = await blobs.UploadFileAsync(path).ConfigureAwait(false)
             };
         }

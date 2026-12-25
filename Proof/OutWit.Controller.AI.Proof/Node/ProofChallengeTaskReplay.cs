@@ -157,9 +157,9 @@ internal sealed class ProofChallengeTaskReplay
             var clock = Stopwatch.StartNew();
             var packed = result.Path + ".zst";
             var (bytes, sha256) = ProofExportPacking.Pack(result.Path, packed, token);
-            File.Delete(result.Path);
+            ProofNodeFolders.RemoveFile(result.Path);
             var blobId = await ProofPackageTransfer.UploadAsync(Blobs, packed, "a challenge's export", Logger, token, Node.Retries).ConfigureAwait(false);
-            File.Delete(packed);
+            ProofNodeFolders.RemoveFile(packed);
             export = new ProofExportBlobData { BlobId = blobId, BlobSha256 = sha256, BlobBytes = bytes, Sha256 = result.Sha256, Bytes = result.Bytes };
             Logger.LogInformation("Proof: a challenge exported: {Bytes} bytes in {Seconds:F1} s, packed in {Packing:F1} s, its programs in the sandbox {Sandbox}", result.Bytes, result.Seconds,
                 clock.Elapsed.TotalSeconds, result.Sandbox);

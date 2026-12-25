@@ -26,7 +26,7 @@ public sealed class ProofLeanMessagesRealTests
         var folder = Path.Combine(ProofLeanData.Work(), "messages", "import");
         var run = new ProofLeanItem { Folder = folder, Assembly = item.Assembly, ImportLines = item.ImportLines, HardCap = ProofLeanData.HardCap() };
 
-        var result = ProofLeanRun.Check(profile, run);
+        var result = ProofLeanRun.Check(profile, run, admission: ProofLeanData.Admission());
         TestContext.Out.WriteLine($"{ProofCheckWords.Of(result.Execution)}, {result.Cause}: {result.FirstError}");
         var leaks = ProofLeanGoldenExports.Leaks([("the import", result.FirstError)], [profile.Root, profile.Profile, folder, .. profile.SearchPath]);
         ProofLeanGolden.Remove(folder);

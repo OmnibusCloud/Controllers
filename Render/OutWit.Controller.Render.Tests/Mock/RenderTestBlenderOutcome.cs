@@ -20,6 +20,12 @@ internal enum RenderTestBlenderOutcome
     /// <summary>Exits with 0 and leaves the last frame without its files.</summary>
     LosesAFrame,
 
+    /// <summary>Renders every frame, says that the device failed, and exits with 0.</summary>
+    ReportsADeviceError,
+
+    /// <summary>Stops working and is ended by the watch: its markers are there, its exit code is the watch's.</summary>
+    Stalls,
+
     /// <summary>Ends before the render: the scene renders more than one view layer.</summary>
     RefusesLayers,
 

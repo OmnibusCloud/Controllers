@@ -66,6 +66,25 @@ public sealed class ProofVerificationTaskTests
         AssertNoMachine(rig, result);
     }
 
+    [TestCase(ProofResultWords.COMPARE)]
+    [TestCase(ProofResultWords.KERNEL)]
+    public async Task EveryBlobACopyAsksForIsNamedByItsPackageTest(string verification)
+    {
+        using var rig = new ProofReplayRig();
+        var package = await rig.PackageAsync(verification);
+        var before = rig.Blobs.Ids;
+
+        var result = await rig.RunAsync(package, ACCEPTS, ProofConfirmEndings.NO_SANDBOX + "\n");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rig.Blobs.Asked, Does.Contain(package.ExportBlobId));
+            Assert.That(rig.Blobs.Asked, Is.SubsetOf(ProofTestBlobWalk.Find(package)));
+            Assert.That(rig.Blobs.Ids, Is.EquivalentTo(before), "a verification makes no blob");
+            Assert.That(ProofTestBlobWalk.Find(result), Is.Empty);
+        });
+    }
+
     [Test]
     public async Task NanodasRejectionIsTheCopysAnswerAndItsConfigurationIsTheComparatorsTest()
     {

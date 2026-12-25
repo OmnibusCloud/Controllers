@@ -51,8 +51,11 @@ namespace OutWit.Controller.Matrices.Tests.Mock
                     return (status, allVariables);
             }
 
-            return (lastStatus ?? throw new InvalidOperationException("No requests provided"), allVariables);
+            return (lastStatus ?? throw new InvalidOperationException("No requests provided"), Answers?.Invoke(allVariables) ?? allVariables);
         }
+
+        /// <summary>Stands between a node and Grid: changes what a batch returned. Null when the answer travels as it is.</summary>
+        public Func<IReadOnlyList<IWitVariable>, IReadOnlyList<IWitVariable>>? Answers { get; set; }
 
         public IWitEngineNode Node => WitEngineNodeSdk.Instance;
     }

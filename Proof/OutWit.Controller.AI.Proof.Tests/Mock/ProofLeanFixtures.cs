@@ -51,14 +51,15 @@ internal static class ProofLeanFixtures
 
     /// <summary>The item, assembled as a node assembles it.</summary>
     /// <param name="budget">The item's budget, in thousands of heartbeats.</param>
+    /// <param name="allowNative">Whether the run permits the axioms of a native evaluation.</param>
     /// <returns>The item, in a folder that is never written.</returns>
-    public static ProofLeanItem Item(long budget = 200_000)
+    public static ProofLeanItem Item(long budget = 200_000, bool allowNative = false)
     {
         var challenge = ProofLangSanitizer.Challenge(CHALLENGE).Value!;
         var solution = ProofLangSanitizer.Solution(challenge, SOLUTION).Value!;
         var header = new ProofLangHeader { Imports = ["Mathlib"], MaxHeartbeats = budget };
         var assembly = ProofLangAssembler.Assemble(header, solution, [ProofLangSanitizer.Open("Nat").Value!]);
-        return new ProofLeanItem { Folder = Path.Combine(Path.GetTempPath(), "proof-lean-fixture"), Assembly = assembly, ImportLines = 2 };
+        return new ProofLeanItem { Folder = Path.Combine(Path.GetTempPath(), "proof-lean-fixture"), Assembly = assembly, ImportLines = 2, AllowNative = allowNative };
     }
 
     /// <summary>A message line as <c>lean --json</c> writes it.</summary>

@@ -121,6 +121,29 @@ public sealed class ProofPackageTransferTests
 
     #endregion
 
+    #region Degree Tests
+
+    [Test]
+    public async Task AFewUploadsRunAtOnceTest()
+    {
+        var (running, most) = (0, 0);
+        var gate = new object();
+        m_blobs.BeforeUpload = async _ =>
+        {
+            lock (gate)
+                most = Math.Max(most, ++running);
+
+            await Task.Delay(20);
+            lock (gate)
+                running--;
+        };
+        await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => ProofPackageTransfer.UploadAsync(m_blobs, m_folder.In("a file"), "a file", m_log, CancellationToken.None, SOON)));
+
+        Assert.That(most, Is.GreaterThan(1).And.LessThanOrEqualTo(ProofPackageTransfer.SEND_DEGREE), "a machine's line is one, however many exports it ended together");
+    }
+
+    #endregion
+
     #region Tools
 
     private Task<string> Download(CancellationToken token = default, TimeSpan? attempt = null, TimeSpan? late = null)

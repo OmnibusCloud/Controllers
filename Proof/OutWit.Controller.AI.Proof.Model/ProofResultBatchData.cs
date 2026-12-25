@@ -1,6 +1,7 @@
 using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
+using OutWit.Common.Collections;
 using OutWit.Common.Values;
 using OutWit.Controller.AI.Proof.Model.Wire;
 
@@ -9,8 +10,10 @@ namespace OutWit.Controller.AI.Proof.Model;
 /// <summary>
 /// What one <c>check</c> node activity returns: a reference to a blob that holds a row of every item of
 /// the package (<see cref="ProofResultData"/> for an item's), in the controller's package format, never
-/// the rows themselves; every export the node made is a blob of its own, which its row names; and what the
-/// batch cost the node: its degree, the processes a cap ended, the pooled processes that died.
+/// the rows themselves; every export the node made is a blob of its own, which its row names and this
+/// reference too, since the platform keeps and carries the blobs a reference names and does not look
+/// inside one for more; and what the batch cost the node: its degree, the processes a cap ended, the
+/// pooled processes that died.
 /// <para>
 /// When the node could not work on the package at all, <see cref="FaultCode"/> says why and there is no
 /// blob: the package's items have no answer from this node, and the work goes elsewhere. An item that
@@ -46,7 +49,8 @@ public sealed partial class ProofResultBatchData : ModelBase
                && Degree.Is(other.Degree)
                && Kills.Is(other.Kills)
                && Restarts.Is(other.Restarts)
-               && PeakBytes.Is(other.PeakBytes);
+               && PeakBytes.Is(other.PeakBytes)
+               && ExportBlobIds.Is(other.ExportBlobIds);
     }
 
     /// <summary>Deep copy.</summary>
@@ -65,7 +69,8 @@ public sealed partial class ProofResultBatchData : ModelBase
             Degree = Degree,
             Kills = Kills,
             Restarts = Restarts,
-            PeakBytes = PeakBytes
+            PeakBytes = PeakBytes,
+            ExportBlobIds = ExportBlobIds == null ? null : [.. ExportBlobIds]
         };
     }
 
@@ -128,6 +133,13 @@ public sealed partial class ProofResultBatchData : ModelBase
     [MemoryPackOrder(10)]
     [ProofOptional<long>]
     public long? PeakBytes { get; set; }
+
+    /// <summary>
+    /// The blobs of the exports the rows name, each once, one a row at the most; null when they name
+    /// none. The host refuses rows that name another one, or not all of these.
+    /// </summary>
+    [MemoryPackOrder(11)]
+    public List<Guid>? ExportBlobIds { get; set; }
 
     #endregion
 }

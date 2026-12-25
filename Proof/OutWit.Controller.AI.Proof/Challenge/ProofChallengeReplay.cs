@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Degree;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Node;
@@ -28,9 +30,12 @@ namespace OutWit.Controller.AI.Proof.Challenge;
 /// machine has them, by the probe and the mark of the compiled form's programs (<see cref="ProofCompiledLaunch"/>),
 /// bound read-only to exactly what it reads (the revision's toolchain and library, the folders of the earlier modules)
 /// and writable only in its own folder; elsewhere under the process runner's caps. A module that gives an error does
-/// not elaborate on the profile: a <c>challenge_error</c> with Lean's first error, normalised, and no export. Each
-/// process takes its share of the machine from the admission and runs under the copy's caps; nothing here throws for
-/// what a program does.
+/// not elaborate on the profile: a <c>challenge_error</c> with Lean's first error, normalised, and no export. An error of
+/// its header that says a file of the library could not be read is none of the challenge's: the machine had not the
+/// memory for the import (<see cref="ProofLeanReadFailures"/>), and the copy has crashed, after a second run as the
+/// programs of a <c>check</c> have one (<see cref="ProofLeanRetry"/>). Each process takes its share of the machine from
+/// the admission as one that begins with the import, and runs under the copy's caps; nothing here throws for what a
+/// program does. A machine that has not the memory or the disk is the node's fault, and thrown.
 /// </para>
 /// </summary>
 internal static class ProofChallengeReplay
@@ -70,7 +75,8 @@ internal static class ProofChallengeReplay
     /// <param name="token">Ends every program.</param>
     /// <returns>What it came to.</returns>
     /// <exception cref="ArgumentNullException">A parameter is null.</exception>
-    /// <exception cref="IOException">A module's text could not be written to the folder.</exception>
+    /// <exception cref="ProofPackageException">The machine has not the memory for a program.</exception>
+    /// <exception cref="IOException">A module's text or the export could not be written to the folder.</exception>
     public static ProofChallengeReplayResult Run(ProofLeanSetup revision, ProofChallengeReplayRequest request, ProofDegreeAdmission admission, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(revision);
@@ -87,12 +93,16 @@ internal static class ProofChallengeReplay
             var module = request.Modules[place];
             var own = Path.Combine(request.Folder, MODULE_FOLDER + place.ToString(CultureInfo.InvariantCulture));
             var relative = ProofChallengeModules.RelativePath(module.Name);
-            Fresh(own);
-            var source = Path.Combine(own, relative + ".lean");
-            Directory.CreateDirectory(Path.GetDirectoryName(source)!);
-            File.WriteAllText(source, module.Text, UTF8);
-
-            var ended = Elaborate(revision, request, own, folders, relative, ProofChallengeModules.IsModuleSystem(module.Text), roots, cost, admission, token);
+            var clock = new Stopwatch();
+            var (ended, _) = ProofLeanRetry.Run(() =>
+            {
+                clock.Restart();
+                Fresh(own);
+                var source = Path.Combine(own, relative + ".lean");
+                Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+                File.WriteAllText(source, module.Text, UTF8);
+                return Elaborate(revision, request, own, folders, relative, module.Text, roots, cost, admission, token);
+            }, attempt => attempt.EndedByMachine && request.Left() > clock.Elapsed, admission, token);
             if (ended is not null)
                 return ended;
 
@@ -146,8 +156,10 @@ internal static class ProofChallengeReplay
     /// <param name="own">The module's own folder.</param>
     /// <param name="earlier">The folders of the earlier modules, in their order.</param>
     /// <param name="relative">The module's path below its folder, without an extension.</param>
+    /// <param name="watcher">Hears how the process goes; null: nobody.</param>
     /// <returns>The start.</returns>
-    public static ProofCompiledLaunch Launch(ProofLeanSetup revision, ProofChallengeReplayRequest request, string own, IReadOnlyList<string> earlier, string relative)
+    public static ProofCompiledLaunch Launch(ProofLeanSetup revision, ProofChallengeReplayRequest request, string own, IReadOnlyList<string> earlier, string relative,
+        IProofProcessWatcher? watcher = null)
     {
         ArgumentNullException.ThrowIfNull(revision);
         ArgumentNullException.ThrowIfNull(request);
@@ -161,7 +173,8 @@ internal static class ProofChallengeReplay
             Folder = own,
             Environment = ProofLeanEnvironment.For(searching, own, ""),
             WallCap = Positive(request.Left()),
-            MemoryCap = request.MemoryCap
+            MemoryCap = request.MemoryCap,
+            Watcher = watcher
         }, [.. revision.SearchPath, .. earlier]);
     }
 
@@ -183,16 +196,16 @@ internal static class ProofChallengeReplay
 
     #region Tools
 
-    /// <summary>One module's elaboration in its own folder: null when it elaborated and wrote its compiled module, else how the copy ends.</summary>
-    private static ProofChallengeReplayResult? Elaborate(ProofLeanSetup revision, ProofChallengeReplayRequest request, string own, List<string> earlier, string relative, bool isModuleSystem,
-        ProofCheckRoots roots, ProofChallengeCost cost, ProofDegreeAdmission admission, CancellationToken token)
+    /// <summary>One run of a module's elaboration in its own folder: no ending when it elaborated and wrote its compiled module, else how the copy ends, and whether the machine ended it.</summary>
+    private static (ProofChallengeReplayResult? Ended, bool EndedByMachine) Elaborate(ProofLeanSetup revision, ProofChallengeReplayRequest request, string own, List<string> earlier, string relative,
+        string text, ProofCheckRoots roots, ProofChallengeCost cost, ProofDegreeAdmission admission, CancellationToken token)
     {
-        using var share = admission.Enter(token);
+        using var share = revision.EnterImport(admission, token);
         if (!share.IsAdmitted)
-            return cost.Of(share.Outcome == ProofDegreeShareOutcome.Cancelled ? ProofResultWords.CANCELLED : ProofResultWords.UNSUPPORTED, ProofCheckMessages.Normalise(share.Reason, roots));
+            return share.Outcome == ProofDegreeShareOutcome.Cancelled ? (cost.Of(ProofResultWords.CANCELLED), false) : throw ProofNodeFaults.Memory();
 
         var output = new ProofLeanOutput(0, roots);
-        var launch = Launch(revision, request, own, earlier, relative);
+        var launch = Launch(revision, request, own, earlier, relative, share);
         var process = launch.Read(ProofProcessRunner.Run(launch.Request, output, token));
         cost.Add(process.Seconds, process.PeakMemory, launch.Sandbox);
 
@@ -209,18 +222,27 @@ internal static class ProofChallengeReplay
         };
 
         if (ended is not null)
-            return cost.Of(ended, ProofCheckMessages.Normalise(ended == ProofResultWords.UNSUPPORTED ? "lean could not be started: " + process.StartError : Said(process), roots));
+        {
+            return (cost.Of(ended, ProofCheckMessages.Normalise(ended == ProofResultWords.UNSUPPORTED ? "lean could not be started: " + process.StartError : Said(process), roots)),
+                process.Ending == ProofProcessEnding.Signaled || (process.Ending == ProofProcessEnding.Exited && process.ExitCode is not (0 or 1)));
+        }
+
+        // The header's import met a file of the library that could not be read: the machine's, and nothing of the challenge is in it.
+        var header = ProofChallengeModules.HeaderLines(text);
+        if (output.ErrorMessages.FirstOrDefault(message => message.Line <= header && ProofLeanReadFailures.IsOfTheMachine(message.Text, roots)) is { } unread)
+            return (cost.Of(ProofResultWords.CRASHED, "lean could not load the library: " + unread.Text), true);
 
         // An error of Lean's in a module of the challenge: it does not elaborate on the revision's profile.
         if (output.Errors > 0)
-            return cost.Of(ProofResultWords.COMPLETED, ProofCheckMessages.Normalise(output.ErrorMessages.FirstOrDefault()?.Text ?? "", roots), ProofResultWords.CHALLENGE_ERROR);
+            return (cost.Of(ProofResultWords.COMPLETED, ProofCheckMessages.Normalise(output.ErrorMessages.FirstOrDefault()?.Text ?? "", roots), ProofResultWords.CHALLENGE_ERROR), false);
 
+        var isModuleSystem = ProofChallengeModules.IsModuleSystem(text);
         if (Written(own, relative, isModuleSystem))
-            return null;
+            return (null, false);
 
-        return cost.Of(ProofResultWords.CRASHED, isModuleSystem && File.Exists(Path.Combine(own, relative + OLEAN))
+        return (cost.Of(ProofResultWords.CRASHED, isModuleSystem && File.Exists(Path.Combine(own, relative + OLEAN))
             ? "lean wrote a module that starts with `module` without the module system's parts"
-            : "lean ended without an error and wrote no compiled module");
+            : "lean ended without an error and wrote no compiled module"), false);
     }
 
     /// <summary>Makes a program's own folder empty: nothing of an earlier run is read as this one's.</summary>

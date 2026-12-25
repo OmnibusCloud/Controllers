@@ -86,6 +86,28 @@ public sealed class ProofDegreeAdmissionTests
     }
 
     [Test]
+    public void WhatBeginsWhileOtherWorkHoldsTheMachineHasThePlacesOfTheWholeMachineTest()
+    {
+        // (13.5 - 7.1) / 1.6: four processes at once. While they run the machine shows what they left.
+        var machine = new ProofDegreeFake(Linux(cores: 16, total: 15.6, available: 13.5));
+        var admission = machine.Admission();
+        var alone = admission.Places();
+        var shares = Enumerable.Range(0, 4).Select(_ => admission.Enter()).ToList();
+        machine.Machine = Linux(cores: 16, total: 15.6, available: 7.2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shares.All(share => share.IsAdmitted), Is.True);
+            Assert.That(alone, Is.EqualTo(4));
+            Assert.That(admission.Ask().Degree, Is.Zero, "nothing fits beside them");
+            Assert.That(admission.Places(), Is.EqualTo(4), "and as many places are given: the shares hold the programs back");
+        });
+
+        shares.ForEach(share => share.Dispose());
+        Assert.That(admission.Places(), Is.Zero, "with nothing of the controller's running, what the machine shows is what it has");
+    }
+
+    [Test]
     public void AShareGivenBackAdmitsTheWaitingOneTest()
     {
         var admission = new ProofDegreeFake(Linux(cores: 16, total: 15.6, available: 9.0)).Admission();

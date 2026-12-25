@@ -93,7 +93,7 @@ internal static class ProofProcessRunner
                 Signal = tree.Signal,
                 Seconds = seconds,
                 SpokeAfter = spokeAt?.TotalSeconds,
-                PeakMemory = Math.Max(Math.Max(sampled, tree.PeakMemory), request.Meter?.Peak ?? 0),
+                PeakMemory = Math.Max(Math.Max(sampled, request.Meter?.IsOwnMeasure == true ? 0 : tree.PeakMemory), request.Meter?.Peak ?? 0),
                 OutputBytes = pump.Bytes,
                 OutputDropped = pump.Dropped,
                 ErrorTail = tail.Text

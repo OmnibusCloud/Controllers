@@ -63,7 +63,7 @@ namespace OutWit.Controller.Special.Adapters
                     await ProcessingManager.WaitAsync(status.JobId);
                     ProcessingManager.ThrowIfCancellationRequested(status.JobId);
 
-                    status.AddChild(await ControllerManager.Process(status.EngineId, status.JobId, childActivity, childStatus, variables, false));
+                    status.AddOfLoop(await ControllerManager.Process(status.EngineId, status.JobId, childActivity, childStatus, variables, false));
                 }
             }
         }

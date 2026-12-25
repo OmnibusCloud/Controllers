@@ -1,5 +1,7 @@
+using System.Globalization;
 using OutWit.Controller.AI.Proof.Compiled;
 using OutWit.Controller.AI.Proof.Degree;
+using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Tests.Mock;
@@ -20,6 +22,7 @@ public sealed class ProofCompiledReplayTests
 
     private const string SCRIPT = "fake_checker.py";
     private const string LOG = "replayed";
+    private const string SHORT = "short";
 
     private static readonly string[] MODULES = ["Pro", "Pro.Basic", "Pro.Basic.Main", "ProExtra", "Other", "Other.Deep.Leaf"];
 
@@ -115,6 +118,36 @@ public sealed class ProofCompiledReplayTests
         Assert.That((leaf.Execution, leaf.Outcome, leaf.Refusal), Is.EqualTo((ProofResultWords.COMPLETED, ProofResultWords.UNDETERMINED, ProofCompiledEndings.LOAD_ERROR)));
     }
 
+    // How often the machine had not the memory to read the library: once costs a second run, twice the module.
+    [TestCase(1, ProofResultWords.COMPLETED, ProofResultWords.ACCEPTED)]
+    [TestCase(2, ProofResultWords.CRASHED, ProofResultWords.UNDETERMINED)]
+    public void AMachineShortOfMemoryForTheLibraryIsAskedOnceMoreAndGivesNoAnswerTest(int times, string execution, string outcome)
+    {
+        Module(m_folder.In("files"), "Pro");
+        Directory.CreateDirectory(m_folder.In(LOG));
+        File.WriteAllText(m_folder.In(LOG, SHORT), times.ToString(CultureInfo.InvariantCulture));
+
+        var replay = Run(["Pro"], 1).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((replay.Execution, replay.Outcome, replay.Refusal), Is.EqualTo((execution, outcome, "")), "never a refusal of the project's files");
+            Assert.That(File.ReadAllText(m_folder.In(LOG, SHORT)), Is.EqualTo("0"));
+            if (times > 1)
+                Assert.That(replay.Message, Does.Contain("<profile>/Lib/Algebra.olean.private").Or.Contain(@"<profile>\Lib\Algebra.olean.private"), "which file it was, without the machine's folder");
+        });
+    }
+
+    [Test]
+    public void AMachineThatCannotHoldTheCheckerIsTheNodesFaultTest()
+    {
+        Module(m_folder.In("files"), "Pro");
+
+        var fault = Assert.Throws<ProofPackageException>(() => Run(["Pro"], 1, admission: new ProofDegreeFake(ProofDegreeFake.Linux(cores: 8, total: 4, available: 3)).Admission()))!;
+
+        Assert.That(fault.Code, Is.EqualTo(ProofResultWords.MEMORY_INSUFFICIENT), "and no word about the module");
+    }
+
     [Test]
     public void NoModuleRunsOnceTheBatchsTimeIsSpentTest()
     {
@@ -150,7 +183,7 @@ public sealed class ProofCompiledReplayTests
 
     #region Tools
 
-    private IReadOnlyList<ProofModuleReplay> Run(IReadOnlyList<string> modules, int places, TimeSpan? wallCap = null)
+    private IReadOnlyList<ProofModuleReplay> Run(IReadOnlyList<string> modules, int places, TimeSpan? wallCap = null, ProofDegreeAdmission? admission = null)
     {
         var work = m_folder.In("work");
         Directory.CreateDirectory(work);
@@ -161,8 +194,6 @@ public sealed class ProofCompiledReplayTests
             Checker = m_python,
             CheckerArguments = ["-I", Path.Combine(TestContext.CurrentContext.TestDirectory, "Compiled", SCRIPT), m_folder.In(LOG)]
         };
-        var admission = new ProofDegreeAdmission(() => new ProofDegreeMachine { Platform = ProofDegreePlatform.Linux, Cores = 8, TotalMemory = 64L << 30, AvailableMemory = 64L << 30 });
-
         return ProofCompiledReplay.Run(new ProofCompiledReplayRequest
         {
             Revision = revision,
@@ -171,13 +202,13 @@ public sealed class ProofCompiledReplayTests
             Folder = work,
             WallCap = wallCap ?? TimeSpan.FromMinutes(5),
             Places = places
-        }, admission, CancellationToken.None);
+        }, admission ?? new ProofDegreeFake(ProofDegreeFake.Linux(cores: 8, total: 64, available: 64)).Admission(reread: TimeSpan.FromMilliseconds(50)), CancellationToken.None);
     }
 
     private IReadOnlyList<string> Replayed()
     {
         var log = m_folder.In(LOG);
-        return Directory.Exists(log) ? Directory.GetFiles(log).Select(File.ReadAllText).ToList() : [];
+        return Directory.Exists(log) ? Directory.GetFiles(log).Where(file => Path.GetFileName(file) != SHORT).Select(File.ReadAllText).ToList() : [];
     }
 
     /// <summary>A module's compiled files as the stand-in reads them: its .olean holds what it is to report.</summary>

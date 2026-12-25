@@ -96,7 +96,8 @@ internal sealed class WitActivityAdapterRenderSplitTiles : WitActivityAdapterFun
         Logger.LogInformation("Render.SplitTiles: generated {Count} tile tasks for frame {Frame} using grid {TilesX}x{TilesY}; {Attachments} manifest attachment(s), frame-sliced",
             tasks.Count, frame, tilesX, tilesY, attachments.Count);
 
-        pool.TrySetValue(activity.ReturnReference, tasks);
+        if (!pool.TrySetValue(activity.ReturnReference, tasks))
+            throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}' for Render.SplitTiles.");
 
     }
 

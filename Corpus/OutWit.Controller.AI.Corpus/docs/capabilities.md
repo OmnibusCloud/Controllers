@@ -11,15 +11,15 @@ Every number on this page is a constant of the code or was measured, in the cont
 or on a test fleet; the [README](../README.md) explains how things work inside, and the JSON
 schemas in this folder are the documents' contracts.
 
-Version described: **Corpus 1.0.1** (Model 1.0.0, Scripts 1.0.0). Its code is the code of
+Version described: **Corpus 1.0.4** (Model 1.1.0, Scripts 1.0.0). It differs from 1.0.1 in the
+preflight's estimate of how a job is shared, in the memory a node keeps and in what the packages name (section 14). The code of 1.0.1 is the code of
 1.0.0, the first release: the sandbox host it compiles from shared source has two additions this
-controller does not use (an engine option, and a conversation over stdin), both off by default,
-and 1.0.1 changes nothing of the controller's behaviour, of its documents or of its wire types.
+controller does not use (an engine option, and a conversation over stdin), both off by default.
 The code of 1.0.0 is the code of 0.9.1, which ran on the test fleet on Windows x64, Linux x64 and macOS
 arm64 nodes: the hardening of the 0.x line (what the server accepts from a node, what a run does
 when nodes disagree or fail, what hostile input costs, what a run promises before it starts,
 what a lab can and cannot read off a document) is in sections 7 to 12, and what changed for an
-application is listed in section 14. 1.0.1 is not on nuget.org or on the live network yet.
+application is listed in section 14. 1.0.4 is not on nuget.org or on the live network yet.
 
 ## Contents
 
@@ -642,8 +642,8 @@ as the platform's allocator (`WitGridTaskAllocator` of the Grid controller, held
 nodes by benchmark rate (a node that has not measured itself after every one that has, at the
 slowest measured rate), the packages (a shard each in a job of up to 1,024 shards) largest first,
 each to the node that finishes it earliest, the two executions of a sampled package on different
-nodes, then one node fewer while the longest share grows by no more than 2 %. A package's work is
-its shards' size in MB. The platform picks the sampled packages at random; the plan takes the
+nodes, then nodes left out, the slowest first, while the job takes no more than 2 % longer than with
+all of them. A package's work is its shards' size in MB. The platform picks the sampled packages at random; the plan takes the
 largest. The answer is a share and a count: no node is named, and
 the owner's rule is a percentage only.
 
@@ -735,8 +735,8 @@ Integrity — what the server accepts from a node, and what a run does when node
   an answer may be or holds more results than its package had shards), `version` (another
   controller version than the server's), `content` (not what its task asked for: another shard's
   index or URL under this ticket, at odds with the task's pipeline, PDF counts where the task
-  runs no PDF stage, or more bytes fetched than the shard was held
-  to), `surplus` (more values under one ticket than its round takes: an answer beyond the ones a
+  runs no PDF stage, more bytes fetched than the shard was held
+  to, or a product its answer does not name), `surplus` (more values under one ticket than its round takes: an answer beyond the ones a
   round opens for a package, a second result for one shard in one answer; see *Two machines, not
   two values*). The words are the Verify controller's. Its `duplicate` (one results blob returned
   twice) has no counterpart in Corpus: two answers that name one blob are two answers, counted as
@@ -869,7 +869,8 @@ stage's included.
   a return value. `Corpus.Split` writes the tasks into task packages (blobs of consecutive shards)
   and the script holds their references; a node is handed the references of its share, downloads
   each package, works through its shards and uploads one result package, returning its reference. A
-  reference is under 200 bytes whatever the size of the job. A round has at most 1,024 packages: a
+  reference is under 200 bytes whatever the size of the job, and an answer 16 bytes longer for each product it keeps on
+  the server: every blob a package needs or made stands in its reference, where the platform sees it. A round has at most 1,024 packages: a
   job of up to 1,024 shards has one shard a package, a larger one `ceil(shards / 1024)` consecutive
   shards (98 for a hundred thousand), 1,024 at the most. The platform assigns, samples and re-runs
   packages: in a job of more than 1,024 shards `SamplingRate` is the share of the packages that run
@@ -1028,8 +1029,8 @@ and a merge over the first 12 of the 24 shards finds 7,292: why no figure "so fa
 
 | Part | Version | Where it comes from |
 |---|---|---|
-| The controller | 1.0.1 | `OutWit.Controller.AI.Corpus` (nuget.org once released; 1.0.0 and the 0.x versions are on GitHub Packages only) |
-| The wire types | 1.0.0 | `OutWit.Controller.AI.Corpus.Model` (the layout of 0.2.0): the server restores it from the feed, so it is published before a controller that needs it |
+| The controller | 1.0.4 | `OutWit.Controller.AI.Corpus` (nuget.org once released; no earlier version is there) |
+| The wire types | 1.1.0 | `OutWit.Controller.AI.Corpus.Model` (the layout of 1.0.0 and a member more in each package reference): the server restores it from the feed, so it is published before a controller that needs it |
 | The scripts | 1.0.0 | `OutWit.Controller.AI.Corpus.Scripts` |
 | The PDF extractor | pdftext 1.0.0 (pdf_oxide 0.3.78) | `corpus-pdftext-wasm.zip`, release `pdftext-v1.0.0` (5.9 MB, extracted to `wasm/` beside the controller) |
 | The sandbox engine | wasmtime binding 48.0.2 over the native library 48.0.8 | natives per platform, release `wasmtime-v48.0.8-2` (8 to 10 MB each; the libraries of 48.0.8 with the engine's third-party notices), the bytes Verify ships |
@@ -1045,6 +1046,24 @@ LLVM-exception), FineWeb-2's stop-word lists (Apache-2.0) and the Unicode Charac
 `LICENSE-unicode.txt` and the controller's own `LICENSE.txt`: twelve files, held to that list by
 a test. The two data assets carry their own notices (`LICENSE-wasmtime.txt` and `NOTICE.txt`
 beside each native library, `wasm/LICENSE-pdftext.txt` beside the extractor).
+
+**What changed for an application in 1.0.4** (from 1.0.3): the texts and the signatures of a run stay on the
+server for the retention window, as this page says, and no longer for a day. The platform keeps and carries the
+blobs a returned value names, and the products were named inside the results blob alone; the answers name
+them now, and the packages name the language model (Model 1.1.0). An application that reads the report and downloads the
+blobs it names changes nothing. The products, verdicts, codes and hashes, the documents and their versions and the
+scripts are those of 1.0.3. The server and the nodes move to 1.0.4 together.
+
+**What changed for an application in 1.0.3** (from 1.0.2): nothing but the version in the documents. A node
+keeps the machine code of the PDF extractor, 25 MB, and gives back what compiling it took.
+
+**What changed for an application in 1.0.2** (from 1.0.1): the preflight's `BusiestNodeShare` and
+`PlannedNodes` may differ. They follow the plan of Grid 1.4.1, in which the nodes left out cost 2 %
+of the time in all and not 2 % each, and in which a node whose benchmark rate is no number counts as
+one that has not measured itself. The products, verdicts, codes and hashes, the documents and their
+versions, the scripts and the wire types are those of 1.0.1; the documents name the controller
+version 1.0.2. A job runs on one controller version, so the server and the nodes move to 1.0.2
+together.
 
 **What changed for an application in 1.0.1** (from 1.0.0): nothing. The sandbox host the
 controller compiles from shared source has two additions it does not use (an engine option, and
@@ -1110,8 +1129,8 @@ so the server and the nodes move to 1.0.0 together.
   limits above. The stage set's fingerprint moved with each; no content hash, signatures hash or
   verdict of the demo kit or of the tests' pinned shards moved.
 - **The platform it needs:** Grid 1.3.0 or later; the ruling counts values as machines (section 9).
-- **The wire types** (Model 1.0.0, the layout of 0.2.0): `CorpusTaskPackageData` and
-  `CorpusResultPackageData`; `CorpusTaskData` has `DeclaredBytes`; `CorpusResultData.Degree`
+- **The wire types** (Model 1.1.0): `CorpusTaskPackageData` and
+  `CorpusResultPackageData`, which name the language model's blob and the products' since 1.0.4; `CorpusTaskData` has `DeclaredBytes`; `CorpusResultData.Degree`
   stays in the layout and is not filled (a result that fills it is dropped).
 - **The module is twelve files:** the notices and the licence texts travel in it. A deployment
   that lists the files of a module, or pins its content digest, sees them.
@@ -1155,6 +1174,6 @@ so the server and the nodes move to 1.0.0 together.
   shards: the same code, deterministic.
 - A run at the scale of a crawl segment, and the near-duplicate merge at that size, have not been
   measured yet; they are to run on the 1.0.0 builds.
-- The code of 1.0.0 is proven on the test fleet, as 0.9.1. 1.0.1 is the code of 1.0.0 (section
-  14), held by the controller's tests; it has not run on a fleet. A release to nuget.org and to
-  the live network, of 1.0.1 or of a later version, is the owner's decision.
+- The code of 1.0.0 is proven on the test fleet, as 0.9.1. 1.0.4 is that code but for the
+  preflight's estimate of how a job is shared, the memory a node keeps and what the packages name (section 14), held by the controller's
+  tests; it has not run on a fleet. A release to nuget.org and to the live network is the owner's decision.

@@ -660,8 +660,6 @@ python -c "import json, jsonschema; \
 
 If your CI for downstream consumers needs strict validation, run this in a check.
 
-There's a subtle stale-artifact: some controllers carry a `controller.generated.json` file checked into source (e.g. [`Special/.../controller.generated.json`](../Special/OutWit.Controller.Special/controller.generated.json)). These are pre-refactor snapshots and are not read by anything. Safe to delete; until they're cleaned up, ignore them when reading source.
-
 ### Reference: resources & data assets
 
 There are two distinct mechanisms for shipping non-code assets with a controller.

@@ -7,8 +7,11 @@ of the documents explained, what makes a run alarming, examples written by the c
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/Smt/OutWit.Controller.AI.Smt/README.md) explains how things work inside; the schemas beside this page are the
 contract of the documents.
 
-Version described: **Smt 1.0.0** (with Smt.Model 1.0.0 and Smt.Scripts 1.0.1), the first release,
-on nuget.org; the scripts of Smt.Scripts 1.0.1 are the ones of 1.0.0, unchanged.
+Version described: **Smt 1.0.1** (with Smt.Model 1.0.0 and Smt.Scripts 1.0.1). It is 1.0.0, the first
+release (on nuget.org), with one fix of a node's memory (section 9); what an application sends and gets
+is the same, and the documents name the controller version 1.0.1. A job runs on one controller version, so
+the server and the nodes move together. 1.0.1 is not on nuget.org or on the live network yet. The scripts of
+Smt.Scripts 1.0.1 are the ones of 1.0.0, unchanged.
 
 ## Contents
 
@@ -327,7 +330,8 @@ one package reference, an answer one result reference.
 ## 9. Known limits
 
 - A compile of the solver module costs a node tens of seconds at the first package of a process,
-  outside every budget.
+  outside every budget, and 2.2 GB of memory while it lasts on a machine of 32 threads. After it the process
+  keeps the solver's machine code, 218 MB.
 - A check whose resource counter does not move (non-linear real arithmetic) ends by its fuel or,
   on a slow machine, by the node's wall-clock backstop, which makes it a fault of the node and
   sends it once more.

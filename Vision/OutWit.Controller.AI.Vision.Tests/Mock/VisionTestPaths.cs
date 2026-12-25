@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+
 namespace OutWit.Controller.AI.Vision.Tests.Mock;
 
 /// <summary>
@@ -63,6 +65,19 @@ internal static class VisionTestPaths
     public static string ReadText(string path)
     {
         return File.ReadAllText(Of(path)).Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The version a project of the repository has now. The modules of a run are built from these projects, so this is the
+    /// version the run has to name, whatever it is after the next release.
+    /// </summary>
+    /// <param name="folder">The project's folder from the root, named as the project is.</param>
+    /// <returns>The version.</returns>
+    public static string VersionOf(string folder)
+    {
+        var project = XDocument.Parse(ReadText($"{folder}/{folder[(folder.LastIndexOf('/') + 1)..]}.csproj"));
+
+        return project.Descendants("Version").Single().Value;
     }
 
     /// <summary>

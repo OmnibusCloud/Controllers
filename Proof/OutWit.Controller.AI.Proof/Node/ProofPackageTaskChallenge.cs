@@ -59,7 +59,7 @@ internal sealed class ProofPackageTaskChallenge : ProofPackageTask<ProofChalleng
     }
 
     /// <inheritdoc />
-    protected override void Work(ProofPackageRun<ProofChallengeEntryData> run, string path, CancellationToken token)
+    protected override IEnumerable<ProofExportBlobData?> Work(ProofPackageRun<ProofChallengeEntryData> run, string path, CancellationToken token)
     {
         var rows = new ProofChallengeRowData[run.Entries.Count];
         var causes = new ProofCheckCause[run.Entries.Count];
@@ -94,6 +94,7 @@ internal sealed class ProofPackageTaskChallenge : ProofPackageTask<ProofChalleng
 
         ProofNodeFaults.EnsureWorked(causes);
         ProofPackageWriter.Write(path, ProofPackageKind.ChallengeRows, rows);
+        return rows.Select(row => row.Export);
     }
 
     #endregion

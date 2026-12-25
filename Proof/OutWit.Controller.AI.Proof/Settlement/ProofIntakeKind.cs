@@ -71,10 +71,10 @@ internal abstract class ProofIntakeKind
         return ExecutionOf(copy) == ProofResultWords.COMPLETED;
     }
 
-    /// <summary>The bytes of the export a row names, as it travelled; 0 without one.</summary>
+    /// <summary>The export a row names, as it travelled.</summary>
     /// <param name="copy">The row.</param>
-    /// <returns>The bytes.</returns>
-    public abstract long ExportedBytes(ProofLedgerCopyData copy);
+    /// <returns>Its record; null without one.</returns>
+    public abstract ProofExportBlobData? ExportOf(ProofLedgerCopyData copy);
 
     /// <summary>Decodes a row.</summary>
     /// <typeparam name="T">The row's type.</typeparam>

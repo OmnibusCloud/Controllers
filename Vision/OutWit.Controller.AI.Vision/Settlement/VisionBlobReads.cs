@@ -24,17 +24,12 @@ internal sealed class VisionBlobReads
     /// <summary>Reads an annotations blob whole, and counts it.</summary>
     /// <param name="path">The blob's file.</param>
     /// <returns>Its bytes.</returns>
-    public async Task<byte[]> AnnotationsAsync(string path)
-    {
-        return Count(await File.ReadAllBytesAsync(path));
-    }
-
-    /// <summary>Reads an annotations blob whole, and counts it.</summary>
-    /// <param name="path">The blob's file.</param>
-    /// <returns>Its bytes.</returns>
     public byte[] Annotations(string path)
     {
-        return Count(File.ReadAllBytes(path));
+        var bytes = File.ReadAllBytes(path);
+        AnnotationsRead++;
+        AnnotationBytesRead += bytes.Length;
+        return bytes;
     }
 
     /// <summary>The counts in one line, for a log.</summary>
@@ -43,17 +38,6 @@ internal sealed class VisionBlobReads
     {
         return string.Create(CultureInfo.InvariantCulture,
             $"{Archives} archive(s) of {ArchiveBytes} bytes read in {ArchiveBytesRead} bytes; {AnnotationsRead} annotations blob read(s) of {AnnotationBytesRead} bytes");
-    }
-
-    #endregion
-
-    #region Tools
-
-    private byte[] Count(byte[] bytes)
-    {
-        AnnotationsRead++;
-        AnnotationBytesRead += bytes.Length;
-        return bytes;
     }
 
     #endregion

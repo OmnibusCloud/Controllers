@@ -8,7 +8,7 @@ renders it for real on the build server (`KitTests/`).
 
 | Verb | Script | What it does |
 |---|---|---|
-| `preflight` | `VisionPreflight` | uploads a template and a manifest; prints whether a run would start, every refusal and warning with its word, the template's objects by `pass_index`, the options as resolved and the plan; with `--out`, saves `preflight.json` |
+| `preflight` | `VisionPreflight` | uploads a template and a manifest; prints whether a run would start, every refusal and warning with its word, what `Render.ValidateBlend` says of the template (what keeps it from rendering as it is, and its warnings), the template's objects by `pass_index`, the options as resolved and the plan; with `--out`, saves `preflight.json` |
 | `preview` | `VisionPreview` | uploads a kit, runs the preview (the first 32 frames, no copies), follows its progress, fetches its products, holds them |
 | `dataset` | `VisionDataset` | the same for a run of a frame range with its options |
 | `fetch` | (either) | the products of a preview or a dataset submitted earlier, by its job's id |
@@ -42,7 +42,7 @@ No machine's or user's name, no node's id, no path of a machine and no time of a
 `--names` names (the fleet's machine names, user names and node ids, one a line; `#` starts a comment), never from the
 tool, and this machine's own name is always looked for; each is found as a whole word in any case. A node's id is a
 GUID, and no document holds one. A path is an absolute path of any platform's shape. A time is a time of day, or a
-date anywhere but a COCO file's `info.date_created` (the job's completion date from the server). A mask's RLE is text
+date anywhere but a COCO file's `info.date_created` (the day the dataset was assembled, from the server). A mask's RLE is text
 of its own alphabet, held by the format to the mask, and is not looked at.
 
 - In a document: every string and member name, `samples.jsonl` line by line.

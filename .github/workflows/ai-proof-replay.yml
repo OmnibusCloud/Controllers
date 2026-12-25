@@ -40,6 +40,8 @@ run-name: "AI Proof replay: ${{ github.event.pull_request.title || github.ref_na
 # that show why it refused.
 #
 # Every job's records (what each copy cost, the endings as seen, the means) go out as artifacts.
+#
+# A pull request starts it, and "AI Proof round" once a night when main moved.
 
 on:
   workflow_dispatch:
@@ -48,26 +50,29 @@ on:
         description: "Also run the large formalization through both verifications"
         type: boolean
         default: false
+  # From "AI Proof round".
+  workflow_call:
+    inputs:
+      large:
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'Proof/OutWit.Controller.AI.Proof/**'
       - 'Proof/OutWit.Controller.AI.Proof.Model/**'
       - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
-      - 'nuget.config'
-      - 'global.json'
-      - '.github/workflows/ai-proof-replay.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'Proof/OutWit.Controller.AI.Proof/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Model/**'
-      - 'Proof/OutWit.Controller.AI.Proof.Tests/**'
+      # What the jobs do not reach: the documents, and what the server makes of the answers.
+      - '!Proof/**/*.md'
+      - '!Proof/**/docs/**'
+      - '!Proof/**/Certify/**'
+      - '!Proof/**/Ledger/**'
+      - '!Proof/**/Settlement/**'
       - 'nuget.config'
       - 'global.json'
       - '.github/workflows/ai-proof-replay.yml'
 
-# A newer commit of a pull request makes the run of the older one pointless: it is ended. Runs on
-# main and runs by hand have a group each and never end one another.
+# A newer commit of a pull request makes the run of the older one pointless: it is ended. Any other run has a group of
+# its own.
 concurrency:
   group: ai-proof-replay-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -211,8 +216,8 @@ jobs:
           bwrap --version
           systemctl --version | head -n 1
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
-          bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
-          bash "$TESTS/Replay/Real/category.sh" LeanReplayCaps 4
+          bash "$TESTS/tests.sh" LeanReplaySandbox 2
+          bash "$TESTS/tests.sh" LeanReplayCaps 4
 
       # The namespaces allowed, the user's systemd still out of reach: our bubblewrap, with the caps
       # kept by watching the tree.
@@ -225,8 +230,8 @@ jobs:
           DBUS_SESSION_BUS_ADDRESS: ""
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
-          bash "$TESTS/Replay/Real/category.sh" LeanReplayCaps 4
+          bash "$TESTS/tests.sh" LeanReplaySandbox 2
+          bash "$TESTS/tests.sh" LeanReplayCaps 4
 
       # Both, as a node that can have them has them: our bubblewrap inside a scope of the user's
       # systemd that holds the tree's memory. The tests from here on run there.
@@ -238,20 +243,20 @@ jobs:
             echo "PROOF_REPLAY_SANDBOX=bwrap"
             echo "PROOF_REPLAY_SCOPE=scope"
           } >> "$GITHUB_ENV"
-          PROOF_REPLAY_SANDBOX=bwrap PROOF_REPLAY_SCOPE=scope bash "$TESTS/Replay/Real/category.sh" LeanReplaySandbox 2
+          PROOF_REPLAY_SANDBOX=bwrap PROOF_REPLAY_SCOPE=scope bash "$TESTS/tests.sh" LeanReplaySandbox 2
 
       # Each of these says what it says on its own, also after one before it failed.
       - name: The drills
         if: ${{ !cancelled() && steps.store.outcome == 'success' }}
-        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayDrills 8
+        run: bash "$TESTS/tests.sh" LeanReplayDrills 8
 
       - name: The caps
         if: ${{ !cancelled() && steps.store.outcome == 'success' }}
-        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayCaps 4
+        run: bash "$TESTS/tests.sh" LeanReplayCaps 4
 
       - name: The kits, honest and doctored
         if: ${{ !cancelled() && steps.store.outcome == 'success' }}
-        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayKits 14
+        run: bash "$TESTS/tests.sh" LeanReplayKits 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
@@ -262,7 +267,7 @@ jobs:
           if-no-files-found: warn
 
   large-exports:
-    if: github.event_name == 'workflow_dispatch' && inputs.large
+    if: inputs.large
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -307,8 +312,9 @@ jobs:
           - { os: windows-2022, platform: win-x64, verification: kernel, minutes: 150 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.minutes }}
-    # Whether a hosted Windows runner holds nanoda's cap at this size beside its floor of commit is
-    # what this job finds out: its refusal, with the figures, is an answer too.
+    # No hosted runner has nanoda's cap at this size (14.69 GiB): the node's refusal, with the figures, is the answer held
+    # there, and nanoda then runs by itself under what the machine has. Whether a Windows runner's commit holds that is
+    # what its job finds out.
     continue-on-error: ${{ matrix.os == 'windows-2022' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -359,7 +365,7 @@ jobs:
           free -b
 
       - name: The large formalization
-        run: bash "$TESTS/Replay/Real/category.sh" LeanReplayLarge 1
+        run: bash "$TESTS/tests.sh" LeanReplayLarge 1
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}

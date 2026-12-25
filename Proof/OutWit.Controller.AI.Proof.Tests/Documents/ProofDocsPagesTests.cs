@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using OutWit.Controller.AI.Proof.Challenge;
+using OutWit.Controller.AI.Proof.Confirm;
+using OutWit.Controller.AI.Proof.Lean;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Export;
 using OutWit.Controller.AI.Proof.Model.Lang;
 using OutWit.Controller.AI.Proof.Model.Writing;
+using OutWit.Controller.AI.Proof.Node;
 using OutWit.Controller.AI.Proof.Tests.Mock;
 
 namespace OutWit.Controller.AI.Proof.Tests.Documents;
@@ -141,7 +145,15 @@ public sealed class ProofDocsPagesTests
             ["A replay's challenge"] = $"{ProofInputLimits.CHALLENGE_MODULES} modules of {ProofLangLimits.MODULE_BYTES / 1024} KiB each",
             ["A replay's main theorems"] = $"{ProofExportLimits.THEOREMS}, each name {Number(ProofExportLimits.THEOREM_NAME_BYTES)} bytes",
             ["A challenge's `maxHeartbeats`"] = Number(ProofInputLimits.CHALLENGE_HEARTBEATS_CEILING),
-            ["A challenge's thread stack"] = $"{Number(ProofInputLimits.THREAD_STACK_KB)} KB"
+            ["A challenge's thread stack"] = $"{Number(ProofInputLimits.THREAD_STACK_KB)} KB",
+            ["An item's process tree, and a challenge's"] = $"{ProofPackageTaskCheck.MEMORY_CAP >> 30} GiB of memory",
+            ["An item's or a challenge's export, in a `check`"] = $"{ProofLeanExportRequest.DEFAULT_CAP >> 30} GiB of NDJSON, {ProofLeanExportRequest.DEFAULT_WALL_CAP.TotalMinutes:0} minutes",
+            ["A challenge's elaboration, in a `check`"] = $"{ProofChallengeRequest.DEFAULT_HARD_CAP.TotalMinutes:0} minutes",
+            ["A confirmation"] = $"{ProofConfirmRequest.DEFAULT_WALL_CAP.TotalMinutes:0} minutes",
+            ["A challenge's elaboration and export, in a `replay`"] = $"{ProofChallengeTaskReplay.DEFAULT_WALL_CAP.TotalHours:0} hour, or the job's own caps",
+            ["A compiled form's export, and a batch of its modules"] = $"{ProofCompiledTask<object>.DEFAULT_WALL_CAP.TotalHours:0} hours, or the job's own caps",
+            // The server's own setting, which nothing here can read.
+            ["What a machine uploads"] = "kept by the server for 7 days from the machine's answer (application.md, *How long a run may take*)"
         }));
     }
 

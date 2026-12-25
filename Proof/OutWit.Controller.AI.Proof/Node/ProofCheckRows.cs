@@ -2,6 +2,7 @@ using OutWit.Controller.AI.Proof.Check;
 using OutWit.Controller.AI.Proof.Delivery;
 using OutWit.Controller.AI.Proof.Model;
 using OutWit.Controller.AI.Proof.Model.Lang;
+using OutWit.Controller.AI.Proof.Settlement;
 
 namespace OutWit.Controller.AI.Proof.Node;
 
@@ -41,8 +42,9 @@ internal static class ProofCheckRows
     /// <param name="result">What its run came to.</param>
     /// <param name="path">The path that gave it.</param>
     /// <param name="export">The export of an accepted item, as it was sent; null: none.</param>
+    /// <param name="budget">The item's budget of heartbeats, as the option names it: the count a row says is cut to the most it may say of it.</param>
     /// <returns>The row.</returns>
-    public static ProofCheckRowData Of(ProofCheckItem item, string ticket, ProofCheckResult result, string path, ProofExportBlobData? export)
+    public static ProofCheckRowData Of(ProofCheckItem item, string ticket, ProofCheckResult result, string path, ProofExportBlobData? export, long budget)
     {
         var unavailable = IsUnavailable(result);
         return new ProofCheckRowData
@@ -61,7 +63,7 @@ internal static class ProofCheckRows
                 ErrorKind = result.ErrorKind == ProofCheckErrorKind.None ? "" : ProofCheckWords.Of(result.ErrorKind),
                 Errors = result.SolutionErrors + result.ChallengeErrors,
                 Axioms = [.. result.Axioms.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-                Heartbeats = result.SolutionHeartbeats,
+                Heartbeats = result.SolutionHeartbeats is { } spent ? Math.Min(spent, ProofIntakeBounds.Heartbeats(budget)) : null,
                 ExportSha256 = export?.Sha256,
                 ExportBytes = export?.Bytes,
                 Seconds = result.Seconds > 0 ? result.Seconds : null

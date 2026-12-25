@@ -26,9 +26,6 @@ public sealed class GridReadmeTests
     /// <summary>The examples that do not compile yet, by their first line, and why.</summary>
     private static readonly IReadOnlyDictionary<string, string> WAITING = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Job:DistributedExample()"] = "the activity is Int.Range",
-        ["Job:ConfiguredDistribution()"] = "the activity is Int.Range, and ProcessingOptions needs a strategy",
-        ["Job:MatrixProcessing(MatrixSparse:matrix)"] = "the activity is Int.Range, and an argument cannot be a call"
     };
 
     #endregion
@@ -50,7 +47,7 @@ public sealed class GridReadmeTests
     [Test]
     public void TheReadmeHasItsExamplesTest()
     {
-        Assert.That(Examples(), Has.Count.EqualTo(6));
+        Assert.That(Examples(), Has.Count.EqualTo(7));
         Assert.That(WAITING.Keys, Is.SubsetOf(Examples().Select(example => example.Title)), "an example that waits is no longer in the README");
     }
 

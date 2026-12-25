@@ -40,7 +40,7 @@ namespace OutWit.Controller.Special.Adapters
             for (int i = 0; i < activity.Values.Length; i++)
             {
                 if(!pool.TryGetObject(activity.Values[i], out object? value))
-                    throw this.FailedToGetParameterValueException(activityReturn => activityReturn.Values![i]);
+                    throw this.FailedToGetParameterValueException($"Values[{i}]");
                 
                 values.Add(value);
             }

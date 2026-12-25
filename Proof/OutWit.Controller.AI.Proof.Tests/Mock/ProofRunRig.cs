@@ -64,15 +64,16 @@ internal sealed class ProofRunRig : IDisposable
     {
         var path = Path.Combine(m_root, $"{Guid.NewGuid():N}.answer");
         ProofPackageWriter.Write(path, kind, rows);
-        return await AnswerAsync(path, ticket, rows.Count);
+        return await AnswerAsync(path, ticket, rows.Count, ProofRunRows.Exports(rows));
     }
 
     /// <summary>Makes what a node returns for a package of a file that is there.</summary>
     /// <param name="path">The file; it is removed.</param>
     /// <param name="ticket">The ticket it names.</param>
     /// <param name="rows">How many rows it is said to hold.</param>
+    /// <param name="exports">The exports it names; null for none.</param>
     /// <returns>The reference.</returns>
-    public async Task<ProofResultBatchData> AnswerAsync(string path, string ticket, int rows)
+    public async Task<ProofResultBatchData> AnswerAsync(string path, string ticket, int rows, List<Guid>? exports = null)
     {
         var answer = new ProofResultBatchData
         {
@@ -82,7 +83,8 @@ internal sealed class ProofRunRig : IDisposable
             Sha256 = ProofPackageCodec.HashFile(path),
             ResultsBlobId = await Blobs.UploadFileAsync(path),
             Degree = 2,
-            PeakBytes = 1 << 20
+            PeakBytes = 1 << 20,
+            ExportBlobIds = exports
         };
         File.Delete(path);
         return answer;

@@ -229,22 +229,30 @@ public sealed class CorpusModelWireLayoutTests
             NeedsPdfSandbox = true,
             Ticket = new string('b', 32),
             RequiredControllerVersion = "0.5.0",
-            UnsizedShards = 2
+            UnsizedShards = 2,
+            LanguageModelBlobId = Guid.NewGuid()
         };
-        var answer = new CorpusResultPackageData { Ticket = package.Ticket, ResultsBlobId = Guid.NewGuid(), Fault = "" };
+        var answer = new CorpusResultPackageData { Ticket = package.Ticket, ResultsBlobId = Guid.NewGuid(), Fault = "", ProductBlobIds = [Guid.NewGuid(), Guid.NewGuid()] };
         var fault = new CorpusResultPackageData { Ticket = package.Ticket, Fault = "tasks" };
 
         var packageBack = MemoryPackSerializer.Deserialize<CorpusTaskPackageData>(MemoryPackSerializer.Serialize(package))!;
         var answerBack = MemoryPackSerializer.Deserialize<CorpusResultPackageData>(MemoryPackSerializer.Serialize(answer))!;
         var changed = package.Clone();
         changed.UnsizedShards = 3;
+        var otherModel = package.Clone();
+        otherModel.LanguageModelBlobId = Guid.NewGuid();
+        var otherProducts = answer.Clone();
+        otherProducts.ProductBlobIds.RemoveAt(1);
 
         Assert.Multiple(() =>
         {
             Assert.That(packageBack.Is(package), Is.True);
             Assert.That(package.Clone().Is(package), Is.True);
             Assert.That(changed.Is(package), Is.False);
+            Assert.That(otherModel.Is(package), Is.False);
             Assert.That(answerBack.Is(answer), Is.True);
+            Assert.That(otherProducts.Is(answer), Is.False);
+            Assert.That(answer.ProductBlobIds, Has.Count.EqualTo(2), "a copy has a list of its own");
             Assert.That(fault.Clone().Is(fault), Is.True);
             Assert.That(fault.Is(answer), Is.False);
             Assert.That(MemoryPackSerializer.Serialize(package), Has.Length.LessThan(512), "a reference is a few hundred bytes whatever its package holds");

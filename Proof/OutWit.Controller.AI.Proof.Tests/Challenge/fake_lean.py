@@ -10,6 +10,9 @@ looks for it, or the file does not elaborate. A line `-- fake: <order>` in the t
     error      one error of Lean's, and exit 1
     plain      a module of the module system written as a plain file: its .olean alone
     nothing    no compiled module, and exit 0
+    short      a machine short of memory: the library's file cannot be read, an error on the import's line
+    shortonce  the same, and on its second run in the challenge's folder it works
+    quotes     an error behind the header, in the words of a library's file that cannot be read
 
 It records its arguments, its folder and its search path in `fake_lean.json` in its folder.
 """
@@ -43,8 +46,8 @@ def found(module, roots):
     return any(root and os.path.isfile(os.path.join(root, relative)) for root in roots)
 
 
-def error(text):
-    print(json.dumps({"severity": "error", "pos": {"line": 1, "column": 0}, "endPos": None, "data": text, "fileName": sys.argv[-1]}))
+def error(text, line=1):
+    print(json.dumps({"severity": "error", "pos": {"line": line, "column": 0}, "endPos": None, "data": text, "fileName": sys.argv[-1]}))
     sys.stdout.flush()
     return 1
 
@@ -64,6 +67,15 @@ def main():
         return error("unknown identifier 'nothing'")
     if "nothing" in orders:
         return 0
+
+    unread = "failed to read file '" + os.path.join(roots[0], "Mathlib.olean.private") + "'"
+    if "quotes" in orders:
+        return error(unread, text.count("\n"))
+    mark = os.path.join("..", "ran_before")
+    if "short" in orders or ("shortonce" in orders and not os.path.exists(mark)):
+        with open(mark, "a", encoding="utf-8") as handle:
+            handle.write("x")
+        return error(unread)
 
     is_module, imports = header(text)
     for module in imports:
