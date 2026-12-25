@@ -68,9 +68,9 @@ internal sealed class ProofIntakeKindCheck : ProofIntakeKind
     }
 
     /// <inheritdoc />
-    public override long ExportedBytes(ProofLedgerCopyData copy)
+    public override ProofExportBlobData? ExportOf(ProofLedgerCopyData copy)
     {
-        return copy.Check!.Export?.BlobBytes ?? 0;
+        return copy.Check!.Export;
     }
 
     #endregion

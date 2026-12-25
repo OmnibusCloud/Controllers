@@ -84,6 +84,30 @@ public sealed class ProofPackagesTests
     }
 
     [Test]
+    public async Task TheReferenceNamesTheExportsItsEntriesNeedTest()
+    {
+        // Two candidates of one challenge and one of another.
+        var (shared, other) = (ProofRunRows.Export("challenge t0"), ProofRunRows.Export("challenge t1"));
+        List<ProofConfirmEntryData> entries =
+        [
+            new() { Index = 0, Solution = ProofRunRows.Export("item 0"), Challenge = shared },
+            new() { Index = 1, Solution = ProofRunRows.Export("item 1"), Challenge = shared.Clone() },
+            new() { Index = 2, Solution = ProofRunRows.Export("item 2"), Challenge = other }
+        ];
+
+        var package = await ProofPackages.PublishAsync(m_blobs, m_work, ProofPackageKind.Confirmations, ProofResultWords.CONFIRM, entries, entry => entry.Index, ProofCheckOptionsRules.Resolve(new ProofCheckOptionsData()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(package.ExportBlobIds, Is.EqualTo(new[] { entries[0].Solution.BlobId, shared.BlobId, entries[1].Solution.BlobId, entries[2].Solution.BlobId, other.BlobId }), "each once");
+            Assert.That(ProofTestBlobWalk.Find(package), Is.EquivalentTo(package.ExportBlobIds!.Append(package.EntriesBlobId)), "a server finds them all");
+            Assert.That(() => ProofPackageRules.EnsureAcceptable(package, [ProofResultWords.CONFIRM]), Throws.Nothing);
+            Assert.That(() => ProofPackageRules.EnsureNamed(package, entries), Throws.Nothing);
+        });
+        Assert.That((await PublishAsync(Challenges(3))).ExportBlobIds, Is.Null, "a challenge needs none");
+    }
+
+    [Test]
     public void AFileTheStoreDidNotTakeGoesTooTest()
     {
         m_blobs.BeforeUpload = path => File.Exists(path) ? throw new IOException("the store is full") : Task.CompletedTask;

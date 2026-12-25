@@ -56,7 +56,7 @@ internal sealed class ProofPackageTaskConfirm : ProofPackageTask<ProofConfirmEnt
     }
 
     /// <inheritdoc />
-    protected override void Work(ProofPackageRun<ProofConfirmEntryData> run, string path, CancellationToken token)
+    protected override IEnumerable<ProofExportBlobData?> Work(ProofPackageRun<ProofConfirmEntryData> run, string path, CancellationToken token)
     {
         var rows = new ProofConfirmRowData[run.Entries.Count];
         var policy = ProofConfirmPolicy.Of(run.Options.PermittedAxioms, run.Options.AllowNative);
@@ -89,6 +89,9 @@ internal sealed class ProofPackageTaskConfirm : ProofPackageTask<ProofConfirmEnt
 
         EnsureWorked(rows);
         ProofPackageWriter.Write(path, ProofPackageKind.ConfirmationRows, rows);
+
+        // A confirmation makes no export.
+        return [];
     }
 
     #endregion

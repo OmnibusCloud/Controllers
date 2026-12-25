@@ -48,11 +48,29 @@ internal static class ProofPackageRules
         if (package.EntryCount > ProofPackageCodec.MAX_ENTRIES || package.EntriesBytes > ProofPackageCodec.MAX_ENTRIES_BLOB_BYTES)
             throw Refused(ProofResultWords.PACKAGE_TOO_LARGE, $"the package names {package.EntryCount} entries in {package.EntriesBytes} bytes; a node takes at most {ProofPackageCodec.MAX_ENTRIES} in {ProofPackageCodec.MAX_ENTRIES_BLOB_BYTES}");
 
+        if (!ProofExportNames.IsWellFormed(package.ExportBlobIds, ProofExportNames.OF_AN_ENTRY * package.EntryCount))
+            throw Refused(ProofResultWords.PACKAGE_INVALID, "the package names an export twice, or without its blob, or more exports than its entries can need");
+
         if (package.Options == null || ProofCheckOptionsRules.Check(package.Options).Count > 0)
             throw Refused(ProofResultWords.PACKAGE_INVALID, "the package carries no options, or options out of their range");
 
         if (!string.Equals(package.ProfileManifestSha256, ProofProfilePins.MANIFEST_SHA256, StringComparison.Ordinal))
             throw Refused(ProofResultWords.PROFILE_UNAVAILABLE, "the package was made for another profile than this controller has");
+    }
+
+    /// <summary>
+    /// Holds the exports a package's entries need to those its reference names: one that is not named may not
+    /// be here, or not for long, and nothing of the package is worked on.
+    /// </summary>
+    /// <typeparam name="T">What an entry is.</typeparam>
+    /// <param name="package">The reference.</param>
+    /// <param name="entries">The entries, whose own exports are well formed.</param>
+    /// <exception cref="ProofPackageException">An entry needs an export the reference does not name.</exception>
+    public static void EnsureNamed<T>(ProofBatchData package, IEnumerable<T> entries) where T : class
+    {
+        var named = (package.ExportBlobIds ?? []).ToHashSet();
+        if (ProofExportNames.Needed(entries)?.TrueForAll(named.Contains) == false)
+            throw Refused(ProofResultWords.PACKAGE_INVALID, "an entry of the package needs an export the package does not name");
     }
 
     /// <summary>

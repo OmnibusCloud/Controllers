@@ -2,7 +2,7 @@
 
 Lean 4 proofs checked on the machines of one trust domain.
 
-**Status: 1.0.10, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
+**Status: 1.0.11, not on nuget.org yet, off by default.** Both modes are built, and have run on the test server:
 `check` and `replay`, with the six scripts of
 [`OutWit.Controller.AI.Proof.Scripts`](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Scripts/README.md).
 The controller's manifest says `"installByDefault": false`: a cloud installs it only on the machines it was accepted
@@ -33,9 +33,9 @@ let them run the team's own Lean code.
 
 | Activity | Given | Returns | A machine needs |
 |---|---|---|---|
-| `Proof.CheckBatch(package)` | a `ProofBatch` whose `Verification` is `check` or `recheck`: the reference to a blob of items, and the options | a `ProofResultBatch`: the reference to a blob of rows, one an item, in the package's order; the export of every accepted item a blob of its own, which its row names | 15,360 MiB of memory (what a machine sold as 16 GB reports) |
-| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key; or a `ProofChallengePackage` of a `replay`: the challenge's modules, its options and theorems, the revision, and the replay profile's document when the revision is not the `check` profile's | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own; or a `ProofChallengeExport`: the export, a blob of its own, its pre-check, the seconds, the peak and the sandbox its programs ran in | the same |
-| `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
+| `Proof.CheckBatch(package)` | a `ProofBatch` whose `Verification` is `check` or `recheck`: the reference to a blob of items, and the options | a `ProofResultBatch`: the reference to a blob of rows, one an item, in the package's order; the export of every accepted item a blob of its own, which its row and the reference name | 15,360 MiB of memory (what a machine sold as 16 GB reports) |
+| `Proof.ChallengeExport(package)` | a `ProofBatch`, `challenge_export`: a blob of challenges, each with its key; or a `ProofChallengePackage` of a `replay`: the challenge's modules, its options and theorems, the revision, and the replay profile's document when the revision is not the `check` profile's | a `ProofResultBatch`: a blob of rows, one a challenge; every export a blob of its own, which its row and the reference name; or a `ProofChallengeExport`: the export, a blob of its own, its pre-check, the seconds, the peak and the sandbox its programs ran in | the same |
+| `Proof.ConfirmBatch(package)` | a `ProofBatch`, `confirm`: a blob of confirmations, each naming the blobs of two exports, which the reference names too | a `ProofResultBatch`: a blob of rows, one a confirmation | 4,096 MiB |
 | `Proof.PrepareProfile(profile)` | a `String`: the profile's id, or empty for the controller's own; or a `ProofProfileRef`: a replay profile's document by its blob | a `ProofPreparation`: what is ready, the bytes fetched, the seconds and the steps, the degree and its reason; or the fault | 4,096 MiB |
 | `Proof.RuntimeDiagnostics()` | nothing | a `ProofRuntimeDiagnostics`: the controller's version, the toolchains and profiles held, memory, commit, free disk, the degree and why; `Sandbox`, the sandbox a verification of the full stage runs in here (`bwrap` or `none`), and in `SandboxProblem` why there is none, how the caps hold where they are not a systemd scope's, and whether a toolchain held lacks nanoda | nothing |
 | `Proof.Compare(package)` | a `ProofVerificationPackage`, `compare`: the blobs of an export and of its challenge's export, their sizes and digests, the main theorems, the axiom policy, the caps | a `ProofVerificationResult`, inline: the node's pre-check, the digests it read, how the comparator ended, its time, the tree's peak, the caps, the sandbox | 4,096 MiB, and its cap free now |
@@ -62,15 +62,20 @@ a Brotli stream of frames, each the length of a MemoryPack image and the image
 is read without a bound. An export's blob is one zstd frame; its record holds the size and the
 SHA-256 of the blob and of what it unpacks to, and a reader holds it to both.
 
+Every blob stands in a reference (`ExportBlobIds` for the exports, beside the blob of the entries or the
+rows). The platform keeps for the job, and carries to and from the machines of another server, the blobs
+that a parameter or a returned value names; it does not look inside a blob for more. An answer's names add
+16 bytes for each export.
+
 A node holds a package to its reference before it works on an entry: the controller's version, the
 ticket, the options within their ranges, the blob's size and SHA-256, the count and the digest of
-the indices, every key by making it again. A package it does not work on comes back with a code, a
-sentence of fixed words and no blob:
+the indices, the exports its entries need among those it names, every key by making it again. A package
+it does not work on comes back with a code, a sentence of fixed words and no blob:
 
 | Code | When |
 |---|---|
 | `version_mismatch` | the package was made for another version of the controller |
-| `package_invalid`, `ticket_invalid`, `package_too_large` | the reference is not one a node takes |
+| `package_invalid`, `ticket_invalid`, `package_too_large` | the reference is not one a node takes; `package_invalid` also where an entry needs an export the reference does not name |
 | `package_hash_mismatch`, `package_unreadable`, `package_mismatch` | the blob is not the one the reference names, cannot be read, or holds other entries than it says; `package_unreadable` also where a project's files have paths too long for the job's folder on this machine (Windows) |
 | `memory_insufficient` | the machine cannot hold a process of the work: never, or not now while nothing of the controller's runs on it (it is asked first, and nothing is fetched), or, once at work, it has had no room for one for ten minutes while nothing of the controller's ran |
 | `disk_insufficient` | the volume has not the free disk, asked for before anything is fetched and, for the export of a project's compiled files, once more when they are unpacked; or it was full in the middle of the work. The making of a replay profile asks for the disk of the whole work at once. The figures are in the node's log alone |
@@ -983,9 +988,10 @@ An activity called out of the run's order, or with collections of another fan-ou
 
 A machine's word is a claim. `Proof.Take` reads every result once and holds it to what was asked: the ticket and
 the package the platform says the result came back for, the reference's form, the blob's size and digest, exactly
-the package's entries, and each row to one the controller's own node could have written of its entry (its words
+the package's entries, each row to one the controller's own node could have written of its entry (its words
 from the vocabulary, an export only beside `accepted`, the axioms sorted, the heartbeats and the seconds within
-what the options allow, a message within its bound and normalised). What does not hold is counted by its reason
+what the options allow, a message within its bound and normalised), and the exports of the rows to those the
+reference names, no more and no fewer. What does not hold is counted by its reason
 and is no answer; nothing a machine returns ends the run. A failure of the host's own files does, and the activity
 can be run again over the same ledger. Two things end a run before its end: every machine that was given the items
 and then the repairs said it could not work on them (another version of the controller, no Lean), which is said with

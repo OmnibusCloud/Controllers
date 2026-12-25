@@ -57,9 +57,9 @@ internal sealed class ProofIntakeKindChallenge : ProofIntakeKind
     }
 
     /// <inheritdoc />
-    public override long ExportedBytes(ProofLedgerCopyData copy)
+    public override ProofExportBlobData? ExportOf(ProofLedgerCopyData copy)
     {
-        return copy.Challenge!.Export?.BlobBytes ?? 0;
+        return copy.Challenge!.Export;
     }
 
     #endregion

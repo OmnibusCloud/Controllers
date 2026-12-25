@@ -122,7 +122,9 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
         if (Answer != null && pool.Select(variable => variable.Value).FirstOrDefault(value => ProofReplayBindings.TicketOfPackage(value) != null) is { } replay)
             return await AnswerAsync(nodeId, jobId, replay, returnVariables);
 
+        Link?.Send(pool.Select(variable => variable.Value));
         var (status, variables) = await m_node.Process(jobId, activity, pool, returnVariables);
+        Link?.Return(variables.Select(variable => variable.Value));
         Ended.Enqueue(status.Result);
         return Returned == null ? (status, variables) : (status, await ReturnedAsync(nodeId, pool, variables));
     }
@@ -189,6 +191,9 @@ internal sealed class ProofTestNodesManager : IWitNodesManager
 
     /// <summary>The nodes.</summary>
     public IReadOnlyList<IWitEngineActivityNode> CompatibleNodes { get; }
+
+    /// <summary>The link the nodes stand behind; null: they and the host have one blob store.</summary>
+    public ProofTestBlobLink? Link { get; init; }
 
     /// <summary>What a node returns for a package it worked on; null: what the work gave. Given null the package's answer is lost.</summary>
     public Func<ProofTestNodeWork, Task<ProofResultBatchData?>>? Returned { get; set; }

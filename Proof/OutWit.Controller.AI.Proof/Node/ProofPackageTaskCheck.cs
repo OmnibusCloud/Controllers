@@ -67,7 +67,7 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
     }
 
     /// <inheritdoc />
-    protected override void Work(ProofPackageRun<ProofItemData> run, string path, CancellationToken token)
+    protected override IEnumerable<ProofExportBlobData?> Work(ProofPackageRun<ProofItemData> run, string path, CancellationToken token)
     {
         var rows = new ProofCheckRowData[run.Entries.Count];
         var causes = new ProofCheckCause[run.Entries.Count];
@@ -95,6 +95,7 @@ internal sealed class ProofPackageTaskCheck : ProofPackageTask<ProofItemData>
         token.ThrowIfCancellationRequested();
         ProofNodeFaults.EnsureWorked(runs.Select(index => causes[index]).ToList());
         ProofPackageWriter.Write(path, ProofPackageKind.Rows, rows);
+        return rows.Select(row => row.Export);
     }
 
     #endregion

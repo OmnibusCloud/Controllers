@@ -15,10 +15,12 @@ namespace OutWit.Controller.AI.Proof.Settlement;
 /// (<see cref="ProofResultBindings"/>), said the one the ticket names: a result returned for another package is
 /// no answer to either;</item>
 /// <item>its reference is one a node returns: the words of a fault with a fault alone, and then no blob; for an
-/// answer a digest, the size and the number of rows its package asks for;</item>
+/// answer a digest, the size, the number of rows its package asks for and no more exports than rows;</item>
 /// <item>its blob is the bytes the reference names and holds exactly the rows of the package, each one a node's
 /// code could have written of its entry (<see cref="ProofIntakeKind"/>), within the bounds of
-/// <see cref="ProofIntakeBounds"/>.</item>
+/// <see cref="ProofIntakeBounds"/>;</item>
+/// <item>the exports its rows name are those its reference names (<see cref="ProofExportNames"/>): the platform
+/// keeps and carries what a reference names, so another one may not be here, or not for long.</item>
 /// </list>
 /// Anything else is refused and counted by why, and costs its package that answer and nothing else. The blobs
 /// of exports a row names are never opened here: they are an id, a digest and a size that travel on.
@@ -206,7 +208,7 @@ internal sealed class ProofIntake
             }
 
             if (reference.FaultMessage is not { Length: 0 } || reference.ResultCount != package.Package.EntryCount || reference.Degree < 0 || reference.Kills < 0 || reference.Restarts < 0
-                || reference.PeakBytes < 0)
+                || reference.PeakBytes < 0 || !ProofExportNames.IsWellFormed(reference.ExportBlobIds, ProofExportNames.OF_A_ROW * reference.ResultCount))
             {
                 Reject(package, ProofRunRefusals.CONTENT);
                 continue;
@@ -227,7 +229,7 @@ internal sealed class ProofIntake
             else if (await LocateAsync(reference, package).ConfigureAwait(false) is not { } path)
                 Reject(package, ProofRunRefusals.UNREADABLE);
             else
-                Read(package, path, reference.SizeBytes, bound, entries, spool);
+                Read(package, path, reference, bound, entries, spool);
         }
 
         if (package.Answers.Count <= m_fanOut.Copies)
@@ -251,7 +253,7 @@ internal sealed class ProofIntake
     private static bool IsFault(ProofResultBatchData reference)
     {
         return ProofResultWords.NODE_FAULTS.Contains(reference.FaultCode, StringComparer.Ordinal) && reference.ResultsBlobId == Guid.Empty && reference.Sha256 is { Length: 0 }
-               && reference is { ResultCount: 0, SizeBytes: 0 } && ProofRowTexts.IsMessage(reference.FaultMessage);
+               && reference is { ResultCount: 0, SizeBytes: 0, ExportBlobIds: null or { Count: 0 } } && ProofRowTexts.IsMessage(reference.FaultMessage);
     }
 
     /// <summary>
@@ -276,14 +278,17 @@ internal sealed class ProofIntake
     }
 
     /// <summary>Takes a result's rows in, or refuses it and leaves nothing of it.</summary>
-    private void Read(ProofIntakePackage package, string path, long bytes, bool bound, IReadOnlyDictionary<int, ProofIntakeEntry> entries, ProofIntakeSpool spool)
+    private void Read(ProofIntakePackage package, string path, ProofResultBatchData reference, bool bound, IReadOnlyDictionary<int, ProofIntakeEntry> entries, ProofIntakeSpool spool)
     {
         var mark = spool.Length;
-        var answer = new ProofIntakeAnswer { Bytes = bytes };
-        var reason = ReadRows(package, path, bound, entries, spool, answer);
+        var answer = new ProofIntakeAnswer { Bytes = reference.SizeBytes };
+        var named = (reference.ExportBlobIds ?? []).ToHashSet();
+        var met = new HashSet<Guid>();
+        var reason = ReadRows(package, path, named, met, bound, entries, spool, answer);
 
-        // Exactly the package's entries: none missing, none twice (a row of another one was refused already).
-        if (reason == null && (answer.Rows.Count != entries.Count || answer.Rows.DistinctBy(row => row.Index).Count() != entries.Count))
+        // Exactly the package's entries: none missing, none twice (a row of another one was refused already); and
+        // no export named that no row has.
+        if (reason == null && (answer.Rows.Count != entries.Count || answer.Rows.DistinctBy(row => row.Index).Count() != entries.Count || met.Count != named.Count))
             reason = ProofRunRefusals.CONTENT;
 
         if (reason != null)
@@ -298,10 +303,12 @@ internal sealed class ProofIntake
     }
 
     /// <summary>
-    /// Reads the rows, one at a time, each judged before it is kept. What the node's bytes make the reading throw
-    /// is the result's; what the spool throws is the server's and goes on up.
+    /// Reads the rows, one at a time, each judged before it is kept, and notes the exports they name, each of which
+    /// the reference has to name too. What the node's bytes make the reading throw is the result's; what the spool
+    /// throws is the server's and goes on up.
     /// </summary>
-    private string? ReadRows(ProofIntakePackage package, string path, bool bound, IReadOnlyDictionary<int, ProofIntakeEntry> entries, ProofIntakeSpool spool, ProofIntakeAnswer answer)
+    private string? ReadRows(ProofIntakePackage package, string path, HashSet<Guid> named, HashSet<Guid> met, bool bound, IReadOnlyDictionary<int, ProofIntakeEntry> entries, ProofIntakeSpool spool,
+        ProofIntakeAnswer answer)
     {
         using var rows = new ProofIntakeFrames(path, m_fanOut.Rows, ProofIntakeBounds.RowsBytes(entries.Count));
         while (true)
@@ -324,8 +331,16 @@ internal sealed class ProofIntake
                 return ProofRunRefusals.UNREADABLE;
             }
 
+            if (m_kind.ExportOf(row.Copy) is { } export)
+            {
+                if (!named.Contains(export.BlobId))
+                    return ProofRunRefusals.CONTENT;
+
+                met.Add(export.BlobId);
+                answer.ExportedBytes += export.BlobBytes;
+            }
+
             answer.Rows.Add(new ProofIntakeRow(row.Index, spool.Append(image), image.Length, package.Place, bound));
-            answer.ExportedBytes += m_kind.ExportedBytes(row.Copy);
             var execution = m_kind.ExecutionOf(row.Copy);
             if (m_kind.IsAnswer(row.Copy))
                 answer.Answered.Add(row.Index);

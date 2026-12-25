@@ -13,7 +13,7 @@ the schemas beside it are the contract of the documents; the model package's
 [README](https://github.com/OmnibusCloud/Controllers/blob/main/Proof/OutWit.Controller.AI.Proof.Model/README.md)
 is the reader of an export, the language layer, the item set and the model of a run.
 
-Written for **Proof 1.0.10** (with Proof.Model 1.0.0 and Proof.Scripts 1.0.2). Every JSON example
+Written for **Proof 1.0.11** (with Proof.Model 1.1.0 and Proof.Scripts 1.0.2). Every JSON example
 on this page is written or read by the controller's own code in a test, which holds the page to
 what the code writes.
 
@@ -481,12 +481,14 @@ with them; machines end every process of their packages.
 
 Two things end a run that is only long. **A restart of the server ends it**: nothing takes a run up
 again from where it stood, and what its machines had done is lost; it is started again whole. And
-**the server keeps what a machine uploads for 24 hours** (a server's admin can set it longer): the
-exports of a `check` are made in its first fan-outs and fetched again in its last, so a run that
-takes longer than that finds the first ones gone, and their rows end accepted and `unverified` with
-the alarm `machines_below_two`, though no machine did anything wrong. A set that the group would
-work on for more than a day is sent as several sets; what a set takes, in numbers, is in
-capabilities.md, *The times it takes*. A `replay` is not touched by the second.
+**the server keeps what a machine made for 7 days from the machine's answer** (a server's admin can
+set another time; up to 1.0.10 it was 24 hours): the exports of a `check` are made in its first
+fan-outs and fetched again in its last, so a run that takes longer than that finds the first ones
+gone, and their rows end accepted and `unverified` with the alarm `machines_below_two`, though no
+machine did anything wrong. A set that the group would work on for more than a day is better sent
+as several sets, for the first of the two, and one of more than some days has to be, for the
+second; what a set takes, in numbers, is in capabilities.md, *The times it takes*. A `replay` is
+not touched by the second.
 
 ## 3. Before a run
 
@@ -694,8 +696,8 @@ the names and the programs of the kernels, and the field an input's refusal is a
 ```json
 {
   "schema": "proof-capabilities/1",
-  "controller": "1.0.10",
-  "model": "1.0.0",
+  "controller": "1.0.11",
+  "model": "1.1.0",
   "trusted_machines": "Proof is off by default. It runs only on machines whose platform admin or own user accepted it, and runs there the code it is given: a candidate, a challenge, compiled files. Accept it only on machines you would let run your team's Lean code.",
   "profiles": {
     "check": {
@@ -1061,7 +1063,7 @@ writes it, and the report and the integrity document are written from that count
 | `no_result` | `unknown_ticket` | the last result came under a ticket the server never gave out |
 | `no_result` | `duplicate` | the last result was one the server had already |
 | `no_result` | `unreadable` | the last result could not be read |
-| `no_result` | `content` | the last result held a row no machine could have written, or other digests than its package's |
+| `no_result` | `content` | the last result held a row no machine could have written, or other digests than its package's, or named other exports than its rows |
 | `no_result` | `surplus` | more results came for the package than were asked for |
 | `no_result` | `other_package` | the last result came back for another package than the one it was bound to |
 | `no_result` | `no_answer` | no answer came back for the item at all |
@@ -1121,8 +1123,8 @@ and an axiom refused, which their re-checks agreed with.
   "schema": "proof-report/1",
   "run": {
     "mode": "check",
-    "controller": "1.0.10",
-    "model": "1.0.0",
+    "controller": "1.0.11",
+    "model": "1.1.0",
     "profile": "lean-4.36.0-mathlib-fc4f59e5",
     "options": {
       "profile": "lean-4.36.0-mathlib-fc4f59e5",
@@ -1365,8 +1367,8 @@ and an axiom refused, which their re-checks agreed with.
 ```json
 {
   "schema": "proof-provenance/1",
-  "controller": "1.0.10",
-  "model": "1.0.0",
+  "controller": "1.0.11",
+  "model": "1.1.0",
   "profile": {
     "id": "lean-4.36.0-mathlib-fc4f59e5",
     "lean": "4.36.0",
