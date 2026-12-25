@@ -102,7 +102,8 @@ public static class CorpusPackageRunner
             return new CorpusResultPackageData
             {
                 Ticket = package.Ticket ?? "",
-                ResultsBlobId = await ShardBlobTransfer.UploadAsync(blobs, path, logger, cancellationToken)
+                ResultsBlobId = await ShardBlobTransfer.UploadAsync(blobs, path, logger, cancellationToken),
+                ProductBlobIds = Products(results)
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -130,8 +131,8 @@ public static class CorpusPackageRunner
 
     /// <summary>
     /// Brings the package's tasks: the blob as its reference names it (size and hash), read
-    /// within the node's own bound on a package, every task under a ticket and on the version
-    /// the reference states.
+    /// within the node's own bound on a package, every task under a ticket, on the version and
+    /// with the language model the reference states.
     /// </summary>
     private static async Task<List<CorpusTaskData>> ReadTasksAsync(CorpusTaskPackageData package, IWitBlobService blobs, ILogger logger, CancellationToken cancellationToken)
     {
@@ -151,9 +152,20 @@ public static class CorpusPackageRunner
         {
             if (!CorpusTickets.IsWellFormed(task.Ticket) || !string.Equals(task.RequiredControllerVersion, package.RequiredControllerVersion, StringComparison.Ordinal))
                 throw new InvalidDataException("A task of the package is not one the server made for it.");
+
+            if ((task.Pipeline?.LanguageModelBlobId ?? Guid.Empty) != package.LanguageModelBlobId)
+                throw new InvalidDataException("A task of the package needs a language model its reference does not name.");
         }
 
         return tasks;
+    }
+
+    /// <summary>The blobs the results name, in shard order: what the answer has to name beside its results.</summary>
+    private static List<Guid> Products(IEnumerable<CorpusResultData> results)
+    {
+        return results.SelectMany(result => new[] { result.TextBlobId, result.SignaturesBlobId })
+            .Where(blob => blob != Guid.Empty)
+            .ToList();
     }
 
     private static CorpusResultPackageData Fault(CorpusTaskPackageData package, string code, Exception exception, ILogger logger)

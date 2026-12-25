@@ -1,16 +1,18 @@
 using MemoryPack;
 using OutWit.Common.Abstract;
 using OutWit.Common.Attributes;
+using OutWit.Common.Collections;
 using OutWit.Common.Values;
 
 namespace OutWit.Controller.AI.Corpus.Model;
 
 /// <summary>
 /// A node's answer to a task package: a reference to the blob that holds one result for each
-/// shard of the package, under the package's ticket. When the node could not answer for the
-/// package as a whole (its task blob did not arrive, its results could not be uploaded), the
-/// reference carries the fault's fixed code and no blob: every shard of the package then goes
-/// back unanswered, as a fault of that node.
+/// shard of the package, under the package's ticket, and the products those results name: the
+/// platform keeps and carries the blobs a reference names, and does not look inside them. When
+/// the node could not answer for the package as a whole (its task blob did not arrive, its
+/// results could not be uploaded), the reference carries the fault's fixed code and no blob:
+/// every shard of the package then goes back unanswered, as a fault of that node.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order — append new members at the END only.
@@ -29,14 +31,16 @@ public sealed partial class CorpusResultPackageData : ModelBase
 
         return Ticket.Is(other.Ticket)
                && ResultsBlobId.Is(other.ResultsBlobId)
-               && Fault.Is(other.Fault);
+               && Fault.Is(other.Fault)
+               && ProductBlobIds.Is(other.ProductBlobIds);
     }
 
     /// <summary>Deep copy.</summary>
     /// <returns>The copy.</returns>
     public override CorpusResultPackageData Clone()
     {
-        return new CorpusResultPackageData { Ticket = Ticket, ResultsBlobId = ResultsBlobId, Fault = Fault };
+        // A node shaped the value: a null on the wire for the list copies as an empty one.
+        return new CorpusResultPackageData { Ticket = Ticket, ResultsBlobId = ResultsBlobId, Fault = Fault, ProductBlobIds = [.. ProductBlobIds ?? []] };
     }
 
     #endregion
@@ -56,6 +60,15 @@ public sealed partial class CorpusResultPackageData : ModelBase
     [ToString]
     [MemoryPackOrder(2)]
     public string Fault { get; set; } = "";
+
+    /// <summary>
+    /// The blobs of the products the package's results name (each kept shard's text and
+    /// signatures), two a shard at the most; empty when the run keeps none of them. The server
+    /// drops a result whose product is not named here: such a blob would go with its upload's own
+    /// short term, and would not come from a machine whose blobs are stored elsewhere.
+    /// </summary>
+    [MemoryPackOrder(3)]
+    public List<Guid> ProductBlobIds { get; set; } = [];
 
     #endregion
 }

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
 using OutWit.Controller.AI.Corpus.Delivery;
 using OutWit.Controller.AI.Corpus.Model;
@@ -86,7 +87,61 @@ public sealed class CorpusPackageRunnerM5Tests
             Assert.That(results.Select(result => result.ContentSha256).Distinct().Count(), Is.EqualTo(1), "twelve listings of one shard: one product");
             Assert.That(results.Select(result => result.Degree), Is.All.Zero, "a result does not say what its machine is");
             Assert.That(results, Is.All.Matches<CorpusResultData>(CorpusResultCheck.IsWellFormed));
-            Assert.That(MemoryPack.MemoryPackSerializer.Serialize(package).Length + MemoryPack.MemoryPackSerializer.Serialize(answer).Length, Is.LessThan(600), "what travelled as a parameter and as a return value: two references");
+            Assert.That(MemoryPack.MemoryPackSerializer.Serialize(package).Length + MemoryPack.MemoryPackSerializer.Serialize(answer).Length, Is.LessThan(600 + 12 * 2 * 16), "what travelled as a parameter and as a return value: two references, and 16 bytes for each product");
+        });
+    }
+
+    [Test]
+    public async Task EveryBlobOfAPackageStandsInItsReferencesTest()
+    {
+        // The platform keeps and carries the blobs that a parameter or a returned value names,
+        // and does not open one to look for more. So what the node will ask for stands in the
+        // package's reference, and what it made stands in its answer.
+        var model = await File.ReadAllBytesAsync(CorpusFixtures.PathOf(CorpusFixtures.PACK));
+        var modelBlob = await m_blobs.UploadBytesAsync(model, "model.bin");
+        var tasks = Enumerable.Range(0, 3).Select(Task).ToList();
+        foreach (var task in tasks)
+        {
+            task.Pipeline!.IdentifyLanguage = true;
+            task.Pipeline.LanguageModelBlobId = modelBlob;
+            task.Pipeline.LanguageModelSha256 = Convert.ToHexStringLower(SHA256.HashData(model));
+        }
+
+        tasks[1].Source!.Url = m_origin.ShardUrl("missing.warc.wet.gz");
+        var package = Package(tasks);
+        var recorder = new CorpusRecordingBlobService(m_blobs);
+
+        var answer = await CorpusPackageRunner.RunAsync(package, m_fetcher, recorder, Scope(), Guid.NewGuid(), null, NullLogger.Instance, null, CancellationToken.None);
+        var results = CorpusTestPackages.Results(m_blobs, answer);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(results.Count(result => result.Verdict == CorpusShardVerdict.Completed), Is.EqualTo(2));
+            Assert.That(recorder.Downloaded.Distinct(), Is.EquivalentTo(new[] { package.TasksBlobId, package.LanguageModelBlobId }), "what the node asked for");
+            Assert.That(package.LanguageModelBlobId, Is.EqualTo(modelBlob));
+            Assert.That(recorder.Uploaded, Is.EquivalentTo(answer.ProductBlobIds.Append(answer.ResultsBlobId)), "what the node made");
+            Assert.That(answer.ProductBlobIds, Has.Count.EqualTo(4), "a text and signatures for each of the two shards that completed, nothing for the one that did not");
+        });
+    }
+
+    [Test]
+    public async Task APackageThatDoesNotNameTheModelOfItsTasksGoesBackAsAFaultTest()
+    {
+        var tasks = Enumerable.Range(0, 2).Select(Task).ToList();
+        foreach (var task in tasks)
+            task.Pipeline!.LanguageModelBlobId = Guid.NewGuid();
+
+        var package = Package(tasks);
+        package.LanguageModelBlobId = Guid.Empty;
+        var before = m_origin.Requests;
+
+        var answer = await RunAsync(package);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.Fault, Is.EqualTo(CorpusResultCodes.FAULT_TASKS));
+            Assert.That(answer.ProductBlobIds, Is.Empty);
+            Assert.That(m_origin.Requests, Is.EqualTo(before), "nothing of such a package is fetched");
         });
     }
 

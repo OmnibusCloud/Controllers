@@ -15,12 +15,12 @@ obligations — a shard cap and a traffic estimate the contributor sees before
 opting in, a rule about where a machine fetches from that a job cannot widen
 (see *Where a machine fetches from*), retries with jitter towards the origin.
 
-**Status: 1.0.3 — not on nuget.org or the live network yet.** It is 1.0.1 but for the
-preflight's estimate of how a job is shared (*What changed in 1.0.2* below) and the memory a node keeps
-(*What changed in 1.0.3*). The code of 1.0.1 is
+**Status: 1.0.4 — not on nuget.org or the live network yet.** It is 1.0.1 but for the
+preflight's estimate of how a job is shared (*What changed in 1.0.2* below), the memory a node keeps
+(*What changed in 1.0.3*) and what the packages name (*What changed in 1.0.4*). The code of 1.0.1 is
 the code of 1.0.0, the first release: the sandbox host it compiles from shared source has two
 additions this controller does not use (an engine option, and a conversation over stdin), both off
-by default. The documents name the controller version 1.0.3. The code of 1.0.0 is
+by default. The documents name the controller version 1.0.4. The code of 1.0.0 is
 the code of 0.9.1, which ran on the test fleet on Windows x64, Linux x64 and macOS arm64 nodes,
 with a node that lied and one that answered nothing among them; 1.0.0 changes the version and
 nothing a node or the server runs. What 1.0.0 is, after the 0.x line on the test server, is
@@ -36,6 +36,18 @@ on the content hash, and the near-duplicate merge found the near-duplicates
 across twenty shards' signatures in seconds. Not measured yet: a run at the
 scale of a crawl segment, and the near-duplicate merge at that size; they are
 to run on the 1.0.0 builds.
+
+## What changed in 1.0.4
+
+A package's reference names every blob its shards need, and an answer names every blob it made. The platform keeps
+and carries the blobs that a parameter or a returned value names, and does not open one to look for more. Until
+1.0.3 the language model was named inside the task blob alone, and a shard's text and signatures inside the results
+blob alone. So the products lived as long as any upload lives, a day by default, and not for the retention window
+this page promises; and where a node's uploads are stored elsewhere than on the job's server, a shard came back without
+its text and its signatures, and nothing said so. The task package's reference carries `LanguageModelBlobId` now and the answer
+`ProductBlobIds` (Model 1.1.0); a node refuses a package whose tasks need a model it does not name, and the server drops a
+result whose product its answer does not name (`content`). A text, a verdict, a hash, a document and a script are those of
+1.0.3. A job runs on one controller version, so the server and the nodes move together.
 
 ## What changed in 1.0.3
 
@@ -196,7 +208,11 @@ references (`CorpusTaskPackage`: the blob's id, size and SHA-256, how many shard
 their bytes, whether one needs the PDF sandbox, and a ticket). `Grid.ForEach` gives a node the
 references of its share; the node downloads each package, works through its shards and uploads
 one **result package** per task package, returning its reference (`CorpusResultPackage`). A
-reference is under 200 bytes whatever the size of the job.
+task package's reference is under 200 bytes whatever the size of the job; an answer is as short, and 16 bytes longer
+for each product it keeps on the server (a text and signatures for each shard, none under `stats_and_hashes`).
+
+Every blob stands in a reference: the language model beside the task blob, the products beside the results. The platform
+keeps and carries what a reference names, and does not look inside a blob.
 
 - **How many.** A round has at most 1,024 packages. A job of up to 1,024 shards has one shard
   per package, and what this document says about a shard and its copies holds for it as
@@ -231,7 +247,8 @@ reference is under 200 bytes whatever the size of the job.
   six mock nodes fetching from a loopback origin (`Category=Load`, sampling 0.05): 1,021 task
   packages of 98 shards and 1,073 answers. A node was handed at most 175 bytes as the parameters
   of a task, and the nodes returned 65,453 bytes as values in all (187,775 of parameters in all):
-  as values of their own the same tasks and results were 53,493,864 and 189,172,800 bytes. The
+  as values of their own the same tasks and results were 53,493,864 and 189,172,800 bytes. (With 1.0.4, whose
+  references name the other blobs, the same run, which keeps no products, takes 191 bytes, 69,745 and 204,943.) The
   task blobs are 2,297,286 bytes together (23 a shard: one short URL repeated), the result blobs
   3,168,767; the report is 79,807,047 bytes and the integrity document 3,450,110, each written a
   shard at a time. The server's reading of the whole run — the account built from the blobs and
@@ -766,7 +783,7 @@ integrity document) — it fails that value, never the run:
 | `unknown_ticket` | is under no ticket of this job and round: another job's, another round's, a package or a shard the node was not given, or none; an answer under no package ticket is not opened at all |
 | `unreadable` | is no result, or is not shaped as an honest node shapes one (counters the bytes of its shard cannot hold among it); a frame in which a length or a count points outside the frame or past the bound of its kind (it is not handed to the decoder); an answer whose blob is missing, damaged, will not open, is larger than an answer may be, or holds more results than its package had shards (what was read before the damage stands) |
 | `version` | claims another controller version than the server's |
-| `content` | does not hold what its task asked for: the ticket is one shard's and the index or URL another's, it is at odds with the task's pipeline (PDF counts where the task runs no PDF stage among it), or it reports more bytes fetched than the shard was held to |
+| `content` | does not hold what its task asked for: the ticket is one shard's and the index or URL another's, it is at odds with the task's pipeline (PDF counts where the task runs no PDF stage among it), or it reports more bytes fetched than the shard was held to, or its answer does not name its product |
 | `surplus` | is one of more values under one ticket than its round takes (*Two machines, not two values* below): an answer beyond the ones a round opens for a package, a second result for one shard in one answer |
 
 The words are the ones the Verify controller uses. Its `duplicate` (one results
@@ -1499,7 +1516,7 @@ line structure and adds the line stage; 0.4.0 lower-cases the capitals Unicode
 products are those of 0.4.0 byte for byte; 0.9.0 adds three limits — a document is judged in
 full up to 100,000 words, a shard's product is held to its ceiling, a shard's PDFs to 4,096
 runs — that change the product of no Common Crawl file and of no file the tests pin, and moves
-the stage set's fingerprint with them; 0.9.1 and 1.0.0 to 1.0.3 leave the stage set as it is), which is why a job runs on one controller
+the stage set's fingerprint with them; 0.9.1 and 1.0.0 to 1.0.4 leave the stage set as it is), which is why a job runs on one controller
 version: a node on another refuses its batch. The tests pin a zstd frame digest and a MinHash signature digest,
 pin the records and the extracted text of a shard (a generated one, and the head
 of a real crawl file) and a pack's language answers to values

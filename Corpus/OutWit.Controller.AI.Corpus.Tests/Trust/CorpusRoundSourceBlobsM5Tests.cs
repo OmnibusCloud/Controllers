@@ -196,6 +196,41 @@ public sealed class CorpusRoundSourceBlobsM5Tests
     }
 
     [Test]
+    public async Task AResultWhoseProductItsAnswerDoesNotNameIsDroppedTest()
+    {
+        // The platform keeps and carries the blobs an answer names. A result with a product that
+        // is not among them may point at a blob that is not here, or not for long.
+        var tasks = CorpusTestRun.Tasks(2, CorpusTestRun.Signed());
+        var packages = Packages(tasks, perPackage: 2);
+        var whole = Answer(packages[0], CorpusTestRun.Completed(tasks[0]), CorpusTestRun.Completed(tasks[1]));
+        Assert.That(whole.ProductBlobIds, Has.Count.EqualTo(4), "two texts and two signatures");
+
+        var short1 = whole.Clone();
+        short1.ProductBlobIds.RemoveAt(3);
+        var none = whole.Clone();
+        none.ProductBlobIds = null!;
+        var many = whole.Clone();
+        many.ProductBlobIds.Add(Guid.NewGuid());
+
+        var complete = await LedgerAsync(packages, [whole]);
+        var partly = await LedgerAsync(packages, [short1]);
+        var unnamed = await LedgerAsync(packages, [none]);
+        var crowded = await LedgerAsync(packages, [many]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(complete.RejectedResults, Is.Zero);
+            Assert.That(complete.Shards.Select(shard => shard.Outcome), Is.All.EqualTo(CorpusShardOutcome.Accepted));
+            Assert.That(partly.Rejected, Is.EqualTo(new Dictionary<string, int> { [CorpusLedger.REJECTED_CONTENT] = 1 }));
+            Assert.That(partly.Shards.Select(shard => shard.Outcome), Is.EqualTo(new[] { CorpusShardOutcome.Accepted, CorpusShardOutcome.NoResult }), "the shard whose signatures are not named goes out once more");
+            Assert.That(unnamed.Rejected, Is.EqualTo(new Dictionary<string, int> { [CorpusLedger.REJECTED_UNREADABLE] = 2 }), "no list at all is no answer of an honest node");
+            Assert.That(none.Clone().ProductBlobIds, Is.Empty, "and a copy of it is no failure of the platform's");
+            Assert.That(none.Is(whole), Is.False);
+            Assert.That(crowded.Rejected, Is.EqualTo(new Dictionary<string, int> { [CorpusLedger.REJECTED_UNREADABLE] = 2 }), "more products than the package's shards can have");
+        });
+    }
+
+    [Test]
     public async Task M5AnAnswerLargerThanTheResultsOfItsPackageCanBeIsNotReadTest()
     {
         var tasks = CorpusTestRun.Tasks(1);

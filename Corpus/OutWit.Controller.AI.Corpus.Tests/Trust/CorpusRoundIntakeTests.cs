@@ -181,7 +181,26 @@ public sealed class CorpusRoundIntakeTests
             }
         }
 
-        return new CorpusResultPackageData { Ticket = package.Ticket, ResultsBlobId = await m_blobs.UploadBytesAsync(buffer.ToArray(), CorpusPackageCodec.RESULTS_FILE_NAME) };
+        return new CorpusResultPackageData
+        {
+            Ticket = package.Ticket,
+            ResultsBlobId = await m_blobs.UploadBytesAsync(buffer.ToArray(), CorpusPackageCodec.RESULTS_FILE_NAME),
+            ProductBlobIds = [.. images.SelectMany(Products)]
+        };
+    }
+
+    /// <summary>The products an image names; none for one that is no result.</summary>
+    private static IEnumerable<Guid> Products(byte[] image)
+    {
+        try
+        {
+            var result = MemoryPackSerializer.Deserialize<CorpusResultData>(image);
+            return result == null ? [] : new[] { result.TextBlobId, result.SignaturesBlobId }.Where(blob => blob != Guid.Empty);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return [];
+        }
     }
 
     private async Task<CorpusLedger> LedgerAsync(IEnumerable<object?> packages, IEnumerable<object?> answers)

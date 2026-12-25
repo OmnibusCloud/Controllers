@@ -107,7 +107,8 @@ public sealed class CorpusLedger
     /// A result that does not hold what its task asked for: its ticket is one shard's and its
     /// index or URL another's, or it is at odds with the task (another output mode, other MinHash
     /// parameters, a product where none is kept, more bytes than the shard was to be held to,
-    /// languages the pipeline cannot label, PDF counts where the task runs no PDF stage).
+    /// languages the pipeline cannot label, PDF counts where the task runs no PDF stage), or it has
+    /// a product its answer does not name (<see cref="CorpusRoundSourceBlobs"/>).
     /// </summary>
     public const string REJECTED_CONTENT = "content";
 
