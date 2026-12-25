@@ -28,6 +28,7 @@ internal sealed class JobProgressRecordingManager : IWitProcessingManager
 
     public void Trace(Guid jobId, string message)
     {
+        Traces.Add(message);
     }
 
     public void Return(Guid jobId, IReadOnlyList<object?> value)
@@ -36,7 +37,7 @@ internal sealed class JobProgressRecordingManager : IWitProcessingManager
 
     public CancellationToken CancellationToken(Guid jobId)
     {
-        return System.Threading.CancellationToken.None;
+        return Cancellation;
     }
 
     public void ThrowIfCancellationRequested(Guid jobId)
@@ -53,6 +54,12 @@ internal sealed class JobProgressRecordingManager : IWitProcessingManager
     #region Properties
 
     public List<(Guid JobId, double Fraction, string? Stage)> Reports { get; } = [];
+
+    /// <summary>What the activities traced to the job.</summary>
+    public List<string> Traces { get; } = [];
+
+    /// <summary>The job's token; nobody cancels unless the test does.</summary>
+    public CancellationToken Cancellation { get; init; } = System.Threading.CancellationToken.None;
 
     /// <summary>When set, the sink throws it instead of recording — a host whose sink fails.</summary>
     public Exception? Failure { get; set; }

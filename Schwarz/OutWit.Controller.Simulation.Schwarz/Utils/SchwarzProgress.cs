@@ -35,7 +35,7 @@ public static class SchwarzProgress
         if (rounds <= 0)
             return 0.0;
 
-        if (IsConverged(state))
+        if (state.IsConverged())
             return BeforeFinalPass(state);
 
         var travelled = ConvergedFraction(state);
@@ -83,16 +83,6 @@ public static class SchwarzProgress
         return double.IsNaN(travelled) ? 0.0 : Math.Clamp(travelled, 0.0, 1.0);
     }
 
-    /// <summary>
-    /// The convergence rule of <c>Schwarz.IsConverged</c>, restated for progress.
-    /// </summary>
-    /// <param name="state">The state to test.</param>
-    /// <returns><c>true</c> when the residual is at or below the target.</returns>
-    public static bool IsConverged(SchwarzRoundData state)
-    {
-        return state.Round > 0 && state.Residual <= state.Eps * state.InitialResidual;
-    }
-
     #endregion
 
     #region Stages
@@ -110,7 +100,7 @@ public static class SchwarzProgress
     /// <returns>A short English description.</returns>
     public static string DescribeRound(SchwarzRoundData state)
     {
-        return IsConverged(state)
+        return state.IsConverged()
             ? string.Create(CultureInfo.InvariantCulture, $"round {state.Round}: converged, residual {state.Residual:0.00E+00}")
             : string.Create(CultureInfo.InvariantCulture, $"round {state.Round}: residual {state.Residual:0.00E+00}, target {state.Eps * state.InitialResidual:0.00E+00}");
     }
@@ -123,11 +113,24 @@ public static class SchwarzProgress
         return string.Create(CultureInfo.InvariantCulture, $"final pass: collecting the field from {plan.Parts} subdomains");
     }
 
-    /// <summary>Stage text once the global field is assembled.</summary>
-    /// <returns>A short English description.</returns>
-    public static string DescribeAssembled()
+    /// <summary>Stage text once the global field is assembled. It is the last one, and the one that stays.</summary>
+    /// <param name="state">The last state of the loop.</param>
+    /// <returns>A short English description that says so when the solve did not converge.</returns>
+    public static string DescribeAssembled(SchwarzRoundData state)
     {
-        return "field assembled";
+        return state.IsConverged()
+            ? "field assembled"
+            : $"field assembled, {DescribeUnconverged(state)}";
+    }
+
+    /// <summary>What a solve that ran out of rounds has to say about its field.</summary>
+    /// <param name="state">The last state of the loop.</param>
+    /// <returns>The residual it reached and the one it was asked for.</returns>
+    public static string DescribeUnconverged(SchwarzRoundData state)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"NOT converged after {state.Round} rounds: residual {state.Residual:0.00E+00}, asked for {state.Eps * state.InitialResidual:0.00E+00}");
     }
 
     #endregion

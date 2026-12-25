@@ -54,7 +54,13 @@ internal sealed class WitActivityAdapterSchwarzAdvance : WitActivityAdapterFunct
 
         var totalSquared = 0.0;
         foreach (var result in wave)
+        {
+            // A NaN is below no tolerance, so it would run the whole budget and come out as the field.
+            if (!double.IsFinite(result.ResidualSquared) || result.ResidualSquared < 0)
+                throw new InvalidOperationException($"Schwarz.Advance: subdomain {result.SubdomainIndex} reported a residual that is no norm ({result.ResidualSquared}) in round {state.Round}.");
+
             totalSquared += result.ResidualSquared;
+        }
 
         var residual = Math.Sqrt(totalSquared);
 

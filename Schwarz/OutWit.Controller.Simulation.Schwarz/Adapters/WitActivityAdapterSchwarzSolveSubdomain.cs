@@ -1,6 +1,6 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using OutWit.Math.Simulation;
+using OutWit.Math.Simulation.Numerics;
 using OutWit.Math.Simulation.Schwarz;
 using OutWit.Controller.Simulation.Schwarz.Activities;
 using OutWit.Controller.Simulation.Schwarz.Utils;
@@ -27,6 +27,9 @@ internal sealed class WitActivityAdapterSchwarzSolveSubdomain : WitActivityAdapt
 
     private const int MAX_CACHED_SYSTEMS = 16;
 
+    /// <summary>How long a factorization nobody asks for stays in memory: rounds come in seconds, a job that is over never asks again.</summary>
+    private static readonly TimeSpan CACHE_IDLE_TIME = TimeSpan.FromMinutes(30);
+
     #endregion
 
     #region Fields
@@ -34,10 +37,12 @@ internal sealed class WitActivityAdapterSchwarzSolveSubdomain : WitActivityAdapt
     /// <summary>
     /// Per-process factorization cache: adapters are singletons, so this
     /// persists across tasks and rounds; keyed by the immutable Subdomain blob id
-    /// (the BlenderRunner memo discipline). LRU-bounded (factorizations are large)
-    /// and poison-evicting (a transient build fault must not stick to the key).
+    /// (the BlenderRunner memo discipline). Bounded by the machine's memory, since
+    /// factorizations are large, and by time, so that the memory of a job that is
+    /// over goes back to the machine; poison-evicting (a transient build fault must
+    /// not stick to the key).
     /// </summary>
-    private static readonly SimulationComputeCache<Guid, SchwarzLocalSystem> m_systems = new(MAX_CACHED_SYSTEMS);
+    private static readonly SimulationComputeCache<Guid, SchwarzLocalSystem> m_systems = new(MAX_CACHED_SYSTEMS, FactorizationMemory.Budget, CACHE_IDLE_TIME);
 
     #endregion
 
@@ -58,8 +63,10 @@ internal sealed class WitActivityAdapterSchwarzSolveSubdomain : WitActivityAdapt
         if (!pool.TryGetValue(activity.Task, out SchwarzTaskData? task) || task == null)
             throw new InvalidOperationException("Failed to get parameter 'Task'.");
 
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+
         var subdomainPath = await BlobService.GetLocalPathAsync(task.SubdomainBlobId);
-        var system = GetOrCreateSystem(task.SubdomainBlobId, subdomainPath);
+        var system = GetOrCreateSystem(task.SubdomainBlobId, subdomainPath, cancellation);
 
         var strips = new Dictionary<int, double[]>();
         foreach (var boundaryBlobId in task.BoundaryInBlobIds)
@@ -72,6 +79,8 @@ internal sealed class WitActivityAdapterSchwarzSolveSubdomain : WitActivityAdapt
         var band = task.BoundaryInBlobIds.Count == 0
             ? system.BuildZeroBand()
             : system.BuildBand(strips, coarseShifts: null);
+
+        cancellation.ThrowIfCancellationRequested();
 
         var field = system.SolveExtendedField(band);
         var (residualSquared, residualSum) = system.EvaluateLaggedResidual(field, band);
@@ -127,7 +136,7 @@ internal sealed class WitActivityAdapterSchwarzSolveSubdomain : WitActivityAdapt
 
     public override Task<IWitBenchmarkResult> RunBenchmark(IWitBenchmarkOptions? options, CancellationToken cancellationToken)
     {
-        var result = SchwarzBenchmark.Measure(SchwarzBenchmark.REFERENCE_SIZE, SchwarzBenchmark.SOLVE_COUNT);
+        var result = SchwarzBenchmark.Measure(SchwarzBenchmark.REFERENCE_SIZE, SchwarzBenchmark.SOLVE_COUNT, cancellationToken);
 
         Logger.LogInformation(
             "Schwarz.SolveSubdomain benchmark: {Rate:F2} {Unit} ({Iterations} solves in {Elapsed})",
@@ -136,12 +145,12 @@ internal sealed class WitActivityAdapterSchwarzSolveSubdomain : WitActivityAdapt
         return Task.FromResult<IWitBenchmarkResult>(result);
     }
 
-    private static SchwarzLocalSystem GetOrCreateSystem(Guid blobId, string path)
+    private static SchwarzLocalSystem GetOrCreateSystem(Guid blobId, string path, CancellationToken cancellation)
     {
-        return m_systems.GetOrCreate(blobId, () =>
+        return m_systems.GetOrCreate(blobId, reserve =>
         {
             var definition = SchwarzSubdomainDefinition.FromBlobBytes(File.ReadAllBytes(path));
-            return new SchwarzLocalSystem(definition);
+            return new SchwarzLocalSystem(definition, new FactorizationContext(cancellation, reserve));
         });
     }
 

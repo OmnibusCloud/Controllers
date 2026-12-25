@@ -27,12 +27,13 @@ public class PararealJobProgressTests
     #region Constants
 
     private const string REPLAY_SCRIPT = """
-                                         Job:PararealProgressReplay(PararealPlan:plan, PararealState:state, PararealResultCollection:wave)
+                                         Job:PararealProgressReplay(PararealPlan:plan, PararealState:state, PararealResultCollection:wave, PararealTask:task)
                                          {
                                              PararealTaskCollection:tasks = Parareal.MakeTasks(plan, state);
                                              PararealState:next = Parareal.Correct(plan, state, wave);
                                              PararealTaskCollection:snapshotTasks = Parareal.MakeSnapshotTasks(plan, state);
                                              Blob:timeline = Parareal.Collect(plan, wave, state);
+                                             PararealResult:result = Parareal.Propagate(task);
                                          }
                                          """;
 
@@ -159,12 +160,54 @@ public class PararealJobProgressTests
         await ReplayAsync("WitActivityPararealMakeSnapshotTasks", manager, jobId, m_state, m_snapshotWave);
         await ReplayAsync("WitActivityPararealCollect", manager, jobId, m_state, m_snapshotWave);
 
-        Assert.That(PararealProgress.IsConverged(m_state), Is.True);
+        Assert.That(m_state.IsConverged(), Is.True);
         Assert.That(manager.Reports, Is.EqualTo(new[]
         {
             (jobId, PararealProgress.BeforeSnapshotPass(m_state), (string?)"snapshot pass: recomputing 4 time slabs"),
             (jobId, 1.0, (string?)"timeline collected")
         }));
+    }
+
+    [Test]
+    public async Task AnUnconvergedSolveEndsTheBarWithItsCorrectionTest()
+    {
+        var manager = new JobProgressRecordingManager();
+        var stopped = m_state.Clone();
+        stopped.Round = 2;
+        stopped.CorrectionNorm = stopped.Scale * 0.5;
+
+        await ReplayAsync("WitActivityPararealCollect", manager, Guid.NewGuid(), stopped, m_snapshotWave);
+
+        var warning = PararealProgress.DescribeUnconverged(stopped);
+        Assert.That(warning, Does.StartWith("NOT converged after 2 iterations: correction "));
+        Assert.That(manager.Reports.Single().Stage, Is.EqualTo($"timeline collected, {warning}"));
+        Assert.That(manager.Traces, Is.EqualTo(new[] { $"Warning: {warning}" }));
+    }
+
+    [Test]
+    public async Task ACancelReachesAPropagationThatRunsTest()
+    {
+        // Two million steps: without the cancel it would run for long and end Completed.
+        using var source = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var manager = new JobProgressRecordingManager { Cancellation = source.Token };
+        var blobs = Directory.GetFiles(m_blobStoragePath).Length;
+
+        await ReplayAsync("WitActivityPararealPropagate", manager, Guid.NewGuid(), m_state, m_snapshotWave, steps: 2_000_000, WitProcessingResult.Cancelled);
+
+        Assert.That(Directory.GetFiles(m_blobStoragePath), Has.Length.EqualTo(blobs), "a cancelled activity uploads nothing");
+    }
+
+    [TestCase("WitActivityPararealCorrect")]
+    [TestCase("WitActivityPararealCollect")]
+    public async Task ACancelledJobStopsTheServersOwnWorkTest(string activityTypeName)
+    {
+        var manager = new JobProgressRecordingManager { Cancellation = new CancellationToken(canceled: true) };
+        var wave = activityTypeName.EndsWith("Correct") ? ActiveWave() : m_snapshotWave;
+        var blobs = Directory.GetFiles(m_blobStoragePath).Length;
+
+        await ReplayAsync(activityTypeName, manager, Guid.NewGuid(), m_state, wave, expected: WitProcessingResult.Cancelled);
+
+        Assert.That(Directory.GetFiles(m_blobStoragePath), Has.Length.EqualTo(blobs), "a cancelled activity uploads nothing");
     }
 
     [Test]
@@ -189,10 +232,20 @@ public class PararealJobProgressTests
         return [.. m_snapshotWave.Where(result => result!.SlabIndex >= frontier)];
     }
 
-    private async Task<IWitJob> ReplayAsync(string activityTypeName, IWitProcessingManager manager, Guid jobId, PararealStateData state, IReadOnlyList<PararealResultData?> wave)
+    private async Task<IWitJob> ReplayAsync(
+        string activityTypeName,
+        IWitProcessingManager manager,
+        Guid jobId,
+        PararealStateData state,
+        IReadOnlyList<PararealResultData?> wave,
+        int steps = 5,
+        WitProcessingResult expected = WitProcessingResult.Completed)
     {
         var replay = m_engine.Compile(REPLAY_SCRIPT);
-        replay.UpdateParameters(m_plan, state, wave);
+        replay.UpdateParameters(m_plan, state, wave, new PararealTaskData
+        {
+            ModelBlobId = m_plan.ModelBlobId, StateInBlobId = state.StateBlobIds[0], SlabEnd = m_plan.SlabBoundaries[1], Steps = steps, Dof = m_plan.Dof, TimeStep = 0.025
+        });
 
         var activity = replay.Activities.Single(candidate => candidate.GetType().Name == activityTypeName);
 
@@ -204,7 +257,7 @@ public class PararealJobProgressTests
             : Activator.CreateInstance(adapterType, manager, NullLogger.Instance);
 
         var status = await ((IWitProcessingAdapter)adapter!).Process(Guid.NewGuid(), jobId, activity, null, replay.Variables, false);
-        Assert.That(status.Result, Is.EqualTo(WitProcessingResult.Completed), status.Message);
+        Assert.That(status.Result, Is.EqualTo(expected), status.Message);
 
         return replay;
     }

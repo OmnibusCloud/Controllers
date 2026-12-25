@@ -55,7 +55,8 @@ internal sealed class WitActivityAdapterPararealCorrect : WitActivityAdapterFunc
                 throw new InvalidOperationException($"Parareal.Correct: wave is not a permutation of active slabs (expected index {frontier + i}, got {wave[i].SlabIndex}).");
         }
 
-        var kernel = await PararealKernelCache.GetOrCreateAsync(BlobService, plan);
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+        var kernel = await PararealKernelCache.GetOrCreateAsync(BlobService, plan, cancellation);
 
         var oldFields = new double[plan.Slabs + 1][];
         for (var slab = 0; slab <= plan.Slabs; slab++)
@@ -63,7 +64,15 @@ internal sealed class WitActivityAdapterPararealCorrect : WitActivityAdapterFunc
 
         var waveFields = new double[plan.Slabs][];
         foreach (var result in wave)
-            waveFields[result.SlabIndex] = await DownloadFieldAsync(result.StateOutBlobId);
+        {
+            // One node's NaN would spread over every later slab, and a correction of NaN is below no tolerance.
+            var field = await DownloadFieldAsync(result.StateOutBlobId);
+            var broken = Array.FindIndex(field, value => !double.IsFinite(value));
+            if (broken >= 0)
+                throw new InvalidOperationException($"Parareal.Correct: the field slab {result.SlabIndex} came back with in iteration {state.Round + 1} is not finite (value {broken} of {field.Length} is {field[broken]}).");
+
+            waveFields[result.SlabIndex] = field;
+        }
 
         var newFields = new double[plan.Slabs + 1][];
         var newBlobIds = new List<Guid>(plan.Slabs + 1);
@@ -77,6 +86,8 @@ internal sealed class WitActivityAdapterPararealCorrect : WitActivityAdapterFunc
 
         for (var slab = frontier; slab < plan.Slabs; slab++)
         {
+            cancellation.ThrowIfCancellationRequested();
+
             var coarseNew = kernel.CoarsePropagate(newFields[slab], slab);
             var coarseOld = kernel.CoarsePropagate(oldFields[slab], slab);
 

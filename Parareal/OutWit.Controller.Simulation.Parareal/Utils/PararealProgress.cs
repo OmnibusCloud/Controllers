@@ -63,16 +63,6 @@ public static class PararealProgress
         return Fraction(iterations, iterations);
     }
 
-    /// <summary>
-    /// The convergence rule of <c>Parareal.IsConverged</c>, restated for progress.
-    /// </summary>
-    /// <param name="state">The state to test.</param>
-    /// <returns><c>true</c> when the correction is at or below the target.</returns>
-    public static bool IsConverged(PararealStateData state)
-    {
-        return state.Round > 0 && state.CorrectionNorm <= state.Eps * state.Scale;
-    }
-
     private static int EstimateTotal(PararealPlanData plan, PararealStateData state, int done)
     {
         var correction = state.History[done - 1];
@@ -126,7 +116,7 @@ public static class PararealProgress
     /// <returns>A short English description.</returns>
     public static string DescribeIteration(PararealStateData state)
     {
-        return IsConverged(state)
+        return state.IsConverged()
             ? string.Create(CultureInfo.InvariantCulture, $"iteration {state.Round}: converged, correction {state.CorrectionNorm:0.00E+00}")
             : string.Create(CultureInfo.InvariantCulture, $"iteration {state.Round}: correction {state.CorrectionNorm:0.00E+00}, target {state.Eps * state.Scale:0.00E+00}");
     }
@@ -139,11 +129,24 @@ public static class PararealProgress
         return string.Create(CultureInfo.InvariantCulture, $"snapshot pass: recomputing {plan.Slabs} time slabs");
     }
 
-    /// <summary>Stage text once the timeline is collected.</summary>
-    /// <returns>A short English description.</returns>
-    public static string DescribeCollected()
+    /// <summary>Stage text once the timeline is collected. It is the last one, and the one that stays.</summary>
+    /// <param name="state">The last state of the loop.</param>
+    /// <returns>A short English description that says so when the solve did not converge.</returns>
+    public static string DescribeCollected(PararealStateData state)
     {
-        return "timeline collected";
+        return state.IsSolved()
+            ? "timeline collected"
+            : $"timeline collected, {DescribeUnconverged(state)}";
+    }
+
+    /// <summary>What a solve that ran out of iterations has to say about its timeline.</summary>
+    /// <param name="state">The last state of the loop.</param>
+    /// <returns>The correction it reached and the one it was asked for.</returns>
+    public static string DescribeUnconverged(PararealStateData state)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"NOT converged after {state.Round} iterations: correction {state.CorrectionNorm:0.00E+00}, asked for {state.Eps * state.Scale:0.00E+00}");
     }
 
     #endregion

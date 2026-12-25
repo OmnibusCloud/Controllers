@@ -46,9 +46,12 @@ internal sealed class WitActivityAdapterPararealSlice : WitActivityAdapterFuncti
         var slabs = options.Slabs > 0 ? options.Slabs : DEFAULT_SLABS;
 
         // Building the kernel validates the model, the time parameters and the
-        // coarsening divisibility, and warms the cache Init/Correct reuse.
+        // coarsening divisibility, and warms the cache Init/Correct reuse: all three
+        // name it by the coarsening that was found.
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
+        var coarsening = await PararealKernelCache.ResolveCoarseningAsync(BlobService, modelBlobId, options.Coarsening);
         var kernel = await PararealKernelCache.GetOrCreateAsync(
-            BlobService, modelBlobId, slabs, options.Coarsening, options.TotalTime, options.FineStepsPerSlab);
+            BlobService, modelBlobId, slabs, coarsening, options.TotalTime, options.FineStepsPerSlab, cancellation, warning => Warn(status.JobId, warning));
 
         // Closes the silent never-converge hole and bounds the timeline blob
         // BEFORE any propagation is scheduled.
@@ -80,6 +83,15 @@ internal sealed class WitActivityAdapterPararealSlice : WitActivityAdapterFuncti
 
         if (!pool.TrySetValue(activity.ReturnReference, plan))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
+    }
+
+    /// <summary>
+    /// To the log of the host, and to the traces of the job: whoever started it is the one who waits.
+    /// </summary>
+    private void Warn(Guid jobId, string warning)
+    {
+        Logger.LogWarning("Parareal.Slice: {Warning}", warning);
+        ProcessingManager.Trace(jobId, $"Warning: {warning}");
     }
 
     #endregion

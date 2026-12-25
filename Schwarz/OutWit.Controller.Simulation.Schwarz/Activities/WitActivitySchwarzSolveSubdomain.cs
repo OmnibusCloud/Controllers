@@ -10,7 +10,7 @@ namespace OutWit.Controller.Simulation.Schwarz.Activities;
 /// <summary>
 /// Node-side subdomain solve — a pure function of its task: retries and
 /// reassignment re-run it safely because outputs are new immutable blobs.
-/// Single per client: the real solver saturates cores via ThreadsPerNode.
+/// One at a time per client: each holds a factorization that may take gigabytes.
 /// </summary>
 [Activity("Schwarz.SolveSubdomain")]
 [CanRunInParallelOnClient(false)]

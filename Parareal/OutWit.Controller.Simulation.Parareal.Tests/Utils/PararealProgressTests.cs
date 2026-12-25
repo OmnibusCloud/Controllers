@@ -31,7 +31,7 @@ public class PararealProgressTests
         }
 
         var last = State(5, corrections, scale: 300.0, eps: 1e-6);
-        Assert.That(PararealProgress.IsConverged(last), Is.True);
+        Assert.That(last.IsConverged(), Is.True);
         Assert.That(PararealProgress.BeforeSnapshotPass(last), Is.EqualTo(0.75).Within(1e-12));
     }
 
@@ -96,7 +96,7 @@ public class PararealProgressTests
         var plan = new PararealPlanData { Slabs = 16 };
         var state = State(3, [1.0, 0.9, 0.8], scale: 1.0, eps: 1e-9);
 
-        Assert.That(PararealProgress.IsConverged(state), Is.False);
+        Assert.That(state.IsConverged(), Is.False);
         Assert.That(PararealProgress.BeforeSnapshotPass(state), Is.GreaterThanOrEqualTo(PararealProgress.AfterIteration(plan, state)));
         Assert.That(PararealProgress.BeforeSnapshotPass(state), Is.EqualTo(4.0 / 6.0).Within(1e-12));
     }

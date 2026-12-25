@@ -56,7 +56,7 @@ public class SchwarzProgressTests
             previous = progress;
         }
 
-        Assert.That(SchwarzProgress.IsConverged(states[^1]), Is.True);
+        Assert.That(states[^1].IsConverged(), Is.True);
         Assert.That(SchwarzProgress.AfterRound(states[^1]), Is.EqualTo((double)total / (total + 1)));
     }
 
@@ -85,7 +85,7 @@ public class SchwarzProgressTests
         // A stalled solve runs out of rounds far from its target.
         var stalled = State(round: 60, residual: 0.5, history: [.. Enumerable.Repeat(0.5, 59).Prepend(1.0)]);
 
-        Assert.That(SchwarzProgress.IsConverged(stalled), Is.False);
+        Assert.That(stalled.IsConverged(), Is.False);
         Assert.That(SchwarzProgress.AfterRound(stalled), Is.LessThan(0.1));
         Assert.That(SchwarzProgress.BeforeFinalPass(stalled), Is.EqualTo(60.0 / 61.0));
     }
@@ -154,7 +154,7 @@ public class SchwarzProgressTests
             };
             states.Add(state);
 
-            if (SchwarzProgress.IsConverged(state))
+            if (state.IsConverged())
                 return states;
 
             residual *= contraction;

@@ -1,9 +1,8 @@
 # OutWit Controllers
 
 Open-source SDK and reference implementations of OmnibusCloud controllers.
-Shipped as consumable NuGet packages — most via
-[nuget.org](https://www.nuget.org/profiles/dmitrat), the Simulation pair via
-the OmnibusCloud organization feed. Each controller demonstrates a distinct
+Shipped as consumable NuGet packages on
+[nuget.org](https://www.nuget.org/profiles/dmitrat). Each controller demonstrates a distinct
 slice of OmnibusCloud's distributed-compute capabilities — basic types,
 distributed iteration, control flow, linear algebra, distributed
 rendering, distributed numerical simulation — and serves as a working
@@ -14,9 +13,7 @@ template for authors writing their own controllers.
 ## Published controllers
 
 All packages live under the `OutWit.Controller.*` namespace. Rows carrying a
-NuGet badge are stable, supported releases on nuget.org; the two Simulation
-rows ship on the OmnibusCloud organization feed instead — see the note under
-the tables. Each controller has a folder of its own at the top of the
+NuGet badge are stable, supported releases on nuget.org. Each controller has a folder of its own at the top of the
 repository; the groups below are headings, not folders.
 
 ### The base
@@ -34,8 +31,8 @@ repository; the groups below are headings, not folders.
 | --- | --- | ---- | --- |
 | [`OutWit.Controller.CalculiX`](https://www.nuget.org/packages/OutWit.Controller.CalculiX) ([`CalculiX/`](CalculiX/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.CalculiX.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.CalculiX) | 2    | Whole-deck CalculiX (ccx 2.22) solves on compute nodes, responses extracted on the node. Pinned ccx builds for Windows / Linux / macOS ship as release assets of [OmnibusCloud/CalculiX](https://github.com/OmnibusCloud/CalculiX). |
 | [`OutWit.Controller.OpenFOAM`](https://www.nuget.org/packages/OutWit.Controller.OpenFOAM) ([`OpenFOAM/`](OpenFOAM/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.OpenFOAM.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.OpenFOAM) | 2    | Whole-case OpenFOAM® runs on compute nodes: one case per node through an allow-listed recipe (meshing, decomposition, solver, post step), run-time code refused before anything runs, convergence facts and requested responses read on the node (forces measured during the solve). What it runs and refuses: [SUPPORTED-INPUTS.md](OpenFOAM/SUPPORTED-INPUTS.md). Pinned OpenFOAM v2606 kits for Windows / Linux / macOS ship as release assets of [OmnibusCloud/OpenFOAM](https://github.com/OmnibusCloud/OpenFOAM). |
-| `OutWit.Controller.Simulation.Schwarz` ([`Schwarz/`](Schwarz/))                               | v1.0.1 — nuget.org + OmnibusCloud org feed                                                                                                                                      | 1    | Distributed stationary solves — steady heat / Poisson-class fields on structured Cartesian or axisymmetric (r-z) grids — via overlapping Schwarz domain decomposition. LAN-profile. |
-| `OutWit.Controller.Simulation.Parareal` ([`Parareal/`](Parareal/))                              | v1.0.3 — nuget.org + OmnibusCloud org feed                                                                                                                                      | 1    | Distributed transient solves — heat / diffusion over a time horizon — via parareal parallel-in-time integration. Crowd/WAN-profile. |
+| [`OutWit.Controller.Simulation.Schwarz`](https://www.nuget.org/packages/OutWit.Controller.Simulation.Schwarz) ([`Schwarz/`](Schwarz/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Simulation.Schwarz.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Simulation.Schwarz) | 1    | Distributed stationary solves — steady heat / Poisson-class fields on structured Cartesian or axisymmetric (r-z) grids — via overlapping Schwarz domain decomposition. LAN-profile. |
+| [`OutWit.Controller.Simulation.Parareal`](https://www.nuget.org/packages/OutWit.Controller.Simulation.Parareal) ([`Parareal/`](Parareal/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Simulation.Parareal.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Simulation.Parareal) | 1    | Distributed transient solves — heat / diffusion over a time horizon — via parareal parallel-in-time integration. Crowd/WAN-profile. |
 | [`OutWit.Controller.Sweep`](https://www.nuget.org/packages/OutWit.Controller.Sweep) ([`Sweep/`](Sweep/)) | [![NuGet](https://img.shields.io/nuget/v/OutWit.Controller.Sweep.svg?label=)](https://www.nuget.org/packages/OutWit.Controller.Sweep) | 1    | Host-side parameter studies for every solver family - CalculiX decks and OpenFOAM cases - with one activity vocabulary: the study validated up front, chunks fanned out with `Grid.ForEach`, a manifest of every harvested variant after each chunk (partial results survive cancellation), the `sweep.state@2` document for non-.NET clients; OpenFOAM case sets (every variant its own ready case) from 2.1. |
 
 ### Rendering
@@ -78,14 +75,13 @@ kernels. Building
 these two projects therefore needs credentials for that feed; every other
 controller here builds from nuget.org alone.
 
-Those two controllers are off nuget.org by choice, not by readiness: both
-algorithms are complete and live-proven on real distributed pools — a
-distributed run reproduces the single-machine reference bitwise, and a node
-lost mid-wave is absorbed by reassignment with an identical result. They
-are published to the OmnibusCloud organization feed together with their
-bundled job scripts (`OutWit.Controller.Simulation.Schwarz.Scripts` and
-`OutWit.Controller.Simulation.Parareal.Scripts`, v0.1.1). Per-controller
-scope and the honest v1 limits are documented in each controller's own
+Their packages carry the core's assemblies in their module and do not depend on
+the two packages, so they install from nuget.org like the others, together with
+their bundled job scripts (`OutWit.Controller.Simulation.Schwarz.Scripts` and
+`OutWit.Controller.Simulation.Parareal.Scripts`). Both algorithms are complete
+and live-proven on real distributed pools: a distributed run reproduces the
+single-machine reference bitwise, and a node lost mid-wave is absorbed by
+reassignment with an identical result. Per-controller scope and the honest v1 limits are documented in each controller's own
 README, under [`Schwarz/`](Schwarz/) and [`Parareal/`](Parareal/).
 
 ---
@@ -235,6 +231,7 @@ canonical minimal Model shape.
 .
 ├── Build/                           # Shared MSBuild props + targets
 │   ├── OutWit.Controller.props          # Controller csproj boilerplate
+│   ├── OutWit.Controller.Simulation.props  # The numerical core of Schwarz and Parareal, one exact version
 │   ├── OutWit.Controller.targets        # PostBuild + pack module + zip
 │   ├── OutWit.Controller.Manifest.targets  # controller.json emitter + validators
 │   ├── OutWit.Controller.Model.props    # Model csproj boilerplate
@@ -272,13 +269,13 @@ canonical minimal Model shape.
 │   ├── OutWit.Controller.OpenFOAM.Tests/    # Unit + engine-gate tests, plus the real-kit oracle (Category=Kit)
 │   └── OutWit.Controller.OpenFOAM.Tests.FakeFoam/  # Test-only solver stand-in (never shipped)
 │
-├── Schwarz/                         # Distributed stationary solves (domain decomposition; org-feed packages)
+├── Schwarz/                         # Distributed stationary solves (domain decomposition)
 │                                    # model + numerics come from OutWit.Math.Simulation[.Model] (private feed)
 │   ├── OutWit.Controller.Simulation.Schwarz/
 │   ├── OutWit.Controller.Simulation.Schwarz.Scripts/  # Bundled SchwarzSolve.wit (content-only nupkg)
 │   └── OutWit.Controller.Simulation.Schwarz.Tests/
 │
-├── Parareal/                        # Distributed transient solves (parallel-in-time; org-feed packages)
+├── Parareal/                        # Distributed transient solves (parallel-in-time)
 │                                    # model + numerics come from OutWit.Math.Simulation[.Model] (private feed)
 │   ├── OutWit.Controller.Simulation.Parareal/
 │   ├── OutWit.Controller.Simulation.Parareal.Scripts/  # Bundled PararealSolve.wit (content-only nupkg)

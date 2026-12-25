@@ -7,19 +7,6 @@ Crank–Nicolson integrator while a cheap coarse propagator runs serially on the
 server and drives the correction. Designed for crowd/WAN pools, where few rounds
 with chunky transfers beat many small ones.
 
-**Version 1.0.2** (numerical core `OutWit.Math.Simulation` 0.3.3,
-`OutWit.Controller.Simulation.Parareal.Scripts` 1.0.0). 1.0.0 was the 0.1.7 code
-unchanged: the algorithm and its gates were finished on the 0.1 line, and the major
-version marks the controller as released rather than in work. 1.0.1 took core 0.3.2,
-whose kernel factorizes the fine propagator only on first use: the server-side
-activities (`Slice`, `Init`, `Correct`) drive the coarse propagator alone, so a job no
-longer pays a full fine factorization on the server before its first wave (28 s at
-40^3 on the production box, WitCloud P0.1 baseline 2026-09-05, finding F-3). 1.0.2 takes
-core 0.3.3: auto coarsening tries 2, 3 and 4 instead of 2 alone, and `Slice` warns when the
-coarse propagator still ends up on the fine grid (finding F-9 — at 40 nodes per axis the
-old rule fell back to 1 and the server paid a full-size factorization and a full-size
-sweep per iteration). Node-side `Propagate` and the results are unchanged.
-
 **Status: released — algorithm complete and gate-tested, published on nuget.org and
 the OmnibusCloud organization feed.** Distributed runs reproduce the in-memory reference **bitwise**;
 the exact-slab property (after k iterations, slabs 0..k−1 equal the serial fine
@@ -29,11 +16,8 @@ reassignment with a bitwise-identical result.
 
 ## Job script
 
-```
-Blob:timeline = PararealSolve(model, opts);
-```
-
-`PararealSolve.wit` (bundled, ships via
+An application starts the job `PararealSolve` with two values, the model blob and
+the options; a script cannot call another script. `PararealSolve.wit` (bundled, ships via
 `OutWit.Controller.Simulation.Parareal.Scripts`): slice → iterations of
 `Grid.ForEach` slab propagations with server-side correction and a relative
 correction-norm stop → final snapshot wave (outputs are recomputed once from the
@@ -94,7 +78,13 @@ For stationary problems use `OutWit.Controller.Simulation.Schwarz`.
 - **Void nodes**: nodes outside the body — no equation, no value, adiabatic
   toward material — so a voxelized shape with holes solves on its bounding box.
   Coarse voids are taken by the same injection sampling the coefficient fields
-  use.
+  use. The body is made of the grid's cells whose corners are all material, and
+  a part one node thin counts as one cell thick. Up to version 1.0.3 the
+  volumes beside a void were short of the areas heat crosses there: a source in
+  a thin wall gave too small a temperature rise (half of it in a wall two nodes
+  thick, nine tenths in one of ten), and a thin neck conducted too much.
+  Transients that a flux or a held face drives were too fast. Results of models
+  without voids are the same to the bit.
 - **Fields**: conductivity, source and the initial field are constant or
   per-node, in the same lexicographic layout as the solution. A per-node initial
   field is the natural way to restart from a previous solution.
@@ -158,7 +148,7 @@ What is still required:
 | `Slabs` | `0` (auto = 4) | time slab count, ideally about the usable pool size |
 | `Eps` | `1e-6` | relative correction-norm stop |
 | `MaxIterations` | `10` | iteration budget K |
-| `Coarsening` | `0` (auto) | spatial coarsening factor of the coarse propagator; auto takes the first of 2, 3, 4 that divides `(n−1)` on every active axis and falls back to 1 (G on the fine grid) when none does — **size grids so that `(n−1)` has such a factor** (41, 49, 57 … nodes per axis, not 40, 48, 56 with a prime cell count): with factor 1 the server factorizes a full-size operator before the first wave and sweeps the full grid on every iteration (`Slice` logs a warning above 4096 nodes) |
+| `Coarsening` | `0` (auto) | spatial coarsening factor of the coarse propagator; auto takes the first of 2, 3, 4 that divides `(n−1)` on every active axis and falls back to 1 (G on the fine grid) when none does — **size grids so that `(n−1)` has such a factor** (41, 49, 57 … nodes per axis, not 40, 48, 56 with a prime cell count): with factor 1 the server factorizes a full-size operator before the first wave and sweeps the full grid on every iteration. `Slice` logs a warning above 4096 nodes. From 4 GB of the coarse factor up (a cube of about 72 nodes a side) the job says among its traces how long it will wait for the server, and above 12 GB (about 90 nodes a side) it is refused. For a body with thin walls auto also passes over a factor that would leave only loose nodes of them |
 | `SliceByBenchmark` | `false` | **RESERVED, not consumed in v1** — benchmark-proportional slab sizing |
 | `TotalTime` | `1` | simulated horizon T |
 | `FineStepsPerSlab` | `10` | Crank–Nicolson steps per slab; `δt = TotalTime / (Slabs · FineStepsPerSlab)` |
@@ -179,7 +169,11 @@ Validation applied before any propagation is scheduled
 - `TotalTime`, `Slabs` and `FineStepsPerSlab` must be positive.
 - A non-zero `Coarsening` request is **verified, never silently lowered**: it
   must divide `(n−1)` on every active axis.
-- The full spatial grid must stay within `SimulationLimits.MAX_LOCAL_DOF`.
+- The full spatial grid must stay within `SimulationLimits.MAX_LOCAL_DOF` nodes
+  and `SimulationLimits.MAX_FACTOR_ENTRIES` entries of its factor, and the factor
+  of the coarse problem, which the server makes, within 12 GB.
+- Every number that enters the equations must be finite, and so must `Eps` and
+  `TotalTime`.
 
 ## Limits
 
@@ -190,14 +184,18 @@ Validation applied before any propagation is scheduled
   speedup grows with the pool. Expect 20–50 % parallel efficiency, not N×.
 - **Diffusive physics only** — see non-goals.
 - **Parareal scales time, not memory.** Space never splits, so the **full
-  spatial grid** must fit on one node: the hard cap
-  `SimulationLimits.MAX_LOCAL_DOF = 2 000 000` is checked against the whole grid
-  while the kernel is built, when the answer is still actionable, rather than
-  discovered as an out-of-memory kill on a compute node. The practical sweet
+  spatial grid** must fit on one node: at most 2 000 000 nodes, and a factor of at
+  most 2 147 483 591 entries (25.8 GB, a cube of about 106 nodes a side). Both are
+  checked before the first wave, when the answer is still actionable. The node that
+  factorizes refuses a factor larger than three quarters of its own memory, and
+  another node can take the task. A factor takes about 0.2 GB at 40³, 1.9 GB at 64³,
+  6 GB at 80³ and 19 GB at 100³; flat grids take far less (1.3 GB for 2 000 000
+  nodes). The practical sweet
   spot is **≤ 64³**: the one-time Crank–Nicolson factorization was measured at
   roughly 5 minutes for 64³ single-threaded and scales about quadratically. It
   is cached per node for the whole job, after which every time step is a cheap
-  back-substitution.
+  back-substitution. Half an hour after the last step that used it, or four times
+  as long as it took to make, it is dropped from the node's memory.
 - **The coarse propagator runs 4 implicit-Euler sub-steps per slab**
   (`PararealKernel.COARSE_STEPS_PER_SLAB`) on the coarsened grid. This is a
   measured amendment to the textbook one-step design: a literal single step per
@@ -211,10 +209,30 @@ Validation applied before any propagation is scheduled
   fixed-order (`FixedOrderNorms`), so a convergence test cannot flip on
   reduction order across machines, thread counts or runs.
 
+### When a solve does not converge
+
+A job that runs out of iterations ends **Completed**, like one that converged: its
+timeline may still be of use. It is not the solution, and the job says so in three
+places:
+
+- the last stage text: `timeline collected, NOT converged after 2 iterations:
+  correction 3.11E-01, asked for 3.00E-04`;
+- a warning among the job's traces, with the same numbers, and in the host's log;
+- `Converged = false` in the record below. **An application has to read it**
+  before it shows the timeline as a result.
+
+After as many iterations as slabs the states are the serial fine solution, to the last
+bit. A budget that ends there ends converged, however large its last correction was.
+
+What is no number at all is never handed out: a NaN or an infinity in the model
+is refused by name at the start, and one that comes back from a node fails the job
+with the number of the slab.
+
 ### Convergence record
 
 The Timeline blob carries an optional `SimulationConvergenceInfo` section:
-`Converged` (was the stopping criterion met inside the budget), `Iterations`
+`Converged` (was the stopping criterion met inside the budget, or were there as
+many iterations as slabs), `Iterations`
 (parareal corrections completed), `Eps` (the tolerance used), `Scale` (the
 largest absolute value seen in the round-0 coarse sweep, which anchors the
 relative criterion) and `History` (the max successive-correction norm after each
@@ -235,7 +253,7 @@ controller loads and solves exactly as before.
 | `Parareal.MakeTasks` (round 0) | 0 | `iteration 1: propagating 4 time slabs` |
 | `Parareal.Correct` | waves done / all waves, after each iteration | `iteration 2: correction 3.11E-01, target 3.00E-04` |
 | `Parareal.MakeSnapshotTasks` | iteration waves / all waves | `snapshot pass: recomputing 4 time slabs` |
-| `Parareal.Collect` | 1 | `timeline collected` |
+| `Parareal.Collect` | 1 | `timeline collected`, or `timeline collected, NOT converged after …` |
 
 A solve is `K` iteration waves and one snapshot wave. A wave runs its slabs in
 parallel and takes about as long as one slab, except the first iteration (every
@@ -307,7 +325,9 @@ double[][] serial = PararealInMemorySolver.SolveSerialFine(model, options);   //
 
 `Parareal.Propagate` benchmarks itself as the activity in miniature: one
 Crank–Nicolson factorization plus **20 CN steps** of a deterministic in-code
-**40³** reference (unit `slab-step@40^3-v1`). 40³ rather than 64³ for the same
+**40³** reference (unit `slab-step@40^3-v1`). The factorization is about nine
+tenths of the measured time, so the score ranks the nodes and does not predict
+how long a step takes: that is far less. 40³ rather than 64³ for the same
 measured reason as the Schwarz benchmark — the 64³ factorization takes about
 5 minutes single-threaded, far past the 5–15 s target, while 40³ (64 000
 unknowns) lands in the window and still stays far out of L3. The unit string is
@@ -334,12 +354,15 @@ sides together.
 ## Dependencies
 
 - `Variables` 1.0.0+ — `Blob`, `Int`, `Bool`
-- `OutWit.Math.Simulation.Model` 0.3.0 — the contract: the problem model,
-  the wire DTOs and the OWSM blob format.
-- `OutWit.Math.Simulation` 0.3.0 — the numerics on top of it. Both are built
-  from the private WitMath repository rather than from this one, so building
-  this controller needs credentials for that feed, and BOTH assemblies are
-  staged into the module — a package stages nothing of its own.
+- The numerical core, in two halves: `OutWit.Math.Simulation.Model` is the
+  contract (the problem model, the wire DTOs, the OWSM blob format) and
+  `OutWit.Math.Simulation` the numerics on top of it. The version is exact and
+  stands in `Build/OutWit.Controller.Simulation.props`, one line for both
+  simulation controllers. The module carries the assemblies, so the package
+  does **not** depend on them and installs from nuget.org alone; building the
+  controller from source needs credentials for the private WitMath feed they
+  come from. A host that loads both simulation modules into one context loads
+  one copy of the core for both, so install matching releases of the two.
 
 The bundled script additionally needs two controllers **on the server that
 runs the job**: `Special` for the iteration loop's control flow (`Loop`, `If`,

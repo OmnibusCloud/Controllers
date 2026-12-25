@@ -51,14 +51,21 @@ internal sealed class WitActivityAdapterSchwarzAssemble : WitActivityAdapterFunc
 
         double[]? globalField = null;
         int[]? globalDims = null;
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
 
         foreach (var result in wave)
         {
+            cancellation.ThrowIfCancellationRequested();
+
             if (result.FieldBlobId == null)
                 throw new InvalidOperationException($"Schwarz.Assemble: subdomain {result.SubdomainIndex} carries no field slice — Assemble consumes the final emit wave only.");
 
             var slicePath = await BlobService.GetLocalPathAsync(result.FieldBlobId.Value);
             var slice = SimulationFieldSlice.FromBlobBytes(await File.ReadAllBytesAsync(slicePath));
+
+            var broken = Array.FindIndex(slice.Values, value => !double.IsFinite(value));
+            if (broken >= 0)
+                throw new InvalidOperationException($"Schwarz.Assemble: the field of subdomain {result.SubdomainIndex} is not finite (value {broken} of {slice.Values.Length} is {slice.Values[broken]}).");
 
             globalDims ??= slice.GlobalDims;
             globalField ??= new double[globalDims[0] * globalDims[1] * globalDims[2]];
@@ -75,7 +82,7 @@ internal sealed class WitActivityAdapterSchwarzAssemble : WitActivityAdapterFunc
             Values = globalField!,
             Convergence = new SimulationConvergenceInfo
             {
-                Converged = state.Round > 0 && state.Residual <= state.Eps * state.InitialResidual,
+                Converged = state.IsConverged(),
                 Iterations = state.Round,
                 Eps = state.Eps,
                 Scale = state.InitialResidual
@@ -88,7 +95,14 @@ internal sealed class WitActivityAdapterSchwarzAssemble : WitActivityAdapterFunc
         if (!pool.TrySetValue(activity.ReturnReference, fieldBlobId))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
 
-        JobProgressReporter.Report(ProcessingManager, status.JobId, 1.0, SchwarzProgress.DescribeAssembled());
+        if (!state.IsConverged())
+        {
+            // The job completes: the field may still be of use. Whoever started it has to be told all the same.
+            Logger.LogWarning("Schwarz.Assemble: {Warning}", SchwarzProgress.DescribeUnconverged(state));
+            ProcessingManager.Trace(status.JobId, $"Warning: {SchwarzProgress.DescribeUnconverged(state)}");
+        }
+
+        JobProgressReporter.Report(ProcessingManager, status.JobId, 1.0, SchwarzProgress.DescribeAssembled(state));
     }
 
     #endregion

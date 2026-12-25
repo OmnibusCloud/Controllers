@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <Import Project="..\..\Build\OutWit.Controller.props" />
+  <Import Project="..\..\Build\OutWit.Controller.Simulation.props" />
 
   <PropertyGroup>
     <ControllerName>Schwarz</ControllerName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Description>Distributed stationary-problem solver (steady heat, Poisson-class fields) via overlapping Restricted Additive Schwarz domain decomposition: subdomains solved across the pool per round, boundary strips exchanged through the server.</Description>
-    <PackageTags>simulation;schwarz;domain-decomposition;fem;fd;witengine;witcloud;controller</PackageTags>
+    <PackageTags>simulation;schwarz;domain-decomposition;heat-conduction;finite-volume;witengine;witcloud;controller</PackageTags>
     <ControllerFeatures>schwarz-solve</ControllerFeatures>
-    <ControllerUseCases>Stationary heat and structural statics on LAN pools</ControllerUseCases>
+    <ControllerUseCases>Steady-state thermal problems on LAN pools</ControllerUseCases>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,20 +21,6 @@
          the dependency check runs node-side too. They are a server-side script
          requirement, not a module dependency; see the README. -->
     <ControllerDependency Include="Variables" MinimumVersion="1.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- The shared numerical core lives in the private WitMath repository and
-         is consumed as a package from that account's feed (see nuget.config).
-         Building this controller therefore needs GITHUB_USER / GITHUB_TOKEN
-         with read:packages; the rest of this repository builds from nuget.org
-         alone.
-
-         Two packages since 0.3.0: Model is the contract (problem model, wire
-         DTOs, blob format) and the other half is the numerics. A controller
-         needs both. They are versioned in lockstep, so both float 0.3.*. -->
-    <PackageReference Include="OutWit.Math.Simulation.Model" Version="0.3.*" />
-    <PackageReference Include="OutWit.Math.Simulation" Version="0.3.*" />
   </ItemGroup>
 
   <!-- The core used to be a sibling project that staged its own DLL into this

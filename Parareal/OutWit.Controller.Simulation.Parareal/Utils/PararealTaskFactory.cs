@@ -1,4 +1,5 @@
 using OutWit.Math.Simulation;
+using OutWit.Math.Simulation.Parareal;
 
 namespace OutWit.Controller.Simulation.Parareal.Utils;
 
@@ -16,9 +17,9 @@ internal static class PararealTaskFactory
         // states, so it starts at 0.
         var frontier = emitSnapshots ? 0 : Math.Min(state.Round, plan.Slabs - 1);
 
-        // The canonical fine δt — the SAME expression (and bitwise value) the
-        // kernel uses; SlabBoundaries[^1] is pinned to TotalTime at slice time.
-        var timeStep = plan.SlabBoundaries[^1] / (plan.Slabs * plan.FineStepsPerSlab);
+        // The canonical fine δt — the kernel's own expression, so the value is the
+        // same to the last bit; SlabBoundaries[^1] is pinned to TotalTime at slice time.
+        var timeStep = PararealKernel.TimeStep(plan.SlabBoundaries[^1], plan.Slabs, plan.FineStepsPerSlab);
 
         var tasks = new List<PararealTaskData?>(plan.Slabs - frontier);
         for (var slab = frontier; slab < plan.Slabs; slab++)

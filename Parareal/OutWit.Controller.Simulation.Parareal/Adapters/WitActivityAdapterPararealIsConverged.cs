@@ -27,10 +27,7 @@ internal sealed class WitActivityAdapterPararealIsConverged : WitActivityAdapter
         if (!pool.TryGetValue(activity.State, out PararealStateData? state) || state == null)
             throw new InvalidOperationException("Failed to get parameter 'State'.");
 
-        var converged = state.Round > 0
-                        && state.CorrectionNorm <= state.Eps * state.Scale;
-
-        if (!pool.TrySetValue(activity.ReturnReference, converged))
+        if (!pool.TrySetValue(activity.ReturnReference, state.IsConverged()))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
 
         await Task.CompletedTask;

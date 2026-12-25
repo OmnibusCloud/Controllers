@@ -54,21 +54,27 @@ internal sealed class WitActivityAdapterPararealCollect : WitActivityAdapterFunc
         {
             Convergence = new SimulationConvergenceInfo
             {
-                Converged = state.Round > 0 && state.CorrectionNorm <= state.Eps * state.Scale,
+                Converged = state.IsSolved(),
                 Iterations = state.Round,
                 Eps = state.Eps,
                 Scale = state.Scale
             }
         };
         timeline.Convergence.History.AddRange(state.History);
+        var cancellation = ProcessingManager.CancellationToken(status.JobId);
 
         foreach (var result in wave)
         {
+            cancellation.ThrowIfCancellationRequested();
+
             if (result.SnapshotPackBlobId == null)
                 throw new InvalidOperationException($"Parareal.Collect: slab {result.SlabIndex} carries no snapshot pack — Collect consumes the final emit wave only.");
 
             var packPath = await BlobService.GetLocalPathAsync(result.SnapshotPackBlobId.Value);
             var pack = PararealSnapshotPack.FromBlobBytes(await File.ReadAllBytesAsync(packPath));
+
+            if (pack.Fields.Any(field => !field.All(double.IsFinite)))
+                throw new InvalidOperationException($"Parareal.Collect: the snapshots of slab {result.SlabIndex} are not finite.");
 
             if (timeline.Times.Count == 0)
                 timeline.GlobalDims = (int[])pack.GlobalDims.Clone();
@@ -82,7 +88,14 @@ internal sealed class WitActivityAdapterPararealCollect : WitActivityAdapterFunc
         if (!pool.TrySetValue(activity.ReturnReference, timelineBlobId))
             throw new InvalidOperationException($"Failed to set return value '{activity.ReturnReference}'.");
 
-        JobProgressReporter.Report(ProcessingManager, status.JobId, 1.0, PararealProgress.DescribeCollected());
+        if (!state.IsSolved())
+        {
+            // The job completes: the timeline may still be of use. Whoever started it has to be told all the same.
+            Logger.LogWarning("Parareal.Collect: {Warning}", PararealProgress.DescribeUnconverged(state));
+            ProcessingManager.Trace(status.JobId, $"Warning: {PararealProgress.DescribeUnconverged(state)}");
+        }
+
+        JobProgressReporter.Report(ProcessingManager, status.JobId, 1.0, PararealProgress.DescribeCollected(state));
     }
 
     #endregion

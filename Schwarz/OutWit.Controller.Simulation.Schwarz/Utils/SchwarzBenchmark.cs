@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using OutWit.Math.Simulation;
 using OutWit.Math.Simulation.Numerics;
 using OutWit.Engine.Data.Benchmark;
@@ -25,10 +26,10 @@ public static class SchwarzBenchmark
     public const int REFERENCE_SIZE = 40;
 
     /// <summary>
-    /// Back-substitutions timed after the factorization, chosen to mirror the
-    /// activity's real shape: a node factorizes its subdomain once per job and
-    /// then solves once per round, so a score dominated by the factorization
-    /// would rank nodes on the wrong operation.
+    /// Back-substitutions timed after the factorization. A node factorizes its
+    /// subdomain once per job and then solves once per round, but at this size
+    /// twenty of them are a tenth of the window: the score ranks nodes mostly by
+    /// the factorization and says little about the length of a warm round.
     /// </summary>
     public const int SOLVE_COUNT = 20;
 
@@ -47,12 +48,13 @@ public static class SchwarzBenchmark
 
     /// <summary>
     /// Runs the benchmark: a throwaway pass at a tiny size to get the JIT out of
-    /// the way, then the timed pass — assemble, factorize once, back-substitute
-    /// <paramref name="solveCount"/> times. Assembly is inside the timed window
-    /// on purpose; it is work the real activity also pays.
+    /// the way, then the timed pass — factorize once, back-substitute
+    /// <paramref name="solveCount"/> times. The assembly before it is not timed:
+    /// it is a small part of what a node does for a subdomain.
     /// </summary>
     /// <param name="gridSize">Nodes per axis; pass <see cref="REFERENCE_SIZE"/> for a score meant to be compared against other nodes.</param>
     /// <param name="solveCount">Back-substitutions to time; pass <see cref="SOLVE_COUNT"/> for a comparable score.</param>
+    /// <param name="cancellationToken">Calls the measurement off.</param>
     /// <returns>
     /// A result whose Rate is throughput in solves per second (higher is
     /// faster) tagged with <see cref="UNIT"/>, plus the wall clock, the
@@ -61,24 +63,27 @@ public static class SchwarzBenchmark
     /// nodes' runs verifiable as the same computation, not just the same
     /// duration.
     /// </returns>
-    public static WitBenchmarkResult Measure(int gridSize, int solveCount)
+    public static WitBenchmarkResult Measure(int gridSize, int solveCount, CancellationToken cancellationToken = default)
     {
         // Warm-up at a tiny size removes JIT noise from the timed pass.
-        MeasureCore(WARMUP_SIZE, 2);
-        return MeasureCore(gridSize, solveCount);
+        MeasureCore(WARMUP_SIZE, 2, cancellationToken);
+        return MeasureCore(gridSize, solveCount, cancellationToken);
     }
 
-    private static WitBenchmarkResult MeasureCore(int gridSize, int solveCount)
+    private static WitBenchmarkResult MeasureCore(int gridSize, int solveCount, CancellationToken cancellationToken)
     {
         var model = SimulationBenchmarkProblem.CreateReference(gridSize);
         var system = FdOperatorAssembler.Assemble(model);
 
         var stopwatch = Stopwatch.StartNew();
 
-        var factorization = new CholeskyFactorization(system.Matrix);
+        var factorization = new CholeskyFactorization(system.Matrix, new FactorizationContext(cancellationToken));
         var solution = system.Rhs;
         for (var i = 0; i < solveCount; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             solution = factorization.Solve(system.Rhs);
+        }
 
         stopwatch.Stop();
 
@@ -90,9 +95,10 @@ public static class SchwarzBenchmark
             Iterations = solveCount,
             Custom = new Dictionary<string, string>
             {
-                ["gridSize"] = $"{gridSize}",
-                ["unknowns"] = $"{system.UnknownCount}",
-                ["checksum"] = $"{solution[0]:E9}"
+                // Two machines are compared by these: the same number must read the same in every culture.
+                ["gridSize"] = gridSize.ToString(CultureInfo.InvariantCulture),
+                ["unknowns"] = system.UnknownCount.ToString(CultureInfo.InvariantCulture),
+                ["checksum"] = solution[0].ToString("E9", CultureInfo.InvariantCulture)
             }
         };
     }
