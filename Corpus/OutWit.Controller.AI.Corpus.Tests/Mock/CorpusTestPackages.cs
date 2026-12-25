@@ -66,13 +66,15 @@ internal static class CorpusTestPackages
     /// <returns>The answer.</returns>
     public static CorpusResultPackageData Answer(IWitBlobService blobs, string ticket, IEnumerable<CorpusResultData> results)
     {
+        var written = results.ToList();
         using var buffer = new MemoryStream();
-        CorpusPackageCodec.WriteResults(buffer, results);
+        CorpusPackageCodec.WriteResults(buffer, written);
 
         return new CorpusResultPackageData
         {
             Ticket = ticket,
-            ResultsBlobId = blobs.UploadBytesAsync(buffer.ToArray(), CorpusPackageCodec.RESULTS_FILE_NAME).GetAwaiter().GetResult()
+            ResultsBlobId = blobs.UploadBytesAsync(buffer.ToArray(), CorpusPackageCodec.RESULTS_FILE_NAME).GetAwaiter().GetResult(),
+            ProductBlobIds = written.SelectMany(result => new[] { result.TextBlobId, result.SignaturesBlobId }).Where(blob => blob != Guid.Empty).ToList()
         };
     }
 

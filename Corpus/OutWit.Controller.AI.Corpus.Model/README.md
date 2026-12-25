@@ -4,16 +4,16 @@ Data types for the OutWit Corpus controller: what a lab submits and what the
 fleet returns when public web data (Common Crawl first) is turned into
 training-grade text on anonymous nodes.
 
-This page describes **1.0.0**, the wire types of Corpus 1.0.0: the layout of 0.2.0, which Corpus
-0.5.0 to 0.9.1 ran on, unchanged.
+This page describes **1.1.0**, the wire types of Corpus 1.0.4: those of 1.0.0, which Corpus 0.5.0 to 1.0.3 ran
+on, and one member more in each of the two package references, the blobs that stand beside the package.
 
 | Type | Role |
 |---|---|
 | `CorpusSourceData` | one fetchable shard: URL, format (WET or WARC), size, published hash |
 | `CorpusPipelineData` | the deterministic processing contract: version, stage switches (the PDF stage's `ExtractPdf` among them), `CorpusQualityData` thresholds, `CorpusMinHashData` (hashes, shingle words, LSH bands), what the run keeps on the server (`CorpusOutputMode`: everything, or statistics and hashes only), the language model pinned by hash and carried as a blob |
 | `CorpusTaskData` | one shard's task: source + pipeline + the origins the node may fetch from + the byte cap, `DeclaredBytes` (the size the shard was declared with, which the node holds it to; 0 when nobody declared one), the task's `Ticket` (32 hexadecimal digits of 16 random bytes: the result must bring it back, and no document ever carries it) and `RequiredControllerVersion` (a node on another version refuses its batch). Tasks travel inside task packages, never as parameters |
-| `CorpusTaskPackageData` | the reference to a task package, which is what a node is handed: the blob that holds the tasks with its size and SHA-256, how many shards it holds and their bytes (the unit of the work split), the largest of them, how many have no size, whether one needs the PDF sandbox, the package's own `Ticket` and the controller version the job runs on |
-| `CorpusResultPackageData` | what a node returns for a task package: the package's `Ticket` and the blob that holds its shards' results, or a fault code when the node could not work on the package at all |
+| `CorpusTaskPackageData` | the reference to a task package, which is what a node is handed: the blob that holds the tasks with its size and SHA-256, how many shards it holds and their bytes (the unit of the work split), the largest of them, how many have no size, whether one needs the PDF sandbox, the package's own `Ticket`, the controller version the job runs on and the language model's blob (`LanguageModelBlobId`) |
+| `CorpusResultPackageData` | what a node returns for a task package: the package's `Ticket`, the blob that holds its shards' results and the blobs of the products those results name (`ProductBlobIds`), or a fault code when the node could not work on the package at all |
 | `CorpusResultData` | what a node says of one shard, inside a result package: a verdict on the shard or a node fault (`CorpusShardVerdict`; `NodeFault` answers nothing and the shard is sent out again), the task's `Ticket`, a fixed code in `Error` (never a text), text and signatures blob ids, the content hash of the uncompressed product, `CorpusShardStatsData`, the controller version, the platform it ran on (never the machine; `Degree` stays in the layout and is not filled: a result that fills it is dropped), the output mode, the MinHash parameters it signed with and the hash of its signatures (kept or not) |
 | `CorpusShardStatsData` / `CorpusCountData` / `CorpusPdfStatsData` | records in, documents extracted and out, drops by rule, languages, bytes, times; what the PDF stage did with a WARC shard's PDFs |
 | `CorpusOptionsData` | job-level knobs: shard byte cap, sampling rate, near-duplicate threshold |

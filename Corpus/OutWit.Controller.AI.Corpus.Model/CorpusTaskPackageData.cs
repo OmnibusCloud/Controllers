@@ -12,7 +12,9 @@ namespace OutWit.Controller.AI.Corpus.Model;
 /// manifest: where the blob is and what it must hash to, how many shards it holds and how many
 /// bytes they are on the wire (the work estimate and the node's picture of its share), what a
 /// node must be able to do to take it (the controller version, the PDF sandbox, room for the
-/// largest shard), and the package's ticket, which the node's answer must bring back.
+/// largest shard), the package's ticket, which the node's answer must bring back, and the other
+/// blob its tasks need: the platform keeps and carries the blobs a reference names, and does not
+/// look inside them.
 /// </summary>
 [MemoryPackable]
 // Explicit MemoryPackOrder pins the wire layout to the declaration order — append new members at the END only.
@@ -38,7 +40,8 @@ public sealed partial class CorpusTaskPackageData : ModelBase
                && NeedsPdfSandbox.Is(other.NeedsPdfSandbox)
                && Ticket.Is(other.Ticket)
                && RequiredControllerVersion.Is(other.RequiredControllerVersion)
-               && UnsizedShards.Is(other.UnsizedShards);
+               && UnsizedShards.Is(other.UnsizedShards)
+               && LanguageModelBlobId.Is(other.LanguageModelBlobId);
     }
 
     /// <summary>Deep copy.</summary>
@@ -56,7 +59,8 @@ public sealed partial class CorpusTaskPackageData : ModelBase
             NeedsPdfSandbox = NeedsPdfSandbox,
             Ticket = Ticket,
             RequiredControllerVersion = RequiredControllerVersion,
-            UnsizedShards = UnsizedShards
+            UnsizedShards = UnsizedShards,
+            LanguageModelBlobId = LanguageModelBlobId
         };
     }
 
@@ -112,6 +116,15 @@ public sealed partial class CorpusTaskPackageData : ModelBase
     /// <summary>The shards of the package whose size is not known: each is weighed as a typical shard in the work estimate.</summary>
     [MemoryPackOrder(9)]
     public int UnsizedShards { get; set; }
+
+    /// <summary>
+    /// The language model's blob, repeated from the pipeline inside the task blob (Guid.Empty =
+    /// none): every blob a node will ask for stands in the reference, so that wherever the
+    /// platform sends the package, the blob goes with it. A node refuses a package whose tasks
+    /// name another.
+    /// </summary>
+    [MemoryPackOrder(10)]
+    public Guid LanguageModelBlobId { get; set; }
 
     #endregion
 }

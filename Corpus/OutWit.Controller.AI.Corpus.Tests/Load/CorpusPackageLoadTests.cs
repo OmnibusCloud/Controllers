@@ -227,6 +227,7 @@ public sealed class CorpusPackageLoadTests : CorpusScriptTestBase
 
         var packageBytes = packages.Sum(package => (long)MemoryPackSerializer.Serialize(package).Length);
         var answerBytes = answers.Sum(answer => (long)MemoryPackSerializer.Serialize(answer).Length);
+        var productBytes = answers.Sum(answer => 16L * answer.ProductBlobIds.Count);
         var taskBlobBytes = packages.Sum(package => package.SizeBytes);
         var resultBlobBytes = NodesManager.AnswerBlobBytes - answerBytesBefore;
         var executions = shards + twice;
@@ -286,8 +287,8 @@ public sealed class CorpusPackageLoadTests : CorpusScriptTestBase
             Assert.That(answers.Count, Is.LessThanOrEqualTo(2 * CorpusPackagePlanner.MAX_PACKAGES));
             Assert.That(NodesManager.LargestRequestBytes, Is.LessThan(512), "no task carried more than a reference to a node");
             Assert.That(packageBytes, Is.LessThan(512L * CorpusPackagePlanner.MAX_PACKAGES), "what the script holds of the round does not grow with the manifest");
-            Assert.That(answerBytes, Is.LessThan(512L * 2 * CorpusPackagePlanner.MAX_PACKAGES));
-            Assert.That(NodesManager.ReturnBytes - returnBytesBefore, Is.LessThan(512L * 2 * CorpusPackagePlanner.MAX_PACKAGES), "nor what the nodes returned");
+            Assert.That(answerBytes, Is.LessThan(512L * 2 * CorpusPackagePlanner.MAX_PACKAGES + productBytes));
+            Assert.That(NodesManager.ReturnBytes - returnBytesBefore, Is.LessThan(512L * 2 * CorpusPackagePlanner.MAX_PACKAGES + productBytes), "nor what the nodes returned, but for the names of the products they keep on the server");
 
             Assert.That(next, Is.EqualTo(shards), "every shard of the manifest is in the report");
             Assert.That(ordered, Is.True);

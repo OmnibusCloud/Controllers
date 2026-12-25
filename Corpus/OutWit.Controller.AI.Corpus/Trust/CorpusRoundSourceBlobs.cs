@@ -22,6 +22,9 @@ namespace OutWit.Controller.AI.Corpus.Trust;
 /// answer is read (a frame that is no result, a stream that is none, a file that will not open)
 /// costs that answer, under the reason <see cref="CorpusLedger.REJECTED_UNREADABLE"/>, and never
 /// the run.</item>
+/// <item>A result whose product the answer does not name (<see cref="CorpusResultPackageData.ProductBlobIds"/>)
+/// is dropped under <see cref="CorpusLedger.REJECTED_CONTENT"/>: the platform keeps and carries the
+/// blobs a reference names, so that product may not be here, or not for long.</item>
 /// <item>An answer that carries a fault code instead of a blob returns every shard of its package
 /// as a fault of that node.</item>
 /// </list>
@@ -35,6 +38,9 @@ public sealed class CorpusRoundSourceBlobs : CorpusRoundSource
 
     /// <summary>What a host-side activity says when the task packages it was given are not the ones this controller wrote for the job.</summary>
     public const string ERROR_NOT_TASK_PACKAGES = "The round's task packages are not the ones Corpus wrote for this job.";
+
+    /// <summary>The most products a shard has: its text and its signatures.</summary>
+    private const int PRODUCTS_OF_A_SHARD = 2;
 
     #endregion
 
@@ -198,9 +204,12 @@ public sealed class CorpusRoundSourceBlobs : CorpusRoundSource
             return;
         }
 
-        // Neither an answer nor a fault, a blob that is not on the server, or one larger than the
-        // results of the package can be: no shard of the package is answered by it.
-        if (reference.ResultsBlobId == Guid.Empty || reference.Fault is not { Length: 0 } || answer.Path == null || !Fits(answer.Path, slots.Count))
+        // Neither an answer nor a fault, more products than the package's shards can have, a blob
+        // that is not on the server, or one larger than the results of the package can be: no shard
+        // of the package is answered by it.
+        if (reference.ResultsBlobId == Guid.Empty || reference.Fault is not { Length: 0 }
+            || reference.ProductBlobIds is not { } products || products.Count > PRODUCTS_OF_A_SHARD * slots.Count
+            || answer.Path == null || !Fits(answer.Path, slots.Count))
         {
             foreach (var slot in slots)
                 slot.Values.Add(CorpusRoundValue.Rejected(CorpusLedger.REJECTED_UNREADABLE));
@@ -208,6 +217,7 @@ public sealed class CorpusRoundSourceBlobs : CorpusRoundSource
             return;
         }
 
+        var named = products.ToHashSet();
         var given = new Dictionary<CorpusRoundSlot, int>();
         try
         {
@@ -234,7 +244,9 @@ public sealed class CorpusRoundSourceBlobs : CorpusRoundSource
                 }
 
                 given[slot] = slot.Values.Count;
-                slot.Values.Add(CorpusRoundValue.Of(result));
+                slot.Values.Add(IsNamed(result.TextBlobId, named) && IsNamed(result.SignaturesBlobId, named)
+                    ? CorpusRoundValue.Of(result)
+                    : CorpusRoundValue.Rejected(CorpusLedger.REJECTED_CONTENT));
             }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -244,6 +256,12 @@ public sealed class CorpusRoundSourceBlobs : CorpusRoundSource
             // answer and never the run. What was read before it stands.
             Count(dropped, CorpusLedger.REJECTED_UNREADABLE);
         }
+    }
+
+    /// <summary>Whether a result's product is one its answer names; a result without that product has nothing to name.</summary>
+    private static bool IsNamed(Guid product, HashSet<Guid> named)
+    {
+        return product == Guid.Empty || named.Contains(product);
     }
 
     /// <summary>Whether an answer's blob is a file of a size the results of its package can have; a file that cannot be asked is none.</summary>

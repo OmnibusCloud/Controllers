@@ -1,6 +1,6 @@
 {
   "comment": "The published wire layout of OutWit.Controller.AI.Corpus.Model: the Model package version and, for every MemoryPack DTO, its members in wire order with name, type and the value a new instance holds. A member is only ever appended, with the next order; a member that changes its name, its type, its place or its default is a wire change for a deployed fleet and for every application built against the package. Bump <Version> in the Model csproj, publish it, and only then let the controller depend on it. Update this file in the same commit as the csproj (CorpusModelWireLayoutTests prints the current layout when it differs).",
-  "modelVersion": "1.0.0",
+  "modelVersion": "1.1.0",
   "types": {
     "CorpusCountData": [
       "0: Name: String = \"\"",
@@ -95,7 +95,8 @@
     "CorpusResultPackageData": [
       "0: Ticket: String = \"\"",
       "1: ResultsBlobId: Guid = Guid.Empty",
-      "2: Fault: String = \"\""
+      "2: Fault: String = \"\"",
+      "3: ProductBlobIds: List<Guid> = []"
     ],
     "CorpusRuntimeDiagnosticsData": [
       "0: ControllerVersion: String = \"\"",
@@ -156,7 +157,8 @@
       "6: NeedsPdfSandbox: Boolean = false",
       "7: Ticket: String = \"\"",
       "8: RequiredControllerVersion: String = \"\"",
-      "9: UnsizedShards: Int32 = 0"
+      "9: UnsizedShards: Int32 = 0",
+      "10: LanguageModelBlobId: Guid = Guid.Empty"
     ]
   }
 }
