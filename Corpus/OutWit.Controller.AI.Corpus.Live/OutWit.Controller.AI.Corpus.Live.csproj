@@ -17,7 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="OutWit.Cloud.SDK" Version="2.2.0" />
+    <PackageReference Include="OutWit.Cloud.SDK" Version="3.0.0" />
   </ItemGroup>
 
   <ItemGroup>
