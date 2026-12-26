@@ -21,7 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="OutWit.Cloud.SDK" Version="2.2.0" />
+    <PackageReference Include="OutWit.Cloud.SDK" Version="3.0.0" />
   </ItemGroup>
 
   <!-- The model package: the options and the preflight travel as its types (and the scene reference as Render.Model's,
