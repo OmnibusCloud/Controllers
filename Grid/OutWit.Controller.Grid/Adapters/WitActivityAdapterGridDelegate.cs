@@ -118,13 +118,14 @@ namespace OutWit.Controller.Grid.Adapters
         }
 
         /// <summary>
-        /// The nodes that may try: the fastest three, or fewer when the call allows fewer.
+        /// The nodes that may try: the three that are fastest for one task, or fewer when the call
+        /// allows fewer.
         /// </summary>
         private static IReadOnlyList<IWitEngineActivityNode> Candidates(IReadOnlyList<IWitEngineActivityNode> nodes, WitProcessingOptions options)
         {
             int tries = options.MaxClients is > 0 ? Math.Min(options.MaxClients.Value, MAX_TRIES) : MAX_TRIES;
 
-            return WitGridTaskAllocator.Rank(nodes).Take(tries).Select(entry => entry.Node).ToList();
+            return WitGridTaskAllocator.RankForOneTask(nodes).Take(tries).ToList();
         }
 
         /// <summary>
