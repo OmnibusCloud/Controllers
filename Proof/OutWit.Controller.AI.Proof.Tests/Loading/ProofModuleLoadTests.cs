@@ -20,7 +20,7 @@ public sealed class ProofModuleLoadTests
 {
     #region Constants
 
-    /// <summary>The variable that names another build of the engine's interfaces, to load the module with that one too.</summary>
+    /// <summary>The variable that names another build of the engine's interfaces, beside the libraries it needs, to load the module with that one too.</summary>
     private const string INTERFACES_VARIABLE = "PROOF_ENGINE_INTERFACES";
 
     /// <summary>The variable that names the module a project that took the packages had staged (its <c>@Controllers/proof.module</c>), to load that one.</summary>
@@ -84,7 +84,11 @@ public sealed class ProofModuleLoadTests
         if (string.IsNullOrEmpty(named))
             Assert.Ignore($"No other build of the engine's interfaces is named ({INTERFACES_VARIABLE}).");
 
-        var said = await LoadAsync("named", host => File.Copy(named!, host, overwrite: true));
+        var said = await LoadAsync("named", host =>
+        {
+            foreach (var library in Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(named!))!, "*.dll"))
+                File.Copy(library, Path.Combine(Path.GetDirectoryName(host)!, Path.GetFileName(library)), overwrite: true);
+        });
 
         TestContext.Out.WriteLine(string.Join('\n', said.Select(line => line.Key + line.Value)));
         AssertCached(said, "named");
