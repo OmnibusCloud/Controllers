@@ -580,6 +580,12 @@ Adapter contracts:
 4. Implements `CreateActivity(IWitParameter[])` — parses positional script parameters into the DTO.
 5. Registered exactly once via `services.AddActivityAdapter<TActivity, TAdapter>()` in the module's `Initialize`.
 
+**The benchmark** (`RunBenchmark` of the adapter) decides how much work a node gets: `Grid.ForEach` deals by its `Rate`, in the units of the activity's own work estimate per second.
+- Measure what the node does in a job. An activity that runs its tasks side by side is measured with all of them at work, and `Rate` is what the whole node does.
+- Such an activity says how many tasks a node works on at once: `Custom["places"]`, a whole number from 1 up in plain digits (`"8"`). Without it a node is planned as one worker with the whole rate, so a single task goes to the biggest node instead of the one that would end it first. See *How a plan is made* in the [Grid README](../Grid/OutWit.Controller.Grid/README.md).
+- Several activities that share the same places of a node (a `Run`, a `RunOnWindows`) say the same word under `Custom["kind"]`: lower case letters, digits, dots and dashes, at most 64 characters. Without it the kind of the work is the activity itself.
+- A machine that cannot do the work answers with a rate of zero.
+
 The script grammar binds positional parameters in DSL syntax (`Render.Frame(task)`) to whatever `CreateActivity` extracts. Variables in the script body are looked up at execution time from the `IWitVariablesCollection pool` passed to `ProcessInner`.
 
 **Production examples to read** (all in this repo, all MIT-licensed):

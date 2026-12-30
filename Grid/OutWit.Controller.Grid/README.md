@@ -226,7 +226,8 @@ Grid.Delegate => Activity(args);            ~ procedural: no return value ~
 
 Like `Grid.ForEach`, node compatibility is keyed off the delegated activity's type, and
 only the variables that activity actually references are forwarded to the node. The single
-task is allocated to the fastest compatible node via the same `WitGridTaskAllocator`.
+task is allocated to the fastest compatible node via the same `WitGridTaskAllocator`; the fastest is
+the one with the fastest place, where nodes say how many they have (see *How a plan is made*).
 
 When that node fails, the next fastest gets the task (see *When a node fails*): one bad machine does not end the job. Three
 nodes may try, one after another. A step that failed on three machines fails for reasons of its own, and the job fails with the
@@ -289,6 +290,22 @@ Under `Balanced` the whole call is planned once, before anything is sent.
   of zero says that the benchmark could not run there: such a node gets a task only when no other may take it.
 - When no task has an estimate (they are all zero), the tasks count as equal. A task whose estimate is no number counts as
   the longest one.
+
+**Nodes that work on several tasks at once.** A transformer that runs its tasks side by side can say how many a node takes: its
+benchmark puts the number into the result's own values (`Custom`), under `places`, as a whole number from 1 up in plain
+digits. The rate stays that of the whole node with all its places at work. The plan then counts places:
+
+- A task gets the speed of one place (the rate over the number of places), and waits only when all places are taken. So a few
+  tasks go to the nodes with the fastest places, not to the one with the highest rate in all: one task on a node of 32 places
+  at 1 a second takes as long as if the other 31 were not there. For many tasks the two plans are the same.
+- Of nodes within 2 % of each other the emptier one gets the task, for a place beside empty ones is rather faster than the
+  rate of the full node says. Few tasks are therefore not packed into one node that could hold them all.
+- When some nodes of a call say the number and others do not (an older version of the controller), those that do not are
+  planned with places as slow as the slowest known.
+- When none says it, each node is one worker with its whole rate, and every plan is the one Grid 1.4.1 made.
+
+The number is what the node does, so an activity without `[CanRunInParallelOnClient]` has one place. A number that is not a
+whole one from 1 up counts as not said, and so does one beside a benchmark that did not run.
 
 ## Usage Examples
 
@@ -364,6 +381,12 @@ the return collection would take it. A task whose node fails goes back to the qu
 is reported as failed. Copies (`Grid.Replicas`) are not supported.
 
 ## Changes
+
+### 1.5.0
+
+- **Nodes with places.** A benchmark may say how many tasks a node works on at once, and few tasks go to the fastest places (see
+  *How a plan is made*). `Grid.Delegate` gives its one task to the node with the fastest place. Plans change only for
+  activities whose benchmark says the number.
 
 ### 1.4.1
 

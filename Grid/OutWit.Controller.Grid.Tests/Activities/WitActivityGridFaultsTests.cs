@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OutWit.Controller.Grid.Tests.Mock;
 using OutWit.Controller.Testing;
+using OutWit.Engine.Data.Benchmark;
 using OutWit.Engine.Interfaces;
 using OutWit.Engine.Sdk;
 using static OutWit.Controller.Grid.Tests.Mock.GridTestTasks;
@@ -64,6 +65,16 @@ namespace OutWit.Controller.Grid.Tests.Activities
         #endregion
 
         #region Tools
+
+        private static IWitEngineActivityNode NodeWithPlaces(double rate, int places)
+        {
+            return new MockActivityNode(new WitBenchmarkResult
+            {
+                Rate = rate,
+                Iterations = 1,
+                Custom = new Dictionary<string, string> { ["places"] = $"{places}" }
+            });
+        }
 
         private static JobRun ForEach(string strategy, int items)
         {
@@ -210,6 +221,18 @@ namespace OutWit.Controller.Grid.Tests.Activities
             Assert.That(TriedRates(), Is.EqualTo(new[] { 40.0, 30.0, 20.0 }.Take(tried)));
             Assert.That(run.Status.Message, Does.Contain($"tried on {tried} node(s)").And.Contain(MockFaultyNodesManager.FAILURE));
             Assert.That(m_nodes.CompatibleNodes.Select(node => node.NodeId.ToString()).Where(run.Status.Message!.Contains), Is.Empty, "no node is named");
+        }
+
+        [Test]
+        public void ADelegatedActivityGoesToTheNodeWithTheFastestPlaceTest()
+        {
+            // One task has one place, however many others the biggest node has beside it.
+            m_nodes.CompatibleNodes = new[] { NodeWithPlaces(32, 32), NodeWithPlaces(15, 6), NodeWithPlaces(16, 8) };
+            m_nodes.Fault = _ => NodeFault.Fails;
+
+            Delegate().Start().Finish();
+
+            Assert.That(TriedRates(), Is.EqualTo(new[] { 15.0, 16.0, 32.0 }));
         }
 
         [Test]

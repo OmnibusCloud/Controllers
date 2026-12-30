@@ -13,7 +13,15 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
 
     private readonly List<WitGridTask> m_tasks = new ();
 
+    /// <summary>The work planned for each place that has some; null when the node has one place.</summary>
+    private readonly PriorityQueue<double, double>? m_loads;
+
     private double m_plannedWork;
+
+    /// <summary>The work before the place that is free first: a new task starts after it.</summary>
+    private double m_shortestLoad;
+
+    private double m_longestLoad;
 
     #endregion
 
@@ -32,9 +40,28 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
     /// <param name="node">The node the group is planned for.</param>
     /// <param name="rate">The rate the plan assumes for it (work units per second).</param>
     public WitGridTaskGroup(IWitEngineActivityNode node, double rate)
+        : this(node, rate, 1)
     {
+    }
+
+    /// <summary>
+    /// A group on a node that works on several tasks at once. Each of its places has an equal part
+    /// of the rate, so a single task takes as long as one place needs for it.
+    /// </summary>
+    /// <param name="node">The node the group is planned for.</param>
+    /// <param name="rate">The rate the plan assumes for the whole node, with all places at work.</param>
+    /// <param name="places">How many tasks the node works on at once.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The number of places is below one.</exception>
+    public WitGridTaskGroup(IWitEngineActivityNode node, double rate, int places)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(places, 1);
+
         Node = node;
         Rate = Math.Max(rate, ModelBase.DEFAULT_TOLERANCE);
+        Places = places;
+
+        if (places > 1)
+            m_loads = new PriorityQueue<double, double>();
     }
 
     #endregion
@@ -42,7 +69,7 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
     #region Functions
 
     /// <summary>
-    /// Gives the node one more task.
+    /// Gives the node one more task: to a place without work, or to the one that is free first.
     /// </summary>
     /// <param name="task">The task.</param>
     /// <param name="work">The work the plan counts for it: the task's own estimate, or what stands for it when it has none.</param>
@@ -51,16 +78,38 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
         m_tasks.Add(task);
         TotalWork += task.Work;
         m_plannedWork += work;
+
+        double load = m_shortestLoad + work;
+        m_longestLoad = Math.Max(m_longestLoad, load);
+        m_shortestLoad = Taken(load);
     }
 
     /// <summary>
-    /// How long the node would take with one more task.
+    /// Puts the load back on its place.
+    /// </summary>
+    /// <param name="load">What the place has to do now.</param>
+    /// <returns>The work before the place that is free first after that.</returns>
+    private double Taken(double load)
+    {
+        if (m_loads == null)
+            return load;
+
+        if (m_loads.Count == Places)
+            m_loads.Dequeue();
+
+        m_loads.Enqueue(load, load);
+
+        return m_loads.Count < Places ? 0 : m_loads.Peek();
+    }
+
+    /// <summary>
+    /// When the node would be done with one more task.
     /// </summary>
     /// <param name="work">The work the plan counts for the task.</param>
     /// <returns>The time in seconds.</returns>
     internal double SecondsWith(double work)
     {
-        return (m_plannedWork + work) / Rate;
+        return (m_shortestLoad + work) / PlaceRate;
     }
 
     private static TimeSpan ToTime(double seconds)
@@ -98,14 +147,31 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
     
     public int Count => m_tasks.Count;
 
+    /// <summary>The rate the plan assumes for the whole node, with all its places at work.</summary>
     public double Rate { get; }
+
+    /// <summary>How many tasks the node works on at once.</summary>
+    public int Places { get; }
+
+    /// <summary>How full the node would be with one more task: 1 when that takes the last place.</summary>
+    internal double FilledWithOneMore => (Count + 1.0) / Places;
+
+    internal bool HasFreePlace => Count < Places;
 
     /// <summary>
     /// The same in seconds. Plans are compared by it and not by <see cref="Eta"/>, which counts in
     /// ticks of 100 ns and ends after 29,000 years: a call of very little work would last no time at
     /// all whatever its plan, and one of very much could not be planned.
     /// </summary>
-    internal double Seconds => m_plannedWork / Rate;
+    internal double Seconds => m_longestLoad / PlaceRate;
+
+    /// <summary>
+    /// How long the work of the group is for the node as a whole, in seconds. With one place it is
+    /// <see cref="Seconds"/>; with more it says how much of the node the group takes.
+    /// </summary>
+    internal double SecondsOfNode => m_plannedWork / Rate;
+
+    private double PlaceRate => Rate / Places;
 
     #endregion
 }
