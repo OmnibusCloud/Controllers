@@ -17,6 +17,9 @@ internal static class WitGridPlaces
     /// <summary>The entry of the benchmark result's own values that holds the number.</summary>
     internal const string KEY = "places";
 
+    /// <summary>The entry that holds the most tasks a call may give to the node.</summary>
+    internal const string KEY_LIMIT = "limit";
+
     /// <summary>What a quotient may be above a whole number before it counts as the next one.</summary>
     private const double ROUNDING = 1e-9;
 
@@ -49,16 +52,32 @@ internal static class WitGridPlaces
     }
 
     /// <summary>
+    /// The most tasks a call may give to a node. The host says it when the node has work of other
+    /// calls, measured or not: its other places are not this call's.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The number; <see cref="int.MaxValue"/> when nothing is said that can be used.</returns>
+    internal static int LimitOf(IWitEngineActivityNode node)
+    {
+        return Number(node, KEY_LIMIT) ?? int.MaxValue;
+    }
+
+    /// <summary>
     /// The number a node says, or null when it says none that can be used. A node whose benchmark
     /// did not run says nothing.
     /// </summary>
     private static int? SaidBy(IWitEngineActivityNode node)
     {
-        if (!WitGridTaskAllocator.IsMeasured(node) || node.BenchmarkResult.Custom?.TryGetValue(KEY, out string? text) != true)
+        return WitGridTaskAllocator.IsMeasured(node) ? Number(node, KEY) : null;
+    }
+
+    private static int? Number(IWitEngineActivityNode node, string key)
+    {
+        if (node.BenchmarkResult.Custom?.TryGetValue(key, out string? text) != true)
             return null;
 
-        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int places) && places > 0
-            ? places
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number > 0
+            ? number
             : null;
     }
 
