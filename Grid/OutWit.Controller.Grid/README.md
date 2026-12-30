@@ -304,6 +304,10 @@ digits. The rate stays that of the whole node with all its places at work. The p
   planned with places as slow as the slowest known.
 - When none says it, each node is one worker with its whole rate, and every plan is the one Grid 1.4.1 made.
 
+A host that gives a node work of several calls at once may say with it how many tasks this call may put there: `limit`, in the
+same form. The plan keeps to it as long as another node may take the task, even a much slower one, because the other places of
+the node are not this call's. Tasks that no node may take are dealt as if nothing had been said: a limit never makes a call fail.
+
 The number is what the node does, so an activity without `[CanRunInParallelOnClient]` has one place. A number that is not a
 whole one from 1 up counts as not said, and so does one beside a benchmark that did not run.
 
@@ -387,6 +391,8 @@ is reported as failed. Copies (`Grid.Replicas`) are not supported.
 - **Nodes with places.** A benchmark may say how many tasks a node works on at once, and few tasks go to the fastest places (see
   *How a plan is made*). `Grid.Delegate` gives its one task to the node with the fastest place. Plans change only for
   activities whose benchmark says the number.
+- **A limit of tasks for a node.** A host whose nodes work for several calls at once may say how many tasks a call may give a
+  node. Without it nothing changes.
 
 ### 1.4.1
 

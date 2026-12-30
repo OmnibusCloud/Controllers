@@ -59,6 +59,7 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
         Node = node;
         Rate = Math.Max(rate, ModelBase.DEFAULT_TOLERANCE);
         Places = places;
+        Limit = WitGridPlaces.LimitOf(node);
 
         if (places > 1)
             m_loads = new PriorityQueue<double, double>();
@@ -157,6 +158,11 @@ public class WitGridTaskGroup : IEnumerable<WitGridTask>
     internal double FilledWithOneMore => (Count + 1.0) / Places;
 
     internal bool HasFreePlace => Count < Places;
+
+    /// <summary>Whether the call may give the node no more tasks (<see cref="WitGridPlaces.LimitOf"/>).</summary>
+    internal bool IsFull => Count >= Limit;
+
+    private int Limit { get; }
 
     /// <summary>
     /// The same in seconds. Plans are compared by it and not by <see cref="Eta"/>, which counts in

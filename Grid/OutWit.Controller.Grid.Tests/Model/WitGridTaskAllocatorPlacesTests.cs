@@ -31,13 +31,19 @@ namespace OutWit.Controller.Grid.Tests.Model
 
         #region Tools
 
-        private static IWitEngineActivityNode Node(double rate, string? places, long iterations = 3)
+        private static IWitEngineActivityNode Node(double rate, string? places, long iterations = 3, string? limit = null)
         {
+            var custom = new Dictionary<string, string>();
+            if (places != null)
+                custom["places"] = places;
+            if (limit != null)
+                custom["limit"] = limit;
+
             return new MockActivityNode(new WitBenchmarkResult
             {
                 Rate = rate,
                 Iterations = iterations,
-                Custom = places == null ? null : new Dictionary<string, string> { ["places"] = places }
+                Custom = custom.Count == 0 ? null : custom
             });
         }
 
@@ -369,6 +375,67 @@ namespace OutWit.Controller.Grid.Tests.Model
             var groups = WitGridTaskAllocator.Allocate(new[] { unable, able }, Tasks(100));
 
             Assert.That(CountOf(groups, unable), Is.Zero);
+        }
+
+        #endregion
+
+        #region Limit Tests
+
+        [Test]
+        public void ANodeGetsNoMoreTasksThanItsLimitTest()
+        {
+            var big = Node(80, "8", limit: "8");
+            var small = Node(10, "2", limit: "2");
+
+            var full = WitGridTaskAllocator.Allocate([big, small], Tasks(10));
+            var few = WitGridTaskAllocator.Allocate([Node(80, "8"), Node(10, "2")], Tasks(10));
+
+            Assert.That((CountOf(full, big), CountOf(full, small)), Is.EqualTo((8, 2)));
+            Assert.That(few.Max(group => group.Count), Is.GreaterThan(8), "without a limit the last ones wait for a fast place");
+        }
+
+        [Test]
+        public void AFastNodeWithOneFreePlaceGetsOneTaskTest()
+        {
+            var fast = Node(100, "1", limit: "1");
+            var slow = Node(3, "3", limit: "3");
+
+            var groups = WitGridTaskAllocator.Allocate([fast, slow], Tasks(4));
+
+            Assert.That((CountOf(groups, fast), CountOf(groups, slow)), Is.EqualTo((1, 3)));
+        }
+
+        [Test]
+        public void ALimitCountsOnANodeThatSaysNoPlacesTest()
+        {
+            var old = Node(1000, null, limit: "1");
+            var known = Node(10, "2", limit: "2");
+
+            var groups = WitGridTaskAllocator.Allocate([old, known], Tasks(3));
+
+            Assert.That((CountOf(groups, old), CountOf(groups, known)), Is.EqualTo((1, 2)));
+        }
+
+        [Test]
+        public void TasksNobodyMayTakeAreDealtAllTheSameTest()
+        {
+            var big = Node(80, "8", limit: "1");
+            var small = Node(10, "2", limit: "1");
+
+            var groups = WitGridTaskAllocator.Allocate([big, small], Tasks(20));
+
+            Assert.That(groups.Sum(group => group.Count), Is.EqualTo(20));
+            Assert.That(CountOf(groups, big), Is.GreaterThan(CountOf(groups, small)));
+        }
+
+        [TestCase("0")]
+        [TestCase("-1")]
+        [TestCase("many")]
+        public void ALimitThatIsNoNumberCountsAsNotSaidTest(string limit)
+        {
+            var node = Node(80, "8", limit: limit);
+
+            Assert.That(CountOf(WitGridTaskAllocator.Allocate([node, Node(1, "1")], Tasks(8)), node), Is.EqualTo(8));
         }
 
         #endregion

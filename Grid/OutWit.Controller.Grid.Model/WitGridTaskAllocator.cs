@@ -41,6 +41,9 @@ public static class WitGridTaskAllocator
     /// planned by its places: a task gets the speed of one place, not of the whole node, and waits only
     /// when all of them are taken. While nodes that are equally fast for a task have places free, the
     /// emptier one gets it. When no node says it, each counts as one worker with its whole rate.</para>
+    /// <para>A node that works for other calls as well may come with a limit (<c>limit</c>): the most tasks
+    /// this call may give it. It is kept as long as another node may take the task, even a much slower
+    /// one; tasks nobody may take are dealt as if there were no limits.</para>
     /// <para>An estimate is taken as it is when it is a number from zero up. When no task of the call
     /// has any work to its name the tasks count as equal; one whose estimate is no number counts as
     /// the longest task that has one.</para>
@@ -188,7 +191,7 @@ public static class WitGridTaskAllocator
         return groups.Select(group => group.SecondsOfNode).DefaultIfEmpty(0).Max();
     }
 
-    /// <summary>Places the tasks on the first <paramref name="k"/> nodes; null when a copy has no machine there.</summary>
+    /// <summary>Places the tasks on the first <paramref name="k"/> nodes; null when a copy has no machine there, or when these nodes may not take all the tasks and there are others.</summary>
     private static List<WitGridTaskGroup>? Allocate(int k, IReadOnlyList<(IWitEngineActivityNode Node, double Rate)> nodes, IReadOnlyList<int> places,
         IReadOnlyList<(WitGridTask Task, double Work)> tasks, IReadOnlyDictionary<int, HashSet<Guid>> holders, double tolerance)
     {
@@ -201,22 +204,11 @@ public static class WitGridTaskAllocator
 
         foreach (var (task, work) in tasks)
         {
-            WitGridTaskGroup? bestGroup = null;
-            double minCompletionTime = double.MaxValue;
+            WitGridTaskGroup? bestGroup = FirstToFinish(groups, task, work, holders, placed, evenFull: false);
 
-            foreach (var group in groups)
-            {
-                if (HoldsItem(group, task, holders) || HoldsItem(group, task, placed))
-                    continue;
-
-                double completionTime = group.SecondsWith(work);
-
-                if (bestGroup == null || completionTime < minCompletionTime)
-                {
-                    minCompletionTime = completionTime;
-                    bestGroup = group;
-                }
-            }
+            // A limit is a wish of the host and not a reason to fail: a task too many waits on its node.
+            if (bestGroup == null && k == nodes.Count)
+                bestGroup = FirstToFinish(groups, task, work, holders, placed, evenFull: true);
 
             if (bestGroup == null)
                 return null;
@@ -225,11 +217,11 @@ public static class WitGridTaskAllocator
             // says, only that it is not slower: of machines as fast as each other the emptier one is taken.
             if (bySpace && bestGroup.HasFreePlace)
             {
-                double latest = minCompletionTime * (1.0 + tolerance);
+                double latest = bestGroup.SecondsWith(work) * (1.0 + tolerance);
 
                 foreach (var group in groups)
                 {
-                    if (!group.HasFreePlace || group.FilledWithOneMore >= bestGroup.FilledWithOneMore || group.SecondsWith(work) > latest)
+                    if (!group.HasFreePlace || group.IsFull || group.FilledWithOneMore >= bestGroup.FilledWithOneMore || group.SecondsWith(work) > latest)
                         continue;
 
                     if (HoldsItem(group, task, holders) || HoldsItem(group, task, placed))
@@ -251,6 +243,30 @@ public static class WitGridTaskAllocator
         }
 
         return groups.Where(group => group.Count > 0).ToList();
+    }
+
+    /// <summary>The group that would be done first with this task as well; of equal ones the first. Null when none may take it.</summary>
+    private static WitGridTaskGroup? FirstToFinish(IReadOnlyList<WitGridTaskGroup> groups, WitGridTask task, double work,
+        IReadOnlyDictionary<int, HashSet<Guid>> holders, IReadOnlyDictionary<int, HashSet<Guid>> placed, bool evenFull)
+    {
+        WitGridTaskGroup? best = null;
+        double soonest = double.MaxValue;
+
+        foreach (var group in groups)
+        {
+            if (group.IsFull && !evenFull || HoldsItem(group, task, holders) || HoldsItem(group, task, placed))
+                continue;
+
+            double completionTime = group.SecondsWith(work);
+
+            if (best == null || completionTime < soonest)
+            {
+                soonest = completionTime;
+                best = group;
+            }
+        }
+
+        return best;
     }
 
     private static bool HoldsItem(WitGridTaskGroup group, WitGridTask task, IReadOnlyDictionary<int, HashSet<Guid>> holders)
