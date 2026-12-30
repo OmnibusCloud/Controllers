@@ -465,8 +465,12 @@ jobs:
           for project, records in sorted(rows.items()):
               digests = {r["export"]["sha256"] for r in records}
               print(project, len(records), "platforms", digests)
-              if len(records) != 3 or len(digests) != 1 or None in digests:
-                  print(f"::error::{project}: the exports of the platforms differ, or a platform is missing")
+              missing = {"linux-x64", "osx-arm64", "win-x64"} - {r["platform"] for r in records}
+              if missing:
+                  print(f"::error::{project}: no record of {', '.join(sorted(missing))}: its job did not end, or no machine was free for it")
+                  status = 1
+              if len(digests) != 1 or None in digests:
+                  print(f"::error::{project}: the exports of the platforms differ")
                   status = 1
               for r in records:
                   steps = ", ".join(f"{s['Step']} {s['Seconds']:.1f} s {s['PeakBytes'] >> 20}" for s in r["export"]["steps"] + r["replay"]["steps"])
