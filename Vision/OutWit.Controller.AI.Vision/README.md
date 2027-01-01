@@ -122,6 +122,11 @@ has none for them, so a template with `IsValid` false can be `runnable` there: r
   provenance know the `.blend` only.
 - **Cycles, one view layer, drivers that are simple expressions** (no Python runs on a node), every labelled object with
   its own `pass_index`, every simulation baked into the file.
+- **Without a driver that reads a custom property of its own object which another driver sets.** Blender may evaluate the
+  reader first, and then the object stands where it was in the frame before, in some renders and not in others. Two honest
+  copies of a chunk then differ, and one of the machines is counted among the `lies`. Keep such a number on another object,
+  an empty for instance, and read it from there. `Render.ValidateBlend` names each such property among its `Warnings` from
+  Render 1.25.3 on ([Render's README](../../Render/OutWit.Controller.Render/README.md#drivers-that-read-what-a-driver-sets)).
 - **Sharp and opaque, where labels matter.** A label is what the first sample of a pixel hit. With depth of field, with
   motion blur and on half-transparent surfaces that sample is drawn by chance, so masks become scattered pixels and boxes
   grow: a sphere of 36x36 pixels out of focus had 26 pieces, one of 22x22 that stands elsewhere in every frame got a box

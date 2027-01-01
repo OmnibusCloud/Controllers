@@ -38,7 +38,7 @@ public sealed class BlenderValidationScriptTests
                     continue;
 
                 // Names of the scene's own data blocks, never paths.
-                if (expression.EndsWith(".name", StringComparison.Ordinal) || expression == "strip_name")
+                if (expression.EndsWith(".name", StringComparison.Ordinal) || expression is "strip_name" or "property_name")
                     continue;
 
                 offenders.Add($"{expression} in: {line.Trim()}");
@@ -100,16 +100,37 @@ public sealed class BlenderValidationScriptTests
     }
 
     [Test]
+    public void ScriptWalksTheDriversBeforeTheInventoryTest()
+    {
+        var lines = BuildScript().ToList();
+
+        var walk = lines.IndexOf("def _outwit_drivers():");
+        var call = lines.IndexOf("    _outwit_early_drivers()");
+        var inventory = lines.IndexOf("def _outwit_inventory():");
+        var messages = BlenderValidationDriversScript.BuildScript().Where(me => me.Contains("add_unique(", StringComparison.Ordinal)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(walk, Is.GreaterThan(0));
+            Assert.That(call, Is.GreaterThan(walk));
+            Assert.That(lines[call - 1], Is.EqualTo("try:"), "what cannot be read never fails the validation");
+            Assert.That(inventory, Is.GreaterThan(call), "the inventory walks the drivers with the same lines");
+            Assert.That(messages, Has.Count.EqualTo(2), "the property, and that they could not be found out");
+            Assert.That(messages, Has.All.Contains("add_unique(warnings, "), "warnings only: the scene renders");
+            Assert.That(messages, Has.All.Contains(BlenderValidationDriversScript.SUBJECT));
+        });
+    }
+
+    [Test]
     public void InventoryReadsTheFieldsVisionNeedsTest()
     {
-        var lines = BlenderValidationInventoryScript.BuildScript();
-        var text = string.Join("\n", lines);
+        var text = string.Join("\n", BlenderValidationDriversScript.BuildScript().Concat(BlenderValidationInventoryScript.BuildScript()));
 
         Assert.That(text, Does.Contain("'passIndex': int(obj.pass_index)"));
         Assert.That(text, Does.Contain("'hideRender': bool(obj.hide_render)"));
         Assert.That(text, Does.Contain("sorted(inventory_scene.objects, key=lambda item: item.name)"));
         Assert.That(text, Does.Contain($"sorted(objects + {BlenderValidationLabelsScript.SOURCES_VARIABLE}, key=lambda item: item['name'])"));
-        Assert.That(text, Does.Contain("str(getattr(driver, 'type', '')) != 'SCRIPTED'"));
+        Assert.That(text, Does.Contain("str(getattr(driver, 'type', '')) == 'SCRIPTED'"));
         Assert.That(text, Does.Contain("bool(getattr(driver, 'is_simple_expression', False))"));
         Assert.That(text, Does.Contain("if bool(getattr(layer, 'use', True))"));
         Assert.That(text, Does.Contain("    settings = inventory_scene.render\n    engine = str(settings.engine)\n"));

@@ -27,54 +27,30 @@ internal static class BlenderValidationInventoryScript
     /// <summary>The Python variable the script leaves the inventory in, merged into the payload.</summary>
     public const string PAYLOAD_VARIABLE = "_outwit_inventory_payload";
 
-    /// <summary>
-    /// The <c>bpy.data</c> collections whose data blocks can carry drivers. A data block's embedded node
-    /// tree (a material's, a world's, a light's) is searched with it.
-    /// </summary>
-    private static readonly string[] DRIVER_OWNER_COLLECTIONS =
-    [
-        "objects", "meshes", "curves", "metaballs", "lattices", "armatures", "cameras", "lights", "lightprobes",
-        "speakers", "materials", "textures", "images", "node_groups", "worlds", "scenes", "shape_keys",
-        "particles", "grease_pencils", "grease_pencils_v3", "hair_curves", "pointclouds", "volumes",
-        "movieclips", "masks", "cache_files", "linestyles", "collections", "palettes"
-    ];
-
     #endregion
 
     #region Functions
 
     /// <summary>
     /// The Python lines that compute the inventory into <see cref="PAYLOAD_VARIABLE"/>. They run after the
-    /// dependency checks of the validation script, which define <c>warnings</c> and <c>add_unique</c>.
+    /// dependency checks of the validation script, which define <c>warnings</c> and <c>add_unique</c>, and after
+    /// <see cref="BlenderValidationDriversScript"/>, which walks the drivers.
     /// </summary>
     /// <returns>The script lines.</returns>
     public static IReadOnlyList<string> BuildScript()
     {
-        var collections = "[" + string.Join(", ", DRIVER_OWNER_COLLECTIONS.Select(BlenderRenderArgsBuilder.ToPythonStringLiteral)) + "]";
-
         return
         [
-            "def _outwit_driver_path(owner, target, collection_name, suffix, fcurve):",
-            "    path = collection_name + '[' + json.dumps(owner.name, ensure_ascii=False) + ']' + suffix + '.' + fcurve.data_path",
+            "def _outwit_driver_path(place, target, fcurve):",
+            "    path = place + '.' + fcurve.data_path",
             "    try:",
             "        value = target.path_resolve(fcurve.data_path)",
             "        is_array = hasattr(value, '__len__') and not isinstance(value, str)",
             "    except Exception:",
             "        is_array = fcurve.array_index > 0",
             "    return path + ('[' + str(fcurve.array_index) + ']' if is_array else '')",
-            "def _outwit_scripted_drivers(found, collection_name, owner, target, suffix):",
-            "    animation = getattr(target, 'animation_data', None)",
-            "    if animation is None:",
-            "        return",
-            "    for fcurve in getattr(animation, 'drivers', []):",
-            "        driver = getattr(fcurve, 'driver', None)",
-            "        if driver is None or str(getattr(driver, 'type', '')) != 'SCRIPTED':",
-            "            continue",
-            "        if bool(getattr(driver, 'is_simple_expression', False)):",
-            "            continue",
-            "        path = _outwit_driver_path(owner, target, collection_name, suffix, fcurve)",
-            "        if path not in found:",
-            "            found.append(path)",
+            "def _outwit_needs_python(driver):",
+            "    return str(getattr(driver, 'type', '')) == 'SCRIPTED' and not bool(getattr(driver, 'is_simple_expression', False))",
             "def _outwit_inventory():",
             "    inventory_scene = bpy.context.scene",
             "    objects = [{'name': obj.name, 'type': str(obj.type), 'passIndex': int(obj.pass_index), 'hideRender': bool(obj.hide_render)} for obj in sorted(inventory_scene.objects, key=lambda item: item.name)]",
@@ -82,16 +58,7 @@ internal static class BlenderValidationInventoryScript
             "    layers = [layer.name for layer in inventory_scene.view_layers if bool(getattr(layer, 'use', True))]",
             "    if not layers:",
             "        layers = [layer.name for layer in inventory_scene.view_layers]",
-            "    drivers = []",
-            $"    for collection_name in {collections}:",
-            "        for owner in list(getattr(bpy.data, collection_name, None) or []):",
-            "            _outwit_scripted_drivers(drivers, collection_name, owner, owner, '')",
-            "            try:",
-            "                tree = getattr(owner, 'node_tree', None)",
-            "            except Exception:",
-            "                tree = None",
-            "            if tree is not None and bool(getattr(tree, 'is_embedded_data', False)):",
-            "                _outwit_scripted_drivers(drivers, collection_name, owner, tree, '.node_tree')",
+            "    drivers = set(_outwit_driver_path(place, target, fcurve) for place, target, fcurve in _outwit_drivers() if _outwit_needs_python(fcurve.driver))",
             "    settings = inventory_scene.render",
             "    engine = str(settings.engine)",
             "    cycles = getattr(inventory_scene, 'cycles', None) if engine == 'CYCLES' else None",
