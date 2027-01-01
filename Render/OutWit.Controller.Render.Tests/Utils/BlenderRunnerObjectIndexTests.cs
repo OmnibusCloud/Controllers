@@ -38,6 +38,8 @@ public sealed class BlenderRunnerObjectIndexTests
 
     private const string LABEL_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/ObjectIndex/make_label_rig.py";
 
+    private const string DRIVER_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/ObjectIndex/make_driver_rig.py";
+
     private const string DRIVEN_SCRIPT_SUBPATH = "Render/OutWit.Controller.Render.Tests/ObjectIndex/read_driven.py";
 
     private const string BATCH = "index-batch";
@@ -209,6 +211,7 @@ public sealed class BlenderRunnerObjectIndexTests
         Assert.That((validation.ResolutionX, validation.ResolutionY, validation.ResolutionPercentage), Is.EqualTo(((int?)SIZE, (int?)SIZE, (int?)100)));
         Assert.That(validation.CyclesSamples, Is.EqualTo(SAMPLES));
         Assert.That(validation.Warnings, Has.None.Contains(BlenderValidationLabelsScript.SUBJECT), "a sharp, opaque scene without copies: its labels are exact");
+        Assert.That(validation.Warnings, Has.None.Contains(BlenderValidationDriversScript.SUBJECT), "no driver of it reads what another one sets");
         foreach (var message in validation.Issues.Concat(validation.Warnings))
         {
             Assert.That(message, Does.Not.Contain(m_rootDir!), "A message names the work folder.");
@@ -219,18 +222,7 @@ public sealed class BlenderRunnerObjectIndexTests
     [Test]
     public async Task ValidateBlendNamesWhatLabelsDoNotFollowTest()
     {
-        var blend = Path.Combine(m_workDir, "labels.blend");
-        var startInfo = CreateBlenderStartInfo();
-        foreach (var argument in new[] { "-b", "--factory-startup", "--python-exit-code", "1", "--python", Script(LABEL_SCRIPT_SUBPATH), "--", blend })
-            startInfo.ArgumentList.Add(argument);
-
-        var (exitCode, output) = await RunBlenderAsync(startInfo);
-        Assert.That(exitCode, Is.EqualTo(0), $"The label rig was not built:\n{Tail(output)}");
-
-        using var timeout = new CancellationTokenSource(BLENDER_TIMEOUT);
-        var validation = await m_runner.ValidateBlendDetailedAsync(blend, timeout.Token);
-        var said = validation.Warnings.Where(me => me.Contains(BlenderValidationLabelsScript.SUBJECT, StringComparison.Ordinal)).ToList();
-        TestContext.Progress.WriteLine(string.Join("\n", said));
+        var (validation, said) = await ValidateRigAsync("labels.blend", LABEL_SCRIPT_SUBPATH, BlenderValidationLabelsScript.SUBJECT);
 
         Assert.Multiple(() =>
         {
@@ -245,9 +237,43 @@ public sealed class BlenderRunnerObjectIndexTests
         });
     }
 
+    [Test]
+    public async Task ValidateBlendNamesTheDriversThatMayRunTooEarlyTest()
+    {
+        var (validation, said) = await ValidateRigAsync("drivers.blend", DRIVER_SCRIPT_SUBPATH, BlenderValidationDriversScript.SUBJECT);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(validation.IsValid, Is.True, string.Join(" ", validation.Issues));
+            Assert.That(said, Has.Count.EqualTo(3), string.Join("\n", said));
+            Assert.That(said, Has.One.StartsWith("Custom property objects[\"Box\"][\"place\"] is set by a driver"));
+            Assert.That(said, Has.One.StartsWith("Custom property objects[\"Box\"][\"shade\"] is set by a driver"));
+            Assert.That(said, Has.One.StartsWith("Custom property scenes[\"Scene\"][\"tilt\"] is set by a driver"));
+            Assert.That(validation.ScriptedDrivers, Is.Empty, "all of them are simple expressions");
+        });
+    }
+
     #endregion
 
     #region Tools
+
+    /// <summary>Builds a rig by its script and asks what the validation says of it on one subject.</summary>
+    private async Task<(RenderValidateBlendData Validation, List<string> Said)> ValidateRigAsync(string name, string script, string subject)
+    {
+        var blend = Path.Combine(m_workDir, name);
+        var startInfo = CreateBlenderStartInfo();
+        foreach (var argument in new[] { "-b", "--factory-startup", "--python-exit-code", "1", "--python", Script(script), "--", blend })
+            startInfo.ArgumentList.Add(argument);
+
+        var (exitCode, output) = await RunBlenderAsync(startInfo);
+        Assert.That(exitCode, Is.EqualTo(0), $"The rig {name} was not built:\n{Tail(output)}");
+
+        using var timeout = new CancellationTokenSource(BLENDER_TIMEOUT);
+        var validation = await m_runner.ValidateBlendDetailedAsync(blend, timeout.Token);
+        var said = validation.Warnings.Where(me => me.Contains(subject, StringComparison.Ordinal)).ToList();
+        TestContext.Progress.WriteLine(string.Join("\n", said));
+        return (validation, said);
+    }
 
     private async Task RenderCaseAsync(string name, int firstFrame, int lastFrame, RenderColorDepth depth, bool batch)
     {

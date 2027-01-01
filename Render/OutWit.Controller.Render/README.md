@@ -2,7 +2,9 @@
 
 Distributed rendering controller for OmnibusCloud. Current scope is a frame-based `.blend` rendering flow using Blender CLI across multiple compute nodes, with first-release engine-family support for `Cycles`, `Eevee` / `Eevee Next`, and `Grease Pencil`.
 
-**Status: 1.25.2 (Render.Model 1.9.0), not on nuget.org yet.** 1.25.2 makes a failing node cost less, and says what labels do not follow; no name, wire layout or benchmark changed:
+**Status: 1.25.3 (Render.Model 1.9.0), not on nuget.org yet.** 1.25.3 only adds a warning: `Render.ValidateBlend` names the custom properties that are set by a driver and read by another driver of the same object ([below](#drivers-that-read-what-a-driver-sets)).
+
+1.25.2 makes a failing node cost less, and says what labels do not follow; no name, wire layout or benchmark changed:
 
 - **A Blender that has stopped working is ended** ([below](#a-blender-that-has-stopped-working)), in every render of the controller, and its frames go to the next device. It held its node, and the job, for as long as nobody cancelled.
 - **Cycles' own report of a failed GPU counts**, also when Blender ends with 0: the attempt is a failed one, for every Cycles render. Its frames could be black, or hold no object where there are some. And a GPU that fails three renders in a row is left alone for 30 minutes, then tried again, so that a node does not pay for a failed attempt with every chunk.
@@ -461,6 +463,24 @@ Cycles writes the object index from the **first sample of each pixel alone**. Th
 | **copies of one object** (an instanced collection, Geometry Nodes, particles, instancing on vertices or faces) | every copy carries the index of the object it is a copy of, not of what places it: all of them are one label, one mask and one box | in each of these ways every copy had one label; two spheres of an instanced collection: 988 pixels in two pieces, one box of 96x24 over both |
 
 For labels, switch depth of field and motion blur off in the scene, and give every object that needs a label of its own an object of its own (`Object > Apply > Make Instances Real`). The images may be rendered with both in another job.
+
+### Drivers that read what a driver sets
+
+A driver that reads a **custom property of its own object which another driver sets** (`obj["place"]` follows the frame, and the location of `obj` reads `obj["place"]`) is not safe in Blender. Blender works on the drivers of a frame side by side, and now and then it evaluates the reader before the property is set. The reader then has the value of the frame before, and what it moves stands in its old place. The image and its labels agree with each other, and both are wrong. Another render of the same frame may be right, so two copies of a chunk differ although every machine is honest.
+
+Measured with Blender 5.1.0 on 32 threads, in scenes of 400 objects stepped through 300 frames without rendering (120,000 numbers each):
+
+| The location of an object reads | Wrong numbers |
+|---|---|
+| its own driven property | 4,799, in 299 of the 300 frames |
+| its own property, driven by another own property | 5,401 |
+| its own property, driven by a property of another object | 315 |
+| a driven property of another object, or of the scene | 0 |
+| the driven location of another object | 0 |
+
+In a dataset of 64 frames of a scene built in the first way, rendered three times, 3 of the 192 frames were wrong.
+
+**The cure: keep the number on another object**, an empty for instance, in a property of it or in its location; Blender waits for both. From 1.25.3 on `Render.ValidateBlend` names each such property among its `Warnings`, of whatever data block (an object, a light, a material, the scene; only objects were measured); the scene renders all the same.
 
 ## Render.FrameBatch.Annotated: labels from the object index
 
